@@ -69,6 +69,24 @@ two reads).  Mixed use does not work well: a new-style clone inside an old-style
 old instance's determination of the host's types, so a theory and the theories it clones are
 converted together.
 
+## The SHA-3 patterns (2026-11-28)
+
+`Examples/SHA3/CloneSectionsTest.lean`: the port's `Indifferentiability` and `IRO` as cloneable
+theories (copies: converting the real ones pulls in their old-style users, `IndifRO_is_secure`,
+`SHA3Security`), and the two uses the redesign is for.  Both work with no change to the
+infrastructure:
+
+* two clones of `Indifferentiability` at different types in one file (`Gconcl_list`'s case):
+  constructors by record notation (`IA.FUNCTIONALITY.mk { init := …, f := … }`), the subtyping
+  coercions, `GReal`/`GIdeal` at each;
+* two clones of `IRO` at the same types with different operators (`BIRO`, `BIRO2`): their own
+  maps, found disjoint; a game calling both; `fill_in` and `f` related across them
+  (`equiv_if`, `stmt_rcondt`, `equiv_while`, `equiv_call fill_in_eq`) in EC's script shape.
+
+What is left for SHA-3 is the conversion itself: the abstract theories in families (a theory and
+the theories it clones), then the first port's stand-ins (lens-parameter `IRO`, the abbreviation
+blocks) replaced by clones.
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).

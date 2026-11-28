@@ -271,6 +271,7 @@ import GaudisCrypt.Examples.OTP
 import GaudisCrypt.Examples.SHA3.BlockSponge
 import GaudisCrypt.Examples.SHA3.Common
 import GaudisCrypt.Examples.SHA3.Indifferentiability
+import GaudisCrypt.Examples.SHA3.CloneSectionsTest
 import GaudisCrypt.Examples.SHA3.IndifferentiabilityCalls
 import GaudisCrypt.Examples.SHA3.IRO
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
