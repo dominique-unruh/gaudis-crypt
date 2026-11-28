@@ -28,6 +28,31 @@ def isModule (env : Environment) (c : Name) : Bool := Id.run do
   let some v := ci.value? | return false
   return v.getUsedConstants.any fun d => d.getPrefix == c && isModuleProc env d
 
+/-- The constant `v` applied to the arguments `named` by its binders' names, its other implicit
+arguments by unification and its instances by search: a variable of a cloneable theory at a
+module's arguments.  `none` where an explicit binder is not among `named`, or nothing matched. -/
+def applyAtNamed (v : Name) (named : Array (Name × Lean.Expr)) : MetaM (Option Lean.Expr) := do
+  let mut e ← mkConstWithFreshMVarLevels v
+  let mut ty ← inferType e
+  let mut used := false
+  let mut insts : Array Lean.Expr := #[]
+  repeat
+    let .forallE n d b bi ← whnf ty | break
+    if let some (_, a) := named.find? (·.1 == n) then
+      if ← isDefEq d (← inferType a) then
+        e := mkApp e a; ty := b.instantiate1 a; used := true; continue
+    if bi.isExplicit then return none
+    let m ← mkFreshExprMVar d
+    if bi.isInstImplicit then insts := insts.push m
+    e := mkApp e m; ty := b.instantiate1 m
+  unless used do return none
+  for m in insts do
+    unless ← m.mvarId!.isAssigned do
+      let some i ← synthInstance? (← instantiateMVars (← inferType m)) | return none
+      unless ← isDefEq m i do return none
+  let r ← instantiateMVars e
+  return if r.hasMVar then none else some r
+
 /-- A bound `FVP.fvP M ≤ B` for the concrete module `M` (a `module` applied to its Lean
 arguments): `B` the footprint of its abstract module argument (at most one) and of the globals of
 its code, proven by `fp_module`. -/
@@ -73,9 +98,14 @@ def concreteBound (M : Lean.Expr) : MetaM (Option Lean.Expr) := do
         if DeclareModule.isGlobalVar env d then argLenses := argLenses.push a
   if mods.size > 1 then return none
   let vars := DeclareModule.globalVarsOf env #[c]
+  -- the module's arguments by their binders' names: a variable of a cloneable theory
+  -- (`Syntax/Theory.lean`) is applied to the module's types and parameter package
+  let named ← forallTelescope (← getConstInfo c).type fun xs _ =>
+    (xs.zip hdArgs).mapM fun (x, a) => return ((← x.fvarId!.getDecl).userName, a)
   Term.TermElabM.run' do
     -- the variables, their implicit arguments (the theory's types) by unification and instances
     let lenses ← vars.mapM fun v => do
+      if let some e ← applyAtNamed v named then return e
       let e ← Term.elabTerm (mkCIdent v) none
       Term.synthesizeSyntheticMVarsNoPostponing
       instantiateMVars e

@@ -353,11 +353,11 @@ trace: ⊢ hoare[ True ==> True ] {
       var x0 : ℕ, x : ℕ, r0 : Bool, r : Bool;
       reset_vars {"x0", "r0"} ∪ stringsStartingWith "@." \ {"@.x", "@.r"};
       x0 <- §x;
-      r0 <$ ROM.dout §x0;
-      if (decide ¬(§ROM.Lazy.LRO.m).dom §x0) {
-        ROM.Lazy.LRO.m <- (§ROM.Lazy.LRO.m).set §x0 §r0;
+      r0 <$ dout §x0;
+      if (decide ¬(§LRO.m).dom §x0) {
+        LRO.m <- (§LRO.m).set §x0 §r0;
       }
-      r <- oget ((§ROM.Lazy.LRO.m).get §x0);
+      r <- oget ((§LRO.m).get §x0);
 }
 ---
 warning: declaration uses `sorry`

@@ -122,6 +122,18 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `state` (clashes with a root `state`) | `abbrev state := GaudisCrypt.SHA3.SLCommon.state` | |
 | `open … hiding X` | same | Needed when EC's names clash with ours (`PRIMITIVE`). |
 
+**Cloneable theories (branch `clone-sections`, experimental).**  A theory marked with
+`theory_params` (`Syntax/Theory.lean`) has its own module variables per clone and needs no
+instance search: section variables first, then `theory_params where op : τ …` in place of
+`class Params (… : outParam Type)` + `export` + `[Params …]`; inside it the operators and the
+theory's declarations are applied to the section variables implicitly, so the `(α := α)`
+arguments go (keep them only where a name is ambiguous), and an explicit `A` for a `declare
+module A` goes too (`byequiv eq_Game1_Game2`, as EC writes it).  Don't give a declaration a
+parameter named like a section variable (BR93's `A_CPA (A' : Adv)`).  Convert a theory together
+with the theories it clones: a new-style clone inside an old-style theory loses the types.
+Two clones at the same types are two sets of variables: write EC's `H.Lazy.LRO.m{1} = LRO.m{2}`
+(`notes/CloneSections.md`, pilot ROM/OW/BR93).
+
 **Clone-level lemmas** (`RO_LRO_D` of a cloned `PROM.FullRO`): a theorem whose statement is
 `type_of% (Lib.lemma … clone args …)`, its side conditions auto-params
 (`(hD : … := by ec_module) (hdisj : … := by fp_disjoint)`), so the use is EC's `call (RO_LRO_D D)`.

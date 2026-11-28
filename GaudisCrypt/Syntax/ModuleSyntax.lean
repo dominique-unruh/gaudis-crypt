@@ -1,6 +1,7 @@
 import GaudisCrypt.Syntax.ProgramSyntax
 import GaudisCrypt.Language.Modules
 import GaudisCrypt.Syntax.CloneRegistry
+import GaudisCrypt.Syntax.TheoryRegistry
 
 open GaudisCrypt
 
@@ -389,6 +390,18 @@ partial def mentions (names : List Name) (s : Syntax) : Bool :=
   if s.isIdent then names.any fun n => n == s.getId || n.isPrefixOf s.getId
   else s.getArgs.any (mentions names)
 
+/-- Does `s` mention a constant that takes a cloneable theory's parameter package (a binder
+named `Theory.paramsVar`)?  Identifiers are resolved as they would be here. -/
+partial def mentionsParamsConst (s : Syntax) : CommandElabM Bool := do
+  let rec takes : Lean.Expr → Bool
+    | .forallE n _ b _ => n == Theory.paramsVar || takes b
+    | _ => false
+  if s.isIdent then
+    let env ← getEnv
+    let cs ← try resolveGlobalName s.getId catch _ => pure []
+    return cs.any fun (c, _) => (env.find? c).any (takes ·.type)
+  s.getArgs.anyM mentionsParamsConst
+
 /-- The section variables (`variable (types : CommitmentTypes)`) that a declaration written as
 `stx` uses, to go in front of the parameters `own` it writes itself: the ones whose names `stx`
 mentions, the ones those in turn mention, and the instance variables among them that are about
@@ -403,7 +416,18 @@ another would then be missing an argument.  Only the variables that no declarati
 takes a stand on — mentioned by none of them — are left to it. -/
 def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) :
     CommandElabM (Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) := do
-  let vars := (← getScope).varDecls
+  -- inside a cloneable theory (`Syntax/Theory.lean`), one binder per name (`{α β : Type}` as
+  -- `{α : Type} {β : Type}`): a declaration takes the variables it uses, not the whole group one
+  -- of them was declared in (elsewhere the group: code writes its types as arguments,
+  -- `DPRIMITIVE p f_in f_out`)
+  let inTheory := (Theory.theoryOf? (← getEnv) (← getCurrNamespace)).isSome
+  let vars := (← getScope).varDecls.flatMap fun b =>
+    let k := b.raw.getKind
+    if inTheory && (k == ``Lean.Parser.Term.explicitBinder ||
+        k == ``Lean.Parser.Term.implicitBinder || k == ``Lean.Parser.Term.strictImplicitBinder) &&
+        b.raw[1].getNumArgs > 1 then
+      b.raw[1].getArgs.map fun id => ⟨b.raw.setArg 1 (Syntax.node .none nullKind #[id])⟩
+    else #[b]
   if vars.isEmpty then return #[]
   let ownNames ← own.flatMapM fun b => getBracketedBinderIds b.raw
   -- what each section binder declares, without the anonymous positions (`[Inhabited α]`) and
@@ -411,8 +435,15 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
   let names ← vars.mapM fun b => return (← getBracketedBinderIds b.raw).toList.filter fun n =>
     n != .anonymous && !ownNames.contains n
   let mut used := vars.map fun _ => false
+  -- inside a cloneable theory (`Syntax/Theory.lean`), a declaration that mentions a constant
+  -- taking the parameter package takes it too: such a constant is applied to it implicitly,
+  -- without its name being written.  (One that mentions none does not: a module type of the
+  -- theory is then the same in every clone at the same types, as EC's are, structurally.)
+  let takesParams ← if inTheory then mentionsParamsConst stx else pure false
   for i in [0 : vars.size] do
-    if !names[i]!.isEmpty && mentions names[i]! stx then used := used.set! i true
+    if !names[i]!.isEmpty && (mentions names[i]! stx ||
+        takesParams && names[i]!.contains Theory.paramsVar) then
+      used := used.set! i true
   -- a used variable drags in the ones its own type mentions, and an instance variable comes along
   -- with the variables it is about; either can uncover more, hence the fixpoint
   for _ in [0 : vars.size] do

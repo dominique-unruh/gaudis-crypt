@@ -41,9 +41,16 @@ applied implicitly, and `clone` instantiates them.
   name (an instance of `Lens.IsGlobalVar` at a literal name, or at a literal `++
   params.cloneName` inside a cloneable theory).
 
-Not yet: a clone that leaves some operators open (a theory of its own); a delaborator that hides
-the implicitly applied variables; module types, `module_subtype`, and the `module` command inside
-such theories.
+* **Printing.**  Inside the theory, a theory constant prints without the variables implicit
+  application supplies (`f x`); outside, a theory constant at a clone's parameters prints as the
+  clone's alias (`H.Lazy.LRO.m`, nested clones too).  What is printed reads back to the same
+  term, which the `module` command relies on.
+
+`moduletype`, `module`, `module_subtype` work inside such theories: a declaration takes the
+package where it mentions a constant that takes it (`Syntax/ModuleSyntax.lean`), so a module type
+that mentions none is the same in every clone at the same types, as EC's are, structurally.
+
+Not yet: a clone that leaves some operators open (a theory of its own).
 -/
 
 -- the quotations' layout trips the whitespace linter
@@ -57,14 +64,29 @@ open Lean Meta Elab Term Command
 
 /-- `c` applied to the section variables named like its leading binders, if `c` is a constant
 of a cloneable theory the current namespace is in and takes at least one. -/
-def autoApply (id : Syntax) : TermElabM (Option Expr) := do
+def autoApply (id : Syntax) (named : Array (Name × Syntax) := #[]) :
+    TermElabM (Option (Expr × Array (Name × Syntax) × List String)) := do
   let env ← getEnv
   let ns ← getCurrNamespace
   -- inside a cloneable theory only, and not for a local of that name
-  let some _ := theoryOf? env ns | return none
-  let .ident _ _ n _ := id | return none
-  if (← getLCtx).findFromUserName? n |>.isSome then return none
-  let c ← try resolveGlobalConstNoOverload id catch _ => return none
+  let some (_, thInfo) := theoryOf? env ns | return none
+  let .ident _ _ n pre := id | return none
+  -- (a local shadows a constant, also as the head of a dotted name: `I.invert` with `I` local)
+  let lctx ← getLCtx
+  let mut q := n
+  while !q.isAnonymous do
+    if (lctx.findFromUserName? q).isSome then return none
+    q := q.getPrefix
+  -- the constant, and the fields of a dotted name past it (`LRO.m.footprint`)
+  -- (the longest constant: `LRO.m` is the variable, not the field `m` of the module `LRO`)
+  -- (an identifier a quotation made comes resolved: `mkCIdent`, `` `(X.f) ``)
+  let preDecls := pre.filterMap fun | .decl c fs => some (c, fs) | _ => none
+  let resolved ← if preDecls.isEmpty then resolveGlobalName n else pure preDecls
+  let cands := resolved.filter fun (c, _) => (env.find? c).isSome
+  let some (c, fields) := cands.foldl (init := none) fun
+      | none, x => some x
+      | some b, x => if x.2.length < b.2.length then some x else some b
+    | return none
   -- a constant of a cloneable theory the current namespace is in
   let mut p := ns
   let mut ok := false
@@ -77,9 +99,22 @@ def autoApply (id : Syntax) : TermElabM (Option Expr) := do
   let mut ty ← inferType e
   let mut applied := false
   let mut pending : Array Expr := #[]
+  let mut named := named
   repeat
     let .forallE b d body bi ← whnf ty | break
-    match ctx.sectionVars.find? b |>.bind ctx.sectionFVars.find? with
+    -- a binder the application names (`f (α := τ)`): its argument
+    if let some i := named.findIdx? (·.1 == b) then
+      let v ← elabTermEnsuringType named[i]!.2 d
+      named := named.eraseIdx! i
+      for m in pending do e := mkApp e m
+      pending := #[]
+      e := mkApp e v; ty := body.instantiate1 v
+      continue
+    -- a section variable's name, at the innermost local of that name (the section variable, or
+    -- the binder a command re-binds it as: `module`'s parameters)
+    let v? := if ctx.sectionVars.contains b || thInfo.secVars.contains b then
+      lctx.findFromUserName? b |>.map (·.toExpr) else none
+    match v? with
     | some v =>
       unless ← isDefEq d (← inferType v) do break
       for m in pending do e := mkApp e m
@@ -89,43 +124,185 @@ def autoApply (id : Syntax) : TermElabM (Option Expr) := do
       if bi.isExplicit then break
       let m ← if bi.isInstImplicit then mkInstMVar d else mkFreshExprMVar d
       pending := pending.push m; ty := body.instantiate1 m
-  -- the implicit binders after the last section variable are left to Lean
-  return if applied then some e else none
+  -- the implicit binders after the last section variable are left to Lean, with the named
+  -- arguments not used here
+  return if applied then some (e, named, fields) else none
+
+/-- `e` followed by the projections `fields` and then the arguments `args` (named `named`), as
+Lean elaborates `(e).f₁.f₂ a …`. -/
+def elabWithFields (e : Expr) (fields : List String) (named : Array NamedArg)
+    (args : Array Syntax) (expectedType? : Option Expr) : TermElabM Expr := do
+  if fields.isEmpty then
+    return ← elabAppArgs e named (args.map Arg.stx) expectedType? false false
+  let mut stx : Term ← exprToSyntax e
+  for f in fields do
+    stx ← `($stx |>.$(mkIdent (Name.mkSimple f)):ident)
+  let namedStx : Array Syntax ← named.mapM fun a => match a.val with
+    | .stx v => `(Lean.Parser.Term.namedArgument| ($(mkIdent a.name) := $(⟨v⟩)))
+    | .expr v => do `(Lean.Parser.Term.namedArgument| ($(mkIdent a.name) := $(← exprToSyntax v)))
+  let all := namedStx ++ args
+  if all.isEmpty then elabTerm stx expectedType?
+  else elabTerm (← `($stx $(all.map (⟨·⟩))*)) expectedType?
 
 /-- A theory constant used bare: see `autoApply`. -/
-@[term_elab ident] def elabTheoryIdent : TermElab := fun stx _ => do
+@[term_elab ident] def elabTheoryIdent : TermElab := fun stx expectedType? => do
   match ← autoApply stx with
-  | some e => return e
+  -- (the implicit and instance binders after the section variables, as for any identifier)
+  | some (e, _, fields) => elabWithFields e fields #[] #[] expectedType?
+  | none => throwUnsupportedSyntax
+
+/-- The projection chain `s` (`h.2.1`) with its identifier at the bottom replaced by the theory
+constant it names, applied (`autoApply`); `none` if it names none. -/
+partial def projLeaf (s : Syntax) : TermElabM (Option Syntax) := do
+  let b := s[0]
+  if b.isIdent then
+    match ← autoApply b with
+    | some (e, _, fields) =>
+      let e ← elabWithFields e fields #[] #[] none
+      return some (s.setArg 0 (← exprToSyntax e))
+    | none => return none
+  else if b.getKind == ``Lean.Parser.Term.proj then
+    return (← projLeaf b).map (s.setArg 0 ·)
+  else return none
+
+/-- A theory constant projected, `h.1`: see `autoApply`. -/
+@[term_elab Lean.Parser.Term.proj] def elabTheoryProj : TermElab := fun stx expectedType? => do
+  match ← projLeaf stx with
+  | some s => elabTerm s expectedType?
   | none => throwUnsupportedSyntax
 
 /-- A theory constant at the head of an application: see `autoApply`. -/
 @[term_elab app] def elabTheoryApp : TermElab := fun stx expectedType? => do
   let f := stx[0]
   unless f.isIdent do throwUnsupportedSyntax
-  let args := stx[1].getArgs
-  -- positional arguments only (named arguments and `..` are left to Lean)
-  unless args.all (fun a => a.getKind != ``Lean.Parser.Term.namedArgument &&
-      a.getKind != ``Lean.Parser.Term.ellipsis) do throwUnsupportedSyntax
-  match ← autoApply f with
-  | some e => elabAppArgs e #[] (args.map Arg.stx) expectedType? false false
+  let all := stx[1].getArgs
+  -- (`..` is left to Lean)
+  if all.any (·.getKind == ``Lean.Parser.Term.ellipsis) then throwUnsupportedSyntax
+  let isNamed (a : Syntax) := a.getKind == ``Lean.Parser.Term.namedArgument
+  -- `(x := e)`: the name `x`, the argument `e`
+  let named := all.filter isNamed |>.map fun a => (a[1].getId.eraseMacroScopes, a[3])
+  let args := all.filter (!isNamed ·)
+  match ← autoApply f named with
+  | some (e, rest, fields) =>
+    let rest := rest.map fun (n, v) => ({ name := n, val := .stx v } : NamedArg)
+    elabWithFields e fields rest args expectedType?
   | none => throwUnsupportedSyntax
+
+/-! ## Printing
+
+Inside a cloneable theory, a theory constant applied to the section variables prints without
+them, as it is written and read back (`f x`, not `f in_t out_t params x`): implicit application
+puts them back. -/
+
+open PrettyPrinter Delaborator SubExpr in
+/-- A theory constant applied to locals named like the section variables its leading binders
+are: printed without them. -/
+@[delab app] def delabTheoryApp : Delab := whenNotPPOption getPPExplicit do
+  let e ← getExpr
+  let some c := e.getAppFn.constName? | failure
+  let env ← getEnv
+  let ns ← getCurrNamespace
+  -- the enclosing cloneable theories, the section variables they record
+  let mut secVars : Array Name := #[]
+  let mut ours := false
+  let mut p := ns
+  while !p.isAnonymous do
+    if let some i := (theoryExt.getState env).find? p then
+      secVars := secVars ++ i.secVars
+      if p.isPrefixOf c then ours := true
+    p := p.getPrefix
+  unless ours do failure
+  let args := e.getAppArgs
+  let lctx ← getLCtx
+  -- the arguments implicit application supplies: leading binders named like a section variable,
+  -- at the local of that name
+  let (hidden, explicitRest) ← forallTelescope (← getConstInfo c).type fun xs _ => do
+    let mut hidden : Array Nat := #[]
+    let mut rest : Array Nat := #[]
+    let mut stop := false
+    for i in [0:xs.size] do
+      let d ← xs[i]!.fvarId!.getDecl
+      if i ≥ args.size then break
+      let a := args[i]!
+      let isSec := !stop && secVars.contains d.userName && a.isFVar &&
+        (lctx.find? a.fvarId!).any (·.userName == d.userName)
+      if isSec then hidden := hidden.push i
+      else if d.binderInfo.isExplicit then
+        stop := true
+        rest := rest.push i
+    for i in [xs.size:args.size] do rest := rest.push i
+    return (hidden, rest)
+  if hidden.isEmpty then failure
+  let fn ← withNaryFn delabConst
+  let argStx ← explicitRest.mapM fun i => withNaryArg i delab
+  if argStx.isEmpty then return fn
+  `($fn $argStx*)
+
+/-- `e`, a theory constant applied to a clone's parameters `C.params …` (a theory marked by
+`theory_params`), folded to the clone's alias `C.x …`; again for the clone of a clone. -/
+partial def foldAlias? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let some c := e.getAppFn.constName? | return none
+  let env ← getEnv
+  let args := e.getAppArgs
+  for i in [0:args.size] do
+    let some pc := args[i]!.getAppFn.constName? | continue
+    unless pc matches .str _ "params" do continue
+    let C := pc.getPrefix
+    let some T := (cloneExt.getState env).find? C | continue
+    unless T.isPrefixOf c && ((theoryExt.getState env).contains T) do continue
+    let al := C ++ c.replacePrefix T .anonymous
+    let some ai := env.find? al | continue
+    let some v := ai.value? | continue
+    -- the alias's own binders (the section variables where the clone was made), by unification
+    let rec lams : Lean.Expr → Nat
+      | .lam _ _ b _ => lams b + 1
+      | _ => 0
+    let aE ← mkConstWithFreshMVarLevels al
+    let (xs, _, _) ← forallMetaBoundedTelescope (← inferType aE) (lams v)
+    let pre := mkAppN e.getAppFn (args.extract 0 (i + 1))
+    unless ← withReducible (isDefEq (mkAppN aE xs) pre) do continue
+    let r ← instantiateMVars (mkAppN (mkAppN aE xs) (args.extract (i + 1) args.size))
+    if r.hasMVar then continue
+    return some ((← foldAlias? r).getD r)
+  return none
+
+open PrettyPrinter Delaborator SubExpr in
+/-- A theory constant at a clone's parameters: printed as the clone's alias (`H.Lazy.LRO.m` for
+`ROM.Lazy.LRO.m H.params`), as EC prints it. -/
+@[delab app] def delabCloneAliasApp : Delab := whenNotPPOption getPPExplicit do
+  let e ← getExpr
+  let some e' ← foldAlias? e | failure
+  PrettyPrinter.delab e'
 
 /-! ## `theory_params` -/
 
 /-- `theory_params where f : t …`: see the module docstring. -/
-syntax (name := theoryParams) "theory_params" (" where" manyIndent(ppLine ident " : " term))? :
-  command
+syntax (name := theoryParams) (docComment)? "theory_params"
+  (" where" manyIndent(ppLine (docComment)? ident " : " term))? : command
 
 elab_rules : command
-  | `(theory_params $[where $[$fs : $ts]*]?) => do
+  | `($[$doc?]? theory_params $[where $[$[$ds]? $fs : $ts]*]?) => do
     let fs := fs.getD #[]
     let ts := ts.getD #[]
+    let ds := ds.getD (fs.map fun _ => none)
     let ns ← getCurrNamespace
     let P := mkIdent `Params
     let cn := mkIdent `cloneName
-    elabCommand (← `(structure $P:ident where
+    -- every type among the section variables, mentioned by the field `types` so that the
+    -- structure takes them all: the package then determines all the theory's types (also those
+    -- no operator mentions, which a `module_subtype` instance or a module type may take)
+    let tyNames ← runTermElabM fun vars => do
+      vars.filterMapM fun v => do
+        if (← whnf (← inferType v)).isSort then return some (← v.fvarId!.getDecl).userName
+        else return none
+    let tyIds := tyNames.map mkIdent
+    let tyField ← if tyIds.isEmpty then `(True) else
+      tyIds.foldrM (fun a acc => `(∀ (_ : $a), $acc)) (← `(True))
+    let tf := mkIdent typesField
+    elabCommand (← `($[$doc?]? structure $P:ident where
       $cn:ident : String
-      $[$fs:ident : $ts]*))
+      $tf:ident : $tyField
+      $[$[$ds]? $fs:ident : $ts]*))
     let pn := ns ++ `Params
     -- the section variable `params : @Params a b …`, at the section variables `Params` took
     let info ← getConstInfo pn
@@ -134,18 +311,20 @@ elab_rules : command
     let argIds := argNames.map mkIdent
     let pv := mkIdent paramsVar
     elabCommand (← `(variable ($pv : @$P $argIds*)))
-    modifyEnv (theoryExt.addEntry · (.theory ns pn))
+    let secVars := (← (← getScope).varDecls.flatMapM fun b => getBracketedBinderIds b).filter
+      (!·.isAnonymous)
+    modifyEnv (theoryExt.addEntry · (.theory ns pn secVars))
     -- the accessors, in order, so that each field's type reads the earlier ones' accessors
-    for (f, t) in fs.zip ts do
+    for ((f, t), d) in (fs.zip ts).zip ds do
       let proj := pn ++ f.getId
       let isProof ← liftTermElabM do
         let pinfo ← getConstInfo proj
         forallTelescope pinfo.type fun _ b => Meta.isProp b
       let val := mkIdent (paramsVar ++ f.getId)
       if isProof then
-        elabCommand (← `(theorem $f:ident : $t := $val))
+        elabCommand (← `($[$d]? theorem $f:ident : $t := $val))
       else
-        elabCommand (← `(@[reducible] def $f:ident : $t := $val))
+        elabCommand (← `($[$d]? @[reducible] def $f:ident : $t := $val))
 
 /-! ## Module variables of a cloneable theory -/
 
@@ -156,7 +335,9 @@ elab_rules : command
     let full := ns ++ x.getId.eraseMacroScopes
     -- the slot `"<full name>/" ++ cloneName`, its key `P + 0x110000 ^ L * encode cloneName`
     let p := full.toString ++ "/"
-    let kx := mkIdent (x.getId ++ `prefix_key_eq)
+    -- (named `key_eq` as `global_var`'s: the framework takes a constant with one for a
+    -- variable; here it states the key of the known part, `P = encode "<full name>/"`)
+    let kx := mkIdent (x.getId ++ `key_eq)
     elabCommand (← `(variable_name_key_theorem $kx $(quote p)))
     let P := Syntax.mkNumLit (toString (VariableName.encode p))
     let L := Syntax.mkNumLit (toString p.toList.length)
@@ -233,7 +414,7 @@ def addSlotInstance (av : Name) (p : String) (nested : Option (Name × String ×
     addDecl (.thmDecl { name, levelParams := info.levelParams, type := ty, value := pf })
     addInstance name .global (eval_prio high)
 
-/-- A slot's key theorem (`M.x.prefix_key_eq`, `C.M.x.key_eq`), made by `module_var` and `clone`
+/-- A slot's key theorem (`M.x.key_eq`, `C.M.x.key_eq`), made by `module_var` and `clone`
 for their own slots: not aliased. -/
 def isSlotKey : Name → Bool
   | .str _ s => s == "prefix_key_eq" || s == "key_eq"
@@ -283,6 +464,7 @@ elab_rules : command
       let mut vals : Array Term := #[]
       for f in fields do
         if f == `cloneName then vals := vals.push cloneNameStx; continue
+        if f == typesField then vals := vals.push (← `(by intros; trivial)); continue
         match ops.find? (·.1.getId.eraseMacroScopes == f) with
         | some (_, e) => vals := vals.push e
         | none =>

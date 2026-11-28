@@ -16,18 +16,24 @@ open Lean
 slot's known beginning, `"X.Y.Z.M.x/"`, followed by the clone name). -/
 structure Info where
   params : Name
+  /-- The section variables in scope at `theory_params` (and the package): the names implicit
+  application fills where the elaboration context has lost the section's (a tactic run in a
+  fresh context). -/
+  secVars : Array Name := #[]
   vars : Array (Name × String) := #[]
   deriving Inhabited
 
 inductive Entry where
-  | theory (ns params : Name)
+  | theory (ns params : Name) (secVars : Array Name)
   | var (ns decl : Name) (suffix : String)
 
 def Entry.add (m : NameMap Info) : Entry → NameMap Info
-  | .theory ns p => m.insert ns { params := p }
+  | .theory ns p vs => m.insert ns { params := p, secVars := vs }
   | .var ns d s => match m.find? ns with
     | some i => m.insert ns { i with vars := i.vars.push (d, s) }
     | none => m
+
+initialize registerTraceClass `gaudi.theory
 
 initialize theoryExt : SimplePersistentEnvExtension Entry (NameMap Info) ←
   registerSimplePersistentEnvExtension {
@@ -42,6 +48,10 @@ def theoryOf? (env : Environment) (ns : Name) : Option (Name × Info) := Id.run 
     if let some i := m.find? p then return some (p, i)
     p := p.getPrefix
   return none
+
+/-- The field of the parameter package that mentions the theory's types (`∀ (_ : α) …, True`),
+so that the package's structure takes them all. -/
+def typesField : Name := `types
 
 /-- The name of the parameter package's section variable. -/
 def paramsVar : Name := `params

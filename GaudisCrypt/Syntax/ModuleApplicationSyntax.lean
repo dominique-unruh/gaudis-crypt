@@ -1,5 +1,6 @@
 import GaudisCrypt.Syntax.ModuleSyntax
 import GaudisCrypt.Syntax.CloneRegistry
+import GaudisCrypt.Syntax.TheoryRegistry
 
 /-!
 # EasyCrypt's module paths: `M(A, B).f`
@@ -49,10 +50,21 @@ namespace ModuleApplication
 /-- The number of explicit Lean parameters of the constant `m` (none for a local): the leading
 arguments of a path `m(…)` that are not module arguments. -/
 def leanArity (m : Ident) : Elab.TermElabM Nat := do
-  if (← getLCtx).findFromUserName? m.getId |>.isSome then return 0
+  let lctx ← getLCtx
+  if lctx.findFromUserName? m.getId |>.isSome then return 0
   let some (c, _) := (← resolveGlobalName m.getId).find? (·.2.isEmpty) | return 0
+  -- inside a cloneable theory (`Syntax/Theory.lean`), the parameters named like the section's
+  -- variables are applied implicitly: not written in the path
+  let env ← getEnv
+  let ctxVars := ((← read).sectionVars.toList.map (·.1)).toArray
+  let secVars : Array Name := match Theory.theoryOf? env (← getCurrNamespace) with
+    | some (_, i) => i.secVars ++ ctxVars
+    | none => #[]
+  let implicitlyApplied (x : Name) := secVars.contains x && (lctx.findFromUserName? x).isSome
   Meta.forallTelescope (← getConstInfo c).type fun xs _ =>
-    xs.foldlM (fun n x => return if (← x.fvarId!.getBinderInfo).isExplicit then n + 1 else n) 0
+    xs.foldlM (fun n x => do
+      let d ← x.fvarId!.getDecl
+      return if d.binderInfo.isExplicit && !implicitlyApplied d.userName then n + 1 else n) 0
 
 /-- The Lean term of a module path. -/
 partial def ecModTerm : TSyntax `ec_mod → Elab.TermElabM Term

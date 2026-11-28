@@ -1,12 +1,14 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Lib.EC.Distr
 import GaudisCrypt.Lib.EC.IsUniform
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # One-way trapdoor permutations (EasyCrypt `theories/crypto/OW.ec`)
 
-The theory's types `D`, `R`, `pkey`, `skey` are `outParam`s of the class `Params`; its
-operators (`dkeys`, `challenge`, `f`, `finv`) and axioms are the class's fields: a clone is
+A cloneable theory (`Syntax/Theory.lean`): its types `D`, `R`, `pkey`, `skey` are section
+variables, its operators (`dkeys`, `challenge`, `f`, `finv`) and axioms the fields of its
+`theory_params`: a clone is
 `clone import GaudisCrypt.EC.OW as OW_rand with type D <- …, op dkeys <- … proof * by …`.
 -/
 
@@ -36,10 +38,12 @@ def f_rng' {D R pkey skey : Type} (dkeys : SubProbability (pkey × skey))
     (challenge : pkey → SubProbability D) (f : pkey → D → R) (pk : pkey) (y : R) : Prop :=
   valid_pkey' dkeys pk → ∃ x, f_dom' dkeys challenge pk x ∧ y = f pk x
 
+variable {D R pkey skey : Type} [Inhabited D] [Inhabited R] [Inhabited pkey] [Inhabited skey]
+
 /-- EC's abstract declarations of the theory: the domain and range `D`, `R`, the keys, the
 distribution of the keys and of the challenge, the permutation `f` and its inverse `finv`, and
 the axioms `dkeys_ll`, `challenge_ll`, `challenge_uni`, `finv_correct`, `finvof`, `fofinv`. -/
-class Params (D R pkey skey : outParam Type) where
+theory_params where
   dkeys : SubProbability (pkey × skey)
   dkeys_ll : is_lossless dkeys
   challenge : pkey → SubProbability D
@@ -54,11 +58,6 @@ class Params (D R pkey skey : outParam Type) where
   fofinv : ∀ (pk : pkey) (sk : skey) (x : R), valid_keys' dkeys (pk, sk) →
     f_rng' dkeys challenge f pk x → f pk (finv sk x) = x
 
-export Params (dkeys dkeys_ll challenge challenge_ll challenge_uni f finv finv_correct finvof
-  fofinv)
-
-variable {D R pkey skey : Type} [Inhabited D] [Inhabited R] [Inhabited pkey] [Inhabited skey]
-  [Params D R pkey skey]
 
 /-- EC's `pred valid_keys`. -/
 abbrev valid_keys (ks : pkey × skey) : Prop := valid_keys' dkeys ks

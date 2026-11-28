@@ -12,6 +12,7 @@ import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.PHoareRnd
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Random oracles (EasyCrypt `theories/crypto/ROM.eca`)
@@ -20,9 +21,10 @@ The module types of an oracle and the lazy random oracle `Lazy.LRO`, with its lo
 (`FiniteEager`, and the equivalences between the lazy and the eager oracle, are not ported:
 `Lib/EC/PROM.lean` has EC's programmable oracles and their lazy/eager theory.)
 
-The theory's types `in_t`, `out_t`, `d_in_t`, `d_out_t` are `outParam`s of the class `Params`,
-its operator `dout` the class's field: a clone is `clone import GaudisCrypt.EC.ROM as H with
-type in_t <- …, op dout <- …`.  The module variable `LRO.m` is a `module_var`.
+A cloneable theory (`Syntax/Theory.lean`): its types `in_t`, `out_t`, `d_in_t`, `d_out_t` are
+section variables, its operator `dout` the field of its `theory_params`: a clone is
+`clone import GaudisCrypt.EC.ROM as H with type in_t <- …, op dout <- …`.  The module variable
+`LRO.m` is a `module_var`, its own in each clone (`H.Lazy.LRO.m`).
 -/
 
 set_option ec.strict true
@@ -31,15 +33,12 @@ namespace GaudisCrypt.EC.ROM
 
 open GaudisCrypt GaudisCrypt.EC
 
-/-- EC's `type in_t, out_t. op dout: in_t -> out_t distr. type d_in_t, d_out_t.` -/
-class Params (in_t out_t d_in_t d_out_t : outParam Type) where
-  dout : in_t → SubProbability out_t
-
-export Params (dout)
-
 variable {in_t out_t d_in_t d_out_t : Type} [Inhabited in_t] [Inhabited out_t]
   [Inhabited d_in_t] [Inhabited d_out_t] [DecidableEq in_t]
-  [Params in_t out_t d_in_t d_out_t]
+
+/-- EC's `type in_t, out_t. op dout: in_t -> out_t distr. type d_in_t, d_out_t.` -/
+theory_params where
+  dout : in_t → SubProbability out_t
 
 -- A signature for oracles from "in_t" to "out_t"
 moduletype POracle {
@@ -91,8 +90,7 @@ module LRO : Oracle {
 }
 
 /-- `glob LRO`: its map `LRO.m` (read off the code; for the footprint tactics). -/
-@[fp_bound] theorem fvP_LRO : FVP.fvP (LRO : Oracle (in_t := in_t) (out_t := out_t)) ≤
-    (LRO.m (in_t := in_t) (out_t := out_t) (d_in_t := d_in_t) (d_out_t := d_out_t)).footprint := by
+@[fp_bound] theorem fvP_LRO : FVP.fvP (LRO : Oracle) ≤ LRO.m.footprint := by
   fp_module LRO.m
 
 /-- EC's `lemma LRO_init_ll : islossless LRO.init`. -/

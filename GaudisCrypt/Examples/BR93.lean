@@ -50,9 +50,10 @@ parts:
 All of EC's lemmas are proven.
 
 Translation:
-* `abstract theory BR93` with its types and operators is `class Params (ptxt rand pkey skey)`;
-  the theory's `clone import ROM as H`, `clone import OW as OW_rand` are clones
-  (`Lib/EC/ROM.lean`, `Lib/EC/OW.lean`).
+* `abstract theory BR93` is a cloneable theory (`Syntax/Theory.lean`): its types are section
+  variables, its operators and axioms the fields of `theory_params`, applied implicitly; the
+  theory's `clone import ROM as H`, `clone import OW as OW_rand` are clones of cloneable theories
+  (`Lib/EC/ROM.lean`, `Lib/EC/OW.lean`), with their own module variables.
 * `module type Adv (ARO : POracle) = { proc a1 …  proc a2 … }` is
   `abbrev Adv := POracle →ₘ AdvProcs`; `declare module A <: Adv {…}`,
   `declare axiom A_a1_ll (O <: POracle {-A}) : islossless O.o => islossless A(O).a1` are
@@ -60,11 +61,12 @@ Translation:
 * A module's `var x` is `module_var M.x : T` before the module.
 * `x \in LRO.m` is `FMap.dom §LRO.m x`; `witness` is `default`.
 * The instance: `op k`, `op l`, `type pkey, skey`, `op dkeys`, `f`, `fi` and their axioms are
-  `class BR93Concrete.Params (pkey skey)`; the three clones of `BitWord` (`ptxt`, `rand`, `ctxt`)
+  the `theory_params` of `BR93Concrete`, a cloneable theory too; the three clones of `BitWord` (`ptxt`, `rand`, `ctxt`)
   are `BitWord.word k`, `BitWord.word l`, `BitWord.word n`; `r || p` is `r ∥ p`; EC's `Self.I`
   is `I`, the theory's `Instance.I`.
-* `module A_CPA (A : Adv) (H : POracle)` is `module A_CPA (A : Adv) using (H : POracle)`: `A` a
-  Lean parameter, so that EC's partial application `A_CPA(A)` is the module `A_CPA A`.
+* `module A_CPA (A : Adv) (H : POracle)` is `module A_CPA (A' : Adv) using (H : POracle)`: `A'`
+  a Lean parameter, so that EC's partial application `A_CPA(A)` is the module `A_CPA A`, and not
+  named `A`, the section's declared module, which would be applied to it implicitly.
 
 Gap list (what keeps the file from reading as EC's):
 * GAP 1: `local module Game1 = BR93_CPA(A) with { … }` and `Game2 = Game1 with { … }` (EC's
@@ -87,10 +89,9 @@ Gap list (what keeps the file from reading as EC's):
 * GAP 9: the section is `declare module A <: Adv {…} with glob R` with `{-R}` for `{-A}` in
   `A_a1_ll`, `A_a2_ll` (`notes/SHA3/Exceptions.md`, E14), so that the instance can apply
   `Reduction` to `A_CPA(A)`: `glob A_CPA(A)` is known from above only.
-* GAP 10 (instance): EC clones `ROM` a second time, at the types of the clone inside `BR93`,
-  and the two bridges keep `H.Lazy.LRO.m{1} = LRO.m{2}`.  Two clones of a theory at the same
-  types and operators are one module here and share its variable: the invariant is
-  `={glob A, LRO.m}` (per-clone variables: `notes/SHA3/TacticReview.md`, last section).
+* GAP 10 (instance): closed 2026-11-28 (branch `clone-sections`): each clone of `ROM` has its own
+  `LRO.m`, and the bridges keep EC's `H.Lazy.LRO.m{1} = LRO.m{2}` (here
+  `§Instance.H.Lazy.LRO.m{1} = §LRO.m{2}`, with `={glob A}`, which EC adds itself).
 * GAP 11 (instance): `local clone import BR93 as Instance` is made before the section, and the
   restriction of `A` is `{-LRO, -I, -Log, -Game1, -Game2, -OWr}`: EC's `{-LRO, -I}`, and the
   clone's variables, fresh for `A` in EC because the clone is made after `A` is declared.  They
@@ -100,8 +101,10 @@ Gap list (what keeps the file from reading as EC's):
   `inline` in the first bridge).
 * GAP 13 (instance): `apply/(Reduction (A_CPA(A)) _ _ &m)` states EC's restriction checks of
   `A_CPA(A)` by hand (`⟨by fp_finite, by fp_disjoint⟩`, `Footprint.Restricted.glob_declared
-  A`), with the instance `Module.ECGlob (A_CPA A) R` from `fvP_A_CPA`; the last goal of the
-  second bridge (EC's `by auto`) needs the invariant's `Log.qs{1} = I.qs{2}` rewritten.
+  A`), with the instance `Module.ECGlob (A_CPA A) R` from `fvP_A_CPA`.
+* GAP 14 (instance): the first bridge's last goals need the invariant `H.Lazy.LRO.m{1} =
+  LRO.m{2}` rewritten by hand (EC's `auto=> />` substitutes it; `auto_progress` leaves an
+  equation between two reads alone).
 * `[Countable rand]` is an assumption EC does not state (the samplings into `rand`).
 -/
 
@@ -113,8 +116,11 @@ namespace GaudisCrypt.Examples.BR93
 
 open GaudisCrypt GaudisCrypt.EC
 
+variable {ptxt rand pkey skey : Type} [Inhabited ptxt] [Inhabited rand] [Inhabited pkey]
+  [Inhabited skey]
+
 /-- The abstract scenario of EC's `abstract theory BR93`. -/
-class Params (ptxt rand pkey skey : outParam Type) where
+theory_params where
   add : ptxt → ptxt → ptxt
   addA : ∀ p1 p2 p3, add (add p1 p2) p3 = add p1 (add p2 p3)
   addC : ∀ p1 p2, add p1 p2 = add p2 p1
@@ -129,13 +135,8 @@ class Params (ptxt rand pkey skey : outParam Type) where
   fi : skey → rand → rand
   fK : ∀ pk sk x, (pk, sk) ∈ dkeys.support → fi sk (f pk x) = x
 
-export Params (addA addC addKp dptxt dptxt_llfuuni drand drand_lluni dkeys dkeys_llfuni f fi fK)
-
 /-- EC's `op (+^): ptxt -> ptxt -> ptxt`. -/
-infixl:65 " +^ " => Params.add
-
-variable {ptxt rand pkey skey : Type} [Inhabited ptxt] [Inhabited rand] [Inhabited pkey]
-  [Inhabited skey] [Params ptxt rand pkey skey]
+infixl:65 " +^ " => add
 
 theorem addpK (p1 p2 : ptxt) : p1 +^ p2 +^ p2 = p1 := by
   -- EC: by rewrite addC -addA addC -addA addKp.
@@ -286,9 +287,7 @@ module Log using (H : Oracle) : Oracle {
 }
 
 /-- `glob Log`: its list `Log.qs` (read off the code; for the footprint tactics). -/
-@[fp_bound] theorem fvP_Log :
-    FVP.fvP (Log (ptxt := ptxt) (rand := rand) (pkey := pkey) (skey := skey)) ≤
-      (Log.qs (ptxt := ptxt) (rand := rand) (pkey := pkey) (skey := skey)).footprint := by
+@[fp_bound] theorem fvP_Log : FVP.fvP Log ≤ Log.qs.footprint := by
   fp_module Log.qs
 
 module BR93_CPA using (A : Adv) {
@@ -443,7 +442,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
     --       by auto=> /> &2 <- ->.
     equiv_conseq (: _ ==> ={b} ∧ §Game1.r{2} ∈ §Log.qs{2})
     · auto_progress
-    equiv_auto; auto_progress
+    equiv_auto
   -- EC: rcondt{1} 3; 1:by auto.
   stmt_rcondt{1} 3
   · hoare_auto
@@ -487,14 +486,14 @@ theorem eq_Game1_Game2 :
 theorem pr_Game1_Game2 (m : VariableAssignment) :
     Pr[ Game1(A).main () @ &m : §res ] = Pr[ Game2(A).main () @ &m : §res ] := by
   -- EC: by byequiv eq_Game1_Game2.
-  byequiv (eq_Game1_Game2 A)
+  byequiv eq_Game1_Game2
 
 theorem pr_bad_Game1_Game2 (m : VariableAssignment) :
     Pr[ Game1(A).main () @ &m : §Game1.r ∈ §Log.qs ] =
       Pr[ Game2(A).main () @ &m : §Game2.r ∈ §Log.qs ] := by
   -- EC: by byequiv eq_Game1_Game2.
   --     (the events agree: `={glob Log}` is `={Log.qs}`)
-  byequiv (eq_Game1_Game2 A)
+  byequiv eq_Game1_Game2
   auto_progress; glob_reads; simp_all
 
 include A_a1_ll A_a2_ll in
@@ -590,10 +589,12 @@ namespace GaudisCrypt.Examples.BR93Concrete
 
 open GaudisCrypt GaudisCrypt.EC
 
+variable {pkey skey : Type} [Inhabited pkey] [Inhabited skey]
+
 /-- The operators and axioms of the second half of EC's file: the lengths `k`, `l`, a set
 `pkey * skey` of keypairs with a lossless, full, uniform distribution `dkeys`, and a family `f`
 of trapdoor permutations over `rand` with inverse family `fi`. -/
-class Params (pkey skey : outParam Type) where
+theory_params where
   /-- `op k : { int | 0 < k } as gt0_k`: the length of plaintexts. -/
   k : ℤ
   gt0_k : 0 < k
@@ -605,10 +606,6 @@ class Params (pkey skey : outParam Type) where
   f : pkey → BitWord.word l → BitWord.word l
   fi : skey → BitWord.word l → BitWord.word l
   fK : ∀ pk sk x, (pk, sk) ∈ dkeys.support → fi sk (f pk x) = x
-
-export Params (k gt0_k l gt0_l dkeys dkeys_llfuni f fi fK)
-
-variable {pkey skey : Type} [Inhabited pkey] [Inhabited skey] [Params pkey skey]
 
 /-- EC's `clone import BitWord as Plaintext with op n <- k … rename "word" as "ptxt"`. -/
 abbrev ptxt : Type := BitWord.word k
@@ -790,30 +787,31 @@ clone import GaudisCrypt.Examples.BR93 as Instance with
 /-! We will need to turn a concrete CPA adversary into an abstract one.  We do not need to do
 it for the inverter as the types coincide. -/
 
--- (`A` a Lean parameter, so that `A_CPA A` is EC's partial application `A_CPA(A)`; EC's
--- `proc a1 = A(H).a1` is a procedure calling it: GAP 12)
-module A_CPA (A : Adv) using (H : POracle) : Instance.AdvProcs {
+-- (`A'` a Lean parameter, so that `A_CPA A` is EC's partial application `A_CPA(A)`; EC's
+-- `proc a1 = A(H).a1` is a procedure calling it: GAP 12.  Not named `A`: the section below
+-- declares a module `A`, which would be applied here implicitly)
+module A_CPA (A' : Adv) using (H : POracle) : Instance.AdvProcs {
   proc a1 (p : pkey) : (ptxt × ptxt) {
     var r : ptxt × ptxt;
-    r <- call A(H).a1 ($p);
+    r <- call A'(H).a1 ($p);
     return $r
   };
   proc a2 (c : rand × ptxt) : Bool {
     var b : Bool;
-    b <- call A(H).a2 ($c.1 ∥ $c.2);
+    b <- call A'(H).a2 ($c.1 ∥ $c.2);
     return $b
   };
 }
 
 /-- `A_CPA(A)` touches what `A` does.  Not an EC lemma. -/
-theorem fvP_A_CPA (A : Adv (pkey := pkey) (skey := skey)) : FVP.fvP (A_CPA A) ≤ FVP.fvP A := by
+theorem fvP_A_CPA (A' : Adv) : FVP.fvP (A_CPA A') ≤ FVP.fvP A' := by
   (fp_module)
 
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob A_CPA(A)`: `glob A` (`A_CPA` has no variables). -/
-instance instECGlobA_CPA (A : Adv (pkey := pkey) (skey := skey))
-    {R : Footprint VariableAssignment} [h : Module.ECGlob A R] : Module.ECGlob (A_CPA A) R :=
-  ⟨h.finite.mono (fvP_A_CPA A), (fvP_A_CPA A).trans h.le, h.base⟩
+instance instECGlobA_CPA (A' : Adv)
+    {R : Footprint VariableAssignment} [h : Module.ECGlob A' R] : Module.ECGlob (A_CPA A') R :=
+  ⟨h.finite.mono (fvP_A_CPA A'), (fvP_A_CPA A').trans h.le, h.base⟩
 
 section
 
@@ -837,24 +835,28 @@ theorem Reduction (m : VariableAssignment) :
     -- EC: + byequiv=> //=; proc.
     byequiv; equiv_proc
     -- EC: inline A_CPA(A,Log(H.Lazy.LRO)).a2.
-    stmt_inline{1} (A_CPA(A, Log(LRO)).a2)
+    stmt_inline{1} (A_CPA(A, Log(Instance.H.Lazy.LRO)).a2)
     -- EC: wp; call (: H.Lazy.LRO.m{1} = LRO.m{2}).
     --     + by proc; inline *; auto.
-    --     (the two clones' `LRO.m` are one variable here: GAP 10)
-    stmt_wp; equiv_call (_ : ={glob A, LRO.m})
+    stmt_wp; equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2})
     · equiv_proc; stmt_inline*; equiv_auto; auto_progress
     -- EC: inline BR93(H.Lazy.LRO).enc BR(LRO).enc H.Lazy.LRO.o LRO.o; auto.
-    stmt_inline (BR93(LRO).enc) (BR(LRO).enc) (LRO.o); equiv_auto
+    stmt_inline (BR93(Instance.H.Lazy.LRO).enc) (BR(LRO).enc) (Instance.H.Lazy.LRO.o) (LRO.o)
+    equiv_auto
     -- (EC's `proc a1 = A(H).a1` is a call here: GAP 12)
-    stmt_inline{1} (A_CPA(A, Log(LRO)).a1)
+    stmt_inline{1} (A_CPA(A, Log(Instance.H.Lazy.LRO)).a1)
     -- EC: call (: H.Lazy.LRO.m{1} = LRO.m{2}).
     --     + by proc; inline *; auto.
-    stmt_wp; equiv_call (_ : ={glob A, LRO.m})
+    stmt_wp; equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2})
     · equiv_proc; stmt_inline*; equiv_auto; auto_progress
     -- EC: inline *; auto=> /> [pk sk] _ [m0 m1] c b _ r _ h _ /=.
     --     by rewrite addC /= addC.
     stmt_inline*; equiv_auto; auto_progress
-    all_goals exact congrArg _ (BitWord.xorwC _ _)
+    -- GAP 14: EC's `/>` rewrites with the invariant `H.Lazy.LRO.m{1} = LRO.m{2}`;
+    -- `auto_progress` leaves an equation between two reads alone
+    all_goals
+      simp only [‹Instance.H.Lazy.LRO.m.get _ = LRO.m.get _›]
+      exact congrArg _ (BitWord.xorwC _ _)
   -- EC: have <-:   Pr[OW_rand.OW(I(A_CPA(A))).main() @ &m: res]
   --              = Pr[Exp_OW(Self.I(A,LRO)).main() @ &m: res].
   have h2 : Pr[ OW_rand.OW(Instance.I(A_CPA(A))).main () @ &m : §res ] =
@@ -864,16 +866,15 @@ theorem Reduction (m : VariableAssignment) :
     -- EC: inline *; auto; call (: H.Lazy.LRO.m{1} = LRO.m{2} /\ ={qs}(Log,Self.I)).
     --     + by sim.
     stmt_inline*; equiv_auto
-    equiv_call (_ : ={glob A, LRO.m} ∧ §Log.qs{1} = §I.qs{2})
+    equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2} ∧ §Log.qs{1} = §I.qs{2})
     · equiv_proc; stmt_inline*; equiv_auto; auto_progress
     -- EC: auto; call (: H.Lazy.LRO.m{1} = LRO.m{2} /\ ={qs}(Log,Self.I)).
     --     + by sim.
     equiv_auto
-    equiv_call (_ : ={glob A, LRO.m} ∧ §Log.qs{1} = §I.qs{2})
+    equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2} ∧ §Log.qs{1} = §I.qs{2})
     · equiv_proc; stmt_inline*; equiv_auto; auto_progress
     -- EC: by auto.
     equiv_auto; auto_progress
-    rw [show BR93.Log.qs.get _ = I.qs.get _ by assumption]; exact Iff.rfl
   rw [← h1, ← h2]
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
   --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as

@@ -44,16 +44,41 @@ namespace by the old one.  Code: `GaudisCrypt/Syntax/Theory.lean`, `TheoryRegist
   theory's own variables and vs a clone outside; the outer theory cloned.  Correctly not found:
   one variable at two parameter packages.
 
+## Pilot: ROM, OW, BR93 (2026-11-28)
+
+`Lib/EC/ROM.lean`, `Lib/EC/OW.lean`, and both theories of `Examples/BR93.lean` (`BR93`,
+`BR93Concrete`) are cloneable theories; BR93 builds with every EC lemma proven.  The conversion
+of a theory: section variables first, `class Params (… : outParam Type)` becomes `theory_params`,
+`export Params (…)` and `[Params …]` go, and the explicit `(α := α)` arguments that only told the
+types can go (named arguments still work).  What the pilot needed in the infrastructure:
+
+* implicit application also for dotted names (`LRO.m.footprint`), projections (`h.2.1`), named
+  arguments, identifiers a quotation made (pre-resolved), and tactics run in a fresh context
+  (the registry records the theory's section variables); a local shadows a dotted name's head;
+* `Params` takes all the theory's types (field `types`), so that the package determines them;
+* `module`/`moduletype` take the package only where a mentioned constant takes it, and take a
+  variable group's names one by one (`{a b : Type}` used for `a` only takes `a`);
+* `M(…)` paths do not count the implicitly applied parameters (`leanArity`);
+* `concreteBound` (footprints read off code) applies a theory variable at the module's arguments
+  by name; a module variable's key theorem is named `key_eq`, the framework's marker of a variable;
+* the two delaborators (inside: hide the applied variables; outside: fold to the clone's alias).
+
+In BR93 the conversion closed GAP 10 (two clones of ROM now have their own `LRO.m`; the bridges
+read as EC's) and a hand rewrite of GAP 13; it opened GAP 14 (rewriting with an invariant between
+two reads).  Mixed use does not work well: a new-style clone inside an old-style theory loses the
+old instance's determination of the host's types, so a theory and the theories it clones are
+converted together.
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).
   Today all operators must be given; types left open stay binders, but only after the last one
   given.
-* A delaborator hiding the implicitly applied variables (goals show `T.f params x`).
-* `module`, `moduletype`, `module_subtype` inside such theories; `declare module` restrictions
-  and `glob` against clone paths.
+* `declare module` restrictions and `glob` against clone paths: tested through BR93 only.
 * Long names: a clone path is the sum of full names, about 80 characters two levels deep.
   `variable_name_key` (the default `keyCorrect` tactic) then needs more `maxRecDepth`; the
   generated instances do not use it.
 * Caveat of implicit application: a theory declaration's binder named like a section variable
-  but meaning something else is filled with the section variable.  Don't shadow.
+  but meaning something else is filled with the section variable.  Don't shadow (BR93's
+  `A_CPA (A' : Adv)`).
+* Infix notation over an accessor (`+^` for `add`) prints as `add a b`.
