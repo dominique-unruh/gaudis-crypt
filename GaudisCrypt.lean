@@ -187,6 +187,10 @@ import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Syntax.CloneRegistry
 import GaudisCrypt.Syntax.Clone
 import GaudisCrypt.Syntax.CloneTest
+import GaudisCrypt.Syntax.ClonePath
+import GaudisCrypt.Syntax.TheoryRegistry
+import GaudisCrypt.Syntax.Theory
+import GaudisCrypt.Syntax.TheoryTest
 import GaudisCrypt.Syntax.ModuleSubtypeTest
 import GaudisCrypt.Logic.PRHL2
 import GaudisCrypt.Logic.PRHL2Upto
