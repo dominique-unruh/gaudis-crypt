@@ -49,11 +49,10 @@ example : True := by
   fail_if_success have : ∀ p q : @Params α β, Lens.Disjoint (@M.x α β _ p) (@M.x α β _ q) :=
     fun _ _ => inferInstance
   trivial
--- not found: a theory's variable and a plain `global_var` (which has no `SuffixKey`)
+-- a theory's variable and a plain `global_var`
 global_var g : Nat
-example : True := by
-  fail_if_success have : Lens.Disjoint M.x g := inferInstance
-  trivial
+example : Lens.Disjoint M.x g := inferInstance
+example : Lens.Disjoint g M.x := inferInstance
 
 end T
 
@@ -75,7 +74,7 @@ example : C1.nn = 4 := rfl
 #check C1.push
 -- the clone's variables at their names
 example : Lens.IsGlobalVar C1.M.x
-    (VariableName.mk "GaudisCrypt.TheoryTest.C1/GaudisCrypt.TheoryTest.T.M.x" ℕ) := inferInstance
+    (VariableName.mk "GaudisCrypt.TheoryTest.T.M.x/GaudisCrypt.TheoryTest.C1" ℕ) := inferInstance
 example : C2.nn = 5 := rfl
 example (a b : Nat) (h : C1.img a = C1.img b) : a = b := C1.img_inj a b h
 example : 0 < C1.nn := C1.nn_pos
@@ -133,7 +132,7 @@ example : Lens.Disjoint D.C.M.x D.C.M.y := inferInstance
 -- (the default key tactic evaluates the 80-character name's key)
 set_option maxRecDepth 4000 in
 example : Lens.IsGlobalVar D.C.M.x (VariableName.mk
-    "GaudisCrypt.TheoryTest.D/GaudisCrypt.TheoryTest.B.C/GaudisCrypt.TheoryTest.T.M.x" ℕ) :=
+    "GaudisCrypt.TheoryTest.T.M.x/GaudisCrypt.TheoryTest.B.C/GaudisCrypt.TheoryTest.D" ℕ) :=
   inferInstance
 
 end GaudisCrypt.TheoryTest

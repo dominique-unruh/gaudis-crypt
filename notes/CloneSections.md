@@ -13,9 +13,14 @@ namespace by the old one.  Code: `GaudisCrypt/Syntax/Theory.lean`, `TheoryRegist
   `def hello x y := x + y`, becomes `def C.hello y := T.hello 1 y`.
 * The theory's parameters (operators, axioms, the clone name) are one section variable, a
   structure, instead of one variable each.
-* A module variable `M.x` of a cloneable theory `X.Y.Z` is the slot `c ++ "/X.Y.Z.M.x"`, `c` the
-  theory's clone name.  Cloning as `A.B.C` sets `c := "A.B.C"` outside a cloneable theory and
-  `c := c' ++ "/A.B.C"` inside one with clone name `c'`: a variable's name is its clone path.
+* A variable's name is its clone path (Dominique: `c ++ "/X.Y.Z.M.x"`, cloning as `A.B.C` sets
+  `c := "A.B.C"`, or `c' ++ "/A.B.C"` inside a cloneable theory with clone name `c'`).
+  Built in the reverse order (Denis, 2026-11-28: no change to `Language/`): `M.x` of `X.Y.Z` is
+  `"X.Y.Z.M.x/" ++ c`, cloning as `A.B.C` sets `c := "A.B.C"`, or `"A.B.C/" ++ c'`.  The key
+  `encode` shows a name's beginning, so the known part must come first for instance search to
+  read it off the key.  (Dominique's order would need `encode` to encode the reversed string, a
+  one-line change in `Language/`; the first commit worked around it with reversed keys emitted as
+  instances, and could not compare with `global_var`s.)
 
 ## What is built
 
@@ -26,23 +31,21 @@ namespace by the old one.  Code: `GaudisCrypt/Syntax/Theory.lean`, `TheoryRegist
 * Implicit application (Lean 3's `parameter`): inside a cloneable theory, a constant of the
   theory, bare or at the head of an application, is applied to the section variables named like
   its leading binders.  Two term elaborators (`ident`, `app`); no per-constant registry.
-* `module_var` inside a cloneable theory: the slot `params.cloneName ++ "/<full name>"`.
+* `module_var` inside a cloneable theory: the slot `"<full name>/" ++ params.cloneName`, its key
+  `P + 0x110000 ^ L * encode params.cloneName` with `P`, `L` literals.
 * `clone T as C with type a <- τ, op f <- e proof * by tac` for a cloneable `T`: `C.params`,
   aliases `C.x` (types folded to the aliases), and per module variable a `Lens.IsGlobalVar`
-  instance at the clone's name (literal at top level, `params.cloneName ++ literal` inside a
+  instance at the clone's name (literal at top level, `literal ++ params.cloneName` inside a
   cloneable theory), recorded so that a clone of the enclosing theory names it in turn.
-* Disjointness by instance search (`ClonePath.lean`): from the known ends of the names (their
-  reversed encodings, `SuffixKey` instances emitted per end), plus the cancellation of a shared
-  unknown beginning.  Tested: two variables of one theory; two clones at the same types; a
-  theory's variable vs another theory's clone (Dominique's case); a clone inside a theory vs the
+* Disjointness by instance search (`ClonePath.lean`): two keys compared on the digits of the
+  shorter known part, the literal arithmetic evaluated by the unifier.  Tested: two variables of
+  one theory; two clones at the same types; a theory's variable vs another theory's clone
+  (Dominique's case); a theory's variable vs a plain `global_var`; a clone inside a theory vs the
   theory's own variables and vs a clone outside; the outer theory cloned.  Correctly not found:
   one variable at two parameter packages.
 
 ## Not yet
 
-* A plain `global_var` vs a theory's variable is not found disjoint: a `global_var` has no
-  `SuffixKey`.  Either `global_var` emits one (`Language/`, Dominique's call) or the theory
-  states the fact.
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).
   Today all operators must be given; types left open stay binders, but only after the last one
   given.

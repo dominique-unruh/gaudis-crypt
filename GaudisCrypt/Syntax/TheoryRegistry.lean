@@ -13,7 +13,7 @@ namespace GaudisCrypt.Theory
 open Lean
 
 /-- A cloneable theory: its parameter structure and its module variables (a declaration and its
-slot's known end, `"/X.Y.Z.M.x"`). -/
+slot's known beginning, `"X.Y.Z.M.x/"`, followed by the clone name). -/
 structure Info where
   params : Name
   vars : Array (Name × String) := #[]

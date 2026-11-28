@@ -33,13 +33,13 @@ applied implicitly, and `clone` instantiates them.
   name of a section variable but means something else would be filled wrongly: don't shadow
   section variables.
 * **Module variables.**  `module_var M.x : τ` inside `X.Y.Z` is the slot
-  `params.cloneName ++ "/X.Y.Z.M.x"` (`Syntax/ClonePath.lean`).
+  `"X.Y.Z.M.x/" ++ params.cloneName` (`Syntax/ClonePath.lean`).
 * **Clones.**  `clone T as C …` makes `C.params : T.Params τ…` (the `op`s, the axioms by
-  `proof *`, and `cloneName := "N.C"`, the clone's full name, or `params.cloneName ++ "/N.C"`
+  `proof *`, and `cloneName := "N.C"`, the clone's full name, or `"N.C/" ++ params.cloneName`
   inside a cloneable theory), an alias `C.x` for every definition and theorem `T.x` (`T.x` at
   the clone's types and `C.params`), and, for every module variable, the clone's slot at its full
-  name (an instance of `Lens.IsGlobalVar` at a literal name, or at `params.cloneName ++` a
-  literal inside a cloneable theory).
+  name (an instance of `Lens.IsGlobalVar` at a literal name, or at a literal `++
+  params.cloneName` inside a cloneable theory).
 
 Not yet: a clone that leaves some operators open (a theory of its own); a delaborator that hides
 the implicitly applied variables; module types, `module_subtype`, and the `module` command inside
@@ -154,23 +154,29 @@ elab_rules : command
     let ns ← getCurrNamespace
     let some (th, _) := theoryOf? (← getEnv) ns | throwUnsupportedSyntax
     let full := ns ++ x.getId.eraseMacroScopes
-    let s := "/" ++ full.toString
-    liftCoreM (ClonePath.addSuffixKey s)
-    let n ← `($(mkIdent (paramsVar ++ `cloneName)) ++ $(quote s))
-    elabCommand (← `($[$doc?]? noncomputable def $x : Lens $T VariableAssignment :=
-      varLens (@VariableName.mk ($n) $T _ (VariableName.encode ($n)) rfl)))
-    elabCommand (← `(instance : Lens.IsGlobalVar ($x : Lens $T VariableAssignment)
-        (@VariableName.mk ($n) $T _ (VariableName.encode ($n)) rfl) := ⟨rfl, HEq.rfl⟩))
-    modifyEnv (theoryExt.addEntry · (.var th full s))
+    -- the slot `"<full name>/" ++ cloneName`, its key `P + 0x110000 ^ L * encode cloneName`
+    let p := full.toString ++ "/"
+    let kx := mkIdent (x.getId ++ `prefix_key_eq)
+    elabCommand (← `(variable_name_key_theorem $kx $(quote p)))
+    let P := Syntax.mkNumLit (toString (VariableName.encode p))
+    let L := Syntax.mkNumLit (toString p.toList.length)
+    let cn := mkIdent (paramsVar ++ `cloneName)
+    let v ← `(@VariableName.mk ($(quote p) ++ $cn) $T _
+      ($P:num + (Nat.pow 1114112 $L:num) * VariableName.encode $cn)
+      (ClonePath.key_append _ _ $kx rfl))
+    elabCommand (← `($[$doc?]? noncomputable def $x : Lens $T VariableAssignment := varLens $v))
+    elabCommand (← `(instance : Lens.IsGlobalVar ($x : Lens $T VariableAssignment) $v :=
+      ⟨rfl, HEq.rfl⟩))
+    modifyEnv (theoryExt.addEntry · (.var th full p))
 
 /-! ## Cloning a cloneable theory -/
 
 /-- The instance `Lens.IsGlobalVar` of a clone's module variable `av` (an alias of the
-theory's, whose slot is named `cloneName ++ s`) at the clone's name: the literal `m` (key theorem
-`kx`), at top level; inside a cloneable theory (parameter structure `opn`), the name
-`params.cloneName ++ tail` with `tail = a ++ s` one literal. -/
-def addSlotInstance (av : Name) (s : String) (nested : Option (Name × String × String))
-    (lit : Option (String × Name)) : TermElabM Unit := do
+theory's, whose slot is named `p ++ cloneName`) at the clone's name: the literal `m` (key
+theorem `kx`), at top level; inside a cloneable theory (parameter structure `opn`), the name
+`tail ++ params.cloneName` with `tail = p ++ a` one literal (key theorem `kx` for `tail`). -/
+def addSlotInstance (av : Name) (p : String) (nested : Option (Name × String × String))
+    (kx : Name) (m? : Option String) : TermElabM Unit := do
   let info ← getConstInfo av
   forallTelescope info.type fun xs body => do
     let app := mkAppN (Lean.mkConst av (info.levelParams.map mkLevelParam)) xs
@@ -184,32 +190,40 @@ def addSlotInstance (av : Name) (s : String) (nested : Option (Name × String ×
     let vn := slot.appArg!
     let n := vn.getAppArgs[0]!
     let i := vn.getAppArgs[2]!
-    let (v', h, nStated) ← match nested, lit with
+    let (v', h, nStated) ← match nested, m? with
       | some (opn, a, tail), _ =>
         let some pfv ← xs.findM? fun x => do
             return (← inferType x).getAppFn.constName? == some opn
           | throwError "clone: no parameters of the enclosing theory in {av}"
         let pc ← mkAppM (opn ++ `cloneName) #[pfv]
-        let name ← mkAppM ``HAppend.hAppend #[pc, mkStrLit tail]
-        let key := mkApp (Lean.mkConst ``VariableName.encode) name
-        let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[name, T, i, key, ← mkEqRefl key]
-        let nStated ← mkAppM ``HAppend.hAppend #[← mkAppM ``HAppend.hAppend #[pc, mkStrLit a],
-          mkStrLit s]
-        let h₁ := mkAppN (Lean.mkConst ``String.append_assoc) #[pc, mkStrLit a, mkStrLit s]
-        let lhs ← mkAppM ``HAppend.hAppend #[mkStrLit a, mkStrLit s]
+        let name ← mkAppM ``HAppend.hAppend #[mkStrLit tail, pc]
+        let pow := mkApp2 (Lean.mkConst ``Nat.pow) (mkNatLit 1114112)
+          (mkNatLit tail.toList.length)
+        let key ← mkAppM ``HAdd.hAdd #[mkNatLit (VariableName.encode tail),
+          ← mkAppM ``HMul.hMul #[pow, mkApp (Lean.mkConst ``VariableName.encode) pc]]
+        let hk := mkAppN (Lean.mkConst ``ClonePath.key_append)
+          #[mkStrLit tail, pc, mkNatLit (VariableName.encode tail),
+            mkNatLit tail.toList.length, Lean.mkConst kx, ← mkEqRefl (mkNatLit tail.toList.length)]
+        let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[name, T, i, key, hk]
+        let nStated ← mkAppM ``HAppend.hAppend #[mkStrLit p,
+          ← mkAppM ``HAppend.hAppend #[mkStrLit a, pc]]
+        let h₁ ← mkEqSymm (mkAppN (Lean.mkConst ``String.append_assoc)
+          #[mkStrLit p, mkStrLit a, pc])
+        let lhs ← mkAppM ``HAppend.hAppend #[mkStrLit p, mkStrLit a]
         let dec ← mkDecideProof (← mkEq lhs (mkStrLit tail))
         let f ← withLocalDeclD `t (Lean.mkConst ``String) fun t => do
-          mkLambdaFVars #[t] (← mkAppM ``HAppend.hAppend #[pc, t])
+          mkLambdaFVars #[t] (← mkAppM ``HAppend.hAppend #[t, pc])
         let h₂ ← mkCongrArg f dec
         pure (v', ← mkEqTrans h₁ h₂, nStated)
-      | none, some (m, kx) =>
-        let k := mkRawNatLit (VariableName.encode m)
+      | none, some m =>
+        let k := mkNatLit (VariableName.encode m)
         let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[mkStrLit m, T, i, k, Lean.mkConst kx]
         pure (v', ← mkDecideProof (← mkEq n (mkStrLit m)), n)
       | none, none => throwError "clone: addSlotInstance"
     unless ← isDefEq n nStated do throwError "clone: the slot of {av} is not named {nStated}"
     let pf := mkAppN (Lean.mkConst ``ClonePath.isGlobalVar_of_name_eq)
-      #[T, i, nStated, v'.getAppArgs[0]!, h, v'.getAppArgs[3]!, v'.getAppArgs[4]!]
+      #[T, i, nStated, v'.getAppArgs[0]!, vn.getAppArgs[3]!, vn.getAppArgs[4]!, h,
+        v'.getAppArgs[3]!, v'.getAppArgs[4]!]
     let ty ← mkAppM ``Lens.IsGlobalVar #[app, v']
     unless ← isDefEq ty (← inferType pf) do
       throwError "clone: the instance of {av}{indentExpr ty}\ndoes not check"
@@ -218,6 +232,12 @@ def addSlotInstance (av : Name) (s : String) (nested : Option (Name × String ×
     let name := av ++ `instIsGlobalVar
     addDecl (.thmDecl { name, levelParams := info.levelParams, type := ty, value := pf })
     addInstance name .global (eval_prio high)
+
+/-- A slot's key theorem (`M.x.prefix_key_eq`, `C.M.x.key_eq`), made by `module_var` and `clone`
+for their own slots: not aliased. -/
+def isSlotKey : Name → Bool
+  | .str _ s => s == "prefix_key_eq" || s == "key_eq"
+  | _ => false
 
 open Clone in
 elab_rules : command
@@ -237,14 +257,14 @@ elab_rules : command
     -- inside a cloneable theory, the clone's name extends the theory's
     let outer := theoryOf? env ns
     let cloneNameStx : Term ← match outer with
-      | some _ => `($(mkIdent (paramsVar ++ `cloneName)) ++ $(quote ("/" ++ Cn.toString)))
+      | some _ => `($(quote (Cn.toString ++ "/")) ++ $(mkIdent (paramsVar ++ `cloneName)))
       | none => `($(quote Cn.toString))
     modifyEnv (cloneExt.addEntry · (Cn, T'))
     let pn := info.params
     let consts := env.constants.fold (init := #[]) fun acc n _ =>
       if T'.isPrefixOf n && n != T' && !(pn.isPrefixOf n) && !skip env n &&
-          -- instances: the clone makes its own (its variables' slots)
-          !isInstanceCore env n then acc.push n
+          -- instances and slot keys: the clone makes its own (its variables' slots)
+          !isInstanceCore env n && !isSlotKey n then acc.push n
       else acc
     let consts := consts.qsort Name.lt
     runTermElabM fun vars => do
@@ -358,21 +378,21 @@ elab_rules : command
           catch _ => s.restore
         pending := rest
     -- the clone's module variables at their names
-    for (v, s) in info.vars do
+    for (v, p) in info.vars do
       let av := Cn ++ v.replacePrefix T' .anonymous
       unless (← getEnv).contains av do continue
+      let kx := C.getId ++ v.replacePrefix T' .anonymous ++ `key_eq
       match outer with
       | some (th, oinfo) =>
-        let tail := "/" ++ Cn.toString ++ s
-        liftCoreM (ClonePath.addSuffixKey tail)
-        liftTermElabM (addSlotInstance av s (some (oinfo.params, "/" ++ Cn.toString, tail)) none)
+        let a := Cn.toString ++ "/"
+        let tail := p ++ a
+        elabCommand (← `(variable_name_key_theorem $(mkIdent kx) $(quote tail)))
+        liftTermElabM (addSlotInstance av p (some (oinfo.params, a, tail)) (ns ++ kx) none)
         modifyEnv (theoryExt.addEntry · (.var th av tail))
       | none =>
-        let m := Cn.toString ++ s
-        liftCoreM (ClonePath.addSuffixKey m)
-        let kx := C.getId ++ v.replacePrefix T' .anonymous ++ `key_eq
+        let m := p ++ Cn.toString
         elabCommand (← `(variable_name_key_theorem $(mkIdent kx) $(quote m)))
-        liftTermElabM (addSlotInstance av s none (some (m, ns ++ kx)))
+        liftTermElabM (addSlotInstance av p none (ns ++ kx) (some m))
     if imp.isSome then
       modifyScope fun sc => { sc with openDecls := .simple Cn [] :: sc.openDecls }
 
