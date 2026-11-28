@@ -102,6 +102,32 @@ variables both are `ROM.Oracle rand ptxt`.  Kept from the experiment: `clone` fi
 field from `type a <- τ`; `module`/`moduletype` take an instance variable about the package's
 constants; alias types are folded up to eta (instances synthesized eta-expanded).
 
+## The package as a class instance? (2026-11-28, tried and dropped)
+
+Tried on a branch `clone-instance` (kept as a stash, "clone-instance experiment"): the package a
+class with the section's local instance, found by Lean's instance search inside the theory, and
+never registered at a clone; the implicit-application elaborators and the inside-theory printer
+removed.  The golden test, ROM and OW built unchanged.  BR93 does not, for a reason of
+principle.  Three things are wanted at once:
+
+1. bare names get the section's types inside the theory (`using (H : Oracle)`);
+2. nothing about a clone is found by instance search (problem 1);
+3. a module type is the same in every clone at the same types.
+
+For 1 by instance search, a declaration that mentions a theory type needs an instance argument;
+by 3 not the package, so a `Prop`-valued class `Types (… : outParam Type)` was added.  At a clone
+the aliases pass it, but Lean synthesizes an instance argument again even where it is already
+determined (record notation: `POracle.mk { o := … }` fails with "failed to synthesize
+`ROM.Types rand ptxt Unit Bool`").  For that synthesis to succeed the clone's instance must be
+registered; its types are `outParam`s (for 1), which Lean erases before the search: the latest
+clone wins, which is problem 1.  So 1 by instance search and 2 exclude each other; the old
+mechanism gives up 2, this branch gives up instance search for 1 (the explicit `params` and
+implicit application).  A clone's package is also not what a class is for: there are several at
+the same types, and which one is meant is a choice.
+
+To harden implicit application instead: record each declaration's section variables when it is
+declared and fill those only (no matching by name, no shadowing).
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).
