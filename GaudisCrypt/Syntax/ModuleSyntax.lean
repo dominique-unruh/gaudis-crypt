@@ -444,6 +444,11 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
     if !names[i]!.isEmpty && (mentions names[i]! stx ||
         takesParams && names[i]!.contains Theory.paramsVar) then
       used := used.set! i true
+  -- inside a cloneable theory, an instance variable about the package's types
+  -- (`[Inhabited in_t]`, `in_t` a field of the package) is about the package
+  let aboutParams ← vars.mapM fun b =>
+    if inTheory && b.raw.getKind == ``Lean.Parser.Term.instBinder then mentionsParamsConst b.raw
+    else pure false
   -- a used variable drags in the ones its own type mentions, and an instance variable comes along
   -- with the variables it is about; either can uncover more, hence the fixpoint
   for _ in [0 : vars.size] do
@@ -451,7 +456,9 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
     for i in [0 : vars.size] do
       let isInst := vars[i]!.raw.getKind == ``Lean.Parser.Term.instBinder
       for j in [0 : vars.size] do
-        if i == j || names[j]!.isEmpty || !mentions names[j]! vars[i]!.raw then continue
+        if i == j || names[j]!.isEmpty then continue
+        unless mentions names[j]! vars[i]!.raw ||
+            aboutParams[i]! && names[j]!.contains Theory.paramsVar do continue
         if used[i]! && !used[j]! then
           used := used.set! j true
           changed := true

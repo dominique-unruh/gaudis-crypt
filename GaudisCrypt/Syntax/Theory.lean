@@ -465,6 +465,8 @@ elab_rules : command
       for f in fields do
         if f == `cloneName then vals := vals.push cloneNameStx; continue
         if f == typesField then vals := vals.push (← `(by intros; trivial)); continue
+        -- a type of the theory that is a field of the package (`in_t : Type`)
+        if let some (_, τ) := tys.find? (·.1 == f) then vals := vals.push τ; continue
         match ops.find? (·.1.getId.eraseMacroScopes == f) with
         | some (_, e) => vals := vals.push e
         | none =>
@@ -525,8 +527,13 @@ elab_rules : command
         for (e, r) in folds do
           if e.getAppFn.constName? == some f then
             let k := e.getAppNumArgs
-            if x.getAppNumArgs ≥ k && (x.getAppArgs.extract 0 k) == e.getAppArgs then
-              return .done (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs))
+            -- (the arguments up to eta: instances synthesized for the package's types come as
+            -- `fun a b => inst a b` and as `inst`)
+            if x.getAppNumArgs ≥ k then
+              let same := ((x.getAppArgs.extract 0 k).zip e.getAppArgs).all fun (a, b) =>
+                a == b || a.eta == b.eta
+              if same then
+                return .done (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs))
         return .continue)
       let mut pending : Array (Name × Name × Expr × Expr) := #[]
       for (c, aliasN, e) in insts do

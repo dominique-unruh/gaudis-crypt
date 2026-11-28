@@ -87,6 +87,21 @@ What is left for SHA-3 is the conversion itself: the abstract theories in famili
 the theories it clones), then the first port's stand-ins (lens-parameter `IRO`, the abbreviation
 blocks) replaced by clones.
 
+## Types in the package? (2026-11-28, tried and reverted)
+
+The plan puts all parameters in one package.  The operators, axioms and clone name are; the
+types stay section variables.  Tried with ROM's four types as fields of its `theory_params`
+(`in_t : Type`, …, instances declared after the package): ROM, the abstract half of BR93 and its
+clone of ROM build, and instance search finds everything inside the theory (local instances over
+`in_t params`) and at the clones (`Inhabited (in_t H.params)` is `Inhabited rand`).  What breaks:
+module types then depend on the package, so two clones of ROM at the same types have different
+module types (`ROM.Oracle (BR93.H.params Instance.params)` against `ROM.POracle H.params`), and
+BR93Concrete's bridge, which passes one clone's oracle where the other's module type is
+expected (EC's module types are structural), no longer typechecks.  With the types as section
+variables both are `ROM.Oracle rand ptxt`.  Kept from the experiment: `clone` fills a package
+field from `type a <- τ`; `module`/`moduletype` take an instance variable about the package's
+constants; alias types are folded up to eta (instances synthesized eta-expanded).
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).
