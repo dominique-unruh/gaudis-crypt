@@ -138,6 +138,64 @@ a command elaborator on `declaration` that runs Lean's and then records the new 
 `A` back; `Syntax/TheoryTest.lean` (`R`) has both cases (a section variable introduced later, a
 parameter shadowing one in scope).
 
+## SHA-3 conversion survey (2026-11-29)
+
+**Theories and their clones today.**  Real `clone` commands (old mechanism) in SHA-3: six.
+
+| theory (file, lines) | cloned in | as |
+|---|---|---|
+| `Pilot.Indifferentiability` (230) | IndifRO_is_secure | `Indiff0` |
+| `SecureRO` (891) | IndifRO_is_secure | `SRO` |
+| `IndifRO_is_secure` (298) | SHA3Security | `S` |
+| `Pilot.OptionIndifferentiability` (183) | SecureHash | `OIndif` |
+| `SecureHash` (164) | SHA3OSecurity | `SH` |
+| `SecureORO` (991) | SHA3OSecurity | `SORO` |
+
+EC's other clones are stand-ins (first-port declarations with explicit types or lens parameters,
+abbreviation blocks, namespaces of abbreviations):
+
+* `Indifferentiability`: SLCommon, BlockSponge, Sponge, SHA3Indiff, used on in Gconcl,
+  Gconcl_list (56 references);
+* `OptionIndifferentiability`: SHA3_OIndiff, SHA3OSecurity (27 references);
+* `IRO` as `BIRO` (BlockSponge, Sponge) and `BIRO2` (Gconcl_list): the first port's
+  lens-parameter `IRO` (15 references); the port's `Pilot.IRO` has no user;
+* `PROM.FullRO` (`Lib/EC/PROM.lean`, 2,088 lines, lens-parameter style) as `RO` (SecureRO,
+  SecureORO), `F` (SLCommon), `F2`, `IRO2` (Gconcl_list), `ERO` (Sponge), `Eager`
+  (SHA3OSecurity): 145 references in 12 files;
+* `Strong_RP_RF`, `RP` (ConcreteF, Handle), `Program` (Sponge, SHA3Security, SHA3OSecurity),
+  `HybridIRO` (local to Sponge), and `local clone import Gext as Gext0` (Gconcl: a clone of a
+  whole concrete file, today `Gext` opened).
+
+The first-port sections hold about 7,650 lines in 16 files (Handle 3,122, Gconcl_list 1,115,
+Sponge 909).
+
+**No partial clones.**  Every EC clone in SHA-3 gives all types and operators (axioms by
+`proof *`).  Two special forms: `clone F as F2` (a clone of a clone: a second clone of
+`FullRO` at `F`'s parameters) and the clone of `Gext`.
+
+**What must go together.**  A theory with type parameters and the theories cloned inside it
+(pilot lesson).  The concrete hosts (SHA3Security, SHA3OSecurity, Gconcl_list, BlockSponge,
+Common: `class Params` without type parameters) have no types to determine; that a cloneable
+theory's clone works inside them unchanged is expected, not yet tested.
+
+**Order.**
+
+1. Family A: `Indifferentiability`, `SecureRO`, `IndifRO_is_secure` (about 1,400 lines); check
+   SHA3Security's clone `S`.  Tests the concrete-host assumption.
+2. Family B: `OptionIndifferentiability`, `SecureHash`, `SecureORO` (about 1,340 lines); then
+   SHA3_OIndiff's `OIndif` as a real clone next to SHA3OSecurity's `SH` (problem 1's second
+   site: GAP 3 and GAP 6 of SHA3OSecurity, the bridge lemmas).
+3. `Indifferentiability`'s stand-ins as clones: SLCommon, BlockSponge, Sponge, SHA3Indiff, and
+   their two clones met in Gconcl_list (problem 1's first site).
+4. `IRO`: `Pilot.IRO` cloneable; `BIRO`, `BIRO2` as clones (problem 2); the first port's `IRO`
+   goes.
+5. Optional: `PROM` as a cloneable theory, and `Strong_RP_RF`, `RP`.  Their lens parameters
+   already give each clone its own variables, so this is fidelity only (namespaces of
+   abbreviations become `clone` lines), at the largest cost (145 references).
+
+One full build per step.  GAP 14 (`auto_progress` rewriting with an invariant between two
+clones' variables) is expected at step 4.
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).
