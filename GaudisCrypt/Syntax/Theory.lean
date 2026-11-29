@@ -15,16 +15,18 @@ applied implicitly, and `clone` instantiates them.
       dout : in_t → SubProbability out_t
       dout_ll : ∀ x, (dout x).mass = 1
     module_var RO.m : FMap in_t out_t
-    def f (x : in_t) := dout x          -- `dout` is `T.dout params`
+    def f (x : in_t) := dout x          -- `dout` is `T.dout params`, `RO.m` is `T.RO.m cloneName`
     end T
 
     clone T as C with type in_t <- ℕ, type out_t <- Bool, op dout <- …  proof * by …
+    clone T as D with in_t <- ℕ, out_t <- Bool, params <- { dout := …, dout_ll := … }
 
-* **The parameter package.**  `theory_params where f₁ : t₁ …` declares the structure
-  `T.Params` with fields `cloneName : String` and `f₁ : t₁ …`, the section variable
-  `params : T.Params …`, and for every field an accessor `T.fᵢ := params.fᵢ` (a reducible
-  definition, or a theorem for a proposition).  The types stay section variables of their own
-  (filled by name).  It also marks `T` as a cloneable theory.
+* **The marker and the parameter package.**  `theory_params` marks `T` as a cloneable theory and
+  declares the section variable `cloneName : String`, the clone's name.  With `where f₁ : t₁ …`
+  it also declares the structure `T.Params` with fields `f₁ : t₁ …` (an ordinary structure: the
+  operators and axioms), the section variable `params : T.Params …`, and for every field an
+  accessor `T.fᵢ := params.fᵢ` (a reducible definition, or a theorem for a proposition).  The
+  types stay section variables of their own (filled by name).
 * **Implicit application.**  Inside a cloneable theory, a constant of the theory used bare or
   as the head of an application is applied to its section variables: `f` is
   `@T.f in_t out_t inst params`.  Implicit and instance binders in between are inferred.
@@ -33,24 +35,29 @@ applied implicitly, and `clone` instantiates them.
   section variables in scope there, without its own parameters.  A parameter named like a
   section variable, one in scope or one introduced later, is therefore not taken for it.
 * **Module variables.**  `module_var M.x : τ` inside `X.Y.Z` is the slot
-  `"X.Y.Z.M.x/" ++ params.cloneName` (`Syntax/ClonePath.lean`).
-* **Clones.**  `clone T as C …` makes `C.params : T.Params τ…` (the `op`s, the axioms by
-  `proof *`, and `cloneName := "N.C"`, the clone's full name, or `"N.C/" ++ params.cloneName`
-  inside a cloneable theory), an alias `C.x` for every definition and theorem `T.x` (`T.x` at
-  the clone's types and `C.params`), and, for every module variable, the clone's slot at its full
-  name (an instance of `Lens.IsGlobalVar` at a literal name, or at a literal `++
-  params.cloneName` inside a cloneable theory).
+  `"X.Y.Z.M.x/" ++ cloneName` (`Syntax/ClonePath.lean`).
+* **Clones.**  `clone T as C with x <- v, …` gives the theory's section variables their
+  values, any of them by name: a type, the package (`params <- { f := … }`), a variable declared
+  later in the theory, a named instance.  `type x <- τ` is `x <- τ`; `op f <- e` and
+  `proof * by tac` build the package's value and declare it as `C.params`.  The clone's name is
+  set by `clone`: `cloneName := "N.C"`, the clone's full name, or `"N.C/" ++ cloneName` inside a
+  cloneable theory.  Unnamed instance variables are found where the clone is made.  A variable
+  not given stays open: a binder of the aliases that use it.  The clone makes an alias `C.x`
+  for every definition and theorem `T.x` (`T.x` at these values) and, for every module variable,
+  the clone's slot at its full name (an instance of `Lens.IsGlobalVar` at a literal name, or at
+  a literal `++ cloneName` inside a cloneable theory).
 
 * **Printing.**  Inside the theory, a theory constant prints without the variables implicit
-  application supplies (`f x`); outside, a theory constant at a clone's parameters prints as the
-  clone's alias (`H.Lazy.LRO.m`, nested clones too).  What is printed reads back to the same
+  application supplies (`f x`); outside, a theory constant at a clone's name or package prints as
+  the clone's alias (`H.Lazy.LRO.m`, nested clones too).  What is printed reads back to the same
   term, which the `module` command relies on.
 
 `moduletype`, `module`, `module_subtype` work inside such theories: a declaration takes the
-package where it mentions a constant that takes it (`Syntax/ModuleSyntax.lean`), so a module type
-that mentions none is the same in every clone at the same types, as EC's are, structurally.
+clone name or the package where it mentions a constant that takes it
+(`Syntax/ModuleSyntax.lean`), so a module type that mentions none is the same in every clone at
+the same types, as EC's are, structurally.
 
-Not yet: a clone that leaves some operators open (a theory of its own).
+Not yet: a clone that gives some operators of the package and leaves the others open.
 -/
 
 -- the quotations' layout trips the whitespace linter
@@ -312,30 +319,48 @@ are: printed without them. -/
   if argStx.isEmpty then return fn
   `($fn $argStx*)
 
-/-- `e`, a theory constant applied to a clone's parameters `C.params …` (a theory marked by
-`theory_params`), folded to the clone's alias `C.x …`; again for the clone of a clone. -/
+/-- The clone an argument of a theory constant names: its package `C.params …`, or its name, the
+literal `"N.C"` or `ClonePath.sub "N.C/" c` (a clone made inside a cloneable theory). -/
+def cloneOfArg? (a : Lean.Expr) : Option Name :=
+  match a with
+  | .lit (.strVal s) => some s.toName
+  | _ =>
+    match a.getAppFn.constName? with
+    | some (.str C "params") => some C
+    | some ``ClonePath.sub =>
+      if a.getAppNumArgs != 2 then none else
+      match a.getAppArgs[0]! with
+      | .lit (.strVal s) => if s.endsWith "/" then some (s.dropEnd 1).toString.toName else none
+      | _ => none
+    | _ => none
+
+/-- `e`, a theory constant applied to what a clone `C` gives its section variables (a theory
+marked by `theory_params`), folded to the clone's alias `C.x …`; again for the clone of a clone.
+The clone is read off an argument: its name or its package. -/
 partial def foldAlias? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let some c := e.getAppFn.constName? | return none
   let env ← getEnv
   let args := e.getAppArgs
   for i in [0:args.size] do
-    let some pc := args[i]!.getAppFn.constName? | continue
-    unless pc matches .str _ "params" do continue
-    let C := pc.getPrefix
+    let some C := cloneOfArg? args[i]! | continue
     let some T := (cloneExt.getState env).find? C | continue
     unless T.isPrefixOf c && ((theoryExt.getState env).contains T) do continue
     let al := C ++ c.replacePrefix T .anonymous
     let some ai := env.find? al | continue
     let some v := ai.value? | continue
-    -- the alias's own binders (the section variables where the clone was made), by unification
-    let rec lams : Lean.Expr → Nat
-      | .lam _ _ b _ => lams b + 1
-      | _ => 0
+    -- the alias's own binders (the section variables where the clone was made), by unification;
+    -- the arguments it gives the theory's constant
+    let rec lams : Lean.Expr → Nat × Lean.Expr
+      | .lam _ _ b _ => let (n, r) := lams b; (n + 1, r)
+      | r => (0, r)
+    let (nl, body) := lams v
+    let k := body.getAppNumArgs
+    unless body.getAppFn.constName? == some c && i < k && k ≤ args.size do continue
     let aE ← mkConstWithFreshMVarLevels al
-    let (xs, _, _) ← forallMetaBoundedTelescope (← inferType aE) (lams v)
-    let pre := mkAppN e.getAppFn (args.extract 0 (i + 1))
+    let (xs, _, _) ← forallMetaBoundedTelescope (← inferType aE) nl
+    let pre := mkAppN e.getAppFn (args.extract 0 k)
     unless ← withReducible (isDefEq (mkAppN aE xs) pre) do continue
-    let r ← instantiateMVars (mkAppN (mkAppN aE xs) (args.extract (i + 1) args.size))
+    let r ← instantiateMVars (mkAppN (mkAppN aE xs) (args.extract k args.size))
     if r.hasMVar then continue
     return some ((← foldAlias? r).getD r)
   return none
@@ -360,31 +385,23 @@ elab_rules : command
     let ts := ts.getD #[]
     let ds := ds.getD (fs.map fun _ => none)
     let ns ← getCurrNamespace
-    let P := mkIdent `Params
-    let cn := mkIdent `cloneName
-    -- every type among the section variables, mentioned by the field `types` so that the
-    -- structure takes them all: the package then determines all the theory's types (also those
-    -- no operator mentions, which a `module_subtype` instance or a module type may take)
-    let tyNames ← runTermElabM fun vars => do
-      vars.filterMapM fun v => do
-        if (← whnf (← inferType v)).isSort then return some (← v.fvarId!.getDecl).userName
-        else return none
-    let tyIds := tyNames.map mkIdent
-    let tyField ← if tyIds.isEmpty then `(True) else
-      tyIds.foldrM (fun a acc => `(∀ (_ : $a), $acc)) (← `(True))
-    let tf := mkIdent typesField
-    elabCommand (← `($[$doc?]? structure $P:ident where
-      $cn:ident : String
-      $tf:ident : $tyField
-      $[$[$ds]? $fs:ident : $ts]*))
-    let pn := ns ++ `Params
-    -- the section variable `params : @Params a b …`, at the section variables `Params` took
-    let info ← getConstInfo pn
-    let argNames ← liftTermElabM <| forallTelescope info.type fun xs _ =>
-      xs.mapM fun x => return (← x.fvarId!.getDecl).userName
-    let argIds := argNames.map mkIdent
-    let pv := mkIdent paramsVar
-    elabCommand (← `(variable ($pv : @$P $argIds*)))
+    -- the clone's name: a section variable, which `clone` sets
+    elabCommand (← `(variable ($(mkIdent cloneNameVar) : String)))
+    -- the package: an ordinary structure of the operators and axioms, and the section variable
+    -- `params : @Params a b …` at the section variables the structure took (its instances found
+    -- again)
+    let mut pn := Name.anonymous
+    unless fs.isEmpty do
+      let P := mkIdent `Params
+      elabCommand (← `($[$doc?]? structure $P:ident where
+        $[$[$ds]? $fs:ident : $ts]*))
+      pn := ns ++ `Params
+      let info ← getConstInfo pn
+      let argIds : Array Term ← liftTermElabM <| forallTelescope info.type fun xs _ =>
+        xs.mapM fun x => do
+          let d ← x.fvarId!.getDecl
+          if d.binderInfo.isInstImplicit then `(_) else pure ⟨mkIdent d.userName⟩
+      elabCommand (← `(variable ($(mkIdent paramsVar) : @$P $argIds*)))
     let secVars := (← (← getScope).varDecls.flatMapM fun b => getBracketedBinderIds b).filter
       (!·.isAnonymous)
     modifyEnv (theoryExt.addEntry · (.theory ns pn secVars))
@@ -411,6 +428,7 @@ elab_rules : command
     let some (th, _) := theoryOf? (← getEnv) ns | throwUnsupportedSyntax
     let full := ns ++ x.getId.eraseMacroScopes
     -- the slot `"<full name>/" ++ cloneName`, its key `P + 0x110000 ^ L * encode cloneName`
+    -- (`cloneName` the section variable)
     let p := full.toString ++ "/"
     -- (named `key_eq` as `global_var`'s: the framework takes a constant with one for a
     -- variable; here it states the slot's key for every clone name,
@@ -419,7 +437,7 @@ elab_rules : command
     liftTermElabM (ClonePath.addPrefixKeyTheorem (full ++ `key_eq) p)
     let P := Syntax.mkNumLit (toString (VariableName.encode p))
     let L := Syntax.mkNumLit (toString p.toList.length)
-    let cn := mkIdent (paramsVar ++ `cloneName)
+    let cn := mkIdent cloneNameVar
     let v ← `(@VariableName.mk ($(quote p) ++ $cn) $T _
       ($P:num + (Nat.pow 1114112 $L:num) * VariableName.encode $cn) ($kx $cn))
     elabCommand (← `($[$doc?]? noncomputable def $x : Lens $T VariableAssignment := varLens $v))
@@ -431,9 +449,9 @@ elab_rules : command
 
 /-- The instance `Lens.IsGlobalVar` of a clone's module variable `av` (an alias of the
 theory's, whose slot is named `p ++ cloneName`) at the clone's name: the literal `m` (key
-theorem `kx`), at top level; inside a cloneable theory (parameter structure `opn`), the name
-`tail ++ params.cloneName` with `tail = p ++ a` one literal (key theorem `kx` for `tail`). -/
-def addSlotInstance (av : Name) (p : String) (nested : Option (Name × String × String))
+theorem `kx`), at top level; inside a cloneable theory, the name `tail ++ cloneName` (that
+theory's clone name) with `tail = p ++ a` one literal (key theorem `kx` for `tail`). -/
+def addSlotInstance (av : Name) (p : String) (nested : Option (String × String))
     (kx : Name) (m? : Option String) : TermElabM Unit := do
   let info ← getConstInfo av
   forallTelescope info.type fun xs body => do
@@ -449,11 +467,10 @@ def addSlotInstance (av : Name) (p : String) (nested : Option (Name × String ×
     let n := vn.getAppArgs[0]!
     let i := vn.getAppArgs[2]!
     let (v', h, nStated) ← match nested, m? with
-      | some (opn, a, tail), _ =>
-        let some pfv ← xs.findM? fun x => do
-            return (← inferType x).getAppFn.constName? == some opn
-          | throwError "clone: no parameters of the enclosing theory in {av}"
-        let pc ← mkAppM (opn ++ `cloneName) #[pfv]
+      | some (a, tail), _ =>
+        let some pc ← xs.findM? fun x => do
+            return (← x.fvarId!.getDecl).userName == cloneNameVar
+          | throwError "clone: {av} does not take the enclosing theory's clone name"
         let name ← mkAppM ``HAppend.hAppend #[mkStrLit tail, pc]
         let pow := mkApp2 (Lean.mkConst ``Nat.pow) (mkNatLit 1114112)
           (mkNatLit tail.toList.length)
@@ -495,6 +512,96 @@ def isSlotKey : Name → Bool
   | .str _ s => s == "prefix_key_eq" || s == "key_eq"
   | _ => false
 
+/-- `x <- v` in a `clone`: the theory's section variable `x` at `v`.  Any named section
+variable: a type (`type x <- τ` is this), the package (`params <- { f := … }`, what `op …` and
+`proof *` build), the module of a `declare module`, a named instance. -/
+syntax (name := cloneVar) ident " <- " withPosition(term) : cloneSubst
+
+/-- What a clone gives the theory's section variables. -/
+structure CloneVars where
+  /-- The values, by name: given, or left open. -/
+  vals : NameMap Lean.Expr := {}
+  /-- `x <- v`, elaborated when the first declaration takes `x`, at its type there. -/
+  pending : NameMap Term := {}
+  /-- The variables left open, in the order met: the name (none: an instance), the
+  metavariable that stands for it until it is a local, the binder. -/
+  opens : Array (Option Name × Lean.Expr × BinderInfo) := #[]
+  /-- The open variables are locals: no further one. -/
+  frozen : Bool := false
+  /-- The first error of a `v`. -/
+  error : Option Exception := none
+
+/-- The value of the section variable `n`, of type `d`: given, or left open. -/
+def CloneVars.value (r : IO.Ref CloneVars) (n : Name) (d : Lean.Expr) (bi : BinderInfo) :
+    TermElabM Lean.Expr := do
+  let s ← r.get
+  if let some v := s.vals.find? n then return ← instantiateMVars v
+  if let some stx := s.pending.find? n then
+    try
+      let v ← elabTermEnsuringType stx d
+      synthesizeSyntheticMVarsNoPostponing
+      let v ← instantiateMVars v
+      r.modify fun s => { s with vals := s.vals.insert n v }
+      return v
+    catch ex =>
+      r.modify fun s => { s with error := s.error <|> some ex }
+      throw ex
+  if s.frozen then throwError "clone: the section variable {n} is met late"
+  let m ← mkFreshExprMVar d .syntheticOpaque n
+  r.modify fun s => { s with vals := s.vals.insert n m, opens := s.opens.push (some n, m, bi) }
+  return m
+
+/-- An instance of `d`: found here, or left open. -/
+def CloneVars.inst (r : IO.Ref CloneVars) (d : Lean.Expr) : TermElabM (Option Lean.Expr) := do
+  let d ← instantiateMVars d
+  for (n?, m, _) in (← r.get).opens do
+    if n?.isNone && (← instantiateMVars (← inferType m)) == d then
+      return some (← instantiateMVars m)
+  try return some (← synthInstance d)
+  catch _ =>
+    if (← r.get).frozen then return none
+    let m ← mkFreshExprMVar d .syntheticOpaque
+    r.modify fun s => { s with opens := s.opens.push (none, m, .instImplicit) }
+    return some m
+
+/-- `e : t` at what the clone gives its leading binders: a section variable (`recorded`, the
+declaration's) at its value, an instance binder at an instance. -/
+def CloneVars.apply (r : IO.Ref CloneVars) (e t : Lean.Expr) (recorded : Array Name) :
+    TermElabM Lean.Expr := do
+  let mut e := e
+  let mut t := t
+  repeat
+    let .forallE n d b bi := t | break
+    let n := n.eraseMacroScopes
+    let isVar := recorded.contains n
+    let s ← r.get
+    let v? ← if bi.isInstImplicit && !(isVar && (s.vals.contains n || s.pending.contains n)) then
+        CloneVars.inst r d
+      else if isVar then some <$> CloneVars.value r n d bi
+      else pure none
+    let some v := v? | break
+    unless ← isDefEq d (← inferType v) do break
+    e := mkApp e v
+    t := b.instantiate1 v
+  instantiateMVars e
+
+/-- The variables left open, as locals (the metavariables that stood for them assigned). -/
+partial def CloneVars.withOpens {α} (r : IO.Ref CloneVars) (k : Array Lean.Expr → TermElabM α)
+    (i : Nat := 0) (xs : Array Lean.Expr := #[]) : TermElabM α := do
+  let s ← r.get
+  if h : i < s.opens.size then
+    let (n?, m, bi) := s.opens[i]
+    let ty ← instantiateMVars (← inferType m)
+    let n ← match n? with
+      | some n => pure n
+      | none => mkFreshUserName `inst
+    withLocalDecl n bi ty fun x => do
+      m.mvarId!.assign x
+      CloneVars.withOpens r k (i + 1) (xs.push x)
+  else
+    r.modify fun s => { s with frozen := true }
+    k xs
+
 open Clone in
 elab_rules : command
   | `(cloneCmd| clone $[import%$imp]? $T:ident as $C:ident $[with $substs,*]?
@@ -508,87 +615,119 @@ elab_rules : command
         some (s.raw[1].getId.eraseMacroScopes, ⟨s.raw[3]⟩) else none
     let ops : Array (Ident × Term) := substs.filterMap fun s =>
       if s.raw.isOfKind ``cloneOp then some (⟨s.raw[1]⟩, ⟨s.raw[3]⟩) else none
+    let given : Array (Ident × Term) := substs.filterMap fun s =>
+      if s.raw.isOfKind ``cloneVar then some (⟨s.raw[0]⟩, ⟨s.raw[2]⟩) else none
+    let pn := info.params
+    for (x, _) in given do
+      let n := x.getId.eraseMacroScopes
+      if n == cloneNameVar then throwErrorAt x "clone: the clone's name is `{C.getId}`"
+      if n == paramsVar && (!ops.isEmpty || tac?.isSome) then
+        throwErrorAt x "clone: the package (`params <- …`) or its fields (`op …`, `proof *`)"
     let ns ← getCurrNamespace
     let Cn := ns ++ C.getId
     -- inside a cloneable theory, the clone's name extends the theory's
     let outer := theoryOf? env ns
     let cloneNameStx : Term ← match outer with
-      | some _ => `($(quote (Cn.toString ++ "/")) ++ $(mkIdent (paramsVar ++ `cloneName)))
+      | some _ => `(ClonePath.sub $(quote (Cn.toString ++ "/")) $(mkIdent cloneNameVar))
       | none => `($(quote Cn.toString))
     modifyEnv (cloneExt.addEntry · (Cn, T'))
-    let pn := info.params
     let consts := env.constants.fold (init := #[]) fun acc n _ =>
-      if T'.isPrefixOf n && n != T' && !(pn.isPrefixOf n) && !skip env n &&
+      if T'.isPrefixOf n && n != T' && (pn.isAnonymous || !pn.isPrefixOf n) && !skip env n &&
           -- instances and slot keys: the clone makes its own (its variables' slots)
           !isInstanceCore env n && !isSlotKey n then acc.push n
       else acc
     let consts := consts.qsort Name.lt
     runTermElabM fun vars => do
+      -- what the clone gives the theory's section variables, by name: the types and the clone's
+      -- name now; a `x <- v` when a declaration takes `x`; the package below
       let types ← tys.foldlM (init := ({} : NameMap Expr)) fun m (n, τ) => do
         return m.insert n (← instantiateMVars (← elabType τ))
-      -- `C.params`
-      let pInfo ← getConstInfo pn
-      let tyArgs ← forallTelescope pInfo.type fun xs _ => xs.mapM fun x => do
-        let n := (← x.fvarId!.getDecl).userName.eraseMacroScopes
-        match types.find? n with
-        | some τ => pure τ
-        | none =>
-          throwErrorAt T "clone: the theory's type {n} is not instantiated (`type {n} <- …`)"
-      let pTy := mkAppN (Lean.mkConst pn (pInfo.levelParams.map fun _ => Level.one)) tyArgs
-      let fields := getStructureFieldsFlattened env pn (includeSubobjectFields := false)
-      let mut vals : Array Term := #[]
-      for f in fields do
-        if f == `cloneName then vals := vals.push cloneNameStx; continue
-        if f == typesField then vals := vals.push (← `(by intros; trivial)); continue
-        -- a type of the theory that is a field of the package (`in_t : Type`)
-        if let some (_, τ) := tys.find? (·.1 == f) then vals := vals.push τ; continue
-        match ops.find? (·.1.getId.eraseMacroScopes == f) with
-        | some (_, e) => vals := vals.push e
-        | none =>
-          match tac? with
-          | some tac => vals := vals.push ⟨tac.raw⟩
-          | none => throwErrorAt T "clone: {f} is neither an `op` nor proved (`proof * by …`)"
-      let pv ← elabTermEnsuringType (← `(⟨$vals,*⟩)) pTy
+      let cnE ← elabTermEnsuringType cloneNameStx (Lean.mkConst ``String)
       synthesizeSyntheticMVarsNoPostponing
-      let pv ← instantiateMVars pv
-      let used ← usedVars vars #[pv]
-      let lam ← instantiateMVars (← mkLambdaFVars used pv)
-      let cpn := Cn ++ `params
-      addDecl (.defnDecl { name := cpn, levelParams := [], type := ← inferType lam, value := lam,
-                           hints := ReducibilityHints.abbrev, safety := .safe })
-      modifyEnv (addNoncomputable · cpn)
-      setReducibilityStatus cpn .reducible
-      -- without this `simp` cannot make `C.params.congr_simp` (the package of a clone that takes
-      -- hypotheses), and each failed lookup of it waits for every proof still being elaborated:
-      -- the file's proofs then run one after the other
-      enableRealizationsForConst cpn
-      addDocStringCore cpn "The clone's parameters (EC's `with op … proof *`) and its name."
+      let r ← IO.mkRef ({
+        vals := types.insert cloneNameVar (← instantiateMVars cnE)
+        pending := given.foldl (init := {}) fun m (x, v) => m.insert x.getId.eraseMacroScopes v
+        : CloneVars })
+      -- a theory declaration at these: its leading binders that are section variables (its
+      -- record), by name; its instance binders, found here
+      let inst (c : Name) : TermElabM Expr := do
+        let ci ← getConstInfo c
+        CloneVars.apply r (Lean.mkConst c (ci.levelParams.map mkLevelParam)) ci.type
+          ((declVars? (← getEnv) c).getD info.secVars)
+      -- the package from `op … proof *`: its type now, its value (`C.params`) below
+      let mut pkg? : Option Expr := none
+      if !pn.isAnonymous && !(← r.get).pending.contains paramsVar &&
+          (!ops.isEmpty || tac?.isSome) then
+        let pInfo ← getConstInfo pn
+        let pTy ← CloneVars.apply r (Lean.mkConst pn (pInfo.levelParams.map fun _ => Level.one))
+          pInfo.type info.secVars
+        unless (← whnf (← inferType pTy)).isSort do
+          throwErrorAt T "clone: no instance for the package{indentExpr pTy}"
+        let ph ← mkFreshExprMVar pTy .syntheticOpaque
+        r.modify fun s => { s with vals := s.vals.insert paramsVar ph }
+        pkg? := some ph
+      -- a first pass over the declarations: the variables they take that the clone does not
+      -- give stay open
+      for c in consts do
+        try discard <| inst c catch _ => pure ()
+      if let some ex := (← r.get).error then throw ex
+      for (x, _) in given do
+        unless (← r.get).vals.contains x.getId.eraseMacroScopes do
+          throwErrorAt x "clone: no declaration of {T'} takes a section variable {x}"
+      CloneVars.withOpens r fun opens => do
+      -- the variables an alias takes: the section's here, then the open ones in the order the
+      -- declaration takes them
+      let usedOf (es : Array Expr) : MetaM (Array Expr) := do
+        let mut s : CollectFVars.State := {}
+        for e in es do s := collectFVars s (← instantiateMVars e)
+        -- (the open ones that occur, and those their types mention)
+        let mut os : Array Expr := #[]
+        for o in opens.reverse do
+          if s.fvarSet.contains o.fvarId! then
+            os := os.push o
+            s := collectFVars s (← instantiateMVars (← inferType o))
+        let args := (← instantiateMVars es[0]!).getAppArgs
+        let pos (x : Expr) : Nat := (args.findIdx? (· == x)).getD args.size
+        let sec ← usedVars vars (es ++ (← os.mapM (inferType ·)))
+        return sec ++ os.reverse.insertionSort fun a b => pos a < pos b
       -- inside a cloneable theory, what the clone declares takes that theory's section
       -- variables: recorded, as for a declaration written there
       let record (n : Name) (used : Array Expr) : MetaM Unit := do
         if outer.isSome then
-          let names ← used.mapM fun v => return (← v.fvarId!.getDecl).userName
+          let names ← (used.filter vars.contains).mapM fun v =>
+            return (← v.fvarId!.getDecl).userName
           modifyEnv (declVarsExt.addEntry · (n, names.filter (!·.hasMacroScopes)))
-      record cpn used
-      let params := mkAppN (Lean.mkConst cpn) used
-      -- each theory declaration at the clone's types and parameters
-      let inst (c : Name) : MetaM Expr := do
-        let info ← getConstInfo c
-        let mut e := Lean.mkConst c (info.levelParams.map mkLevelParam)
-        let mut t := info.type
-        repeat
-          let .forallE n d b bi := t | break
-          let v? ← if bi.isImplicit || bi.isStrictImplicit then
-              pure (types.find? n.eraseMacroScopes)
-            else if bi.isInstImplicit then
-              try pure (some (← synthInstance d)) catch _ => pure none
-            else if d.getAppFn.constName? == some pn then pure (some params)
-            else pure none
-          let some v := v? | break
-          unless ← isDefEq d (← inferType v) do break
-          e := mkApp e v
-          t := b.instantiate1 v
-        instantiateMVars e
+      -- `C.params`
+      if let some ph := pkg? then
+        let pTy ← instantiateMVars (← inferType ph)
+        let fields := getStructureFieldsFlattened env pn (includeSubobjectFields := false)
+        let mut vals : Array Term := #[]
+        for f in fields do
+          -- a type of the theory that is a field of the package (`in_t : Type`)
+          if let some (_, τ) := tys.find? (·.1 == f) then vals := vals.push τ; continue
+          match ops.find? (·.1.getId.eraseMacroScopes == f) with
+          | some (_, e) => vals := vals.push e
+          | none =>
+            match tac? with
+            | some tac => vals := vals.push ⟨tac.raw⟩
+            | none => throwErrorAt T "clone: {f} is neither an `op` nor proved (`proof * by …`)"
+        let pv ← elabTermEnsuringType (← `(⟨$vals,*⟩)) pTy
+        synthesizeSyntheticMVarsNoPostponing
+        let pv ← instantiateMVars pv
+        let used ← usedOf #[pv]
+        let lam ← instantiateMVars (← mkLambdaFVars used pv)
+        let cpn := Cn ++ `params
+        addDecl (.defnDecl { name := cpn, levelParams := [], type := ← inferType lam, value := lam,
+                             hints := ReducibilityHints.abbrev, safety := .safe })
+        modifyEnv (addNoncomputable · cpn)
+        setReducibilityStatus cpn .reducible
+        -- without this `simp` cannot make `C.params.congr_simp` (the package of a clone that
+        -- takes hypotheses), and each failed lookup of it waits for every proof still being
+        -- elaborated: the file's proofs then run one after the other
+        enableRealizationsForConst cpn
+        addDocStringCore cpn "The clone's parameters (EC's `with op … proof *`)."
+        record cpn used
+        ph.mvarId!.assign (mkAppN (Lean.mkConst cpn) used)
       let mut insts : Array (Name × Name × Expr) := #[]
       for c in consts do
         let aliasN := Cn ++ c.replacePrefix T' .anonymous
@@ -604,7 +743,7 @@ elab_rules : command
       -- the theory's declarations in the aliases' types are the clone's aliases
       let mut folds : Array (Expr × Expr) := #[]
       for (c, aliasN, e) in insts do
-        let used ← usedVars vars #[e]
+        let used ← usedOf #[e]
         let info ← getConstInfo c
         let r := mkAppN (Lean.mkConst aliasN (info.levelParams.map mkLevelParam)) used
         folds := folds.push (e, r)
@@ -643,7 +782,7 @@ elab_rules : command
           progress := true
           let s ← saveState
           try
-            let used ← usedVars vars #[e, ty0]
+            let used ← usedOf #[e, ty0]
             let lam ← instantiateMVars (← mkLambdaFVars used e)
             let ty ← instantiateMVars (← mkForallFVars used ty0)
             let info ← getConstInfo c
@@ -667,11 +806,11 @@ elab_rules : command
       unless (← getEnv).contains av do continue
       let kx := C.getId ++ v.replacePrefix T' .anonymous ++ `key_eq
       match outer with
-      | some (th, oinfo) =>
+      | some (th, _) =>
         let a := Cn.toString ++ "/"
         let tail := p ++ a
         liftTermElabM (ClonePath.addPrefixKeyTheorem (ns ++ kx) tail)
-        liftTermElabM (addSlotInstance av p (some (oinfo.params, a, tail)) (ns ++ kx) none)
+        liftTermElabM (addSlotInstance av p (some (a, tail)) (ns ++ kx) none)
         modifyEnv (theoryExt.addEntry · (.var th av tail))
       | none =>
         let m := p ++ Cn.toString

@@ -877,7 +877,7 @@ theorem Reduction (m : VariableAssignment) :
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
   --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as
   --     `glob A`: GAP 13)
-  refine @Instance.Reduction _ _ _ _ _ (A_CPA A) ⟨by fp_finite, by fp_disjoint⟩ _ _
+  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_finite, by fp_disjoint⟩ _ _
     (Footprint.Restricted.glob_declared A) ?_ ?_ m
   -- EC: + by move=> O O_o_ll; exact/(A_a1_ll O O_o_ll).
   · intro O _ O_o_ll

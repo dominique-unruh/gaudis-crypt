@@ -390,17 +390,18 @@ partial def mentions (names : List Name) (s : Syntax) : Bool :=
   if s.isIdent then names.any fun n => n == s.getId || n.isPrefixOf s.getId
   else s.getArgs.any (mentions names)
 
-/-- Does `s` mention a constant that takes a cloneable theory's parameter package (a binder
-named `Theory.paramsVar`)?  Identifiers are resolved as they would be here. -/
-partial def mentionsParamsConst (s : Syntax) : CommandElabM Bool := do
+/-- Does `s` mention a constant that takes the section variable `v` of a cloneable theory (a
+binder named `v`: the clone name, `Theory.cloneNameVar`, or the parameter package,
+`Theory.paramsVar`)?  Identifiers are resolved as they would be here. -/
+partial def mentionsConstTaking (v : Name) (s : Syntax) : CommandElabM Bool := do
   let rec takes : Lean.Expr → Bool
-    | .forallE n _ b _ => n == Theory.paramsVar || takes b
+    | .forallE n _ b _ => n == v || takes b
     | _ => false
   if s.isIdent then
     let env ← getEnv
     let cs ← try resolveGlobalName s.getId catch _ => pure []
     return cs.any fun (c, _) => (env.find? c).any (takes ·.type)
-  s.getArgs.anyM mentionsParamsConst
+  s.getArgs.anyM (mentionsConstTaking v)
 
 /-- The section variables (`variable (types : CommitmentTypes)`) that a declaration written as
 `stx` uses, to go in front of the parameters `own` it writes itself: the ones whose names `stx`
@@ -438,20 +439,23 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
     n != .anonymous && !ownNames.contains n
   let mut used := vars.map fun _ => false
   -- inside a cloneable theory (`Syntax/Theory.lean`), a declaration that mentions a constant
-  -- taking the parameter package takes it too: such a constant is applied to it implicitly,
-  -- without its name being written.  (One that mentions none does not: a module type of the
-  -- theory is then the same in every clone at the same types, as EC's are, structurally.)
-  let takesParams ← if inTheory then mentionsParamsConst stx else pure false
+  -- taking the clone name or the parameter package takes it too: such a constant is applied to
+  -- it implicitly, without its name being written.  (One that mentions none does not: a module
+  -- type of the theory is then the same in every clone at the same types, as EC's are,
+  -- structurally.)
+  let marker := if inTheory then Theory.markerVars else []
+  let taken ← marker.filterM fun v => mentionsConstTaking v stx
   for i in [0 : vars.size] do
     if !names[i]!.isEmpty && (mentions names[i]! stx ||
-        takesParams && names[i]!.contains Theory.paramsVar) then
+        taken.any (names[i]!.contains ·)) then
       used := used.set! i true
   -- inside a cloneable theory, an instance variable about a constant that takes the package
   -- (`[Inhabited rand]`, `rand := BitWord.word l` with `l` an operator of the theory) is about
-  -- the package
-  let aboutParams ← vars.mapM fun b =>
-    if inTheory && b.raw.getKind == ``Lean.Parser.Term.instBinder then mentionsParamsConst b.raw
-    else pure false
+  -- the package (the clone name likewise)
+  let about ← vars.mapM fun b =>
+    if b.raw.getKind == ``Lean.Parser.Term.instBinder then
+      marker.filterM fun v => mentionsConstTaking v b.raw
+    else pure []
   -- a used variable drags in the ones its own type mentions, and an instance variable comes along
   -- with the variables it is about; either can uncover more, hence the fixpoint
   for _ in [0 : vars.size] do
@@ -461,7 +465,7 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
       for j in [0 : vars.size] do
         if i == j || names[j]!.isEmpty then continue
         unless mentions names[j]! vars[i]!.raw ||
-            aboutParams[i]! && names[j]!.contains Theory.paramsVar do continue
+            about[i]!.any (names[j]!.contains ·) do continue
         if used[i]! && !used[j]! then
           used := used.set! j true
           changed := true

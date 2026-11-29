@@ -46,9 +46,10 @@ noncomputable def push : Stmt := GaudiProg[
 -- inside the theory, at its unknown clone name
 example : Lens.Disjoint M.x M.y := inferInstance
 example : Lens.Disjoint M.y M.x := inferInstance
--- not found: the same variable at two parameter packages (they may have the same clone name)
+-- not found: the same variable at two clone names (they may be the same)
+noncomputable example (c : String) : Lens α VariableAssignment := @M.x α _ c
 example : True := by
-  fail_if_success have : ∀ p q : @Params α β, Lens.Disjoint (@M.x α β _ p) (@M.x α β _ q) :=
+  fail_if_success have : ∀ c d : String, Lens.Disjoint (@M.x α _ c) (@M.x α _ d) :=
     fun _ _ => inferInstance
   trivial
 -- a theory's variable and a plain `global_var`
@@ -184,5 +185,45 @@ clone T as CH with type α <- Nat, type β <- Nat, op f <- (fun x => m * x), op 
 example : True := by have := @CH.params.congr_simp; trivial
 
 end
+
+/-! ## `x <- v`: any section variable; what is not given stays open -/
+
+-- the package written out (`type`, `op`, `proof *` are this, with the package built from the
+-- operators)
+clone T as E1 with α <- Nat, β <- Nat, params <- { f := id, f_inj := fun _ _ h => h, n := 5 }
+
+example : E1.nn = 6 := rfl
+example : Lens.Disjoint E1.M.x C1.M.x := inferInstance
+
+-- a type left open, also before one that is given: a binder of the aliases that use it, with
+-- the instance on it
+clone T as E2 with β <- Nat
+
+/-- info: @E2.M.x : {α : Type} → [Inhabited α] → Lens α VariableAssignment -/
+#guard_msgs in
+#check @E2.M.x
+/-- info: GaudisCrypt.TheoryTest.E2.M.y : Lens (List ℕ) VariableAssignment -/
+#guard_msgs in
+#check E2.M.y
+/-- info: @E2.nn : {α : Type} → T.Params → ℕ -/
+#guard_msgs in
+#check @E2.nn
+
+-- a type left open, the package from the operators: it takes the type
+clone R as E3 with op f <- id
+
+example : E3.app (3 : Nat) = 3 := rfl
+-- (`R.useA` takes the section's `a`, declared after `theory_params`: open too)
+example : E3.useA (3 : Nat) = 3 := rfl
+
+-- such a variable given
+clone R as E5 with α <- Nat, a <- 7, op f <- id
+
+example : E5.useA = 7 := rfl
+
+-- a variable no declaration takes; the clone's name is not a variable to give
+/-- error: clone: no declaration of GaudisCrypt.TheoryTest.T takes a section variable γ -/
+#guard_msgs in
+clone T as E4 with α <- Nat, β <- Nat, γ <- Nat
 
 end GaudisCrypt.TheoryTest

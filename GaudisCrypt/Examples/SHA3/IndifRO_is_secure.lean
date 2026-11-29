@@ -23,9 +23,10 @@ Translation (as the pilot `SecureRO`'s):
   operators and their axioms the package `Params block f_in f_out` of `theory_params`
   (`SHA3Security`'s clone gives one);
 * `clone import SecureRO as SRO with …` and `clone import Indifferentiability as Indiff0 with …`
-  are `clone`: the packages `SRO.params`, `Indiff0.params`, and the aliases `SRO.Bounder`,
-  `SRO.RO_is_collision_resistant`, `Indiff0.GReal`, … opened; their module variables are this
-  theory's own (`SRO.RO.m` of two clones of this file are disjoint);
+  are `clone`: the package `SRO.params` (`Indifferentiability` has no operators, so `Indiff0`
+  has none), and the aliases `SRO.Bounder`, `SRO.RO_is_collision_resistant`, `Indiff0.GReal`, …
+  opened; their module variables are this theory's own (`SRO.RO.m` of two clones of this file
+  are disjoint);
 * EC's `SRO.RO.RO` is the pilot's `RO` (the pilot's clone of `PROM.FullRO` is flattened into
   `RO`, `RO.LRO`, `FRO`, `RO.m`), so here `SRO.RO`;
 * the procedure aliases of `FInit`, `GetF`, `SInit`, `FM`, `DColl` are EC's (`proc f = c;`, since

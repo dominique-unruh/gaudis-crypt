@@ -4,21 +4,22 @@ import Lean
 # The registry of cloneable theories
 
 The theories `theory_params` (`Syntax/Theory.lean`) has marked cloneable, with their parameter
-structures and module variables.  A module of its own: the elaborators of `Syntax/Theory.lean`
-read it from the moment they are declared.
+structures (if they have one) and module variables.  A module of its own: the elaborators of
+`Syntax/Theory.lean` read it from the moment they are declared.
 -/
 
 namespace GaudisCrypt.Theory
 
 open Lean
 
-/-- A cloneable theory: its parameter structure and its module variables (a declaration and its
-slot's known beginning, `"X.Y.Z.M.x/"`, followed by the clone name). -/
+/-- A cloneable theory: its parameter structure (anonymous: the theory has no operators) and its
+module variables (a declaration and its slot's known beginning, `"X.Y.Z.M.x/"`, followed by the
+clone name). -/
 structure Info where
   params : Name
-  /-- The section variables in scope at `theory_params` (and the package): the names implicit
-  application fills where the elaboration context has lost the section's (a tactic run in a
-  fresh context). -/
+  /-- The section variables in scope at `theory_params` (with the clone name and the package):
+  the names implicit application fills where the elaboration context has lost the section's (a
+  tactic run in a fresh context). -/
   secVars : Array Name := #[]
   vars : Array (Name × String) := #[]
   deriving Inhabited
@@ -99,11 +100,15 @@ variables too, as binders of their own, so the record of such a declaration leav
 out (`Syntax/Theory.lean`). -/
 initialize ownBindersRef : IO.Ref (String.Pos.Raw × Array Name) ← IO.mkRef (0, #[])
 
-/-- The field of the parameter package that mentions the theory's types (`∀ (_ : α) …, True`),
-so that the package's structure takes them all. -/
-def typesField : Name := `types
-
 /-- The name of the parameter package's section variable. -/
 def paramsVar : Name := `params
+
+/-- The name of the section variable that holds the clone's name (`Syntax/ClonePath.lean`): a
+module variable's slot is named after it. -/
+def cloneNameVar : Name := `cloneName
+
+/-- The section variables `theory_params` declares.  No declaration writes their names: one takes
+them where it mentions a constant that does (`Syntax/ModuleSyntax.lean`, `sectionBinders`). -/
+def markerVars : List Name := [cloneNameVar, paramsVar]
 
 end GaudisCrypt.Theory

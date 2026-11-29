@@ -6,9 +6,10 @@ import GaudisCrypt.Language.Variables
 A module variable `M.x` of a cloneable theory `X.Y.Z` (`Syntax/Theory.lean`) is the slot named
 `"X.Y.Z.M.x/" ++ c`, where `c` is the theory's clone name, unknown inside the theory.  A clone
 named `A.B.C` sets `c` to `"A.B.C"` (outside any cloneable theory) or to `"A.B.C/" ++ c'`
-(inside a cloneable theory whose clone name is `c'`).  The full name of a variable is the path
-of clones that leads to it, innermost first: `"X.Y.Z.M.x/A.B.C/A.B.D"` is `M.x` of the clone
-`A.B.C` of `X.Y.Z` made inside a theory that was then cloned as `A.B.D`.
+(inside a cloneable theory whose clone name is `c'`; written `sub "A.B.C/" c'`).  The full name
+of a variable is the path of clones that leads to it, innermost first:
+`"X.Y.Z.M.x/A.B.C/A.B.D"` is `M.x` of the clone `A.B.C` of `X.Y.Z` made inside a theory that was
+then cloned as `A.B.D`.
 
 The known part comes first so that the key, `VariableName.encode`, shows it: `encode` is a
 numeral whose least significant digits are the first characters, and
@@ -22,6 +23,12 @@ the same way: its name has no `/`, so it differs from every clone path.
 namespace GaudisCrypt.ClonePath
 
 open GaudisCrypt
+
+/-- The name of a clone made inside a cloneable theory: `a`, the clone's full name and `/`,
+before `c`, that theory's clone name.  A definition of its own, not `a ++ c`: where both are
+literals (the theory cloned in turn, at top level), `simp` would merge them into one literal in
+some occurrences of a variable and not in others, and a variable would have two spellings. -/
+def sub (a c : String) : String := a ++ c
 
 local notation "B" => (1114112 : Nat)
 local notation "BP" L => Nat.pow 1114112 L

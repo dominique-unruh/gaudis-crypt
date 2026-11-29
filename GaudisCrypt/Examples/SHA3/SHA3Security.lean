@@ -695,8 +695,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       stmt_sp; stmt_rcondf 1
       · hoare_auto
         ec_prep
-        have h := (‹same_ro (SRO.RO.m.get σ₁.globals) IRO_mp›).1 _
-          ‹(SRO.RO.m.get σ₁.globals).dom _› n1 ⟨‹0 ≤ n1›, ‹n1 < size_out›⟩
+        have h := (‹same_ro _ IRO_mp›).1 _ ‹FMap.dom _ _› n1 ⟨‹0 ≤ n1›, ‹n1 < size_out›⟩
         simp [h]
       --       progress.
       --       * have/=<-:= map_rcons (fun (j : int) => oget BIRO.IRO.mp{hr}.[(x0{hr}, j)])
@@ -1079,12 +1078,6 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
         · ec_auto
       ec_auto; ec_progress
       -- EC: smt(mem_empty).
-      · have h := ‹(SRO.RO.m.get globals₁).dom m›
-        rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-        exact absurd h (FMap.mem_empty _)
-      · have h := ‹(SRO.RO.m.get globals₁).dom m›
-        rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-        exact absurd h (FMap.mem_empty _)
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
   refine @Pilot.SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (DPre A)) ⟨by fp_finite, by fp_disjoint⟩
@@ -1461,12 +1454,6 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       · ec_auto
     -- EC: smt(mem_empty).
     ec_auto; ec_progress
-    · have h := ‹(SRO.RO.m.get globals₁).dom m›
-      rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
-    · have h := ‹(SRO.RO.m.get globals₁).dom m›
-      rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
   refine @Pilot.SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (D2Pre A)) ⟨by fp_finite, by fp_disjoint⟩
@@ -1842,12 +1829,6 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       · ec_auto
     -- EC: smt(mem_empty).
     ec_auto; ec_progress
-    · have h := ‹(SRO.RO.m.get globals₁).dom m›
-      rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
-    · have h := ‹(SRO.RO.m.get globals₁).dom m›
-      rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
   refine @Pilot.SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (DColl A)) ⟨by fp_finite, by fp_disjoint⟩

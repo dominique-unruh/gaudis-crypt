@@ -24,6 +24,9 @@ namespace by the old one.  Code: `GaudisCrypt/Syntax/Theory.lean`, `TheoryRegist
 
 ## What is built
 
+(As first built.  Since 2026-11-30 the clone name is a section variable of its own and the
+package an ordinary structure: "Uniform section variables" below.)
+
 * `theory_params where f : t …`: the structure `T.Params` (fields `cloneName` and the `f`s), the
   section variable `params : T.Params …`, an accessor `T.f := params.f` per field (a reducible
   definition, or a theorem), and the registry entry that makes `T` cloneable.  Types stay section
@@ -244,11 +247,63 @@ that a command adds with `addDecl` and that `simp` may meet applied needs
 Build times, old style against new (wall, same infrastructure): SecureRO 41 s → 47 s,
 IndifRO_is_secure 33 s → 37 s, SHA3Security 150 s → 140 s.
 
+## Uniform section variables (2026-11-29/30)
+
+Agreed with Dominique: `clone` treats every section variable of a theory alike, and the package
+is nothing special.  (His other point, the package as a class that is not searched for, fails
+outside the theory: Lean runs instance search for an instance argument even where unification
+has determined it, so structure notation, pattern matching and the theory's lemmas by name fail
+at a clone whose package is not registered.  With `params` an ordinary argument none of that
+arises.)
+
+**The clone name is a section variable.**  `theory_params` declares `cloneName : String` and,
+only if operators are given, the structure `Params` (no hidden fields any more: neither
+`cloneName` nor `types`) and `params`.  `module_var M.x` is the slot `"X.Y.Z.M.x/" ++ cloneName`;
+a declaration takes `cloneName` where it mentions a module variable, `params` where it mentions
+an operator (the `module` command: `sectionBinders`, for either).  A theory without operators
+has no package.
+
+**`x <- v` for any section variable.**  `clone T as C with x <- v, …`: a type (`type x <- τ` is
+this), the package (`params <- { f := …, ax := … }`; `op f <- e` and `proof * by tac` build this
+value and declare it as `C.params`), a variable declared later in the theory (a module of a
+`declare module`, a hypothesis), a named instance.  Unnamed instance variables are found by
+instance search where the clone is made.  A `v` is elaborated at the type the first declaration
+that takes `x` gives it.  A name no declaration takes is an error.
+
+**What is not given stays open**: a binder of the aliases that use it, in the order the
+theory's declaration takes it; an instance on an open type likewise.  (Before: only after the
+last variable given.)  How: a first pass over the theory's declarations with a metavariable for
+each open variable, then the open variables as locals for the pass that declares the aliases.
+
+**The name of a clone inside a theory** is `ClonePath.sub "N.C/" cloneName`, a definition of
+its own for `"N.C/" ++ cloneName`.  When the theory is cloned in turn at top level both parts are
+literals, and `simp` merged them into one literal in some occurrences of a variable and not in
+others: SHA3Security then had the same variable in two spellings (`SRO_RO_m`, `SecureRO_RO_m`
+among the generalized reads), 16 errors.
+
+**Cost in converted files**: one, BR93's `@Instance.Reduction _ _ _ _ _ _ (A_CPA A) …` (GAP
+13), a positional application that counts the section variables: one more `_`.
+
+**Open: unfolding a cloned definition** (Dominique).  With `def y := x` in the theory and
+`clone X as Z`, EC's `rw /Z.y` gives `Z.x`; here `rw [Z.y]`, `unfold Z.y` and `simp only [Z.y]`
+remove the alias only and leave the theory's `X.y` (printed as `Z.y` again where the printer
+can tell the clone), so the next `rw [Z.x]` fails.  `simp only [X.y, X.x]`, with the theory's
+names, works.  Two ways out:
+
+* (a) the clone declares, for each alias of a definition, the equations `Z.y.eq_1`,
+  `Z.y.eq_def : Z.y = Z.x` (the body in the clone's names).  Prototyped: `rw [Z.y]` and
+  `unfold Z.y` then behave as EC's; `simp only [Z.y]` does not, since `simp` unfolds a
+  non-recursive definition by delta before it tries its equations.
+* (b) the clone re-declares each definition with its body in the clone's names (Dominique's
+  "rewrite everything").  Then `Z.y` is no longer reducibly the theory's `X.y`: the theory's
+  instances and simp lemmas stop applying to a clone, so instances and attributes have to be
+  copied too; structures and module types stay aliases in any case; and each `Z.thm := X.thm …`
+  is checked by unfolding both sides.  Cost not measured.
+
 ## Not yet
 
-* A clone that leaves some operators open (then a theory of its own, with its own `Params`).
-  Today all operators must be given; types left open stay binders, but only after the last one
-  given.
+* A clone that gives some operators and leaves others open (`op f <- e` without the rest).
+  All or none today: none leaves the whole package open.
 * `declare module` restrictions and `glob` against clone paths: tested through BR93 only.
 * Long names: a clone path is the sum of full names, about 80 characters two levels deep.
   `variable_name_key` (the default `keyCorrect` tactic) then needs more `maxRecDepth`; the
