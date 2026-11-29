@@ -49,19 +49,49 @@ def theoryOf? (env : Environment) (ns : Name) : Option (Name × Info) := Id.run 
     p := p.getPrefix
   return none
 
+/-- The records of the declarations of cloneable theories (`declVarsExt`): for a declaration, the
+section variables implicit application supplies to it; and the last components of the recorded
+names, a first test of whether an identifier can name one. -/
+structure DeclVars where
+  vars : NameMap (Array Name) := {}
+  lasts : NameSet := {}
+  deriving Inhabited
+
+def DeclVars.add (m : DeclVars) (c : Name) (vs : Array Name) : DeclVars :=
+  { vars := m.vars.insert c vs
+    lasts := match c with
+      | .str _ s => m.lasts.insert (Name.mkSimple s)
+      | _ => m.lasts }
+
 /-- For a declaration of a cloneable theory: the section variables implicit application supplies
 to it, by name: those in scope where it was declared, without the names it binds itself.  (A
 section variable introduced later, or a parameter of its own with a section variable's name, is
 then not taken for one.) -/
-initialize declVarsExt : SimplePersistentEnvExtension (Name × Array Name) (NameMap (Array Name)) ←
+initialize declVarsExt : SimplePersistentEnvExtension (Name × Array Name) DeclVars ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun m (c, vs) => m.insert c vs
+    addEntryFn := fun m (c, vs) => m.add c vs
     addImportedFn := fun as => as.foldl (init := {}) fun m es =>
-      es.foldl (init := m) fun m (c, vs) => m.insert c vs }
+      es.foldl (init := m) fun m (c, vs) => m.add c vs }
 
-/-- The section variables recorded for the declaration `c` (`declVarsExt`), if it has a record. -/
-def declVars? (env : Environment) (c : Name) : Option (Array Name) :=
-  (declVarsExt.getState env).find? c
+/-- The section variables recorded for the declaration `c`, or for the declaration it belongs to
+(a structure's projection or constructor, an auxiliary constant: `Foo.mk` has `Foo`'s). -/
+def declVars? (env : Environment) (c : Name) : Option (Array Name) := Id.run do
+  let m := (declVarsExt.getState env).vars
+  let mut p := c
+  while !p.isAnonymous do
+    if let some vs := m.find? p then return some vs
+    p := p.getPrefix
+  return none
+
+/-- Can the identifier `n` name a recorded declaration (or a field of one)?  One of its components
+is the last component of a recorded name.  A cheap test, before any name resolution. -/
+def mayNameDecl (env : Environment) (n : Name) : Bool :=
+  let lasts := (declVarsExt.getState env).lasts
+  let rec go : Name → Bool
+    | .str p s => lasts.contains (Name.mkSimple s) || go p
+    | .num p _ => go p
+    | .anonymous => false
+  go n
 
 /-- The Lean parameters a `module`/`moduletype` command writes itself (`module X (A : Adv) …`),
 with the position of that command: its generated declarations bind them, and the section's

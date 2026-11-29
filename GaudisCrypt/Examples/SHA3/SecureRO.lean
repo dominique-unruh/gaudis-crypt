@@ -14,6 +14,7 @@ import GaudisCrypt.Lib.EC.StdBigop
 import GaudisCrypt.Logic.ModuleFootprint
 import GaudisCrypt.Syntax.ModuleVar
 import GaudisCrypt.Syntax.ModuleSubtype
+import GaudisCrypt.Syntax.Theory
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
@@ -27,9 +28,9 @@ declarations and its proofs EC's (the first port of the file is gone).  The fact
 EC's `smt()` finds on maps and bounds are `Lib/EC/FMap.lean`'s and `Lib/EC/Mu.lean`'s.
 
 Translation:
-* the theory's operators and axioms are the class `Params from to`, whose types are `outParam`s:
-  the one instance in scope (EC's clone) fixes them, so `bound`, `sampleto`, the module types
-  `RF`, `Oracle`, `RO_T` are written without types, as in EC;
+* a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators and
+  axioms the fields of `theory_params`, so `bound`, `sampleto`, the module types `RF`, `Oracle`,
+  `RO_T` are written without types, as in EC;
 * module variables are `global_var`s and `module_var`s (`Counter.c`, `RO.m`, `D1.m1`), found
   disjoint by instance search; `declare module A <: T {-…}` is EC's declaration;
 * EC's paths `M(A, B).f` are terms (`Syntax/ModuleApplicationSyntax.lean`), EC's subtyping of
@@ -44,9 +45,10 @@ open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
 /-! `type from, to.`, the operators and their axioms. -/
 
-/-- EC's `op sampleto`, `op bound`, `op increase_counter`, `op bound_counter` and their axioms.
-The types are `outParam`s: a clone of the theory is an instance. -/
-class Params («from» «to» : outParam Type) where
+variable {«from» «to» : Type} [DecidableEq «from»] [Inhabited «from»] [Inhabited «to»]
+
+/-- EC's `op sampleto`, `op bound`, `op increase_counter`, `op bound_counter` and their axioms. -/
+theory_params where
   sampleto : SubProbability «to»
   bound : ℤ
   bound_gt0 : 0 < bound
@@ -58,25 +60,17 @@ class Params («from» «to» : outParam Type) where
   bound_counter : ℤ
   bound_counter_ge0 : 0 ≤ bound_counter
 
-export Params (sampleto bound bound_gt0 sampleto_ll sampleto_full sampleto_fu increase_counter
-  increase_counter_spec bound_counter bound_counter_ge0)
-
-variable {«from» «to» : Type} [DecidableEq «from»] [Inhabited «from»] [Inhabited «to»]
-
-
 /-! `clone import PROM.FullRO as RO with type in_t <- from, type out_t <- to,
 op dout _ <- sampleto, …`: its module variable `RO.m`, and its module `RO`. -/
 
-variable [Params «from» «to»]
-
-/-- The clone's module variables `RO.m`, `FRO.m` (`module_var`: they take the theory's instance,
-whose `outParam`s fix their types). -/
+/-- The clone's module variables `RO.m`, `FRO.m` (`module_var`s: each clone of the theory has its
+own). -/
 module_var RO.m : FMap «from» «to»
 
 module_var FRO.m : FMap «from» («to» × flag)
 
-/-! The module types.  Their types are the theory's (implicit, fixed by `Params`'s `outParam`s), so
-they are written as in EC: `RF`, `Oracle`, `AdvPreimage`. -/
+/-! The module types.  Their types are the theory's (implicit), so they are written as in EC:
+`RF`, `Oracle`, `AdvPreimage`. -/
 
 moduletype RF {
   proc init () -> Unit;
@@ -115,11 +109,9 @@ module_subtype RF <: Oracle
 /-- The random oracle (`PROM`'s `RO`) is an `RF` (its `init` and `get`). -/
 module_subtype (PROM.FullRO.RO_T «from» «to») <: RF
 
-omit [Params «from» «to»] in
-/-- EC's module type `RO` of the clone (`F : RO`): `PROM`'s `RO_T` at the theory's types, which
-the instance fixes (EC names the module type and the module alike; here the module is `RO`). -/
-@[nolint unusedArguments]
-abbrev RO_T [Params «from» «to»] : Type 1 := PROM.FullRO.RO_T «from» «to»
+/-- EC's module type `RO` of the clone (`F : RO`): `PROM`'s `RO_T` at the theory's types (EC
+names the module type and the module alike; here the module is `RO`). -/
+abbrev RO_T : Type 1 := PROM.FullRO.RO_T «from» «to»
 
 
 /-- The clone's `RO`. -/

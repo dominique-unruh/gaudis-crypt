@@ -101,7 +101,6 @@ the Lean parameters of the `module` command that generated it). -/
   fun stx => do
     let ns ← getCurrNamespace
     let some _ := theoryOf? (← getEnv) ns | throwUnsupportedSyntax
-    let before ← getEnv
     Lean.Elab.Command.elabDeclaration stx
     let scopeNames := (← (← getScope).varDecls.flatMapM fun b =>
       getBracketedBinderIds b).filter (!·.isAnonymous)
@@ -109,15 +108,13 @@ the Lean parameters of the `module` command that generated it). -/
       let (pos, names) ← ownBindersRef.get
       pure (if pos == (← read).cmdPos then names else #[])
     let names := scopeNames.filter (!own.contains ·)
-    let env ← getEnv
-    let mut new : Array Name := #[]
-    for (n, _) in env.constants.map₂ do
-      unless before.contains n do new := new.push n
-    -- (a theorem's constant may be added asynchronously: by its name)
-    if let some id := stx.find? (·.getKind == ``Lean.Parser.Command.declId) then
-      let n := ns ++ id[0].getId.eraseMacroScopes
-      if env.contains n && !new.contains n then new := new.push n
-    modifyEnv fun env => new.foldl (fun env n => declVarsExt.addEntry env (n, names)) env
+    -- the declared names (a `mutual` block has several); what belongs to one (a structure's
+    -- projections, auxiliary constants) is looked up through it (`declVars?`)
+    let mut ids : Array Name := #[]
+    for t in stx.topDown do
+      if t.getKind == ``Lean.Parser.Command.declId then
+        ids := ids.push (ns ++ t[0].getId.eraseMacroScopes)
+    modifyEnv fun env => ids.foldl (fun env n => declVarsExt.addEntry env (n, names)) env
 
 /-! ## Implicit application of section variables -/
 
@@ -130,11 +127,16 @@ def autoApply (id : Syntax) (named : Array (Name × Syntax) := #[]) :
   -- inside a cloneable theory only, and not for a local of that name
   let some (_, thInfo) := theoryOf? env ns | return none
   let .ident _ _ n pre := id | return none
+  -- (most identifiers name no declaration of a theory: told from their components alone)
+  unless mayNameDecl env n do return none
   -- (a local shadows a constant, also as the head of a dotted name: `I.invert` with `I` local)
   let lctx ← getLCtx
   let mut q := n
   while !q.isAnonymous do
-    if (lctx.findFromUserName? q).isSome then return none
+    -- (the auxiliary local of the declaration being elaborated, `RO` in `abbrev RO := … RO.m`,
+    -- is no head of a dotted name: Lean reads `RO.m` as the constant there too)
+    if let some d := lctx.findFromUserName? q then
+      if q == n || !d.isAuxDecl then return none
     q := q.getPrefix
   -- the constant, and the fields of a dotted name past it (`LRO.m.footprint`)
   -- (the longest constant: `LRO.m` is the variable, not the field `m` of the module `LRO`)
@@ -238,6 +240,11 @@ partial def projLeaf (s : Syntax) : TermElabM (Option Syntax) := do
 /-- A theory constant at the head of an application: see `autoApply`. -/
 @[term_elab app] def elabTheoryApp : TermElab := fun stx expectedType? => do
   let f := stx[0]
+  -- a projection of a theory constant at the head (`sampleto.1 {h}`)
+  if f.getKind == ``Lean.Parser.Term.proj then
+    match ← projLeaf f with
+    | some f' => return ← elabTerm (stx.setArg 0 f') expectedType?
+    | none => throwUnsupportedSyntax
   unless f.isIdent do throwUnsupportedSyntax
   let all := stx[1].getArgs
   -- (`..` is left to Lean)
@@ -389,7 +396,10 @@ elab_rules : command
         forallTelescope pinfo.type fun _ b => Meta.isProp b
       let val := mkIdent (paramsVar ++ f.getId)
       if isProof then
-        elabCommand (← `($[$d]? theorem $f:ident : $t := $val))
+        -- (the section's instances on the types come along unused)
+        elabCommand (← `(set_option linter.unusedSectionVars false in
+          set_option linter.unusedDecidableInType false in
+          $[$d]? theorem $f:ident : $t := $val))
       else
         elabCommand (← `($[$d]? @[reducible] def $f:ident : $t := $val))
 
@@ -403,15 +413,15 @@ elab_rules : command
     -- the slot `"<full name>/" ++ cloneName`, its key `P + 0x110000 ^ L * encode cloneName`
     let p := full.toString ++ "/"
     -- (named `key_eq` as `global_var`'s: the framework takes a constant with one for a
-    -- variable; here it states the key of the known part, `P = encode "<full name>/"`)
+    -- variable; here it states the slot's key for every clone name,
+    -- `∀ c, P + 0x110000 ^ L * encode c = encode ("<full name>/" ++ c)`)
     let kx := mkIdent (x.getId ++ `key_eq)
-    elabCommand (← `(variable_name_key_theorem $kx $(quote p)))
+    liftTermElabM (ClonePath.addPrefixKeyTheorem (full ++ `key_eq) p)
     let P := Syntax.mkNumLit (toString (VariableName.encode p))
     let L := Syntax.mkNumLit (toString p.toList.length)
     let cn := mkIdent (paramsVar ++ `cloneName)
     let v ← `(@VariableName.mk ($(quote p) ++ $cn) $T _
-      ($P:num + (Nat.pow 1114112 $L:num) * VariableName.encode $cn)
-      (ClonePath.key_append _ _ $kx rfl))
+      ($P:num + (Nat.pow 1114112 $L:num) * VariableName.encode $cn) ($kx $cn))
     elabCommand (← `($[$doc?]? noncomputable def $x : Lens $T VariableAssignment := varLens $v))
     elabCommand (← `(instance : Lens.IsGlobalVar ($x : Lens $T VariableAssignment) $v :=
       ⟨rfl, HEq.rfl⟩))
@@ -449,9 +459,7 @@ def addSlotInstance (av : Name) (p : String) (nested : Option (Name × String ×
           (mkNatLit tail.toList.length)
         let key ← mkAppM ``HAdd.hAdd #[mkNatLit (VariableName.encode tail),
           ← mkAppM ``HMul.hMul #[pow, mkApp (Lean.mkConst ``VariableName.encode) pc]]
-        let hk := mkAppN (Lean.mkConst ``ClonePath.key_append)
-          #[mkStrLit tail, pc, mkNatLit (VariableName.encode tail),
-            mkNatLit tail.toList.length, Lean.mkConst kx, ← mkEqRefl (mkNatLit tail.toList.length)]
+        let hk := mkApp (Lean.mkConst kx) pc
         let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[name, T, i, key, hk]
         let nStated ← mkAppM ``HAppend.hAppend #[mkStrLit p,
           ← mkAppM ``HAppend.hAppend #[mkStrLit a, pc]]
@@ -550,6 +558,10 @@ elab_rules : command
                            hints := ReducibilityHints.abbrev, safety := .safe })
       modifyEnv (addNoncomputable · cpn)
       setReducibilityStatus cpn .reducible
+      -- without this `simp` cannot make `C.params.congr_simp` (the package of a clone that takes
+      -- hypotheses), and each failed lookup of it waits for every proof still being elaborated:
+      -- the file's proofs then run one after the other
+      enableRealizationsForConst cpn
       addDocStringCore cpn "The clone's parameters (EC's `with op … proof *`) and its name."
       -- inside a cloneable theory, what the clone declares takes that theory's section
       -- variables: recorded, as for a declaration written there
@@ -609,9 +621,17 @@ elab_rules : command
               if same then
                 return .done (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs))
         return .continue)
+      -- the lemmas the `module` and `moduletype` commands generate state code: kept as the
+      -- theory spells it, as the code inside the theory's definitions is (what `inline` and
+      -- `simp` rewrite with must match what they rewrite)
+      let generated (c : Name) : Bool := match c with
+        | .str _ s => s == "apply_simp" || s == "mk_simp" || s == "mk_destruct" ||
+            s == "destruct_mk"
+        | _ => false
       let mut pending : Array (Name × Name × Expr × Expr) := #[]
       for (c, aliasN, e) in insts do
-        pending := pending.push (c, aliasN, e, ← fold (← instantiateMVars (← inferType e)))
+        let ty0 ← instantiateMVars (← inferType e)
+        pending := pending.push (c, aliasN, e, ← if generated c then pure ty0 else fold ty0)
       let mut progress := true
       while progress && !pending.isEmpty do
         progress := false
@@ -650,7 +670,7 @@ elab_rules : command
       | some (th, oinfo) =>
         let a := Cn.toString ++ "/"
         let tail := p ++ a
-        elabCommand (← `(variable_name_key_theorem $(mkIdent kx) $(quote tail)))
+        liftTermElabM (ClonePath.addPrefixKeyTheorem (ns ++ kx) tail)
         liftTermElabM (addSlotInstance av p (some (oinfo.params, a, tail)) (ns ++ kx) none)
         modifyEnv (theoryExt.addEntry · (.var th av tail))
       | none =>

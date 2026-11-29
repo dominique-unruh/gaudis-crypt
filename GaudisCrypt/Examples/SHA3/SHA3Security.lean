@@ -1012,8 +1012,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
             -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
             equiv_call (equiv_sponge_perm c1 m')
             ec_auto; ec_progress
-            · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-            · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+            · exact le_of_lt ‹SRO.increase_counter _ _ < _›
           · ec_auto; ec_close
         · ec_auto
       -- EC: auto; progress.
@@ -1075,17 +1074,13 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
             -- EC: call(equiv_ro_iro c1 a); auto; smt().
             equiv_call (equiv_ro_iro c1 a)
             ec_auto; ec_progress
-            · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-            · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+            · exact le_of_lt ‹SRO.increase_counter _ _ < _›
           · ec_auto; ec_close
         · ec_auto
       ec_auto; ec_progress
       -- EC: smt(mem_empty).
       · have h := ‹(SRO.RO.m.get globals₁).dom m›
         rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-        exact absurd h (FMap.mem_empty _)
-      · have h := ‹(IRO.mp.get globals₂).dom _›
-        rw [‹IRO.mp.get globals₂ = FMap.empty›] at h
         exact absurd h (FMap.mem_empty _)
       · have h := ‹(SRO.RO.m.get globals₁).dom m›
         rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
@@ -1222,11 +1217,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto; ec_progress
-            have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-              (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-            rw [e]
-            exact ‹GaudisCrypt.SHA3.SHA3Indiff.limit ≤ _›
+            ec_auto
           -- EC: auto; inline*; auto; sp; conseq(: _ ==> true); auto.
           stmt_wp
           stmt_inline*
@@ -1315,11 +1306,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
           --     (the two sides' counters are equal, by the clone's `increase_counter`)
-          ec_auto; ec_progress
-          have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-            (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-          rw [e]
-          exact ‹SRO.Counter.c.get σ₁.globals + _ + _ < _›
+          ec_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim* => a1 a2 c1 c2.
@@ -1334,10 +1321,9 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         equiv_call (equiv_sponge_perm c2 a1)
         ec_auto; ec_progress
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
-        · exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ < SecureRO.bound_counter›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
-        · rw [‹Cntr.c.get g₂ = _›]
-          exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
       · ec_auto
     -- EC: call(: ={glob SRO.Counter, glob Perm, glob SRO.Bounder}
     --       /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter,Cntr)).
@@ -1357,8 +1343,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
           equiv_call (equiv_sponge_perm c1 m')
           ec_auto; ec_progress
-          · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-          · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+          · exact le_of_lt ‹SRO.increase_counter _ _ < _›
         · ec_auto; ec_close
       · ec_auto
     -- EC: inline*; auto; progress.
@@ -1401,17 +1386,13 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto; ec_progress
-            have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-              (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-            rw [e]
-            exact ‹GaudisCrypt.SHA3.SHA3Indiff.limit ≤ _›
+            ec_auto
           -- EC: inline*;sp; auto.
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; first by auto; smt().
           stmt_rcondt{2} 1
           · hoare_auto; ec_progress
-            exact le_of_lt ‹SecureRO.increase_counter _ _ < SecureRO.bound_counter›
+            exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
@@ -1441,11 +1422,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto; ec_progress
-          have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-            (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-          rw [e]
-          exact ‹SRO.Counter.c.get σ₁.globals + _ + _ < _›
+          ec_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim*=> a1 a2 c1 c2.
@@ -1459,9 +1436,8 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         ec_auto
         equiv_call (equiv_ro_iro c2 a1)
         ec_auto; ec_progress
-        · exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ < SecureRO.bound_counter›
-        · rw [‹Cntr.c.get g₂ = _›]
-          exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
       · ec_auto
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
@@ -1480,17 +1456,13 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           -- EC: call(equiv_ro_iro c1 a); auto; smt().
           equiv_call (equiv_ro_iro c1 a)
           ec_auto; ec_progress
-          · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-          · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+          · exact le_of_lt ‹SRO.increase_counter _ _ < _›
         · ec_auto; ec_close
       · ec_auto
     -- EC: smt(mem_empty).
     ec_auto; ec_progress
     · have h := ‹(SRO.RO.m.get globals₁).dom m›
       rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
-    · have h := ‹(IRO.mp.get globals₂).dom _›
-      rw [‹IRO.mp.get globals₂ = FMap.empty›] at h
       exact absurd h (FMap.mem_empty _)
     · have h := ‹(SRO.RO.m.get globals₁).dom m›
       rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
@@ -1626,11 +1598,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto; ec_progress
-            have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-              (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-            rw [e]
-            exact ‹GaudisCrypt.SHA3.SHA3Indiff.limit ≤ _›
+            ec_auto
           -- EC: auto; inline*; auto; sp; conseq(: _ ==> true); auto.
           stmt_wp
           stmt_inline*
@@ -1719,11 +1687,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
           --     (the two sides' counters are equal, by the clone's `increase_counter`)
-          ec_auto; ec_progress
-          have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-            (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-          rw [e]
-          exact ‹SRO.Counter.c.get σ₁.globals + _ + _ < _›
+          ec_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim* => a1 a2 c1 c2.
@@ -1738,10 +1702,9 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         equiv_call (equiv_sponge_perm c2 a1)
         ec_auto; ec_progress
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
-        · exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ < SecureRO.bound_counter›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
-        · rw [‹Cntr.c.get g₂ = _›]
-          exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
       · ec_auto
     -- EC: call(: ={glob SRO.Counter, glob Perm, glob SRO.Bounder}
     --       /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter,Cntr)).
@@ -1761,8 +1724,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
           equiv_call (equiv_sponge_perm c1 m')
           ec_auto; ec_progress
-          · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-          · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+          · exact le_of_lt ‹SRO.increase_counter _ _ < _›
         · ec_auto; ec_close
       · ec_auto
     -- EC: inline*; auto; progress.
@@ -1805,17 +1767,13 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto; ec_progress
-            have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-              (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-            rw [e]
-            exact ‹GaudisCrypt.SHA3.SHA3Indiff.limit ≤ _›
+            ec_auto
           -- EC: inline*;sp; auto.
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; 1:by auto=> |> &0 /#.
           stmt_rcondt{2} 1
           · hoare_auto; ec_progress
-            exact le_of_lt ‹SecureRO.increase_counter _ _ < SecureRO.bound_counter›
+            exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
@@ -1845,11 +1803,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto; ec_progress
-          have e : SecureRO.Counter.c.get g = SecureRO.Counter.c.get σ₁.globals :=
-            (‹SecureRO.Counter.c.get g = _›).trans (‹SecureRO.Counter.c.get σ₁.globals = _›).symm
-          rw [e]
-          exact ‹SRO.Counter.c.get σ₁.globals + _ + _ < _›
+          ec_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim*=> a1 a2 c1 c2.
@@ -1863,9 +1817,8 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         ec_auto
         equiv_call (equiv_ro_iro c2 a1)
         ec_auto; ec_progress
-        · exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ < SecureRO.bound_counter›
-        · rw [‹Cntr.c.get g₂ = _›]
-          exact le_of_lt ‹SecureRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
+        · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
       · ec_auto
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
@@ -1884,17 +1837,13 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           -- EC: call(equiv_ro_iro c1 a); auto; smt().
           equiv_call (equiv_ro_iro c1 a)
           ec_auto; ec_progress
-          · exact le_of_lt ‹SecureRO.increase_counter _ _ < _›
-          · exact (‹SRO.Counter.c.get g₁ = _›).trans (‹Cntr.c.get g₂ = _›).symm
+          · exact le_of_lt ‹SRO.increase_counter _ _ < _›
         · ec_auto; ec_close
       · ec_auto
     -- EC: smt(mem_empty).
     ec_auto; ec_progress
     · have h := ‹(SRO.RO.m.get globals₁).dom m›
       rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h
-      exact absurd h (FMap.mem_empty _)
-    · have h := ‹(IRO.mp.get globals₂).dom _›
-      rw [‹IRO.mp.get globals₂ = FMap.empty›] at h
       exact absurd h (FMap.mem_empty _)
     · have h := ‹(SRO.RO.m.get globals₁).dom m›
       rw [‹SRO.RO.m.get globals₁ = FMap.empty›] at h

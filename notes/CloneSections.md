@@ -196,6 +196,54 @@ theory's clone works inside them unchanged is expected, not yet tested.
 One full build per step.  GAP 14 (`auto_progress` rewriting with an invariant between two
 clones' variables) is expected at step 4.
 
+## Conversion step 1: `Indifferentiability`, `SecureRO`, `IndifRO_is_secure` (2026-11-29)
+
+The three theories are cloneable; `IndifRO_is_secure`'s clones `SRO` and `Indiff0` and
+SHA3Security's clone `S` (inside a concrete host with old-style parameter classes) are new-style
+clones.  The concrete-host assumption holds: `S` needed no change at the clone line.
+
+In the theories the change is the recipe (variables first, `theory_params where …`, no `export`,
+no `[Params]`).  In SHA3Security: closers name the clone's operators (`SRO.increase_counter`,
+not `SecureRO.increase_counter`, 16 places), and 21 hand steps after `ec_auto` went (`ec_auto`
+closes those goals alone now).
+
+What the step asked of the mechanism:
+
+* **Abbreviations and projections.**  A theory constant used inside an `abbrev` of the same
+  name's prefix (`RO.m` inside `abbrev RO`) was taken for the declaration being made and left
+  unapplied; `sampleto.1 {h}` (a projection of an accessor, then arguments) was not handled.
+  Both are (`autoApply`, `elabTheoryApp`).
+* **The key proof is a theorem.**  A slot's key proof was `key_append … rfl rfl` inside the slot
+  term: every `Meta.check` of an instance about the slot evaluated `encode p` again (115 ms a
+  disjointness query, SecureRO over its heartbeats).  Now `module_var M.x` declares
+  `M.x.key_eq : ∀ c, P + 0x110000 ^ L * encode c = encode (p ++ c)` once
+  (`ClonePath.addPrefixKeyTheorem`) and the slot cites it (5.8 ms a query).
+* **Cost of the hooks.**  The term elaborators run on every identifier.  `mayNameDecl` (is some
+  component of the name the last component of a recorded declaration?) rejects most at once, and
+  the `declaration` wrapper records the names it reads off the syntax instead of comparing
+  environments.
+* **Generated lemmas keep the theory's spelling.**  A module type's `mk_simp`, `apply_simp`,
+  `mk_destruct`, `destruct_mk` are aliased with their statements as they are; folded to the
+  clone's aliases, the `module` command no longer found its parameter names in them.
+* **The package is registered for realizations.**  `S.params` takes the host's hypotheses, and
+  `simp` asks for `S.params.congr_simp` wherever the package is an argument it may rewrite.
+  Lean makes such lemmas on demand only for declarations registered with
+  `enableRealizationsForConst`; for others the request fails, and *each failure waits for every
+  proof still being elaborated* (`Environment.findAsync?` on a reserved name that does not
+  exist).  With 3,002 such failures SHA3Security's proofs ran one after the other: 333 s
+  against 150 s, wall time equal to CPU time.  `clone` now registers the package (the aliases
+  already were); `TheoryTest` has the case.
+
+How the last one was found, for the next file that builds serially: `/usr/bin/time` shows wall
+time equal to CPU time; thread stacks sampled under `gdb` show one worker in
+`lean_task_get ← Environment.findAsyncCore? ← mkCongrSimpForConst?`; and
+`-Dtrace.congr.thm=true` names the constant (`failed to generate …congr_simp`).  Any constant
+that a command adds with `addDecl` and that `simp` may meet applied needs
+`enableRealizationsForConst`.
+
+Build times, old style against new (wall, same infrastructure): SecureRO 41 s → 47 s,
+IndifRO_is_secure 33 s → 37 s, SHA3Security 150 s → 140 s.
+
 ## Not yet
 
 * A clone that leaves some operators open (then a theory of its own, with its own `Params`).

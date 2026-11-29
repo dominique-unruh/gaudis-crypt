@@ -1,6 +1,7 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Logic.Granular
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Indifferentiability (EasyCrypt `proof/Indifferentiability.eca`) — EC-fidelity port
@@ -9,8 +10,8 @@ A construction `C` of a functionality from a primitive is indifferentiable from 
 functionality `F` when some simulator `S` makes `Indif(C(P), P, D)` and `Indif(F, S(F), D)`
 indistinguishable to every distinguisher `D`.
 
-The theory's types are `outParam`s of the (field-less) class `Params p f_in f_out`: a clone is
-`clone Indifferentiability as Indiff0 with type p <- …` (`Syntax/Clone.lean`), and inside the
+A cloneable theory (`Syntax/Theory.lean`): its types are section variables, its `theory_params`
+has no field: a clone is `clone Indifferentiability as Indiff0 with type p <- …`, and inside the
 theory nothing is written.  EC's subtyping of module types (`FUNCTIONALITY <: DFUNCTIONALITY`) is
 `module_subtype`.  EC's call restrictions (`{ P.f }`) are not part of a module type (exception
 E2 of the port): they are the `ext` of `declare module`'s representability.
@@ -160,10 +161,10 @@ namespace GaudisCrypt.SHA3.Pilot.Indifferentiability
 
 open GaudisCrypt
 
-/-- EC's `type p.`, `type f_in, f_out.`: the theory's types (a clone fixes them). -/
-class Params (p f_in f_out : outParam Type) : Prop
+variable {p f_in f_out : Type}
 
-variable {p f_in f_out : Type} [Params p f_in f_out]
+/-- EC's `type p.`, `type f_in, f_out.`: the theory's types (a clone fixes them). -/
+theory_params
 
 /-! A primitive: the building block we assume ideal. -/
 

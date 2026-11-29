@@ -19,11 +19,13 @@ primitive `P`), from the resistance of the random oracle (`SecureRO`) and the in
 of `C(P)` from it, up to `bound`.
 
 Translation (as the pilot `SecureRO`'s):
-* the file's types and operators, and their axioms, are the class `Params block f_in f_out`
-  (`SHA3Security`'s clone is an instance of it);
+* the file is a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its
+  operators and their axioms the package `Params block f_in f_out` of `theory_params`
+  (`SHA3Security`'s clone gives one);
 * `clone import SecureRO as SRO with …` and `clone import Indifferentiability as Indiff0 with …`
-  are `clone` (`Syntax/Clone.lean`): the instances `SRO.params`, `Indiff0.params`, and the
-  aliases `SRO.Bounder`, `SRO.RO_is_collision_resistant`, `Indiff0.GReal`, … opened;
+  are `clone`: the packages `SRO.params`, `Indiff0.params`, and the aliases `SRO.Bounder`,
+  `SRO.RO_is_collision_resistant`, `Indiff0.GReal`, … opened; their module variables are this
+  theory's own (`SRO.RO.m` of two clones of this file are disjoint);
 * EC's `SRO.RO.RO` is the pilot's `RO` (the pilot's clone of `PROM.FullRO` is flattened into
   `RO`, `RO.LRO`, `FRO`, `RO.m`), so here `SRO.RO`;
 * the procedure aliases of `FInit`, `GetF`, `SInit`, `FM`, `DColl` are EC's (`proc f = c;`, since
@@ -37,9 +39,12 @@ namespace GaudisCrypt.SHA3.Pilot.IndifRO_is_secure
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
+variable {block f_in f_out : Type} [Inhabited block] [DecidableEq f_in] [Inhabited f_in]
+  [Inhabited f_out]
+
 /-- The file's operators and their axioms: `sampleto`, `limit`, `bound`, `bound_counter`,
-`increase_counter`.  The types are `outParam`s: a clone is an instance. -/
-class Params (block f_in f_out : outParam Type) where
+`increase_counter`. -/
+theory_params where
   sampleto : SubProbability f_out
   sampleto_ll : is_lossless sampleto
   sampleto_fu : is_funiform sampleto
@@ -51,12 +56,6 @@ class Params (block f_in f_out : outParam Type) where
   bound_counter_ge0 : 0 ≤ bound_counter
   increase_counter : ℤ → f_in → ℤ
   increase_counter_spec : ∀ c m, c ≤ increase_counter c m
-
-export Params (sampleto sampleto_ll sampleto_fu sampleto_full limit limit_gt0 bound bound_counter
-  bound_counter_ge0 increase_counter increase_counter_spec)
-
-variable {block f_in f_out : Type} [Inhabited block] [DecidableEq f_in] [Inhabited f_in]
-  [Inhabited f_out] [Params block f_in f_out]
 
 clone import GaudisCrypt.SHA3.Pilot.SecureRO as SRO with
   type «from» <- f_in, type «to» <- f_out,

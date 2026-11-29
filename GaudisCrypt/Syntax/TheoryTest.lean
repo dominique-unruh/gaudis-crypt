@@ -167,4 +167,22 @@ example : shadow a = f (f a) := rfl
 
 end R
 
+/-! ## A clone's package that takes hypotheses
+
+`simp` asks for the congruence lemma `CH.params.congr_simp` wherever the package is an argument
+it may rewrite.  Lean makes it on demand, for declarations registered for that
+(`enableRealizationsForConst`); for others the request fails, and each failure waits for every
+proof still being elaborated, so that the proofs of a file run one after the other. -/
+
+section
+
+variable (m : Nat) (hm : 0 < m)
+
+clone T as CH with type α <- Nat, type β <- Nat, op f <- (fun x => m * x), op n <- m
+  proof * by intro x y h; exact Nat.eq_of_mul_eq_mul_left hm h
+
+example : True := by have := @CH.params.congr_simp; trivial
+
+end
+
 end GaudisCrypt.TheoryTest

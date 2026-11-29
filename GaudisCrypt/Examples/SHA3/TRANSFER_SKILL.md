@@ -134,6 +134,12 @@ is recorded where the declaration is made.  Convert a theory together
 with the theories it clones: a new-style clone inside an old-style theory loses the types.
 Two clones at the same types are two sets of variables: write EC's `H.Lazy.LRO.m{1} = LRO.m{2}`
 (`notes/CloneSections.md`, pilot ROM/OW/BR93).
+In a file that clones a converted theory, closers name the clone's operators
+(`SRO.increase_counter`, not `SecureRO.increase_counter`: the theory's constant now takes the
+package), and hand steps that followed `ec_auto` may be left without goals: delete them.
+A file that suddenly builds serially (wall time = CPU time): run `lean -Dtrace.congr.thm=true`
+on it and look for `failed to generate …congr_simp`; the constant named lacks
+`enableRealizationsForConst` (`notes/CloneSections.md`, conversion step 1).
 
 **Clone-level lemmas** (`RO_LRO_D` of a cloned `PROM.FullRO`): a theorem whose statement is
 `type_of% (Lib.lemma … clone args …)`, its side conditions auto-params

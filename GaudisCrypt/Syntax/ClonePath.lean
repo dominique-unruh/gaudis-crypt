@@ -45,6 +45,22 @@ theorem key_append (p c : String) {P L : Nat} (hP : P = VariableName.encode p)
     P + (BP L) * VariableName.encode c = VariableName.encode (p ++ c) := by
   rw [encode_append, hP, hL, Nat.pow_eq]
 
+open Lean Meta in
+/-- The theorem `name : ∀ c, P + 0x110000 ^ L * encode c = encode (p ++ c)`, `P` and `L` the
+literals of `p`: the key proof of every slot `p ++ c`.  A theorem of its own, checked once by the
+kernel: with `key_append … rfl rfl` in the slot itself, every check of an instance about the slot
+evaluates `encode p` and `p.length` again (50 ms for a name of 40 characters). -/
+def addPrefixKeyTheorem (name : Name) (p : String) : MetaM Unit := do
+  let nat := mkConst ``Nat
+  let P := mkNatLit (VariableName.encode p)
+  let L := mkNatLit p.toList.length
+  let refl (n : Expr) := mkApp2 (mkConst ``Eq.refl [Level.one]) nat n
+  let val := Expr.lam `c (mkConst ``String)
+    (mkAppN (mkConst ``ClonePath.key_append) #[mkStrLit p, .bvar 0, P, L, refl P, refl L])
+    .default
+  let ty ← inferType val
+  addDecl (.thmDecl { name, levelParams := [], type := ty, value := val })
+
 theorem mod_shift (p L k n : Nat) (hn : n ≤ L) : (p + (BP L) * k) % (BP n) = p % (BP n) := by
   obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hn
   simp only [Nat.pow_eq]
@@ -68,25 +84,28 @@ class NatNe' (x y : Nat) : Prop where
 instance (x y : Nat) [h : NatPos (y - x)] : NatNe' x y := ⟨by have := h.pos; omega⟩
 instance (x y : Nat) [h : NatPos (x - y)] : NatNe' x y := ⟨by have := h.pos; omega⟩
 
-/-! Keys of two clone paths: compared on the shorter known part's digits. -/
+/-! Keys of two clone paths: compared on the shorter known part's digits.  Tried first (`high`):
+inside a theory every pair of its variables is of this form, and the instances for a literal key
+below fail slowly on it (their arithmetic on a key that is no literal is not evaluated but
+unfolded). -/
 
-instance natNe_gen₁ (p₁ p₂ L₁ L₂ k₁ k₂ : Nat) [hl : NatLe L₁ L₂]
+instance (priority := high) natNe_gen₁ (p₁ p₂ L₁ L₂ k₁ k₂ : Nat) [hl : NatLe L₁ L₂]
     [h : NatNe' (p₁ % (BP L₁)) (p₂ % (BP L₁))] :
     NatNe (p₁ + (BP L₁) * k₁) (p₂ + (BP L₂) * k₂) :=
   ⟨fun e => h.ne (by rw [← mod_shift p₁ L₁ k₁ L₁ le_rfl, ← mod_shift p₂ L₂ k₂ L₁ hl.le, e])⟩
 
-instance natNe_gen₂ (p₁ p₂ L₁ L₂ k₁ k₂ : Nat) [hl : NatLe L₂ L₁]
+instance (priority := high) natNe_gen₂ (p₁ p₂ L₁ L₂ k₁ k₂ : Nat) [hl : NatLe L₂ L₁]
     [h : NatNe' (p₁ % (BP L₂)) (p₂ % (BP L₂))] :
     NatNe (p₁ + (BP L₁) * k₁) (p₂ + (BP L₂) * k₂) :=
   ⟨fun e => h.ne (by rw [← mod_shift p₁ L₁ k₁ L₂ hl.le, ← mod_shift p₂ L₂ k₂ L₂ le_rfl, e])⟩
 
-/-! A literal key and a clone path's key. -/
+/-! A literal key and a clone path's key.  Tried last (`low`), see above. -/
 
-instance natNe_lit₁ (a p L k : Nat) [h : NatNe' (a % (BP L)) (p % (BP L))] :
+instance (priority := low) natNe_lit₁ (a p L k : Nat) [h : NatNe' (a % (BP L)) (p % (BP L))] :
     NatNe a (p + (BP L) * k) :=
   ⟨fun e => h.ne (by rw [e, mod_shift p L k L le_rfl])⟩
 
-instance natNe_lit₂ (a p L k : Nat) [h : NatNe' (a % (BP L)) (p % (BP L))] :
+instance (priority := low) natNe_lit₂ (a p L k : Nat) [h : NatNe' (a % (BP L)) (p % (BP L))] :
     NatNe (p + (BP L) * k) a :=
   ⟨fun e => h.ne (by rw [← e, mod_shift p L k L le_rfl])⟩
 
