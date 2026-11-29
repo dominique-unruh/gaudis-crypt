@@ -10,6 +10,8 @@ import GaudisCrypt.Syntax.ProgramSyntax
 * `X`: another theory, whose variable is disjoint from `C1`'s (inside `X`, where `X`'s clone name
   is unknown).
 * `B`: a theory that clones `T` inside, then `D`, a clone of `B`.
+* `R`: a declaration's section variables are those in scope where it was declared, without its
+  own parameters.
 -/
 
 namespace GaudisCrypt.TheoryTest
@@ -134,5 +136,35 @@ set_option maxRecDepth 4000 in
 example : Lens.IsGlobalVar D.C.M.x (VariableName.mk
     "GaudisCrypt.TheoryTest.T.M.x/GaudisCrypt.TheoryTest.B.C/GaudisCrypt.TheoryTest.D" ℕ) :=
   inferInstance
+
+/-! ## A declaration's section variables are recorded where it is declared -/
+
+namespace R
+
+variable {α : Type} [Inhabited α]
+
+theory_params where
+  f : α → α
+
+-- `a` is a parameter of `app`; no section variable `a` yet
+def app (a : α) : α := f a
+
+variable (a : α)
+
+-- a section variable `a` introduced later is not `app`'s: `app a` is `app` at the argument `a`
+example : app a = f a := rfl
+example (b : α) : app b = f b := rfl
+
+-- a declaration that uses the section's `a` takes it, implicitly
+def useA : α := f a
+example : useA = f a := rfl
+
+-- a parameter of its own that shadows the section's `a` is not the section's
+set_option linter.unusedVariables false in
+def shadow (a : α) : α := f (f a)
+example (b : α) : shadow b = f (f b) := rfl
+example : shadow a = f (f a) := rfl
+
+end R
 
 end GaudisCrypt.TheoryTest

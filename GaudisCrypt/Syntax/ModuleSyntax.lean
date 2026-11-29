@@ -428,8 +428,10 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
         b.raw[1].getNumArgs > 1 then
       b.raw[1].getArgs.map fun id => ⟨b.raw.setArg 1 (Syntax.node .none nullKind #[id])⟩
     else #[b]
-  if vars.isEmpty then return #[]
   let ownNames ← own.flatMapM fun b => getBracketedBinderIds b.raw
+  -- (for the record of the generated declarations' section variables, `Syntax/Theory.lean`)
+  Theory.ownBindersRef.set ((← read).cmdPos, ownNames.filter (!·.isAnonymous))
+  if vars.isEmpty then return #[]
   -- what each section binder declares, without the anonymous positions (`[Inhabited α]`) and
   -- without the names the declaration binds itself
   let names ← vars.mapM fun b => return (← getBracketedBinderIds b.raw).toList.filter fun n =>
@@ -444,8 +446,9 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
     if !names[i]!.isEmpty && (mentions names[i]! stx ||
         takesParams && names[i]!.contains Theory.paramsVar) then
       used := used.set! i true
-  -- inside a cloneable theory, an instance variable about the package's types
-  -- (`[Inhabited in_t]`, `in_t` a field of the package) is about the package
+  -- inside a cloneable theory, an instance variable about a constant that takes the package
+  -- (`[Inhabited rand]`, `rand := BitWord.word l` with `l` an operator of the theory) is about
+  -- the package
   let aboutParams ← vars.mapM fun b =>
     if inTheory && b.raw.getKind == ``Lean.Parser.Term.instBinder then mentionsParamsConst b.raw
     else pure false

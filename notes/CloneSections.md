@@ -125,8 +125,18 @@ mechanism gives up 2, this branch gives up instance search for 1 (the explicit `
 implicit application).  A clone's package is also not what a class is for: there are several at
 the same types, and which one is meant is a choice.
 
-To harden implicit application instead: record each declaration's section variables when it is
-declared and fill those only (no matching by name, no shadowing).
+## Hardening: a declaration's section variables are recorded (2026-11-29)
+
+Implicit application used to fill a binder when a section variable of its name was in scope at
+the use: BR93's `A_CPA (A : Adv)`, declared before the section's `declare module A`, got that `A`
+and then the written one.  Now each declaration of a cloneable theory is recorded with the
+section variables in scope where it is declared, without the names it binds itself (its own
+binders where the user wrote it; the Lean parameters of the `module` command that generated it),
+and implicit application, the printer and the module paths' arity all read that record.  How:
+a command elaborator on `declaration` that runs Lean's and then records the new constants; what
+`clone` declares inside a theory is recorded with the variables it took.  BR93's `A_CPA` has its
+`A` back; `Syntax/TheoryTest.lean` (`R`) has both cases (a section variable introduced later, a
+parameter shadowing one in scope).
 
 ## Not yet
 
@@ -137,7 +147,4 @@ declared and fill those only (no matching by name, no shadowing).
 * Long names: a clone path is the sum of full names, about 80 characters two levels deep.
   `variable_name_key` (the default `keyCorrect` tactic) then needs more `maxRecDepth`; the
   generated instances do not use it.
-* Caveat of implicit application: a theory declaration's binder named like a section variable
-  but meaning something else is filled with the section variable.  Don't shadow (BR93's
-  `A_CPA (A' : Adv)`).
 * Infix notation over an accessor (`+^` for `add`) prints as `add a b`.

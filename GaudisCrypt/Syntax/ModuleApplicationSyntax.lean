@@ -60,7 +60,11 @@ def leanArity (m : Ident) : Elab.TermElabM Nat := do
   let secVars : Array Name := match Theory.theoryOf? env (← getCurrNamespace) with
     | some (_, i) => i.secVars ++ ctxVars
     | none => #[]
-  let implicitlyApplied (x : Name) := secVars.contains x && (lctx.findFromUserName? x).isSome
+  -- (the declaration's record of its section variables, where it has one)
+  let filled (x : Name) := match Theory.declVars? env c with
+    | some names => names.contains x
+    | none => secVars.contains x
+  let implicitlyApplied (x : Name) := filled x && (lctx.findFromUserName? x).isSome
   Meta.forallTelescope (← getConstInfo c).type fun xs _ =>
     xs.foldlM (fun n x => do
       let d ← x.fvarId!.getDecl

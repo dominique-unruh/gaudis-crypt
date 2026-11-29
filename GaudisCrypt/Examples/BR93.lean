@@ -64,9 +64,8 @@ Translation:
   the `theory_params` of `BR93Concrete`, a cloneable theory too; the three clones of `BitWord` (`ptxt`, `rand`, `ctxt`)
   are `BitWord.word k`, `BitWord.word l`, `BitWord.word n`; `r || p` is `r ∥ p`; EC's `Self.I`
   is `I`, the theory's `Instance.I`.
-* `module A_CPA (A : Adv) (H : POracle)` is `module A_CPA (A' : Adv) using (H : POracle)`: `A'`
-  a Lean parameter, so that EC's partial application `A_CPA(A)` is the module `A_CPA A`, and not
-  named `A`, the section's declared module, which would be applied to it implicitly.
+* `module A_CPA (A : Adv) (H : POracle)` is `module A_CPA (A : Adv) using (H : POracle)`: `A` a
+  Lean parameter, so that EC's partial application `A_CPA(A)` is the module `A_CPA A`.
 
 Gap list (what keeps the file from reading as EC's):
 * GAP 1: `local module Game1 = BR93_CPA(A) with { … }` and `Game2 = Game1 with { … }` (EC's
@@ -787,31 +786,30 @@ clone import GaudisCrypt.Examples.BR93 as Instance with
 /-! We will need to turn a concrete CPA adversary into an abstract one.  We do not need to do
 it for the inverter as the types coincide. -/
 
--- (`A'` a Lean parameter, so that `A_CPA A` is EC's partial application `A_CPA(A)`; EC's
--- `proc a1 = A(H).a1` is a procedure calling it: GAP 12.  Not named `A`: the section below
--- declares a module `A`, which would be applied here implicitly)
-module A_CPA (A' : Adv) using (H : POracle) : Instance.AdvProcs {
+-- (`A` a Lean parameter, so that `A_CPA A` is EC's partial application `A_CPA(A)`; EC's
+-- `proc a1 = A(H).a1` is a procedure calling it: GAP 12)
+module A_CPA (A : Adv) using (H : POracle) : Instance.AdvProcs {
   proc a1 (p : pkey) : (ptxt × ptxt) {
     var r : ptxt × ptxt;
-    r <- call A'(H).a1 ($p);
+    r <- call A(H).a1 ($p);
     return $r
   };
   proc a2 (c : rand × ptxt) : Bool {
     var b : Bool;
-    b <- call A'(H).a2 ($c.1 ∥ $c.2);
+    b <- call A(H).a2 ($c.1 ∥ $c.2);
     return $b
   };
 }
 
 /-- `A_CPA(A)` touches what `A` does.  Not an EC lemma. -/
-theorem fvP_A_CPA (A' : Adv) : FVP.fvP (A_CPA A') ≤ FVP.fvP A' := by
+theorem fvP_A_CPA (A : Adv) : FVP.fvP (A_CPA A) ≤ FVP.fvP A := by
   (fp_module)
 
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob A_CPA(A)`: `glob A` (`A_CPA` has no variables). -/
-instance instECGlobA_CPA (A' : Adv)
-    {R : Footprint VariableAssignment} [h : Module.ECGlob A' R] : Module.ECGlob (A_CPA A') R :=
-  ⟨h.finite.mono (fvP_A_CPA A'), (fvP_A_CPA A').trans h.le, h.base⟩
+instance instECGlobA_CPA (A : Adv)
+    {R : Footprint VariableAssignment} [h : Module.ECGlob A R] : Module.ECGlob (A_CPA A) R :=
+  ⟨h.finite.mono (fvP_A_CPA A), (fvP_A_CPA A).trans h.le, h.base⟩
 
 section
 

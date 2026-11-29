@@ -49,6 +49,26 @@ def theoryOf? (env : Environment) (ns : Name) : Option (Name × Info) := Id.run 
     p := p.getPrefix
   return none
 
+/-- For a declaration of a cloneable theory: the section variables implicit application supplies
+to it, by name: those in scope where it was declared, without the names it binds itself.  (A
+section variable introduced later, or a parameter of its own with a section variable's name, is
+then not taken for one.) -/
+initialize declVarsExt : SimplePersistentEnvExtension (Name × Array Name) (NameMap (Array Name)) ←
+  registerSimplePersistentEnvExtension {
+    addEntryFn := fun m (c, vs) => m.insert c vs
+    addImportedFn := fun as => as.foldl (init := {}) fun m es =>
+      es.foldl (init := m) fun m (c, vs) => m.insert c vs }
+
+/-- The section variables recorded for the declaration `c` (`declVarsExt`), if it has a record. -/
+def declVars? (env : Environment) (c : Name) : Option (Array Name) :=
+  (declVarsExt.getState env).find? c
+
+/-- The Lean parameters a `module`/`moduletype` command writes itself (`module X (A : Adv) …`),
+with the position of that command: its generated declarations bind them, and the section's
+variables too, as binders of their own, so the record of such a declaration leaves these names
+out (`Syntax/Theory.lean`). -/
+initialize ownBindersRef : IO.Ref (String.Pos.Raw × Array Name) ← IO.mkRef (0, #[])
+
 /-- The field of the parameter package that mentions the theory's types (`∀ (_ : α) …, True`),
 so that the package's structure takes them all. -/
 def typesField : Name := `types

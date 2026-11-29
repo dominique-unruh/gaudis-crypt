@@ -128,8 +128,9 @@ instance search: section variables first, then `theory_params where op : τ …`
 `class Params (… : outParam Type)` + `export` + `[Params …]`; inside it the operators and the
 theory's declarations are applied to the section variables implicitly, so the `(α := α)`
 arguments go (keep them only where a name is ambiguous), and an explicit `A` for a `declare
-module A` goes too (`byequiv eq_Game1_Game2`, as EC writes it).  Don't give a declaration a
-parameter named like a section variable (BR93's `A_CPA (A' : Adv)`).  Convert a theory together
+module A` goes too (`byequiv eq_Game1_Game2`, as EC writes it).  A declaration's own parameter
+may have a section variable's name (BR93's `A_CPA (A : Adv)`): which binders are the section's
+is recorded where the declaration is made.  Convert a theory together
 with the theories it clones: a new-style clone inside an old-style theory loses the types.
 Two clones at the same types are two sets of variables: write EC's `H.Lazy.LRO.m{1} = LRO.m{2}`
 (`notes/CloneSections.md`, pilot ROM/OW/BR93).

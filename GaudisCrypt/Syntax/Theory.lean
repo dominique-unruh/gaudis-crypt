@@ -26,12 +26,12 @@ applied implicitly, and `clone` instantiates them.
   definition, or a theorem for a proposition).  The types stay section variables of their own
   (filled by name).  It also marks `T` as a cloneable theory.
 * **Implicit application.**  Inside a cloneable theory, a constant of the theory used bare or
-  as the head of an application is applied to the section variables named like its leading
-  binders (with the binder's type): `f` is `@T.f in_t out_t inst params`.  Implicit and
-  instance binders in between are inferred.  (`@T.f …` is the explicit form.)  So the theory
-  reads as if Lean 4 had Lean 3's `parameter`s.  A binder of a theory declaration that has the
-  name of a section variable but means something else would be filled wrongly: don't shadow
-  section variables.
+  as the head of an application is applied to its section variables: `f` is
+  `@T.f in_t out_t inst params`.  Implicit and instance binders in between are inferred.
+  (`@T.f …` is the explicit form.)  So the theory reads as if Lean 4 had Lean 3's `parameter`s.
+  Which of a declaration's binders are section variables is recorded when it is declared: the
+  section variables in scope there, without its own parameters.  A parameter named like a
+  section variable, one in scope or one introduced later, is therefore not taken for it.
 * **Module variables.**  `module_var M.x : τ` inside `X.Y.Z` is the slot
   `"X.Y.Z.M.x/" ++ params.cloneName` (`Syntax/ClonePath.lean`).
 * **Clones.**  `clone T as C …` makes `C.params : T.Params τ…` (the `op`s, the axioms by
@@ -59,6 +59,65 @@ set_option linter.style.whitespace false
 namespace GaudisCrypt.Theory
 
 open Lean Meta Elab Term Command
+
+/-! ## The section variables of a declaration
+
+Recorded when the declaration is made (`declVarsExt`): implicit application supplies these and no
+others. -/
+
+/-- The binders a declaration writes itself, by name (`def f (x : α) [inst : C α] …`,
+`structure S (n : ℕ) …`). -/
+def ownBinderNames (stx : Syntax) : CommandElabM (Array Name) := do
+  let isBinder (k : SyntaxNodeKind) := k == ``Lean.Parser.Term.explicitBinder ||
+    k == ``Lean.Parser.Term.implicitBinder || k == ``Lean.Parser.Term.strictImplicitBinder ||
+    k == ``Lean.Parser.Term.instBinder
+  let mut out : Array Name := #[]
+  -- the signature's binders (`declSig`, `optDeclSig`), and a structure's or an inductive's
+  -- parameters: binders that are direct children of the declaration's nodes
+  let mut todo : Array Syntax := #[stx]
+  for _ in [0:4] do
+    let mut next : Array Syntax := #[]
+    for t in todo do
+      for a in t.getArgs do
+        if isBinder a.getKind then
+          out := out ++ (← getBracketedBinderIds a).filter (!·.isAnonymous)
+        else if a.isIdent then pure ()
+        else if a.getKind == ``Lean.Parser.Command.declSig ||
+            a.getKind == ``Lean.Parser.Command.optDeclSig then
+          for b in a[0].getArgs do
+            if isBinder b.getKind then
+              out := out ++ (← getBracketedBinderIds b).filter (!·.isAnonymous)
+            else if b.isIdent then out := out.push b.getId
+        else if a.getKind == nullKind || a.getKind == ``Lean.Parser.Command.declaration ||
+            (`Lean.Parser.Command).isPrefixOf a.getKind then
+          next := next.push a
+    todo := next
+  return out
+
+/-- A declaration inside a cloneable theory: elaborated as usual, then recorded with the section
+variables in scope, without the names it binds itself (its own binders, where the user wrote it;
+the Lean parameters of the `module` command that generated it). -/
+@[command_elab Lean.Parser.Command.declaration] def elabTheoryDeclaration : CommandElab :=
+  fun stx => do
+    let ns ← getCurrNamespace
+    let some _ := theoryOf? (← getEnv) ns | throwUnsupportedSyntax
+    let before ← getEnv
+    Lean.Elab.Command.elabDeclaration stx
+    let scopeNames := (← (← getScope).varDecls.flatMapM fun b =>
+      getBracketedBinderIds b).filter (!·.isAnonymous)
+    let own ← if stx.getHeadInfo matches .original .. then ownBinderNames stx else do
+      let (pos, names) ← ownBindersRef.get
+      pure (if pos == (← read).cmdPos then names else #[])
+    let names := scopeNames.filter (!own.contains ·)
+    let env ← getEnv
+    let mut new : Array Name := #[]
+    for (n, _) in env.constants.map₂ do
+      unless before.contains n do new := new.push n
+    -- (a theorem's constant may be added asynchronously: by its name)
+    if let some id := stx.find? (·.getKind == ``Lean.Parser.Command.declId) then
+      let n := ns ++ id[0].getId.eraseMacroScopes
+      if env.contains n && !new.contains n then new := new.push n
+    modifyEnv fun env => new.foldl (fun env n => declVarsExt.addEntry env (n, names)) env
 
 /-! ## Implicit application of section variables -/
 
@@ -112,7 +171,12 @@ def autoApply (id : Syntax) (named : Array (Name × Syntax) := #[]) :
       continue
     -- a section variable's name, at the innermost local of that name (the section variable, or
     -- the binder a command re-binds it as: `module`'s parameters)
-    let v? := if ctx.sectionVars.contains b || thInfo.secVars.contains b then
+    -- (the declaration's record of its section variables; without one, a constant not declared
+    -- through `elabTheoryDeclaration`, the section's variables by name)
+    let fillable := match declVars? env c with
+      | some names => names.contains b
+      | none => ctx.sectionVars.contains b || thInfo.secVars.contains b
+    let v? := if fillable then
       lctx.findFromUserName? b |>.map (·.toExpr) else none
     match v? with
     | some v =>
@@ -224,7 +288,10 @@ are: printed without them. -/
       let d ← xs[i]!.fvarId!.getDecl
       if i ≥ args.size then break
       let a := args[i]!
-      let isSec := !stop && secVars.contains d.userName && a.isFVar &&
+      let recorded := match declVars? env c with
+        | some names => names.contains d.userName
+        | none => secVars.contains d.userName
+      let isSec := !stop && recorded && a.isFVar &&
         (lctx.find? a.fvarId!).any (·.userName == d.userName)
       if isSec then hidden := hidden.push i
       else if d.binderInfo.isExplicit then
@@ -484,6 +551,13 @@ elab_rules : command
       modifyEnv (addNoncomputable · cpn)
       setReducibilityStatus cpn .reducible
       addDocStringCore cpn "The clone's parameters (EC's `with op … proof *`) and its name."
+      -- inside a cloneable theory, what the clone declares takes that theory's section
+      -- variables: recorded, as for a declaration written there
+      let record (n : Name) (used : Array Expr) : MetaM Unit := do
+        if outer.isSome then
+          let names ← used.mapM fun v => return (← v.fvarId!.getDecl).userName
+          modifyEnv (declVarsExt.addEntry · (n, names.filter (!·.hasMacroScopes)))
+      record cpn used
       let params := mkAppN (Lean.mkConst cpn) used
       -- each theory declaration at the clone's types and parameters
       let inst (c : Name) : MetaM Expr := do
@@ -564,6 +638,7 @@ elab_rules : command
               setReducibilityStatus aliasN .reducible
               enableRealizationsForConst aliasN
             if let some doc ← findDocString? (← getEnv) c then addDocStringCore aliasN doc
+            record aliasN used
           catch _ => s.restore
         pending := rest
     -- the clone's module variables at their names
