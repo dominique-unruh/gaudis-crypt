@@ -284,21 +284,26 @@ among the generalized reads), 16 errors.
 **Cost in converted files**: one, BR93's `@Instance.Reduction _ _ _ _ _ _ (A_CPA A) …` (GAP
 13), a positional application that counts the section variables: one more `_`.
 
-**Open: unfolding a cloned definition** (Dominique).  With `def y := x` in the theory and
-`clone X as Z`, EC's `rw /Z.y` gives `Z.x`; here `rw [Z.y]`, `unfold Z.y` and `simp only [Z.y]`
-remove the alias only and leave the theory's `X.y` (printed as `Z.y` again where the printer
-can tell the clone), so the next `rw [Z.x]` fails.  `simp only [X.y, X.x]`, with the theory's
-names, works.  Two ways out:
+**Unfolding a cloned definition** (Dominique's example; decided 2026-11-30: (a)).  With
+`def y := x` in the theory and `clone X as Z`, EC's `rewrite /Z.y` gives `Z.x`.  An alias alone
+does not: `rw [Z.y]` removed the alias and left the theory's `X.y` (printed as `Z.y` again where
+the printer can tell the clone), and the next `rw [Z.x]` failed.
 
-* (a) the clone declares, for each alias of a definition, the equations `Z.y.eq_1`,
-  `Z.y.eq_def : Z.y = Z.x` (the body in the clone's names).  Prototyped: `rw [Z.y]` and
-  `unfold Z.y` then behave as EC's; `simp only [Z.y]` does not, since `simp` unfolds a
-  non-recursive definition by delta before it tries its equations.
-* (b) the clone re-declares each definition with its body in the clone's names (Dominique's
-  "rewrite everything").  Then `Z.y` is no longer reducibly the theory's `X.y`: the theory's
-  instances and simp lemmas stop applying to a clone, so instances and attributes have to be
-  copied too; structures and module types stay aliases in any case; and each `Z.thm := X.thm …`
-  is checked by unfolding both sides.  Cost not measured.
+* (a), built: for each alias of a definition the clone declares `Z.y.eq_1`,
+  `Z.y.eq_def : Z.y = Z.x`, the body in the clone's names (`addAliasEqns`); Lean's `rw [Z.y]` and
+  `unfold Z.y` use equations of these names where they exist.  An operator unfolds to the value
+  the clone gave it (`rw [Z.a]`: `0`).  The alias of an alias (a clone made inside a theory, the
+  theory cloned) takes the inner alias's equation, so its body is in the outer clone's names.
+  The equations are declared after all aliases, which they may mention.
+  Not covered: `simp only [Z.y]` still gives the theory's `X.y`, since `simp` unfolds a
+  definition that is not recursive by its value before it tries its equations.  There:
+  `simp only [X.y, X.x]`, the theory's names (they match at a clone, aliases being reducible), or
+  the equations by name (`simp only [Z.y.eq_def]`).
+* (b), not done: the clone re-declares each definition with its body in the clone's names
+  (Dominique's "rewrite everything").  Then `Z.y` is no longer reducibly the theory's `X.y`: the
+  theory's instances and simp lemmas stop applying to a clone, so instances and attributes have
+  to be copied too; structures and module types stay aliases in any case; and each
+  `Z.thm := X.thm …` is checked by unfolding both sides.  Cost not measured.
 
 ## The package as an instance supplied by `clone`, tried on BR93 (2026-11-30)
 

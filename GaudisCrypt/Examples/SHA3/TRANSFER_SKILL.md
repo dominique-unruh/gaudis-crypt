@@ -136,8 +136,10 @@ Two clones at the same types are two sets of variables: write EC's `H.Lazy.LRO.m
 (`notes/CloneSections.md`, pilot ROM/OW/BR93).
 Do not count a clone alias's section variables (`@C.lemma _ _ _ … x`): they change with the
 mechanism; name the argument (`C.lemma (A := x)`) where that is possible.
-To unfold a theory's definition at a clone, `simp only [T.y]` with the theory's name; `rw [C.y]`
-removes the alias only (`notes/CloneSections.md`, "Open: unfolding a cloned definition").
+EC's `rewrite /C.y` (unfold a cloned definition) is `rw [C.y]` or `unfold C.y`: the body comes
+in the clone's names, an operator as the value the clone gave it.  In a simp set name the
+theory's definition (`simp only [T.y]`): `simp only [C.y]` gives the theory's `T.y`
+(`notes/CloneSections.md`, "Unfolding a cloned definition").
 In a file that clones a converted theory, closers name the clone's operators
 (`SRO.increase_counter`, not `SecureRO.increase_counter`: the theory's constant now takes the
 package), and hand steps that followed `ec_auto` may be left without goals: delete them.

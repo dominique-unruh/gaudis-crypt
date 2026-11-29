@@ -43,7 +43,9 @@ applied implicitly, and `clone` instantiates them.
   set by `clone`: `cloneName := "N.C"`, the clone's full name, or `"N.C/" ++ cloneName` inside a
   cloneable theory.  Unnamed instance variables are found where the clone is made.  A variable
   not given stays open: a binder of the aliases that use it.  The clone makes an alias `C.x`
-  for every definition and theorem `T.x` (`T.x` at these values) and, for every module variable,
+  for every definition and theorem `T.x` (`T.x` at these values; for a definition also its
+  unfolding equation in the clone's names, `C.y = C.x`: `addAliasEqns`) and, for every module
+  variable,
   the clone's slot at its full name (an instance of `Lens.IsGlobalVar` at a literal name, or at
   a literal `++ cloneName` inside a cloneable theory).
 
@@ -512,6 +514,48 @@ def isSlotKey : Name → Bool
   | .str _ s => s == "prefix_key_eq" || s == "key_eq"
   | _ => false
 
+/-- An operator of the package (the structure `pn`) at a clone's package,
+`Params.f (C.params …)`: the value the clone gave it. -/
+def opValue (pn : Name) (b : Lean.Expr) : MetaM Lean.Expr := do
+  let .const pf _ := b.getAppFn | return b
+  let some pi ← getProjectionFnInfo? pf | return b
+  unless !pn.isAnonymous && pi.ctorName.getPrefix == pn do return b
+  let args := b.getAppArgs
+  unless pi.numParams < args.size do return b
+  let some pkg ← unfoldDefinition? args[pi.numParams]! | return b
+  let some b' ← unfoldDefinition? (mkAppN b.getAppFn (args.set! pi.numParams pkg)) | return b
+  whnfCore b'
+
+/-- The unfolding equations of the alias `al := fun used => c args` (`e` is `c args`) of a
+definition `c`: `al used ys = b`, with `b` the body of `c` at `args` in the clone's names
+(`fold`), an operator of the package at the value the clone gave it.  As EC unfolds a cloned
+operator: `rewrite /Z.y` gives `Z.x`, not the theory's `X.y`.  Named as Lean's own (`eq_1`,
+`eq_def`): `rw [Z.y]` and `unfold Z.y` use them.  (`simp only [Z.y]` does not: `simp` unfolds a
+definition that is not recursive by its value first, to the theory's `X.y`.) -/
+def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
+    (fold : Lean.Expr → MetaM Lean.Expr) : MetaM Unit := do
+  let some (.defnInfo ci) := (← getEnv).find? c | return
+  let lvls := ci.levelParams.map mkLevelParam
+  let args := e.getAppArgs
+  let add (ys : Array Lean.Expr) (b : Lean.Expr) : MetaM Unit := do
+    let b ← opValue pn (← fold b)
+    let lhs := mkAppN (mkAppN (Lean.mkConst al lvls) used) ys
+    unless ← isDefEq lhs b do return
+    let ty ← instantiateMVars (← mkForallFVars (used ++ ys) (← mkEq lhs b))
+    let pf ← instantiateMVars (← mkLambdaFVars (used ++ ys) (← mkEqRefl lhs))
+    for sfx in ["eq_1", "eq_def"] do
+      addDecl (.thmDecl { name := .str al sfx, levelParams := ci.levelParams, type := ty,
+                          value := pf })
+  -- the body of `c` at `args`: its own unfolding equation's where it has one (`c` an alias, of
+  -- a clone made inside the theory: the body in that clone's names), else its value
+  match (← getEnv).find? (.str c "eq_def") with
+  | some ei =>
+    if ei.levelParams != ci.levelParams then return
+    forallTelescope (← instantiateForall ei.type args) fun ys t => do
+      let some (_, _, rhs) := t.eq? | return
+      add ys rhs
+  | none => lambdaTelescope (ci.value.beta args) fun ys b => add ys b
+
 /-- `x <- v` in a `clone`: the theory's section variable `x` at `v`.  Any named section
 variable: a type (`type x <- τ` is this), the package (`params <- { f := … }`, what `op …` and
 `proof *` build), the module of a `declare module`, a named instance. -/
@@ -771,6 +815,7 @@ elab_rules : command
       for (c, aliasN, e) in insts do
         let ty0 ← instantiateMVars (← inferType e)
         pending := pending.push (c, aliasN, e, ← if generated c then pure ty0 else fold ty0)
+      let mut eqns : Array (Name × Name × Expr × Array Expr) := #[]
       let mut progress := true
       while progress && !pending.isEmpty do
         progress := false
@@ -796,10 +841,16 @@ elab_rules : command
               modifyEnv (addNoncomputable · aliasN)
               setReducibilityStatus aliasN .reducible
               enableRealizationsForConst aliasN
+              eqns := eqns.push (aliasN, c, e, used)
             if let some doc ← findDocString? (← getEnv) c then addDocStringCore aliasN doc
             record aliasN used
           catch _ => s.restore
         pending := rest
+      -- the definitions' unfolding equations, once every alias they may mention is declared
+      -- (one that does not check is left out)
+      for (aliasN, c, e, used) in eqns do
+        let s ← saveState
+        try addAliasEqns pn aliasN c e used fold catch _ => s.restore
     -- the clone's module variables at their names
     for (v, p) in info.vars do
       let av := Cn ++ v.replacePrefix T' .anonymous

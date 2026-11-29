@@ -226,4 +226,62 @@ example : E5.useA = 7 := rfl
 #guard_msgs in
 clone T as E4 with α <- Nat, β <- Nat, γ <- Nat
 
+/-! ## Unfolding a cloned definition (Dominique's example)
+
+EC: `clone X as Z. lemma test : Z.y = 5. rewrite /Z.y /Z.x.`: each step in the clone's names. -/
+
+namespace U
+
+theory_params where
+  a : Nat
+
+def x : Nat := a + 5
+def y : Nat := x
+
+end U
+
+clone U as Z with op a <- 0
+
+example (h : Z.x = 7) : Z.y = 7 := by
+  rw [Z.y]
+  guard_target =ₛ Z.x = 7
+  exact h
+
+-- an operator: the value the clone gave it
+example (h : (0 : Nat) + 5 = 7) : Z.x = 7 := by
+  rw [Z.x]
+  guard_target =ₛ Z.a + 5 = 7
+  rw [Z.a]
+  guard_target =ₛ 0 + 5 = 7
+  exact h
+
+example (h : Z.x = 7) : Z.y = 7 := by
+  unfold Z.y
+  guard_target =ₛ Z.x = 7
+  exact h
+
+-- `simp only` with the clone's names unfolds to the theory's; with the theory's names it works
+example (h : Z.a + 5 = 7) : Z.y = 7 := by
+  simp only [U.y, U.x]
+  exact h
+
+-- a clone inside a theory, the theory cloned: the equations are in the outer clone's names
+namespace V
+
+theory_params where
+  b : Nat
+
+clone U as W with op a <- b
+
+noncomputable def z : Nat := W.y + 1
+
+end V
+
+clone V as Z2 with op b <- 2
+
+example (h : Z2.b + 5 + 1 = 9) : Z2.z = 9 := by
+  rw [Z2.z, Z2.W.y, Z2.W.x, Z2.W.a]
+  guard_target =ₛ Z2.b + 5 + 1 = 9
+  exact h
+
 end GaudisCrypt.TheoryTest
