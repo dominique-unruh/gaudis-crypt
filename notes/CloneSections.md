@@ -300,6 +300,42 @@ names, works.  Two ways out:
   copied too; structures and module types stay aliases in any case; and each `Z.thm := X.thm …`
   is checked by unfolding both sides.  Cost not measured.
 
+## The package as an instance supplied by `clone`, tried on BR93 (2026-11-30)
+
+Dominique's variant, now on the uniform mechanism: `class Params`, the section variable
+`[params : Params …]`, the clone's package a definition that is *not* registered as an
+instance, applied by `clone` in every alias; the theory's names never used outside it.
+(`stash`: "class-instance experiment 2".)  Two lines in `theory_params`.
+
+* The clone tests, ROM and OW build unchanged.  Everything that goes through an alias works.
+* BR93, first run, 16 errors, one cause, ours: `sectionBinders` lets an instance variable come
+  along with the variables it is about, so ROM's module types and their instances (`IsModule
+  POracle`, `Coe Oracle POracle`) took the package; the coercion at `Log(LRO)` then asks instance
+  search for a `ROM.Params`, and none is registered.  With that rule off for the package (and
+  the like rule in the clone's choice of an alias's variables): 2 errors.
+* Error 1, Lean's: `simp` does not reduce a projection of a class at an instance that is not a
+  constructor application (`Simp.reduceProjFn?`: only on request), so an operator at a clone,
+  `dout r` at `H.params`, no longer simplifies to the value the clone gave it (`dptxt`).  With a
+  structure it does.  Would need a simp lemma per operator and clone.
+* Error 2, not pinned down: a variable of a clone made inside the theory in two spellings, the
+  alias and the theory's constant at the clone's name, in one goal (`Instance.Log.qs`, whose type
+  is built from an operator, so that the alias takes the package as an instance); the printer
+  does not fold it back either.
+* Lean's own doing, measured apart: a `theorem` in the theory takes the package whenever its
+  statement mentions the package's types, used or not (structures, definitions and instances do
+  not).  Harmless through an alias; by the theory's name the instance is searched for and not
+  found.
+* Structures that take the package (where structure notation, patterns and projections would
+  search for it): 3 of 18 module types in the converted theories, all in `BR93Concrete`
+  (signatures over types built from an operator).  None was met outside its theory.
+
+Reading: "always through the clone's names" removes most of what was feared; what is left is
+the simp behaviour of operators and one unexplained spelling problem, against no gain as long as
+implicit application supplies the package inside the theory anyway.  The gain would be a theory
+that needs no implicit application; that also needs the types as `outParam`s (or an operator
+that mentions no type does not elaborate), the clone name back in the package, and
+`declare module` variables written out: not tried.
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).
