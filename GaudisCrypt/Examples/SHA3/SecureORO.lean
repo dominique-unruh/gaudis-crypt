@@ -25,6 +25,7 @@ import GaudisCrypt.Logic.PHoareWp
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.ExpectationCall
 import GaudisCrypt.Logic.EqualOutside
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Random oracles with failing queries are preimage, second-preimage and collision resistant —
@@ -32,8 +33,9 @@ the EC-fidelity port (EasyCrypt `proof/SecureORO.eca`)
 
 `SecureRO` (`SecureRO.lean`) for oracles returning `option`s: `Bounder` answers `None` once
 its `bound` queries are used up.  Translated as the pilot `SecureRO`:
-* the theory's operators and axioms are the class `Params from to` (`outParam` types: a clone is
-  an instance), the module types and modules written as EC's (`RF`, `Bounder(F)`, `A(Bounder(F))`);
+* a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators and
+  axioms the fields of `theory_params`; the module types and modules are written as EC's (`RF`,
+  `Bounder(F)`, `A(Bounder(F))`);
 * `clone import PROM.FullRO as RO` is the clone's `RO.m`, `FRO.m`, `RO`, `RO.LRO`, `FRO`,
   `RO_LRO_D` (as the pilot `SecureRO`'s);
 * the procedure aliases of `RF(R)` (`proc init = R.init`, `proc sample = R.sample`) and of
@@ -114,9 +116,10 @@ namespace GaudisCrypt.SHA3.Pilot.SecureORO
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
-/-- EC's `op sampleto`, `op bound`, `op increase_counter` and their axioms.  The types are
-`outParam`s: a clone of the theory is an instance. -/
-class Params («from» «to» : outParam Type) where
+variable {«from» «to» : Type} [DecidableEq «from»] [Inhabited «from»] [Inhabited «to»]
+
+/-- EC's `op sampleto`, `op bound`, `op increase_counter` and their axioms. -/
+theory_params where
   sampleto : SubProbability «to»
   bound : ℤ
   bound_ge0 : 0 ≤ bound
@@ -126,24 +129,15 @@ class Params («from» «to» : outParam Type) where
   increase_counter : ℤ → «from» → ℤ
   increase_counter_spec : ∀ c m, c ≤ increase_counter c m
 
-export Params (sampleto bound bound_ge0 sampleto_ll sampleto_full sampleto_fu increase_counter
-  increase_counter_spec)
-
-variable {«from» «to» : Type} [DecidableEq «from»] [Inhabited «from»] [Inhabited «to»]
-
 /-! `clone import PROM.FullRO as RO with type in_t <- from, type out_t <- to,
 op dout _ <- sampleto, type d_in_t <- unit, type d_out_t <- bool`. -/
-
-variable [Params «from» «to»]
 
 module_var RO.m : FMap «from» «to»
 
 module_var FRO.m : FMap «from» («to» × flag)
 
-omit [Params «from» «to»] in
 /-- EC's module type `RO` of the clone (`F : RO`): `PROM`'s `RO_T` at the theory's types. -/
-@[nolint unusedArguments]
-abbrev RO_T [Params «from» «to»] : Type 1 := PROM.FullRO.RO_T «from» «to»
+abbrev RO_T : Type 1 := PROM.FullRO.RO_T «from» «to»
 
 /-- The clone's `RO`. -/
 noncomputable abbrev RO : PROM.FullRO.RO_T «from» «to» :=

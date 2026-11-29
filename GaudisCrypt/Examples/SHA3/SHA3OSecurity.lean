@@ -1407,8 +1407,7 @@ the code). -/
 /-- `PSome(Perm)` in a game of the clone `SH` (at the clone's module type, where `inline` does
 not see the first port's record): its `init` is the sponge-level one, by definition. -/
 theorem PSome_Perm_init (P : SH.OIndif.OPRIMITIVE) (hP : P = PSome Perm) :
-    @GaudisCrypt.SHA3.Pilot.SecureHash.OIndif.OPRIMITIVE.init (List Bool) f_out SHA3Indiff.state
-        _ _ _ SH.params P =
+    SH.OIndif.OPRIMITIVE.init P =
       GaudisCrypt.SHA3.OptionIndifferentiability.OPRIMITIVE.init SHA3Indiff.state (List Bool × ℤ)
         (List Bool) (PSome Perm) := by
   subst hP

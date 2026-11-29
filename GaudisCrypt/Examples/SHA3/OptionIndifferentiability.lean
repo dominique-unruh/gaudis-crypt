@@ -1,6 +1,7 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Logic.Granular
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Indifferentiability with failing oracles (EasyCrypt `proof/OptionIndifferentiability.eca`) —
@@ -8,9 +9,10 @@ EC-fidelity port
 
 `Indifferentiability.eca` with procedures that may fail: the primitive and the functionality
 return `option`s, and every name gets an `O` prefix.  The translation is that of
-`Indifferentiability.lean`: the theory's types are `outParam`s of the (field-less) class
-`Params p f_in f_out`, so a clone is `clone OptionIndifferentiability as OIndif with type p <- …`
-(`Syntax/Clone.lean`); EC's subtyping of module types is `module_subtype`; EC's call
+`Indifferentiability.lean`: a cloneable theory (`Syntax/Theory.lean`) whose types are section
+variables and whose `theory_params` has no field, so a clone is
+`clone OptionIndifferentiability as OIndif with type p <- …`; EC's subtyping of module types is
+`module_subtype`; EC's call
 restrictions (`{ P.f }`) are not part of a module type (exception E2 of the port), they are the
 `ext` of `declare module`'s representability.
 -/
@@ -113,10 +115,10 @@ namespace GaudisCrypt.SHA3.Pilot.OptionIndifferentiability
 
 open GaudisCrypt
 
-/-- EC's `type p.`, `type f_in, f_out.`: the theory's types (a clone fixes them). -/
-class Params (p f_in f_out : outParam Type) : Prop
+variable {p f_in f_out : Type}
 
-variable {p f_in f_out : Type} [Params p f_in f_out]
+/-- EC's `type p.`, `type f_in, f_out.`: the theory's types (a clone fixes them). -/
+theory_params
 
 /-! A primitive: the building block we assume ideal. -/
 

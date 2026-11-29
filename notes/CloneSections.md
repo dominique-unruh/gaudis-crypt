@@ -341,6 +341,19 @@ that needs no implicit application; that also needs the types as `outParam`s (or
 that mentions no type does not elaborate), the clone name back in the package, and
 `declare module` variables written out: not tried.
 
+## Conversion step 2: `OptionIndifferentiability`, `SecureHash`, `SecureORO` (2026-11-30)
+
+The three theories are cloneable; `SecureHash`'s clone `OIndif` and SHA3OSecurity's clones `SH`
+and `SORO` are new-style clones.  The theories built at once after the recipe (variables first,
+`theory_params where …`, no `export`, no `[Params]`).  SHA3OSecurity (4,864 lines) needed one
+change: the bridge lemma `PSome_Perm_init` (GAP 6) named the nested clone's projection by its
+theory name with the types counted out, `@SecureHash.OIndif.OPRIMITIVE.init (List Bool) f_out
+state _ _ _ SH.params P`; it is `SH.OIndif.OPRIMITIVE.init P` now.
+
+Still to do in this step: SHA3_OIndiff's `OIndif`, a namespace of abbreviations over the first
+port's `OptionIndifferentiability`, as a clone of the pilot's theory, and with it the bridge
+lemmas of GAP 6 (`OPRIMITIVE_coe_eq`, `OSponge_app`, `PSome_Perm_init`).
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).

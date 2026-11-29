@@ -1,6 +1,7 @@
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 import GaudisCrypt.Syntax.Clone
 import GaudisCrypt.Lib.EC.Distr
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Security games for hash functions with failing oracles (EasyCrypt `proof/SecureHash.eca`) —
@@ -11,9 +12,9 @@ primitive `P : OPRIMITIVE`, against an adversary whose oracle calls are bounded 
 (`FBounder`, `PBounder`).  The file has no lemmas: `SHA3OSecurity` clones it.
 
 Translation (as the pilot `SecureRO`'s):
-* the theory's operators and axioms are the class `Params from to block`, whose types are
-  `outParam`s (a clone is an instance), so they are written without types, as in EC;
-* `clone import OptionIndifferentiability as OIndif with …` is `clone` (`Syntax/Clone.lean`);
+* a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators and
+  axioms the fields of `theory_params`, so they are written without types, as in EC;
+* `clone import OptionIndifferentiability as OIndif with …` is `clone`;
 * `Bounder.bounder` is a `global_var`; EC's paths `A(FBounder(F(P)), PBounder(P))` are terms, the
   subtyping `OPRIMITIVE <: ODPRIMITIVE` a coercion on the arguments;
 * the games' results `m1 <> m2 /\ exists y, …` are decided classically, as EC's logic is;
@@ -24,9 +25,11 @@ namespace GaudisCrypt.SHA3.Pilot.SecureHash
 
 open GaudisCrypt GaudisCrypt.EC
 
+variable {«from» «to» block : Type} [Inhabited «from»] [Inhabited «to»] [Inhabited block]
+
 /-- EC's `type from, to, block.`, `op sampleto`, `op bound`, `op increase_counter` and their
-axioms.  The types are `outParam`s: a clone of the theory is an instance. -/
-class Params («from» «to» block : outParam Type) where
+axioms. -/
+theory_params where
   sampleto : SubProbability «to»
   bound : ℤ
   bound_ge0 : 0 ≤ bound
@@ -35,12 +38,6 @@ class Params («from» «to» block : outParam Type) where
   sampleto_fu : is_funiform sampleto
   increase_counter : ℤ → «from» → ℤ
   increase_counter_spec : ∀ c m, c ≤ increase_counter c m
-
-export Params (sampleto bound bound_ge0 sampleto_ll sampleto_full sampleto_fu increase_counter
-  increase_counter_spec)
-
-variable {«from» «to» block : Type} [Inhabited «from»] [Inhabited «to»] [Inhabited block]
-  [Params «from» «to» block]
 
 clone import GaudisCrypt.SHA3.Pilot.OptionIndifferentiability as OIndif with
   type p <- block, type f_in <- «from», type f_out <- «to»
