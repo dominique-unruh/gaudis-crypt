@@ -379,9 +379,13 @@ What the examples needed:
 * In the theories: `Params.add` is `add`, `(in01_p (self := ‹_›))` is `in01_p`, and
   `abbrev transcript [Params …]` loses its instance argument.
 
-Left in the old style, not cloned by a `clone` command: `CyclicGroup` (`Lib/EC/Group.lean`, the
-host class of the group examples), OTP, WhileSampling, HashedElGamal's own parameters.  The old
-`clone` is used by its own tests only (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`).
+Left as classes, cloned by no `clone` command: `CyclicGroup` (`Lib/EC/Group.lean`, the host
+class of the group examples; its operators feed notation, `g ^ x`, found by instance search: a
+typeclass in Lean's own sense), OTP, WhileSampling, HashedElGamal's own parameters.
+
+**The old `clone` is gone** (2026-11-30).  `Syntax/Clone.lean` keeps the command's syntax and two
+helpers; its tests (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`) are on cloneable
+theories.  A `clone` of a namespace without `theory_params` is an error that says so.
 
 ## Not yet
 

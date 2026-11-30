@@ -651,8 +651,9 @@ elab_rules : command
   | `(cloneCmd| clone $[import%$imp]? $T:ident as $C:ident $[with $substs,*]?
         $[proof * $tac?]?) => do
     let env ← getEnv
-    let some T' := (← resolveNamespace T).head? | throwUnsupportedSyntax
-    let some info := (theoryExt.getState env).find? T' | throwUnsupportedSyntax
+    let some T' := (← resolveNamespace T).head? | throwErrorAt T "clone: unknown theory {T}"
+    let some info := (theoryExt.getState env).find? T'
+      | throwErrorAt T "clone: {T'} is not a cloneable theory (`theory_params` marks one)"
     let substs := (substs.map (·.getElems)).getD #[]
     let tys : Array (Name × Term) := substs.filterMap fun s =>
       if s.raw.isOfKind ``cloneType then

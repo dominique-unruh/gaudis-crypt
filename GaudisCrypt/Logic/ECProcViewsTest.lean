@@ -3,7 +3,7 @@ import GaudisCrypt.Logic.ECInline
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.FootprintUpper
 import GaudisCrypt.Syntax.Syntax
-import GaudisCrypt.Syntax.Clone
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Golden tests: a module read at another module type; a procedure's footprint read off its code
@@ -168,7 +168,7 @@ example : True := by
   trivial
 
 /-! A module read at a clone's module type through another module type's record: the first SHA-3
-port's module types (explicit type parameters) are the theory's (instance parameters) at the
+port's module types (explicit type parameters) are the theory's (section variables) at the
 clone's types, so a module built with the first port's constructor is one of the clone's module
 type, and the clone's accessor (here of a clone inside a cloned theory, as SHA3OSecurity's
 `SH.OIndif`) meets that record.  `proc` opens it as it is (SHA3OSecurity's GAP 3, whose hand
@@ -183,9 +183,9 @@ moduletype DPRIM2 {
 end FP
 
 namespace TH
+variable {p : Type}
 /-- The theory's type. -/
-class Params (p : outParam Type) : Prop
-variable {p : Type} [Params p]
+theory_params
 moduletype DPRIM2 {
   proc f (x : p) -> p;
 }
@@ -193,9 +193,9 @@ end TH
 
 -- a theory that clones `TH` (as `SecureHash` clones `OptionIndifferentiability`)
 namespace TH2
+variable {q : Type}
 /-- The theory's type. -/
-class Params (q : outParam Type) : Prop
-variable {q : Type} [Params q]
+theory_params
 clone TH as I with type p <- q
 end TH2
 

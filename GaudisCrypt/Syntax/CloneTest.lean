@@ -1,4 +1,4 @@
-import GaudisCrypt.Syntax.Clone
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Test of `clone`: Lean's reserved names are not aliased
@@ -15,6 +15,8 @@ namespace T
 
 variable {α : Type}
 
+theory_params
+
 /-- An operator of the theory. -/
 def twice (f : α → α) (x : α) : α := f (f x)
 
@@ -29,13 +31,13 @@ example := @T.twice.congr_simp
 clone T as C with type α <- Nat
 
 /--
-info: GaudisCrypt.CloneTest.C.twice_id (x : Nat) : C.twice id x = x
+info: GaudisCrypt.CloneTest.C.twice_id (x : ℕ) : C.twice id x = x
 -/
 #guard_msgs in
 #check C.twice_id
 
 /--
-info: C.twice.congr_simp : ∀ (f f_1 : Nat → Nat), f = f_1 → ∀ (x x_1 : Nat), x = x_1 → C.twice f x = C.twice f_1 x_1
+info: C.twice.congr_simp : ∀ (f f_1 : ℕ → ℕ), f = f_1 → ∀ (x x_1 : ℕ), x = x_1 → C.twice f x = C.twice f_1 x_1
 -/
 #guard_msgs in
 #check @C.twice.congr_simp
