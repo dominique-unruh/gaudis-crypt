@@ -134,6 +134,10 @@ is recorded where the declaration is made.  Convert a theory together
 with the theories it clones: a new-style clone inside an old-style theory loses the types.
 Two clones at the same types are two sets of variables: write EC's `H.Lazy.LRO.m{1} = LRO.m{2}`
 (`notes/CloneSections.md`, pilot ROM/OW/BR93).
+A file that is abstract in types (`variable {group exp : Type} …`) and makes a clone is a theory
+itself: put `theory_params` after its variables, or the clone's aliases have nobody to supply the
+types (`typeclass instance problem is stuck`).  Then the file's lemmas are used as EC writes
+them, without the section's module and hypotheses (`rw [cpa_ddh0 m]`).
 Do not count a clone alias's section variables (`@C.lemma _ _ _ … x`): they change with the
 mechanism; name the argument (`C.lemma (A := x)`) where that is possible.
 EC's `rewrite /C.y` (unfold a cloned definition) is `rw [C.y]` or `unfold C.y`: the body comes

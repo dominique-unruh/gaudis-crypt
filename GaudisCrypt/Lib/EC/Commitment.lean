@@ -1,24 +1,24 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Lib.EC.Distr
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Commitment schemes (EasyCrypt `theories/crypto/Commitment.ec`)
 
 EC's theory `CommitmentProtocol`: the module type of a commitment scheme and the experiments for
-correctness, hiding and binding.  The theory's types are `outParam`s of the (field-less) class
-`Params`: a clone is `clone import GaudisCrypt.EC.CommitmentProtocol as CM with type value <- …`.
+correctness, hiding and binding.  A cloneable theory (`Syntax/Theory.lean`) whose types are section
+variables: a clone is `clone import GaudisCrypt.EC.CommitmentProtocol as CM with type value <- …`.
 -/
 
 namespace GaudisCrypt.EC.CommitmentProtocol
 
 open GaudisCrypt GaudisCrypt.EC
 
-/-- EC's `type value, message, commitment, openingkey.` -/
-class Params (value message commitment openingkey : outParam Type) : Prop
-
 variable {value message commitment openingkey : Type} [Inhabited value] [Inhabited message]
   [Inhabited commitment] [Inhabited openingkey] [DecidableEq message]
-  [Params value message commitment openingkey]
+
+/-- EC's `type value, message, commitment, openingkey.` -/
+theory_params
 
 moduletype CommitmentScheme {
   proc gen () -> value;

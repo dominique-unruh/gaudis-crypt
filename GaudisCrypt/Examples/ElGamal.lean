@@ -67,6 +67,10 @@ open GaudisCrypt.EC.DiffieHellman.DDH (DDH0 DDH1)
 variable {group exp : Type} [CommGroup group] [Field exp] [Fintype exp]
   [CyclicGroup.Params group exp]
 
+-- the file is abstract in the group: a theory, whose section variables its declarations and
+-- the clone's take
+theory_params
+
 clone import GaudisCrypt.EC.PKE_CPA as PKE with
   type pkey <- group, type skey <- exp, type ptxt <- group, type ctxt <- group × group
 
@@ -184,7 +188,7 @@ theorem conclusion (m : VariableAssignment) :
     |Pr[ CPA(ElGamal, A).main () @ &m : §res ] - 1 / 2| =
       |Pr[ DDH0(DDHAdv(A)).main () @ &m : §res ] - Pr[ DDH1(DDHAdv(A)).main () @ &m : §res ]| := by
   -- EC: by rewrite (cpa_ddh0 &m) (ddh1_gb &m) (Gb_half &m).
-  rw [cpa_ddh0 A m, ddh1_gb A m, Gb_half A Ac_ll Ag_ll m]
+  rw [cpa_ddh0 m, ddh1_gb m, Gb_half m]
 
 end Security
 

@@ -3,12 +3,13 @@ import GaudisCrypt.Lib.EC.IsUniform
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PRHL2
 import GaudisCrypt.Logic.ECHints
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # EasyCrypt's `FixedBiased` (`theories/distributions/DBool.ec`)
 
 The biased coin of a fixed bias: the theory's `op p : {real | 0%r < p < 1%r} as in01_p` is the
-class `Params`, `dbiased` the distribution that gives `true` with probability `p`.  A clone
+`theory_params`, `dbiased` the distribution that gives `true` with probability `p`.  A clone
 gives the bias (`clone import GaudisCrypt.EC.FixedBiased as Biased with op p <- p`).  Names
 are EasyCrypt's.
 -/
@@ -16,19 +17,15 @@ are EasyCrypt's.
 namespace GaudisCrypt.EC.FixedBiased
 
 /-- The theory's parameter: a bias strictly between `0` and `1`. -/
-class Params where
+theory_params where
   /-- `op p : real`. -/
   p : ℝ
   /-- `axiom in01_p : 0%r < p < 1%r`. -/
   in01_p : 0 < p ∧ p < 1
 
-export Params (p in01_p)
-
-variable [Params]
-
 theorem ge0_p : 0 ≤ (p : ℝ) := in01_p.1.le
 
-theorem ge0_1p : 0 ≤ 1 - (p : ℝ) := by linarith [(in01_p (self := ‹_›)).2]
+theorem ge0_1p : 0 ≤ 1 - (p : ℝ) := by linarith [in01_p.2]
 
 /-- `op dbiased`: `true` with probability `p`, `false` with probability `1 - p`. -/
 noncomputable def dbiased : SubProbability Bool :=
@@ -74,7 +71,7 @@ theorem dbiasedE (E : Bool → Prop) [DecidablePred E] :
 theorem supp_dbiased (x : Bool) : x ∈ dbiased.support :=
   SubProbability.mem_support_of_ne_zero (by
     rw [dbiased_apply]
-    cases x <;> simp [(in01_p (self := ‹_›)).1, (in01_p (self := ‹_›)).2])
+    cases x <;> simp [in01_p.1, in01_p.2])
 
 /-- `lemma dbiased_ll`. -/
 theorem dbiased_ll : is_lossless dbiased := by

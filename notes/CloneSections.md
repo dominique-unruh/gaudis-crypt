@@ -354,6 +354,35 @@ Still to do in this step: SHA3_OIndiff's `OIndif`, a namespace of abbreviations 
 port's `OptionIndifferentiability`, as a clone of the pilot's theory, and with it the bridge
 lemmas of GAP 6 (`OPRIMITIVE_coe_eq`, `OSponge_app`, `PSome_Perm_init`).
 
+## Conversion of the examples' theories (2026-11-30)
+
+`PKE_CPA`, `CommitmentProtocol`, `SigmaProtocol`, `Bigop`, `FixedBiased` (`DBoolBiased.lean`)
+and `WhileSamplingFixedTest` are cloneable theories; their clones in ElGamal, HashedElGamal,
+Pedersen, SchnorrPK, PIR, VonNeumann and Dice4_6 are new-style clones.  No clone line changed.
+What the examples needed:
+
+* **A file with implicit section variables that makes a clone is a theory.**  ElGamal is
+  abstract in `{group exp}`; the clone's aliases take the section variables they use
+  (`PKE.Adversary` takes `{group}`), and outside a theory nothing supplies them: `(A :
+  Adversary)` was stuck on `CommGroup ?m`.  With `theory_params` (no field) in ElGamal they are
+  applied implicitly, as are the section's `declare module A` and its `include`d hypotheses:
+  `rw [cpa_ddh0 m, ddh1_gb m, Gb_half m]`, EC's `rewrite (cpa_ddh0 &m) (ddh1_gb &m)
+  (Gb_half &m)`.  (The old clone got the types from the host's `outParam` class among an
+  alias's instance binders; SchnorrPK still does, and builds without the marker.)
+* **Outside the theory, the clone's names.**  Dice4_6 wrote `WhileSamplingFixedTest.dt` at the
+  clone: `D4_6.dt`.  SchnorrPK opened the theory's `R` next to the clone's: ambiguous now; the
+  `open` is gone.
+* GAP (SchnorrPK): `simp [R]` with a clone's operator unfolds the alias to the theory's
+  accessor at the clone's package and stops; the set names both, `simp [R, SigmaProtocol.R,
+  R_DL]`.  (The equations of "Unfolding a cloned definition" serve `rw` and `unfold`, not a simp
+  set.)  A way out: the alias of an operator defined as the value the clone gave it.
+* In the theories: `Params.add` is `add`, `(in01_p (self := ‹_›))` is `in01_p`, and
+  `abbrev transcript [Params …]` loses its instance argument.
+
+Left in the old style, not cloned by a `clone` command: `CyclicGroup` (`Lib/EC/Group.lean`, the
+host class of the group examples), OTP, WhileSampling, HashedElGamal's own parameters.  The old
+`clone` is used by its own tests only (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`).
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).

@@ -1,6 +1,7 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Lib.EC.Distr
 import GaudisCrypt.Lib.EC.List
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # Sigma protocols (EasyCrypt `theories/crypto/SigmaProtocol.ec`)
@@ -9,9 +10,9 @@ EC's theory `SigmaProtocol`: the module types of a scheme and of its algorithms 
 simulator), and the experiments for completeness, special soundness and special honest-verifier
 zero knowledge.
 
-The theory's types are `outParam`s of the class `Params`, its operators `de` and `R` the fields:
-a clone is `clone import GaudisCrypt.EC.SigmaProtocol as SP with type statement <- …, op R <- …,
-op de <- …`.  EC's `op slen`, `op wlen` with their axioms `slen_pos`, `wlen_pos` are used by no
+A cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators `de`
+and `R` the fields of `theory_params`; a clone is
+`clone import GaudisCrypt.EC.SigmaProtocol as SP with type statement <- …, op R <- …, op de <- …`.  EC's `op slen`, `op wlen` with their axioms `slen_pos`, `wlen_pos` are used by no
 declaration of the theory and are left out (EC's clones leave them abstract).  `R x w` is a
 proposition; where a program stores it (`r <- R x w`) it is decided classically, as EC's logic
 is.  EC's variable `to` is a Lean keyword, hence `«to»`.
@@ -24,21 +25,17 @@ namespace GaudisCrypt.EC.SigmaProtocol
 
 open GaudisCrypt GaudisCrypt.EC
 
-/-- EC's `type statement, witness, message, secret, challenge, response`, `op de` and `op R`. -/
-class Params (statement witness message secret challenge response : outParam Type) where
-  de : SubProbability challenge
-  R : statement → witness → Prop
-
-export Params (de R)
-
 variable {statement witness message secret challenge response : Type}
   [Inhabited statement] [Inhabited witness] [Inhabited message] [Inhabited secret]
   [Inhabited challenge] [Inhabited response] [DecidableEq challenge]
-  [Params statement witness message secret challenge response]
+
+/-- EC's `type statement, witness, message, secret, challenge, response`, `op de` and `op R`. -/
+theory_params where
+  de : SubProbability challenge
+  R : statement → witness → Prop
 
 /-- EC's `type transcript = message * challenge * response`. -/
-abbrev transcript [Params statement witness message secret challenge response] : Type :=
-  message × challenge × response
+abbrev transcript : Type := message × challenge × response
 
 moduletype SigmaScheme {
   proc gen () -> (statement × witness);

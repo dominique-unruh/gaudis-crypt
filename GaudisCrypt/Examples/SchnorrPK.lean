@@ -34,8 +34,8 @@ Translation (as `Examples/ElGamal.lean`):
   the section's group (`Lib/EC/Group.lean`), the field's lemmas Mathlib's.
 * `theory SchnorrTypes`: its type abbreviations (`statement = group`, `witness = exp`, …) are
   written out in the clone of `SigmaProtocol`; `R_DL` is a proposition.
-* `clone import SigmaProtocol as SP with … op R = R_DL, op de = dt` is `clone import`; the
-  theory's `R` is opened (EC's `export SigmaProtocol`).
+* `clone import SigmaProtocol as SP with … op R = R_DL, op de = dt` is `clone import`: `R` is
+  the clone's `SP.R`.
 * The proofs' `(D <: SigmaTraceDistinguisher)` is the binder `∀ (D <: SigmaTraceDistinguisher)`.
 
 Gap list (the examples' infrastructure batch; numbers as in `Examples/ElGamal.lean` where the
@@ -61,7 +61,6 @@ set_option linter.unusedVariables false
 namespace GaudisCrypt.Examples.SchnorrPK
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.CyclicGroup
-open GaudisCrypt.EC.SigmaProtocol (R)
 
 variable {group exp : Type} [CommGroup group] [Field exp] [Fintype exp] [DecidableEq exp]
   [CyclicGroup.Params group exp]
@@ -202,7 +201,9 @@ theorem schnorr_proof_of_knowledge_special_soundness (h : group) (msg : group)
     have hne : e - e' ≠ 0 := sub_ne_zero.mpr challenges_differ
     congr 1
     rw [h1, h2]; field_simp; ring
-  simp [challenges_differ, accepting_transcript_1, accepting_transcript_2, oget, R, R_DL, ← hw]
+  -- GAP: `simp [R]` with the clone's operator unfolds its alias only: the theory's name too
+  simp [challenges_differ, accepting_transcript_1, accepting_transcript_2, oget,
+    R, SigmaProtocol.R, R_DL, ← hw]
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: the two games inlined, with the simulator's loop

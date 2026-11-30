@@ -33,7 +33,7 @@ Translation:
 * `[1..6]` is `dinter 1 6` (`Lib/EC/DInterval.lean`); `var r <- 5` is the declaration and the
   assignment; `while (5 <= r) r <$ [1..6]` has its body in braces.
 * `clone WhileSamplingFixedTest as D4_6 with …`: the clone; the theory's `dt`, `test` at the
-  clone are written `WhileSamplingFixedTest.dt`, `WhileSamplingFixedTest.test`.
+  clone are `D4_6.dt`, `D4_6.test`.
 
 Gap list (what keeps the file from reading as EC's):
 * GAP 1 (`D4_Sample`): EC's `rnd` asks that the two distributions give each value the same
@@ -151,8 +151,7 @@ theorem D4_D6 (f finv : ℤ → ℤ) :
   equiv_trans (D4_6.SampleE.sample) (True ==> ={res}) (True ==> ={res})
   · exact D4_Sample
   equiv_trans (D4_6.SampleWi.sample)
-    (={i} ∧ is_lossless (WhileSamplingFixedTest.dt §i{1}) ∧
-      WhileSamplingFixedTest.test §i{2} §r{2} ==> ={res})
+    (={i} ∧ is_lossless (D4_6.dt §i{1}) ∧ D4_6.test §i{2} §r{2} ==> ={res})
     (§r{1} = 5 ==> ={res})
   · exact fun _ g _ _ _ => ⟨((), 5), g, ⟨rfl, dinter_ll 1 6 (by norm_num), rfl⟩, rfl⟩
   · exact D4_6.sampleE_sampleWi

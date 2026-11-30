@@ -1,23 +1,24 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Lib.EC.Distr
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # IND-CPA security of a public-key encryption scheme
 (EasyCrypt `theories/crypto/pke/PKE_CPA.eca`)
 
-The theory's types `pkey`, `skey`, `ptxt`, `ctxt` are `outParam`s of the (field-less) class
-`Params`: a clone is `clone import GaudisCrypt.EC.PKE_CPA as PKE with type pkey <- …`.
+A cloneable theory (`Syntax/Theory.lean`): its types `pkey`, `skey`, `ptxt`, `ctxt` are section
+variables; a clone is `clone import GaudisCrypt.EC.PKE_CPA as PKE with type pkey <- …`.
 -/
 
 namespace GaudisCrypt.EC.PKE_CPA
 
 open GaudisCrypt GaudisCrypt.EC
 
-/-- EC's `type pkey, skey, ptxt, ctxt.` -/
-class Params (pkey skey ptxt ctxt : outParam Type) : Prop
-
 variable {pkey skey ptxt ctxt : Type} [Inhabited pkey] [Inhabited skey] [Inhabited ptxt]
-  [Inhabited ctxt] [Params pkey skey ptxt ctxt]
+  [Inhabited ctxt]
+
+/-- EC's `type pkey, skey, ptxt, ctxt.` -/
+theory_params
 
 moduletype Scheme {
   proc kg () -> (pkey × skey);

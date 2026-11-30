@@ -16,6 +16,7 @@ import GaudisCrypt.Logic.PHoareExactTactics
 import GaudisCrypt.Logic.ByPrEquiv
 import GaudisCrypt.Lib.EC.Logic
 import GaudisCrypt.Lib.EC.Dexcepted
+import GaudisCrypt.Syntax.Theory
 
 /-!
 # EasyCrypt's `WhileSamplingFixedTest` (`theories/distributions/Dexcepted.ec`)
@@ -23,7 +24,7 @@ import GaudisCrypt.Lib.EC.Dexcepted
 Sampling from `dt i \ test i` (the distribution `dt i` conditioned on failing `test i`) and
 rejection sampling: `SampleE` samples the conditioned distribution, `SampleWi` resamples from
 `dt i` while the test holds.  The theory's types and operators (`type input, t`,
-`op dt : input -> t distr`, `op test : input -> t -> bool`) are the class `Params`.
+`op dt : input -> t distr`, `op test : input -> t -> bool`) are the fields of its `theory_params`.
 
 Only what ported developments use is here: the modules `SampleE`, `SampleWi`, and the lemmas
 `pr_sampleE`, `pr_sampleWi`, `sampleE_sampleWi`.  The proofs are not EasyCrypt's (which go
@@ -118,16 +119,14 @@ namespace GaudisCrypt.EC.WhileSamplingFixedTest
 
 open GaudisCrypt GaudisCrypt.EC
 
+variable {input t : Type} [Inhabited input] [Inhabited t]
+
 /-- The theory's parameters. -/
-class Params (input t : outParam Type) where
+theory_params where
   /-- `op dt : input -> t distr`. -/
   dt : input → SubProbability t
   /-- `op test : input -> t -> bool`. -/
   test : input → t → Bool
-
-export Params (dt test)
-
-variable {input t : Type} [Inhabited input] [Inhabited t] [Params input t]
 
 module SampleE {
   proc init () : Unit {
