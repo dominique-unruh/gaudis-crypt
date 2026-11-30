@@ -350,9 +350,23 @@ change: the bridge lemma `PSome_Perm_init` (GAP 6) named the nested clone's proj
 theory name with the types counted out, `@SecureHash.OIndif.OPRIMITIVE.init (List Bool) f_out
 state _ _ _ SH.params P`; it is `SH.OIndif.OPRIMITIVE.init P` now.
 
-Still to do in this step: SHA3_OIndiff's `OIndif`, a namespace of abbreviations over the first
-port's `OptionIndifferentiability`, as a clone of the pilot's theory, and with it the bridge
-lemmas of GAP 6 (`OPRIMITIVE_coe_eq`, `OSponge_app`, `PSome_Perm_init`).
+**The stand-ins as clones** (2026-11-30).  SHA3_OIndiff's `OIndif` and the first-port part of
+SHA3OSecurity's `SH.OIndif` were namespaces of abbreviations over the first port's
+`OptionIndifferentiability` (explicit type arguments); they are clones of the theory now.  The
+sponge's `OIndif` and `SH.OIndif` are then the same module types (a module type takes the types
+it uses, here `state`), and what bridged them went: the three lemmas of SHA3OSecurity's GAP 6
+(`OPRIMITIVE_coe_eq`, stated with a record, `OSponge_app`, `PSome_Perm_init`) with their uses,
+and three `module_subtype` declarations.  The latter had become duplicates of the theory's own
+coercions, and cost time while they stayed: SHA3OSecurity 484 s wall / 3,053 s CPU with them,
+454 s / 2,776 s without (445 s / 2,845 s before the step).  A duplicate coercion does not fail;
+it shows only in the build time.
+
+Not reached: SHA3_OIndiff's GAP 4, the records built by hand at `phoare_call (h …)`.  EC's `call
+(h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _)` needs a module application as a term (only a
+procedure path `M(A).f` is one) and a call rule that finds `h` at the coerced modules equal to
+the call (tried with `Module.app`: `whnf` over the heartbeats).  For the tactic batch.
+
+The first port's `OptionIndifferentiability` (first half of the file) has no user left.
 
 ## Conversion of the examples' theories (2026-11-30)
 

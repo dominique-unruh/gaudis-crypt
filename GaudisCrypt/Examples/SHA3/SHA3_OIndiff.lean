@@ -42,7 +42,7 @@ use; its program-logic proofs are gone.
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `clone import OptionIndifferentiability as OIndif with type p <- state, type f_out <- bool list,
-  type f_in <- bool list * int` is the namespace `OIndif` of abbreviations, opened.
+  type f_in <- bool list * int` is that clone (of the port's theory), opened.
 * `require import SHA3Indiff` comes last, so its `state`, `parse` and `valid` win over the
   root-level `state` and `Sponge.BIRO.valid`; stated with `export`.
 * `FSome(F)` has `proc init = F.init` and is used as a functor (`CSome`): EC's alias (`proc f = c;`,
@@ -72,27 +72,8 @@ variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 /-! ## `clone import OptionIndifferentiability as OIndif with type p <- state,
 type f_out <- bool list, type f_in <- bool list * int` -/
 
-namespace OIndif
-abbrev OPRIMITIVE := OptionIndifferentiability.OPRIMITIVE state (List Bool × ℤ) (List Bool)
-abbrev ODPRIMITIVE := OptionIndifferentiability.ODPRIMITIVE state (List Bool × ℤ) (List Bool)
-abbrev OFUNCTIONALITY :=
-  OptionIndifferentiability.OFUNCTIONALITY state (List Bool × ℤ) (List Bool)
-abbrev ODFUNCTIONALITY :=
-  OptionIndifferentiability.ODFUNCTIONALITY state (List Bool × ℤ) (List Bool)
-abbrev OCONSTRUCTION := OptionIndifferentiability.OCONSTRUCTION state (List Bool × ℤ) (List Bool)
-abbrev OSIMULATOR := OptionIndifferentiability.OSIMULATOR state (List Bool × ℤ) (List Bool)
-abbrev ODISTINGUISHER :=
-  OptionIndifferentiability.ODISTINGUISHER state (List Bool × ℤ) (List Bool)
-noncomputable abbrev OIndif := OptionIndifferentiability.OIndif state (List Bool × ℤ) (List Bool)
-noncomputable abbrev OGReal := OptionIndifferentiability.OGReal state (List Bool × ℤ) (List Bool)
-noncomputable abbrev OGIdeal := OptionIndifferentiability.OGIdeal state (List Bool × ℤ) (List Bool)
-
-/-- EC's subtyping `OPRIMITIVE <: ODPRIMITIVE` (its `f`, `fi`). -/
-module_subtype OPRIMITIVE <: ODPRIMITIVE
-
-/-- EC's subtyping `OFUNCTIONALITY <: ODFUNCTIONALITY` (its `f`). -/
-module_subtype OFUNCTIONALITY <: ODFUNCTIONALITY
-end OIndif
+clone GaudisCrypt.SHA3.Pilot.OptionIndifferentiability as OIndif with
+  type p <- state, type f_in <- List Bool × ℤ, type f_out <- List Bool
 
 open OIndif
 
@@ -122,7 +103,7 @@ module PSome.own using (P : PRIMITIVE) {
 
 /-- EC's `PSome (P : PRIMITIVE) : OPRIMITIVE`: `proc init = P.init`, and `proc f`, `proc fi`. -/
 noncomputable def PSome (P : PRIMITIVE) : OPRIMITIVE :=
-  OptionIndifferentiability.OPRIMITIVE.mk state (List Bool × ℤ) (List Bool)
+  OIndif.OPRIMITIVE.mk
     { init := Indifferentiability.PRIMITIVE.init (block × capacity) (List Bool × ℤ) (List Bool) P
       f := Module.app PSome.own.f P
       fi := Module.app PSome.own.fi P }
@@ -582,22 +563,20 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     · phoare_auto
   -- EC: call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _); auto.
   --     (GAP 4: `OD` passes the oracles on as the records of their procedures; EC's three goals
-  --     are the facts above)
+  --     are the facts above.  Tried 2026-11-30, with `OIndif` a clone: `h` at the modules
+  --     themselves, the subtyping coercions making the records, is not found equal to the call
+  --     in time (`whnf` over the heartbeats); and a module application is no term, `h
+  --     (OFC(DFSome(F)))` does not parse)
   phoare_proc
   phoare_call (h
-    (SHA3.OptionIndifferentiability.ODFUNCTIONALITY.mk SHA3.SHA3Indiff.state (List Bool × ℤ)
-      (List Bool)
-      { f := SHA3.OptionIndifferentiability.OFUNCTIONALITY.f SHA3.SHA3Indiff.state (List Bool × ℤ)
-          (List Bool) (Module.app OFC (Module.app DFSome F)) })
-    (SHA3.OptionIndifferentiability.ODPRIMITIVE.mk SHA3.SHA3Indiff.state (List Bool × ℤ)
-      (List Bool)
-      { f := SHA3.OptionIndifferentiability.OPRIMITIVE.f SHA3.SHA3Indiff.state (List Bool × ℤ)
-          (List Bool) (Module.app OPC (Module.app DPSome P))
-        fi := SHA3.OptionIndifferentiability.OPRIMITIVE.fi SHA3.SHA3Indiff.state (List Bool × ℤ)
-          (List Bool) (Module.app OPC (Module.app DPSome P)) })
-    (by simpa only [SHA3.OptionIndifferentiability.ODPRIMITIVE.f.mk_simp] using hp')
-    (by simpa only [SHA3.OptionIndifferentiability.ODPRIMITIVE.fi.mk_simp] using hpi')
-    (by simpa only [SHA3.OptionIndifferentiability.ODFUNCTIONALITY.f.mk_simp] using hf'))
+    (ODFUNCTIONALITY.mk
+      { f := OFUNCTIONALITY.f (Module.app OFC (Module.app DFSome F)) })
+    (ODPRIMITIVE.mk
+      { f := OPRIMITIVE.f (Module.app OPC (Module.app DPSome P))
+        fi := OPRIMITIVE.fi (Module.app OPC (Module.app DPSome P)) })
+    (by simpa only [ODPRIMITIVE.f.mk_simp] using hp')
+    (by simpa only [ODPRIMITIVE.fi.mk_simp] using hpi')
+    (by simpa only [ODFUNCTIONALITY.f.mk_simp] using hf'))
   phoare_inline*; phoare_auto
 
 end

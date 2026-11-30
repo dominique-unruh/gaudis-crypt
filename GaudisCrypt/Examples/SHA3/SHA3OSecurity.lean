@@ -41,8 +41,9 @@ Translation:
 * `FSetSize(F)` aliases `init`: EC's alias (`proc f = c;`, since 2026-11-20);
   `OSponge(P) = FSetSize(CSome(Sponge, P))` is `Module.comp FSetSize (CSome Sponge)`.
 * EC's module types are structural: a sponge-level `OFUNCTIONALITY` is an `ODFUNCTIONALITY`,
-  an `OPRIMITIVE` an `ODPRIMITIVE` of `SH.OIndif` too.  Here each such use is a coercion,
-  declared once (`module_subtype`);
+  an `OPRIMITIVE` an `ODPRIMITIVE` of `SH.OIndif` too.  Here the sponge's `OIndif` and
+  `SH.OIndif` are clones of one theory at the same `state`, so these are the same module types,
+  and the subtyping is the theory's (`module_subtype`, declared there once);
 * EC's theory `Program` (the clone `PBool`: `Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is the
   first port's `PBool.LoopSnoc.sample` and the rule `prhlStmt_dlist_left`
   (`Lib/EC/DListCall.lean`); EC's two `transitivity` steps through `Sample.sample` and
@@ -96,10 +97,11 @@ Translation:
   `0 ≤ x` is a side goal EC does not have;
 * `Countable f_out` (from `to_list_inj`) is the side condition of
   `SORO.RO_is_second_preimage_resistant`;
-* GAP 6: a game of the clone `SH` applied to the sponge's modules (`SH.Preimage(A, OSponge,
-  PSome(Perm))`) has them behind the clone's projections and coercions, which `inline` does not
-  open: `OPRIMITIVE_coe_eq`, `OSponge_app`, `PSome_Perm_init` (all by `rfl`) put them at the
-  sponge's module types first;
+* GAP 6 (closed 2026-11-30): a game of the clone `SH` applied to the sponge's modules
+  (`SH.Preimage(A, OSponge, PSome(Perm))`) had them behind the clone's projections and coercions,
+  and three lemmas put them at the sponge's module types first.  The sponge's `OIndif` is a clone
+  of the same theory now (`SHA3_OIndiff`), its module types are `SH.OIndif`'s, and `proc` opens
+  the game as it is;
 * GAP 7 (closed 2026-11-22): `sim` did not end on two loops that call the permutation after a
   `conseq` that keeps `glob Perm`: a call's result is now replaced in `sim`'s equality set by
   the call's arguments and the callee's globals (EC's backward analysis), and what `sim` leaves
@@ -226,13 +228,10 @@ theorem doutE1 (x : f_out) : (dout.1 {x}).toReal = ((2 : ℝ) ^ size_out)⁻¹ :
 type block <- state, op sampleto <- dout, op bound <- sigma, op increase_counter <- …` -/
 
 namespace SH
-namespace OIndif
-abbrev OPRIMITIVE := OptionIndifferentiability.OPRIMITIVE state (List Bool) f_out
-abbrev ODPRIMITIVE := OptionIndifferentiability.ODPRIMITIVE state (List Bool) f_out
-abbrev OFUNCTIONALITY := OptionIndifferentiability.OFUNCTIONALITY state (List Bool) f_out
-abbrev ODFUNCTIONALITY := OptionIndifferentiability.ODFUNCTIONALITY state (List Bool) f_out
-abbrev OCONSTRUCTION := OptionIndifferentiability.OCONSTRUCTION state (List Bool) f_out
-end OIndif
+-- (the clone `SH` itself is made below, in the port's part: its `OIndif` here, for the first
+-- port's declarations; the module types are the same, being the theory's at the same types)
+clone GaudisCrypt.SHA3.Pilot.OptionIndifferentiability as OIndif with
+  type p <- state, type f_in <- List Bool, type f_out <- f_out
 end SH
 
 /-- `FSome` has no globals.  Not an EC lemma. -/
@@ -408,10 +407,9 @@ theorem OGReal_eq (D : ODISTINGUISHER) :
     OGReal (CSome Sponge.Sponge) (PSome Perm) D =
       Module.app OIndif.OIndif (Module.pair
         (Module.app FSome (Module.app Sponge.Sponge (Module.app Poget
-          (OptionIndifferentiability.OPRIMITIVE.view state (List Bool × ℤ) (List Bool)
-              (PSome Perm)))))
+          ((PSome Perm : OPRIMITIVE) : ODPRIMITIVE))))
         (Module.pair (PSome Perm) D)) := by
-  unfold OIndif.OGReal OptionIndifferentiability.OGReal CSome
+  unfold OIndif.OGReal CSome
   erw [Module.app_comp, Module.app_comp]
 
 end GaudisCrypt.SHA3.SHA3OSecurity
@@ -527,12 +525,8 @@ module FIgnoreSize using (F : SH.OIndif.ODFUNCTIONALITY) : OFUNCTIONALITY {
 FSetSize(CSome(Sponge,P))`. -/
 noncomputable def OSponge : SH.OIndif.OCONSTRUCTION := Module.comp FSetSize (CSome Sponge)
 
--- EC's subtyping of the sponge's module types (`SHA3_OIndiff`'s `OIndif`), as coercions
-module_subtype OFUNCTIONALITY <: ODFUNCTIONALITY
-module_subtype OPRIMITIVE <: ODPRIMITIVE
--- … and of the clone `SH`'s: a sponge-level primitive is one of `SH.OIndif`'s (EC's module types
--- are structural)
-module_subtype OPRIMITIVE <: SH.OIndif.ODPRIMITIVE
+-- (EC's subtyping of the sponge's module types and of the clone `SH`'s is the theory's own: both
+-- are clones of `OptionIndifferentiability`, at the same `state`)
 
 /-- EC's `proc get = f` of `FSetSize`: `FSetSize(F)` is also an `Oracle`, its `get` the procedure
 `f`.  (A coercion of the module type: EC's alias is outside the module type.) -/
@@ -1404,34 +1398,6 @@ the code). -/
 @[fp_bound] theorem fvP_RFWhile : FVP.fvP RFWhile ≤ RFList.m.footprint := by
   fp_module RFList.m
 
-/-- `PSome(Perm)` in a game of the clone `SH` (at the clone's module type, where `inline` does
-not see the first port's record): its `init` is the sponge-level one, by definition. -/
-theorem PSome_Perm_init (P : SH.OIndif.OPRIMITIVE) (hP : P = PSome Perm) :
-    SH.OIndif.OPRIMITIVE.init P =
-      GaudisCrypt.SHA3.OptionIndifferentiability.OPRIMITIVE.init SHA3Indiff.state (List Bool × ℤ)
-        (List Bool) (PSome Perm) := by
-  subst hP
-  rfl
-
-/-- EC's `OSponge(P) = FSetSize(CSome(Sponge, P))`, unfolded: `FSetSize(FSome(Sponge(Poget(P))))`
-at the sponge's module types (`OSponge` is a composition at the clone `SH`'s, where `inline`
-does not open the sponge's functors). -/
-theorem OSponge_app (P : ODPRIMITIVE) :
-    Module.app OSponge P =
-      Module.app FSetSize (Module.app FSome (Module.app Sponge (Module.app Poget P))) := by
-  unfold OSponge CSome
-  erw [Module.app_comp, Module.app_comp, Module.app_comp]
-  rfl
-
-/-- A sponge-level primitive used as a `DPRIMITIVE` of the clone `SH` (in `SH.Preimage`, for
-`OSponge`) is the same module used as the sponge's (EC's module types are structural): the two
-coercions build it with the two module types' projections. -/
-theorem OPRIMITIVE_coe_eq (P : OPRIMITIVE) :
-    (SH.OIndif.ODPRIMITIVE.mk { f := SH.OIndif.OPRIMITIVE.f P, fi := SH.OIndif.OPRIMITIVE.fi P } :
-        SH.OIndif.ODPRIMITIVE) =
-      (((P : ODPRIMITIVE)) : SH.OIndif.ODPRIMITIVE) :=
-  rfl
-
 set_option maxHeartbeats 10000000 in
 -- `fp_module` through `SORO_P1`'s nest of oracles
 /-- `SORO_P1(A)` touches `A`'s variables, `Log.m`, `Counter.c`, the simulator's maps and
@@ -2287,13 +2253,10 @@ theorem rw_real (m : VariableAssignment) :
   -- EC: byequiv=>//=; proc; inline*; sp; wp=> />.
   --     swap{1} 4; sp.
   --     seq 2 2 : (={glob A, glob Perm, hash, m} /\ Bounder.bounder{1} = Counter.c{2}).
-  --     (GAP 6: `OSponge` and its primitive at the sponge's module types first.  EC's `inline*`
-  --     would also open the sponge's calls of the permutation in the last query, whose locals
+  --     (EC's `inline*` would also open the sponge's calls of the permutation in the last query, whose locals
   --     the two sides then name at two spellings of the state type; so `seq` first, on the games
   --     with the right one opened down to the adversary's call, and the initializations after)
   byequiv; equiv_proc
-  simp only [OPRIMITIVE_coe_eq]
-  erw [OSponge_app]
   stmt_inline{2} 2; stmt_inline{2} 2; stmt_inline{2} 2
   stmt_wp
   equiv_seq 4 6 : (={glob A, Perm.m, Perm.mi, m} ∧ §hash{1} = §hash0{2} ∧
@@ -2413,7 +2376,7 @@ namespace SecondPreimage
 -- section, textually those of section `Preimage`: they are that section's
 open Preimage (FInit PInit OF Log.m ExtendOutputSize OFC2 ExtendOutput RFList.m RFList RFWhile
   ExtendSample Fill_In rw_RF_List_While eq_IRO_RFWhile eq_extend of_listK eq_eager_ideal
-  eq_eager_ideal2 PSome_Perm_init OSponge_app OPRIMITIVE_coe_eq)
+  eq_eager_ideal2)
 open GaudisCrypt.SHA3.SHA3OSecurity (inv eq_extend_size)
 
 -- EC's `var m : bool list` of the local module `Dist_of_P2Adv`
@@ -3573,8 +3536,6 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
     (§res{1} ↔ §res{2}) ])
   case last =>
     equiv_proc
-    simp only [OPRIMITIVE_coe_eq]
-    erw [OSponge_app]
     stmt_inline{2} 2; stmt_inline{2} 2; stmt_inline{2} 2
     stmt_wp
     -- EC: seq 1 1 : (={glob A, glob Perm} /\ m1{1} = Dist_of_P2Adv.m{2} /\
@@ -3768,7 +3729,7 @@ namespace Collision
 -- are textually those of section `SecondPreimage`
 open Preimage (FInit PInit OF Log.m ExtendOutputSize OFC2 ExtendOutput RFList.m RFList RFWhile
   ExtendSample Fill_In rw_RF_List_While eq_IRO_RFWhile eq_extend of_listK eq_eager_ideal
-  eq_eager_ideal2 PSome_Perm_init OSponge_app OPRIMITIVE_coe_eq)
+  eq_eager_ideal2)
 open SecondPreimage (toto titi)
 open GaudisCrypt.SHA3.SHA3OSecurity (inv eq_extend_size)
 
@@ -4720,12 +4681,9 @@ theorem rw_real (m : VariableAssignment) :
     Pr[ OIndif(FSome(Sponge(Poget(PSome(Perm)))), PSome(Perm),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] := by
   -- EC: byequiv=>//=; proc.
-  --     (GAP 6: `OSponge` and its primitive at the sponge's module types first; the right game
-  --     opened down to the adversary's call)
+  --     (the right game opened down to the adversary's call)
   byequiv
   equiv_proc
-  simp only [OPRIMITIVE_coe_eq]
-  erw [OSponge_app]
   stmt_inline{2} 2; stmt_inline{2} 2; stmt_inline{2} 2
   stmt_wp
   -- EC: seq 1 1 : (={glob A, glob Perm, m1, m2} /\ Bounder.bounder{1} = Counter.c{2}).

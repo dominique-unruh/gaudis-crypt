@@ -138,6 +138,10 @@ A file that is abstract in types (`variable {group exp : Type} …`) and makes a
 itself: put `theory_params` after its variables, or the clone's aliases have nobody to supply the
 types (`typeclass instance problem is stuck`).  Then the file's lemmas are used as EC writes
 them, without the section's module and hypotheses (`rw [cpa_ddh0 m]`).
+When a stand-in (a namespace of abbreviations) becomes a clone, delete what bridged it to the
+other clone of the same theory: lemmas between the two spellings of a module type, and
+`module_subtype` declarations between them.  The latter are then duplicates of the theory's own
+coercions: nothing fails, the file only gets slower (SHA3OSecurity: +8% until they went).
 Do not count a clone alias's section variables (`@C.lemma _ _ _ … x`): they change with the
 mechanism; name the argument (`C.lemma (A := x)`) where that is possible.
 EC's `rewrite /C.y` (unfold a cloned definition) is `rw [C.y]` or `unfold C.y`: the body comes
