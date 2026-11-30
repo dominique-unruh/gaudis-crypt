@@ -1,0 +1,52 @@
+diff --git a/GaudisCrypt/Syntax/ModuleSyntax.lean b/GaudisCrypt/Syntax/ModuleSyntax.lean
+index 7f77bbf..3ae1c17 100644
+--- a/GaudisCrypt/Syntax/ModuleSyntax.lean
++++ b/GaudisCrypt/Syntax/ModuleSyntax.lean
+@@ -461,7 +461,9 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
+   for _ in [0 : vars.size] do
+     let mut changed := false
+     for i in [0 : vars.size] do
+-      let isInst := vars[i]!.raw.getKind == ``Lean.Parser.Term.instBinder
++      -- (EXPERIMENT: the package as an instance variable does not ride along with its types)
++      let isInst := vars[i]!.raw.getKind == ``Lean.Parser.Term.instBinder &&
++        !(Theory.markerVars.any (names[i]!.contains ·))
+       for j in [0 : vars.size] do
+         if i == j || names[j]!.isEmpty then continue
+         unless mentions names[j]! vars[i]!.raw ||
+diff --git a/GaudisCrypt/Syntax/Theory.lean b/GaudisCrypt/Syntax/Theory.lean
+index 0effec1..9342baf 100644
+--- a/GaudisCrypt/Syntax/Theory.lean
++++ b/GaudisCrypt/Syntax/Theory.lean
+@@ -393,7 +393,7 @@ elab_rules : command
+     let mut pn := Name.anonymous
+     unless fs.isEmpty do
+       let P := mkIdent `Params
+-      elabCommand (← `($[$doc?]? structure $P:ident where
++      elabCommand (← `($[$doc?]? class $P:ident where
+         $[$[$ds]? $fs:ident : $ts]*))
+       pn := ns ++ `Params
+       let info ← getConstInfo pn
+@@ -401,7 +401,7 @@ elab_rules : command
+         xs.mapM fun x => do
+           let d ← x.fvarId!.getDecl
+           if d.binderInfo.isInstImplicit then `(_) else pure ⟨mkIdent d.userName⟩
+-      elabCommand (← `(variable ($(mkIdent paramsVar) : @$P $argIds*)))
++      elabCommand (← `(variable [$(mkIdent paramsVar) : @$P $argIds*]))
+     let secVars := (← (← getScope).varDecls.flatMapM fun b => getBracketedBinderIds b).filter
+       (!·.isAnonymous)
+     modifyEnv (theoryExt.addEntry · (.theory ns pn secVars))
+@@ -689,6 +689,14 @@ elab_rules : command
+         let args := (← instantiateMVars es[0]!).getAppArgs
+         let pos (x : Expr) : Nat := (args.findIdx? (· == x)).getD args.size
+         let sec ← usedVars vars (es ++ (← os.mapM (inferType ·)))
++        -- (EXPERIMENT: the package, an instance variable here, only where it occurs: not along
++        -- with its types)
++        let es' ← es.mapM (instantiateMVars ·)
++        let sec ← sec.filterM fun v => do
++          unless (← v.fvarId!.getDecl).userName == paramsVar do return true
++          if es'.any (·.containsFVar v.fvarId!) then return true
++          sec.anyM fun w => do
++            return w != v && (← instantiateMVars (← inferType w)).containsFVar v.fvarId!
+         return sec ++ os.reverse.insertionSort fun a b => pos a < pos b
+       -- inside a cloneable theory, what the clone declares takes that theory's section
+       -- variables: recorded, as for a declaration written there

@@ -107,7 +107,7 @@ constants; alias types are folded up to eta (instances synthesized eta-expanded)
 
 ## The package as a class instance? (2026-11-28, tried and dropped)
 
-Tried on a branch `clone-instance` (kept as a stash, "clone-instance experiment"): the package a
+Tried on a branch `clone-instance` (not kept): the package a
 class with the section's local instance, found by Lean's instance search inside the theory, and
 never registered at a clone; the implicit-application elaborators and the inside-theory printer
 removed.  The golden test, ROM and OW built unchanged.  BR93 does not, for a reason of
@@ -310,7 +310,7 @@ the printer can tell the clone), and the next `rw [Z.x]` failed.
 Dominique's variant, now on the uniform mechanism: `class Params`, the section variable
 `[params : Params …]`, the clone's package a definition that is *not* registered as an
 instance, applied by `clone` in every alias; the theory's names never used outside it.
-(`stash`: "class-instance experiment 2".)  Two lines in `theory_params`.
+(`notes/clone-class-experiment-2.patch`, against `f971cda`.)  Two lines in `theory_params`.
 
 * The clone tests, ROM and OW build unchanged.  Everything that goes through an alias works.
 * BR93, first run, 16 errors, one cause, ours: `sectionBinders` lets an instance variable come
