@@ -49,6 +49,9 @@ applied implicitly, and `clone` instantiates them.
   the clone's slot at its full name (an instance of `Lens.IsGlobalVar` at a literal name, or at
   a literal `++ cloneName` inside a cloneable theory).
 
+  `clone include T with … rename "A" as "B"` (EC's): the aliases in the current namespace
+  itself, the theory's `A` under the name `B`.
+
 * **Printing.**  Inside the theory, a theory constant prints without the variables implicit
   application supplies (`f x`); outside, a theory constant at a clone's name or package prints as
   the clone's alias (`H.Lazy.LRO.m`, nested clones too).  What is printed reads back to the same
@@ -576,7 +579,8 @@ whose type mentions a variable that is no instance (`[Inhabited pkey]`, a host's
 all of what it mentions being taken.  Not an instance that is only about other instances
 (`[BlockSponge.Params]`, a class over `[SLCommon.Params]`): an alias would take it unused, and a
 theory constant at the clone's values would then no longer be read back as the alias. -/
-def usedSectionVars (vars : Array Lean.Expr) (es : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
+def usedSectionVars (vars : Array Lean.Expr) (es : Array Lean.Expr) :
+    MetaM (Array Lean.Expr) := do
   let mut s : CollectFVars.State := {}
   for e in es do s := collectFVars s (← instantiateMVars e)
   let mut changed := true
@@ -693,7 +697,7 @@ partial def CloneVars.withOpens {α} (r : IO.Ref CloneVars) (k : Array Lean.Expr
 /-- EC's `rename [kind] "A" as "B"`: the theory's declaration `A` (and what belongs to it,
 `A.main`) is `B` in the clone.  The kind is read and not used: names are not shared across
 kinds here. -/
-syntax cloneRename := ("[" ident "]")? str " as " str
+syntax cloneRename := ("[" (ident <|> "module") "]")? str " as " str
 
 /-- EC's `clone include T with … rename …`: the clone's declarations in the current namespace
 itself (`foo`, and `N.foo` from outside), not in a namespace of their own. -/

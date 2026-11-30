@@ -174,7 +174,7 @@ use; its program-logic proofs are gone.
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `clone include Indifferentiability with type p <- block * capacity, type f_in <- bool list *
-  int, type f_out <- bool list rename … "Indif" as "Experiment" …` is the abbreviations below.
+  int, type f_out <- bool list rename … "Indif" as "Experiment" …` is `clone include … rename …`.
 * `clone import IRO as BIRO with type from <- bool list, type to <- bool, op valid <-
   valid_toplevel, op dto <- dbool` is the namespace `BIRO`; EasyCrypt's unqualified `IRO` is
   `BIRO.IRO`.
@@ -206,33 +206,13 @@ variable [SLCommon.Params] [BlockSponge.Params]
 type f_in <- bool list * int, type f_out <- bool list rename [module] "Indif" as "Experiment"
 [module] "GReal" as "RealIndif" [module] "GIdeal" as "IdealIndif"` -/
 
-abbrev PRIMITIVE := Indifferentiability.PRIMITIVE (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev DPRIMITIVE := Indifferentiability.DPRIMITIVE (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev DFUNCTIONALITY :=
-  Indifferentiability.DFUNCTIONALITY (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev CONSTRUCTION :=
-  Indifferentiability.CONSTRUCTION (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev SIMULATOR := Indifferentiability.SIMULATOR (block × capacity) (List Bool × ℤ) (List Bool)
-abbrev DISTINGUISHER :=
-  Indifferentiability.DISTINGUISHER (block × capacity) (List Bool × ℤ) (List Bool)
-noncomputable abbrev Experiment :=
-  Indifferentiability.Indif (block × capacity) (List Bool × ℤ) (List Bool)
-noncomputable abbrev RealIndif :=
-  Indifferentiability.GReal (block × capacity) (List Bool × ℤ) (List Bool)
-noncomputable abbrev IdealIndif :=
-  Indifferentiability.GIdeal (block × capacity) (List Bool × ℤ) (List Bool)
+clone include GaudisCrypt.SHA3.Indifferentiability with
+  type p <- block × capacity, type f_in <- List Bool × ℤ, type f_out <- List Bool
+  rename [module] "Indif" as "Experiment" [module] "GReal" as "RealIndif"
+    [module] "GIdeal" as "IdealIndif"
 
-/-- EC's subtyping `PRIMITIVE <: DPRIMITIVE` (its `f`, `fi`). -/
-module_subtype PRIMITIVE <: DPRIMITIVE
-
-/-- EC's subtyping `FUNCTIONALITY <: DFUNCTIONALITY` (its `f`). -/
-module_subtype FUNCTIONALITY <: DFUNCTIONALITY
-
-/-- `BlockSponge`'s `PRIMITIVE` where the bit sponge's `DPRIMITIVE` is expected (one module type in
-EC: both are `Indifferentiability`'s at `block * capacity`). -/
-module_subtype BlockSponge.PRIMITIVE <: DPRIMITIVE
+-- (`BlockSponge`'s `PRIMITIVE` where the bit sponge's `DPRIMITIVE` is expected: one module type
+-- in EC, and here: both are `Indifferentiability`'s at `block * capacity`, whose subtyping it is)
 
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- bool list,
 type to <- bool, op valid <- valid_toplevel, op dto <- dbool` -/
@@ -243,7 +223,7 @@ clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
 
 /-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
 noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk (block × capacity) (List Bool × ℤ) (List Bool)
+  Indifferentiability.FUNCTIONALITY.mk
     { init := BIRO.IRO.init, f := BIRO.IRO.f }
 
 /-! ## The sponge construction -/
@@ -1172,8 +1152,7 @@ theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
 /-- EC's subtyping: a `FUNCTIONALITY` where a `DFUNCTIONALITY` is expected (the first port's
 view). -/
 noncomputable instance : CoeOut FUNCTIONALITY DFUNCTIONALITY :=
-  ⟨fun F => Indifferentiability.FUNCTIONALITY.view (block × capacity) (List Bool × ℤ)
-    (List Bool) F⟩
+  ⟨fun F => Indifferentiability.FUNCTIONALITY.view F⟩
 
 /-! ## The theory `HybridIRO` (EC l. 256–1909) -/
 
@@ -3587,8 +3566,7 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
 -- module` has no such lists for a functor with several procedures; the section states them
 -- (exception E2 of the first port): each procedure of `BlockSim(F)` is code with a hole for
 -- `F.f`, `init` code without holes.
-variable (BlockSim_rep : Indifferentiability.SIMULATOR.Representable (block × capacity)
-  (List block × ℤ) (List block) BlockSim)
+variable (BlockSim_rep : Indifferentiability.SIMULATOR.Representable BlockSim)
 
 include BlockSim_rep in
 /-- EC's `call (_ : true)` on `BlockSim(F).init ~ BlockSim(F').init`: `init` calls no oracle
@@ -3597,7 +3575,7 @@ include BlockSim_rep in
 theorem BlockSim_init_call (F F' : BlockSponge.DFUNCTIONALITY) :
     equiv[ BlockSim(F).init ~ BlockSim(F').init :
       ={glob Dist, glob BlockSim} ==> ={glob Dist, glob BlockSim} ] :=
-  prhlProc_conseq (Indifferentiability.SIMULATOR.call_init _ _ _ IRO.mp BlockSim BlockSim_rep
+  prhlProc_conseq (Indifferentiability.SIMULATOR.call_init IRO.mp BlockSim BlockSim_rep
       (FVP.fvP Dist ⊔ FVP.fvP BlockSim) le_sup_right (by fp_disjoint) (fun _ _ => True) F F')
     (fun _ _ _ _ h => ⟨rfl, h, trivial⟩) (fun _ _ _ _ h => h.2.1)
 
@@ -3909,8 +3887,7 @@ The restrictions also name the variables of the theory `HybridIRO` and of its lo
 (fresh in EC), `Dist`'s restriction against `BlockSim` is the region form (`with glob R`, E14),
 and the oracle lists of EC's module type `SIMULATOR` are the hypothesis `BlockSim_rep` (E2). -/
 theorem conclusion
-    (BlockSim_rep : Indifferentiability.SIMULATOR.Representable (block × capacity)
-      (List block × ℤ) (List block) BlockSim) (m : VariableAssignment) :
+    (BlockSim_rep : Indifferentiability.SIMULATOR.Representable BlockSim) (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, Dist).main () @ &m : §res ] -
         Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
       |Pr[ BlockSponge.RealIndif(BlockSponge.Sponge, Perm, LowerDist(Dist)).main () @ &m : §res ] -

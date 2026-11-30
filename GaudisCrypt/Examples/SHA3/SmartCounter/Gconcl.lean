@@ -47,7 +47,7 @@ variable [SLCommon.Params]
 
 /-- EC's `module IF = { proc init = F.RO.init  proc f = F.RO.get }`. -/
 noncomputable def IF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk state (List block) block
+  Indifferentiability.FUNCTIONALITY.mk
     { init := PROM.FullRO.ROmap.init (List block) block F.RO
       f := PROM.FullRO.ROmap.get (List block) block F.RO }
 

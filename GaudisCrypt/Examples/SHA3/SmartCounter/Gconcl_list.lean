@@ -124,9 +124,9 @@ module Squeeze.init_ using (F : SLCommon.FUNCTIONALITY) {
 /-- EC's `Squeeze(F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY`: `proc init`, and
 `proc f = DSqueeze(F).f`. -/
 noncomputable def Squeeze (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk state (List block × ℤ) (List block)
+  Indifferentiability.FUNCTIONALITY.mk
     { init := Module.app GaudisCrypt.SHA3.Gconcl_list.Squeeze.init_ F
-      f := Indifferentiability.FUNCTIONALITY.f state (List block × ℤ) (List block)
+      f := Indifferentiability.FUNCTIONALITY.f
         (Module.app DSqueeze (F : SLCommon.DFUNCTIONALITY)) }
 
 -- EC's `A(D : DISTINGUISHER) : SLCommon.DISTINGUISHER`, with `D` a Lean parameter
@@ -901,7 +901,7 @@ omit [BlockSponge.Params] [Params] in
 omit [BlockSponge.Params] [Params] in
 /-- `P.f` is lossless (`RP`'s `f_ll`: `dstate` is full). -/
 theorem P_f_ll :
-    (Indifferentiability.PRIMITIVE.f state (List block × ℤ) (List block) P).procedure.IsLossless :=
+    (Indifferentiability.PRIMITIVE.f P).procedure.IsLossless :=
   EC.PRP.RP.f_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
 
 omit [BlockSponge.Params] [Params] in
@@ -1105,9 +1105,9 @@ set_option linter.gaudisCrypt.using false in
 module L (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
-    b <- call (Module.app (Indifferentiability.Indif state (List block × ℤ) (List block))
+    b <- call (Module.app (Indifferentiability.Indif)
       (Module.pair BlockSponge.BIRO.IRO.asF (Module.pair (Module.app Simu (Module.pair FRO
-        (Indifferentiability.FUNCTIONALITY.view state (List block × ℤ) (List block)
+        (Indifferentiability.FUNCTIONALITY.view
           BlockSponge.BIRO.IRO.asF))) (DRestr D)))) ();
     return $b
   };
@@ -2893,9 +2893,8 @@ theorem equiv_L4_ideal :
   --     (EC's `progress` on the loop's entry)
   ec_auto
 
-/-- `SLCommon`'s primitive where `BlockSponge`'s distinguisher's is expected (`PC(S(Valid2(F)))`
-in `D2`): EC's subtyping. -/
-module_subtype SLCommon.PRIMITIVE <: DPRIMITIVE
+-- (`SLCommon`'s primitive where `BlockSponge`'s distinguisher's is expected, `PC(S(Valid2(F)))`
+-- in `D2`: both are `Indifferentiability`'s at `state`, whose subtyping it is)
 
 -- EC's `local module D2 (D : DISTINGUISHER) (F : F.RO) = {
 --   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
@@ -4748,9 +4747,7 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
   have pi_ll : islossless Perm.fi :=
     EC.PRP.RP.fi_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   --     (the permutation as `Sponge` calls it, through the first port's `PRIMITIVE.view`)
-  have pv_ll : islossless (GaudisCrypt.SHA3.Indifferentiability.DPRIMITIVE.f SLCommon.state
-      (List block × ℤ) (List block) (GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view
-        SLCommon.state (List block × ℤ) (List block) Perm)) := by
+  have pv_ll : islossless (GaudisCrypt.SHA3.Indifferentiability.DPRIMITIVE.f (GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view Perm)) := by
     rw [GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view_f]; exact P_f_ll
   -- EC: proc;inline*;auto;call(: invm Perm.m Perm.mi);2..:auto.
   --     + exact D_lossless.
@@ -4998,7 +4995,7 @@ end IRO2
 noncomputable abbrev L (D : DISTINGUISHER) (F : IRO2.RO_T) : procmod () → Bool :=
   Module.app Experiment (Module.pair BIRO.IRO.asF (Module.pair
     (Module.app Simu (Module.pair F
-      (Indifferentiability.FUNCTIONALITY.view state (List block × ℤ) (List block) BIRO.IRO.asF)))
+      (Indifferentiability.FUNCTIONALITY.view BIRO.IRO.asF)))
     (DRestr D)))
 
 omit [Gconcl_list.Params] in

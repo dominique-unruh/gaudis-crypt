@@ -104,7 +104,7 @@ module PSome.own using (P : PRIMITIVE) {
 /-- EC's `PSome (P : PRIMITIVE) : OPRIMITIVE`: `proc init = P.init`, and `proc f`, `proc fi`. -/
 noncomputable def PSome (P : PRIMITIVE) : OPRIMITIVE :=
   OIndif.OPRIMITIVE.mk
-    { init := Indifferentiability.PRIMITIVE.init (block × capacity) (List Bool × ℤ) (List Bool) P
+    { init := Indifferentiability.PRIMITIVE.init P
       f := Module.app PSome.own.f P
       fi := Module.app PSome.own.fi P }
 

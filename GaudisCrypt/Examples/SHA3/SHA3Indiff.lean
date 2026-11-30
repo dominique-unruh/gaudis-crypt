@@ -221,9 +221,8 @@ theorem fvP_DRestr (Dist : DISTINGUISHER) :
 /-- `SimLast(Gconcl.S)` is an EasyCrypt-like simulator: its `init` does not depend on the oracle
 (`Gconcl.S.init` calls nothing), so it is representable (`SIMULATOR.representable_of_init`), and
 it has finitely many variables.  Not an EC lemma (EasyCrypt's module typing). -/
-theorem SimLast_ECModule : Indifferentiability.SIMULATOR.ECModule (block × capacity)
-    (List block × ℤ) (List block) (Gconcl_list.SimLast Gconcl.S) := by
-  refine ⟨Indifferentiability.SIMULATOR.representable_of_init _ _ _ _ fun F F' => ?_,
+theorem SimLast_ECModule : Indifferentiability.SIMULATOR.ECModule (Gconcl_list.SimLast Gconcl.S) := by
+  refine ⟨Indifferentiability.SIMULATOR.representable_of_init _ fun F F' => ?_,
     Footprint.FinitelySupported.mono ((Gconcl_list.fvP_SimLast _).trans
       (sup_le_sup_right Gconcl_list.fvP_S _)) ?_⟩
   · simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
@@ -556,7 +555,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_f _ _ _
-        (Indifferentiability.FUNCTIONALITY.view (block × capacity) (List Bool × ℤ) (List Bool) IRO.asF)
+        (Indifferentiability.FUNCTIONALITY.view IRO.asF)
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto
@@ -566,7 +565,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_fi _ _ _
-        (Indifferentiability.FUNCTIONALITY.view (block × capacity) (List Bool × ℤ) (List Bool) IRO.asF)
+        (Indifferentiability.FUNCTIONALITY.view IRO.asF)
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto

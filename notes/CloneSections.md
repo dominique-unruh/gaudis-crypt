@@ -451,6 +451,37 @@ The registry of clones (`Syntax/CloneRegistry.lean`) no longer reads an alias of
 its clone.  `cloneBase`, `globalVarsOf`, the inliner's and `proc`'s test for an alias, and the
 printer read that record.
 
+## Conversion step 4: `Indifferentiability`'s stand-ins are `clone include` (2026-12-01)
+
+SLCommon, BlockSponge and Sponge had ten to twelve abbreviations each over the first port's
+`Indifferentiability` (explicit type arguments), for EC's
+
+    clone include Indifferentiability with type p <- state, type f_in <- block list,
+      type f_out <- block rename [module] "GReal" as "RealIndif" [module] "GIdeal" as "IdealIndif".
+
+They are that line now.  The theory has the namespace the first port's copy had
+(`SHA3.Indifferentiability`, no `Pilot`), and that copy is gone; `Indifferentiability.lean`
+holds EC's declarations only.  The whole chain built without a proof changed; the other
+references to the theory's names lost their three type arguments.
+
+What the first port's copy held beyond EC's theory (the views of the subtyping as functions,
+the oracle signatures `distHoles`/`simHoles`, `SIMULATOR.Representable`) is in
+`SimulatorRepresentable.lean`, with the lemmas that were there, and `IndifferentiabilityCalls.lean`
+is as it was (the call rules of an abstract simulator): both state their declarations with the
+types implicit, as the theory does.  These two files are not EC's: they are exception E2 (EC's
+call restrictions are part of a module type; here they are a hypothesis and three call rules,
+about 230 lines).  Untouched by this step, and a debt of the module system, not of clones.
+
+Build times (single-thread full builds, before → after): unchanged within the run-to-run spread
+for twelve of the thirteen files of the chain; Gconcl_list 369 s → 404 s (439 s while a
+`module_subtype` between SLCommon's and BlockSponge's primitives, a duplicate now, was still
+there).
+
+Removed with the stand-ins: nine `module_subtype` declarations (the theory's own subtyping in
+each of the three files, and what bridged SLCommon's and BlockSponge's primitives in Gconcl_list
+and Sponge): duplicates of the theory's coercions once both sides are clones of it at the same
+`state`.
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).

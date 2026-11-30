@@ -68,7 +68,7 @@ clone import GaudisCrypt.SHA3.Pilot.SecureRO as SRO with
     | exact sampleto_fu | exact sampleto_ll | exact sampleto_full | exact limit_gt0
     | exact increase_counter_spec | exact bound_counter_ge0
 
-clone import GaudisCrypt.SHA3.Pilot.Indifferentiability as Indiff0 with
+clone import GaudisCrypt.SHA3.Indifferentiability as Indiff0 with
   type p <- block, type f_in <- f_in, type f_out <- f_out
 
 /-- EC's `module RO : FUNCTIONALITY = { proc init = SRO.RO.RO.init proc f = SRO.RO.RO.get }`: its

@@ -10,7 +10,7 @@ sponge's (`Gconcl.S`) through `Last`.
 
 Translation notes (see `notes/SHA3/README.md`):
 * `clone include Indifferentiability with type p <- block * capacity, type f_in <- block list *
-  int, type f_out <- block list rename … "Indif" as "Experiment" …` is the abbreviations below.
+  int, type f_out <- block list rename … "Indif" as "Experiment" …` is `clone include … rename …`.
 * `op parse` with its axioms `formatK`, `parseK`, `parse_nil` is the parameter class `Params`
   (over `SLCommon.Params`).
 * A procedure whose EasyCrypt parameters `(bl, nb)` are the module type's single parameter
@@ -34,24 +34,10 @@ variable [SLCommon.Params]
 type f_in <- block list * int, type f_out <- block list rename [module] "Indif" as "Experiment"
 [module] "GReal" as "RealIndif" [module] "GIdeal" as "IdealIndif"` -/
 
-abbrev PRIMITIVE := Indifferentiability.PRIMITIVE state (List block × ℤ) (List block)
-abbrev DPRIMITIVE := Indifferentiability.DPRIMITIVE state (List block × ℤ) (List block)
-abbrev FUNCTIONALITY := Indifferentiability.FUNCTIONALITY state (List block × ℤ) (List block)
-abbrev DFUNCTIONALITY := Indifferentiability.DFUNCTIONALITY state (List block × ℤ) (List block)
-abbrev CONSTRUCTION := Indifferentiability.CONSTRUCTION state (List block × ℤ) (List block)
-abbrev SIMULATOR := Indifferentiability.SIMULATOR state (List block × ℤ) (List block)
-abbrev DISTINGUISHER := Indifferentiability.DISTINGUISHER state (List block × ℤ) (List block)
-noncomputable abbrev Experiment := Indifferentiability.Indif state (List block × ℤ) (List block)
-noncomputable abbrev RealIndif := Indifferentiability.GReal state (List block × ℤ) (List block)
-noncomputable abbrev IdealIndif := Indifferentiability.GIdeal state (List block × ℤ) (List block)
-abbrev distHoles := Indifferentiability.distHoles state (List block × ℤ) (List block)
-noncomputable abbrev distExt := Indifferentiability.distExt state (List block × ℤ) (List block)
-
-/-- EC's subtyping `PRIMITIVE <: DPRIMITIVE` (its `f`, `fi`). -/
-module_subtype PRIMITIVE <: DPRIMITIVE
-
-/-- EC's subtyping `FUNCTIONALITY <: DFUNCTIONALITY` (its `f`). -/
-module_subtype FUNCTIONALITY <: DFUNCTIONALITY
+clone include GaudisCrypt.SHA3.Indifferentiability with
+  type p <- state, type f_in <- List block × ℤ, type f_out <- List block
+  rename [module] "Indif" as "Experiment" [module] "GReal" as "RealIndif"
+    [module] "GIdeal" as "IdealIndif"
 
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- block list,
 type to <- block, op valid <- valid_block, op dto <- bdistr` -/
@@ -62,7 +48,7 @@ clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
 
 /-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
 noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk state (List block × ℤ) (List block)
+  Indifferentiability.FUNCTIONALITY.mk
     { init := BIRO.IRO.init, f := BIRO.IRO.f }
 
 /-! ## Validity and parsing/formatting of functionality queries -/

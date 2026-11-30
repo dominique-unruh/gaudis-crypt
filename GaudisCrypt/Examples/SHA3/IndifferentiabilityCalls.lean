@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.SHA3.Indifferentiability
+import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
 import GaudisCrypt.Logic.AbstractCall
 
 /-!
@@ -13,16 +13,16 @@ proofs.
 
 namespace GaudisCrypt.SHA3.Indifferentiability
 open GaudisCrypt
-variable (p f_in f_out : Type) {Ω : Type} (L : Lens Ω VariableAssignment)
+variable {p f_in f_out : Type} {Ω : Type} (L : Lens Ω VariableAssignment)
 
 /-- The abstract call rule for a simulator's `init` (no oracle). -/
-theorem SIMULATOR.call_init (S : SIMULATOR p f_in f_out)
-    (hS : SIMULATOR.Representable p f_in f_out S)
+theorem SIMULATOR.call_init (S : SIMULATOR)
+    (hS : SIMULATOR.Representable S)
     (F : Footprint VariableAssignment) (hSF : FVP.fvP S ≤ F) (hFL : F ≤ (L.footprint)ᶜ)
-    (I : Ω → Ω → Prop) (F₁ F₂ : DFUNCTIONALITY p f_in f_out) :
+    (I : Ω → Ω → Prop) (F₁ F₂ : DFUNCTIONALITY) :
     prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (PRIMITIVE.init p f_in f_out (Module.app S F₁)).procedure
-      (PRIMITIVE.init p f_in f_out (Module.app S F₂)).procedure
+      (PRIMITIVE.init (Module.app S F₁)).procedure
+      (PRIMITIVE.init (Module.app S F₂)).procedure
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) := by
   obtain ⟨pinit, pf, pfi, hrep⟩ := hS
   intro a₁ a₂
@@ -32,21 +32,21 @@ theorem SIMULATOR.call_init (S : SIMULATOR p f_in f_out)
     (fun n => nomatch n) (fun n => nomatch n) a₁ a₂
 
 /-- The abstract call rule for a simulator's `f`, whose oracle is the functionality's `f`. -/
-theorem SIMULATOR.call_f (S : SIMULATOR p f_in f_out)
-    (hS : SIMULATOR.Representable p f_in f_out S)
+theorem SIMULATOR.call_f (S : SIMULATOR)
+    (hS : SIMULATOR.Representable S)
     (F : Footprint VariableAssignment) (hSF : FVP.fvP S ≤ F) (hFL : F ≤ (L.footprint)ᶜ)
-    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY p f_in f_out)
+    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY)
     (horacle : prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (DFUNCTIONALITY.f p f_in f_out F₁).procedure (DFUNCTIONALITY.f p f_in f_out F₂).procedure
+      (DFUNCTIONALITY.f F₁).procedure (DFUNCTIONALITY.f F₂).procedure
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂)) :
     prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (PRIMITIVE.f p f_in f_out (Module.app S F₁)).procedure
-      (PRIMITIVE.f p f_in f_out (Module.app S F₂)).procedure
+      (PRIMITIVE.f (Module.app S F₁)).procedure
+      (PRIMITIVE.f (Module.app S F₂)).procedure
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) := by
   obtain ⟨pinit, pf, pfi, hrep⟩ := hS
   intro a₁ a₂
   rw [hrep.f F₁ a₁, hrep.f F₂ a₂]
-  exact prhlProc_abstract_callF L (simExt p f_in f_out F₁) (simExt p f_in f_out F₂) pf F
+  exact prhlProc_abstract_callF L (simExt F₁) (simExt F₂) pf F
     ((le_sup_right.trans (le_sup_left.trans hrep.fvP_le)).trans hSF) hFL I
     (fun n => by cases n with
       | zero => exact inferInstanceAs (Countable f_in)
@@ -56,21 +56,21 @@ theorem SIMULATOR.call_f (S : SIMULATOR p f_in f_out)
       | succ n => nomatch n) a₁ a₂
 
 /-- The abstract call rule for a simulator's `fi`. -/
-theorem SIMULATOR.call_fi (S : SIMULATOR p f_in f_out)
-    (hS : SIMULATOR.Representable p f_in f_out S)
+theorem SIMULATOR.call_fi (S : SIMULATOR)
+    (hS : SIMULATOR.Representable S)
     (F : Footprint VariableAssignment) (hSF : FVP.fvP S ≤ F) (hFL : F ≤ (L.footprint)ᶜ)
-    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY p f_in f_out)
+    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY)
     (horacle : prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (DFUNCTIONALITY.f p f_in f_out F₁).procedure (DFUNCTIONALITY.f p f_in f_out F₂).procedure
+      (DFUNCTIONALITY.f F₁).procedure (DFUNCTIONALITY.f F₂).procedure
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂)) :
     prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (PRIMITIVE.fi p f_in f_out (Module.app S F₁)).procedure
-      (PRIMITIVE.fi p f_in f_out (Module.app S F₂)).procedure
+      (PRIMITIVE.fi (Module.app S F₁)).procedure
+      (PRIMITIVE.fi (Module.app S F₂)).procedure
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) := by
   obtain ⟨pinit, pf, pfi, hrep⟩ := hS
   intro a₁ a₂
   rw [hrep.fi F₁ a₁, hrep.fi F₂ a₂]
-  exact prhlProc_abstract_callF L (simExt p f_in f_out F₁) (simExt p f_in f_out F₂) pfi F
+  exact prhlProc_abstract_callF L (simExt F₁) (simExt F₂) pfi F
     (le_sup_right.trans hrep.fvP_le |>.trans hSF) hFL I
     (fun n => by cases n with
       | zero => exact inferInstanceAs (Countable f_in)

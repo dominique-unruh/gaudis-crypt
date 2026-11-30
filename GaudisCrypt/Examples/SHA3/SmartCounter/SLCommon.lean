@@ -1,4 +1,5 @@
 import GaudisCrypt.Examples.SHA3.Indifferentiability
+import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
 import GaudisCrypt.Syntax.Clone
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Syntax.PrSyntax
@@ -38,8 +39,7 @@ with `max_size`, `state`, the `Prefix` theory, the handle operators) are
 
 Translation (as the pilots' `IndifRO_is_secure`):
 * `clone include Indifferentiability with type p <- state, … rename [module] "GReal" as
-  "RealIndif" [module] "GIdeal" as "IdealIndif"` is `clone import … as Indiff` (`clone` has no
-  `include` and no `rename`), `RealIndif` and `IdealIndif` aliases of `GReal`, `GIdeal`;
+  "RealIndif" [module] "GIdeal" as "IdealIndif"` is `clone include … rename …`;
 * `clone import FullRO as F with …` is the namespace `F` of `PROM.FullRO` at the clone's types,
   its module variables `global_var`s;
 * the procedure aliases of `PRestr`, `FRestr` (`proc f = DPRestr(P).f`) are wrapped in a call
@@ -58,9 +58,8 @@ use; its program-logic proofs are gone.
 The first port's translation notes (some mention declarations that went with its proofs):
 * `op max_size : { int | 0 <= max_size } as max_ge0` extends the parameter class: `Params`.
 * `prefix` is a Lean keyword, hence `«prefix»`.
-* `clone include Indifferentiability with type p <- state …` is the abbreviations below
-  (`PRIMITIVE` …, `Indif`, `RealIndif`, `IdealIndif`); `clone import FullRO as F …` is the
-  namespace `F`.
+* `clone include Indifferentiability with type p <- state …` is that clone (since 2026-12-01;
+  the first port had abbreviations); `clone import FullRO as F …` is the namespace `F`.
 * Modules whose procedures alias another module's (`PRestr`, `FRestr`: `proc f = DPRestr(P).f`)
   are Lean functions assembling the procedures with `T.mk`.
 * `DRestr(D : DISTINGUISHER, F, P)` takes `D` as a Lean parameter, so that `DRestr D` is a
@@ -77,22 +76,9 @@ variable [Params]
 /-! ## `clone include Indifferentiability with type p <- state, type f_in <- block list,
 type f_out <- block rename [module] "GReal" as "RealIndif" [module] "GIdeal" as "IdealIndif"` -/
 
-abbrev PRIMITIVE := Indifferentiability.PRIMITIVE state (List block) block
-abbrev DPRIMITIVE := Indifferentiability.DPRIMITIVE state (List block) block
-abbrev FUNCTIONALITY := Indifferentiability.FUNCTIONALITY state (List block) block
-abbrev DFUNCTIONALITY := Indifferentiability.DFUNCTIONALITY state (List block) block
-abbrev CONSTRUCTION := Indifferentiability.CONSTRUCTION state (List block) block
-abbrev SIMULATOR := Indifferentiability.SIMULATOR state (List block) block
-abbrev DISTINGUISHER := Indifferentiability.DISTINGUISHER state (List block) block
-noncomputable abbrev Indif := Indifferentiability.Indif state (List block) block
-noncomputable abbrev RealIndif := Indifferentiability.GReal state (List block) block
-noncomputable abbrev IdealIndif := Indifferentiability.GIdeal state (List block) block
-
-/-- EC's subtyping `PRIMITIVE <: DPRIMITIVE` (its `f`, `fi`). -/
-module_subtype PRIMITIVE <: DPRIMITIVE
-
-/-- EC's subtyping `FUNCTIONALITY <: DFUNCTIONALITY` (its `f`). -/
-module_subtype FUNCTIONALITY <: DFUNCTIONALITY
+clone include GaudisCrypt.SHA3.Indifferentiability with
+  type p <- state, type f_in <- List block, type f_out <- block
+  rename [module] "GReal" as "RealIndif" [module] "GIdeal" as "IdealIndif"
 
 /-! ## The ideal functionality -/
 
