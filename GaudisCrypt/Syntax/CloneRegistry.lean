@@ -3,8 +3,8 @@ import Lean
 /-!
 # The registry of EasyCrypt clones
 
-The clones `clone` (`Syntax/Clone.lean`) has made, and how a name of a clone's theory reads in the
-clone: what the framework needs to know of clones (`declare module`'s restrictions and the
+The clones `clone` (`Syntax/Theory.lean`) has made, and how a name of a clone's theory reads in
+the clone: what the framework needs to know of clones (`declare module`'s restrictions and the
 footprints of concrete modules find a clone's variables under the clone's names; module paths
 follow a clone's aliases to the theory's modules).  Apart from the command, so that the command
 can change without the framework being rebuilt.
@@ -14,35 +14,64 @@ namespace GaudisCrypt
 
 open Lean
 
-/-- The clones made so far: a clone's namespace `C` ↦ its theory `T`. -/
-initialize cloneExt : SimplePersistentEnvExtension (Name × Name) (NameMap Name) ←
+/-- A clone: its theory, and the alias it has for each declaration of the theory (the clone's
+namespace and the theory's name, `C.x` for `T.x`, unless the clone is included in the current
+namespace or renames the declaration: EC's `clone include`, `rename "A" as "B"`). -/
+structure CloneInfo where
+  theory : Name
+  aliases : NameMap Name := {}
+  deriving Inhabited
+
+/-- What `clone` records: a clone (by its key, the clone's name as a name of one component), one
+of its aliases, its parameter package. -/
+inductive CloneEntry where
+  | clone (key theory : Name)
+  | alias (key base alias : Name)
+  | params (c key : Name)
+
+/-- The clones made so far, by key; for each alias the declaration it stands for and its clone;
+the clone of each parameter package. -/
+structure CloneState where
+  clones : NameMap CloneInfo := {}
+  base : NameMap (Name × Name) := {}
+  params : NameMap Name := {}
+  deriving Inhabited
+
+def CloneState.add (s : CloneState) : CloneEntry → CloneState
+  | .clone k t => { s with clones := s.clones.insert k { theory := t } }
+  | .alias k b a =>
+    let i := (s.clones.find? k).getD { theory := .anonymous }
+    { s with clones := s.clones.insert k { i with aliases := i.aliases.insert b a }
+             base := s.base.insert a (b, k) }
+  | .params c k => { s with params := s.params.insert c k }
+
+initialize cloneExt : SimplePersistentEnvExtension CloneEntry CloneState ←
   registerSimplePersistentEnvExtension {
-    addEntryFn := fun m (c, t) => m.insert c t
-    addImportedFn := fun as => as.foldl (init := {}) fun m es =>
-      es.foldl (init := m) fun m (c, t) => m.insert c t }
+    addEntryFn := CloneState.add
+    addImportedFn := fun as => as.foldl (init := {}) fun s es => es.foldl CloneState.add s }
 
-/-- The clone (its namespace and theory) whose namespace `n` is in, if any (the innermost). -/
-def cloneOf? (env : Environment) (n : Name) : Option (Name × Name) := Id.run do
-  let m := cloneExt.getState env
-  let mut p := n.getPrefix
-  while !p.isAnonymous do
-    if let some t := m.find? p then return some (p, t)
-    p := p.getPrefix
-  return none
+/-- The key of the clone named `s` (`"N.C"`; an included clone has a name of its own). -/
+def cloneKey (s : String) : Name := Name.mkSimple s
 
-/-- The name `v` (of theory `T`) as the clone `C` has it, if the clone has it: `C.x` for `T.x`. -/
-def cloneRename? (env : Environment) (C T v : Name) : Option Name :=
-  if T.isPrefixOf v then
-    let a := C ++ v.replacePrefix T .anonymous
-    if env.contains a then some a else none
-  else none
+/-- Is `c` an alias a clone made? -/
+def isCloneAlias (env : Environment) (c : Name) : Bool :=
+  (cloneExt.getState env).base.contains c
+
+/-- The clone (its key) that made the alias `c`. -/
+def cloneKeyOf? (env : Environment) (c : Name) : Option Name :=
+  ((cloneExt.getState env).base.find? c).map (·.2)
+
+/-- The name `v` (of the clone's theory) as the clone `key` has it, if the clone has it: its
+alias (`C.x` for `T.x`; another name for an included or renamed declaration). -/
+def cloneRename? (env : Environment) (key v : Name) : Option Name :=
+  ((cloneExt.getState env).clones.find? key).bind (·.aliases.find? v)
 
 /-- `e` with the aliases of clones unfolded (`SRO.RO.m` ↦ `SecureRO.RO.m` at the clone's
-instance): as code spells them, which reads the theory's definitions.  For tactics that take
+values): as code spells them, which reads the theory's definitions.  For tactics that take
 variables or modules from the user (`equiv_call (_ : ={…})`, a frame). -/
 def unfoldCloneAliases (e : Expr) : MetaM Expr := Meta.transform e (post := fun x => do
   let some c := x.getAppFn.constName? | return .continue
-  if (cloneOf? (← getEnv) c).isNone then return .continue
+  unless isCloneAlias (← getEnv) c do return .continue
   match ← Meta.unfoldDefinition? x with
   | some x' => return .visit x'.headBeta
   | none => return .continue)
@@ -50,15 +79,8 @@ def unfoldCloneAliases (e : Expr) : MetaM Expr := Meta.transform e (post := fun 
 /-- The declaration an alias of a clone stands for, through nested clones (`S.SRO.Bounder` ↦
 `IndifRO_is_secure.SRO.Bounder` ↦ `SecureRO.Bounder`); any other name itself. -/
 partial def cloneBase (env : Environment) (c : Name) : Name :=
-  if (cloneOf? env c).isNone then c else
-  match env.find? c >>= (·.value?) with
-  | some v =>
-    let rec body : Expr → Expr
-      | .lam _ _ b _ => body b
-      | e => e
-    match (body v).getAppFn.constName? with
-    | some c' => if c' == c then c else cloneBase env c'
-    | none => c
+  match (cloneExt.getState env).base.find? c with
+  | some (c', _) => if c' == c then c else cloneBase env c'
   | none => c
 
 end GaudisCrypt

@@ -262,7 +262,9 @@ example (h : Z.x = 7) : Z.y = 7 := by
 
 -- an operator under `simp`: the value the clone gave it (EC's `op f <- v` is a substitution), in
 -- the clone's spelling and in the theory's; another clone of the theory is not touched
+set_option linter.flexible false in
 example (P : Nat → Prop) (a : Nat) (h : P a) : P (C1.f a) := by simp; exact h
+set_option linter.flexible false in
 example (P : Nat → Prop) (a : Nat) (h : P a) : P (T.f C1.params a) := by simp; exact h
 example (P : (Nat → Nat) → Prop) (h : P id) : P id := by
   fail_if_success simp
@@ -318,5 +320,41 @@ clone X as HX with γ <- Fin (Base.b + 1)
 #check (X.N.z (γ := Fin (Base.b + 1)) "GaudisCrypt.TheoryTest.HostTest.HX")
 
 end HostTest
+
+/-! ## `clone include` and `rename`
+
+EC's `clone include T with … rename "A" as "B"`: the clone's declarations in the current
+namespace itself, the theory's `A` (and what belongs to it) under the name `B`. -/
+
+namespace Inc
+
+clone include T with type α <- Nat, type β <- Nat, op f <- id, op n <- 2
+  rename "nn" as "count" [module] "M" as "Mem"
+  proof * by intro x y h; exact h
+
+-- included: `img`, not `C.img`; renamed: `T.nn` is `count`, `T.M.x` is `Mem.x`
+example : img 5 = 5 := rfl
+example : count = 3 := rfl
+example : 0 < count := nn_pos
+-- its variables are its own
+example : Lens.Disjoint Mem.x C1.M.x := inferInstance
+example : Lens.Disjoint Mem.x Mem.y := inferInstance
+-- unfolding goes to the renamed and included names
+example (h : n + 1 = 7) : count = 7 := by
+  rw [count]
+  guard_target =ₛ n + 1 = 7
+  exact h
+
+end Inc
+
+-- from outside: under the namespace
+example : Inc.count = 3 := rfl
+/-- info: GaudisCrypt.TheoryTest.Inc.Mem.x : Lens ℕ VariableAssignment -/
+#guard_msgs in
+#check Inc.Mem.x
+-- the theory's variable at the clone's name reads back as the alias
+/-- info: Inc.Mem.x : Lens ℕ VariableAssignment -/
+#guard_msgs in
+#check (T.M.x (α := Nat) "GaudisCrypt.TheoryTest.Inc:GaudisCrypt.TheoryTest.T")
 
 end GaudisCrypt.TheoryTest

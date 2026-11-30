@@ -437,6 +437,20 @@ GAP 14 (`auto_progress` rewriting with an invariant between two clones' variable
 here, did not show: Gconcl_list's proofs state the invariant as one predicate over the four
 maps.
 
+## `clone include` and `rename` (2026-12-01)
+
+EC's `clone include T with … rename [module] "GReal" as "RealIndif"` (SLCommon, BlockSponge and
+Sponge clone `Indifferentiability` so): the clone's declarations in the current namespace
+itself, and a declaration under another name.  `clone include T with … rename "A" as "B" …`:
+the aliases are declared in the current namespace; the theory's `A` and what belongs to it
+(`A.main`) are `B`, `B.main` (the kind in brackets is read and not used).  The clone's name, for
+its module variables, is the namespace's with the theory's (`"N:T"`).
+
+The registry of clones (`Syntax/CloneRegistry.lean`) no longer reads an alias off its name
+(clone namespace + theory name): it records each alias with the declaration it stands for and
+its clone.  `cloneBase`, `globalVarsOf`, the inliner's and `proc`'s test for an alias, and the
+printer read that record.
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).

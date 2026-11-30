@@ -411,8 +411,8 @@ uses (EC's `glob` of a concrete module), in the order first met.  Under an alias
 def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) : Array Name :=
   Id.run do
     let mut out : Array Name := #[]
-    let mut seen : Std.HashSet (Name × List (Name × Name)) := {}
-    let mut todo : List (Name × List (Name × Name)) := roots.toList.map (·, [])
+    let mut seen : Std.HashSet (Name × List Name) := {}
+    let mut todo : List (Name × List Name) := roots.toList.map (·, [])
     let mut n := 0
     while n < cap do
       match todo with
@@ -423,14 +423,14 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
         if seen.contains (c, ctx) then continue
         seen := seen.insert (c, ctx)
         if isGlobalVar env c then
-          let v := ctx.foldl (fun v (C, T) => (cloneRename? env C T v).getD v) c
+          let v := ctx.foldl (fun v k => (cloneRename? env k v).getD v) c
           unless out.contains v do out := out.push v
           continue
         unless inScope env c do continue
         let some ci := env.find? c | continue
         unless ci matches .defnInfo _ do continue
-        let ctx' := match cloneOf? env c with
-          | some ct => ct :: ctx
+        let ctx' := match cloneKeyOf? env c with
+          | some k => k :: ctx
           | none => ctx
         todo := (ci.value!.getUsedConstants.toList.map (·, ctx')) ++ todo
     return out

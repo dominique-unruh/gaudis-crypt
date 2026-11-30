@@ -249,7 +249,7 @@ def accessorNorm (g : MVarId) : MetaM MVarId := g.withContext do
     if let some r ← readOff? e then return .visit r
     -- the accessor under a clone's alias (`Indiff.DPRIMITIVE.f`): the theory's, by definition
     let some c := e.getAppFn.constName? | return .continue
-    if (cloneOf? (← getEnv) c).isNone then return .continue
+    unless isCloneAlias (← getEnv) c do return .continue
     let some e' ← Meta.unfoldDefinition? e | return .continue
     let e' := e'.headBeta
     let some r ← readOff? e' | return .continue

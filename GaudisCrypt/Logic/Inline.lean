@@ -2536,7 +2536,7 @@ partial def moduleStep? (e : Expr) (views : Bool := false) : MetaM (Option Simp.
   -- (0') an accessor under a clone's alias (`H.Oracle.o`, the clone `H`'s name for the theory's
   -- `Oracle.o`): the theory's, by definition — before its argument is evaluated, so that the
   -- theory's steps apply to it (the field of the record a clone's module unfolds to, (2))
-  if (cloneOf? (← getEnv) c).isSome && !args.isEmpty then
+  if isCloneAlias (← getEnv) c && !args.isEmpty then
     if let some e' ← unfoldDefinition? e then
       let e' := e'.headBeta
       if let some c' := e'.getAppFn.constName? then
