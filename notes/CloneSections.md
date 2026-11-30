@@ -386,10 +386,9 @@ What the examples needed:
 * **Outside the theory, the clone's names.**  Dice4_6 wrote `WhileSamplingFixedTest.dt` at the
   clone: `D4_6.dt`.  SchnorrPK opened the theory's `R` next to the clone's: ambiguous now; the
   `open` is gone.
-* GAP (SchnorrPK): `simp [R]` with a clone's operator unfolds the alias to the theory's
-  accessor at the clone's package and stops; the set names both, `simp [R, SigmaProtocol.R,
-  R_DL]`.  (The equations of "Unfolding a cloned definition" serve `rw` and `unfold`, not a simp
-  set.)  A way out: the alias of an operator defined as the value the clone gave it.
+* GAP (SchnorrPK; closed with conversion step 3): `simp [R]` with a clone's operator unfolded
+  the alias to the theory's accessor at the clone's package and stopped; the set had to name
+  both, `simp [R, SigmaProtocol.R, R_DL]`.  The clone's operators are simp lemmas now.
 * In the theories: `Params.add` is `add`, `(in01_p (self := ‹_›))` is `in01_p`, and
   `abbrev transcript [Params …]` loses its instance argument.
 
@@ -400,6 +399,43 @@ typeclass in Lean's own sense), OTP, WhileSampling, HashedElGamal's own paramete
 **The old `clone` is gone** (2026-11-30).  `Syntax/Clone.lean` keeps the command's syntax and two
 helpers; its tests (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`) are on cloneable
 theories.  A `clone` of a namespace without `theory_params` is an error that says so.
+
+## Conversion step 3: `IRO`, with `BIRO`, `BIRO2` as clones (2026-11-30/12-01)
+
+`IRO.lean` is a cloneable theory; BlockSponge's `BIRO`, Sponge's `BIRO` and Gconcl_list's
+`BIRO2` were namespaces with a hand-declared `global_var IRO.mp` and abbreviations over the
+first port's lens-parameter `IRO`; they are clones, each with its own `IRO.mp`.  The first
+port's `IRO` and its two footprint lemmas are gone (and the first port's
+`OptionIndifferentiability`, unused since step 2).  BlockSponge and Sponge built at once;
+Gconcl_list (4,800 lines, the two clones in one invariant, `INV_L4_ideal F.RO.m{1}
+BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2}`) had nine errors, from two defects of the mechanism:
+
+* **An alias took instances it does not use.**  `BIRO2.IRO.mp` took `[SLCommon.Params]
+  [BlockSponge.Params] [Gconcl_list.Params]`, its value only the first: the rule "the section's
+  instances about what is taken come along" (for `[Inhabited pkey]`, for a host's
+  `[CyclicGroup.Params group exp]`) also took a class declared over another instance.  With
+  such an argument the theory's variable at the clone's name is not read back as the alias (the
+  argument stays undetermined): the goal had `IRO.IRO.mp "…BIRO2"` next to `BIRO2.IRO.mp`, a
+  closer lost the link between the two, and a lemma could not `omit` a class any more.  Now an
+  instance comes along only if it is about a variable that is no instance
+  (`usedSectionVars`; `TheoryTest`, `HostTest`).
+* **An operator did not simplify to its value.**  EC's `op dto <- bdistr` is a substitution.
+  Here the theory's code at a clone has the theory's accessor at the clone's package,
+  `IRO.dto BIRO.params`, which `simp` does not open; a goal `BIRO.dto.expected … = 1` stayed
+  where the stand-in, with `bdistr` written in, had closed (also SchnorrPK's GAP, `simp [R]`).
+  Now the clone declares for each operator the simp lemma `C.f.op_eq : T.f … C.params = v`.
+  Fallout in the files already converted: one `smt_close` after `equiv_auto` in Dice4_6 (EC:
+  `by auto`), and in SHA3OSecurity three hand bullets the automation now closes and three
+  closers that named a read it now generalizes.  SchnorrPK's closer is as it was before the
+  conversion.
+
+Build times, before and after (single-thread full builds): Gconcl_list 340 s → 358 s, Sponge
+45 s → 49 s, SHA3Security 139 s → 159 s (155 s wall / 458 s CPU measured alone, 140 s / 423 s
+before: more rewriting, no blocked lookup), SHA3OSecurity within its run-to-run spread.
+
+GAP 14 (`auto_progress` rewriting with an invariant between two clones' variables), expected
+here, did not show: Gconcl_list's proofs state the invariant as one predicate over the four
+maps.
 
 ## Not yet
 

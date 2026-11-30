@@ -201,9 +201,7 @@ theorem schnorr_proof_of_knowledge_special_soundness (h : group) (msg : group)
     have hne : e - e' ≠ 0 := sub_ne_zero.mpr challenges_differ
     congr 1
     rw [h1, h2]; field_simp; ring
-  -- GAP: `simp [R]` with the clone's operator unfolds its alias only: the theory's name too
-  simp [challenges_differ, accepting_transcript_1, accepting_transcript_2, oget,
-    R, SigmaProtocol.R, R_DL, ← hw]
+  simp [challenges_differ, accepting_transcript_1, accepting_transcript_2, oget, R_DL, ← hw]
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: the two games inlined, with the simulator's loop

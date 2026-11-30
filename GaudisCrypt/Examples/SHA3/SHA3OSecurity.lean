@@ -1862,9 +1862,6 @@ theorem rw_ideal_2 (m : VariableAssignment) :
         exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
       · ec_auto
     ec_auto; ec_progress
-    · have hd := ‹(IRO.mp.get globals₁).dom (x, j)›
-      rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-      exact absurd hd (FMap.mem_empty _)
   rw [h3]; clear h3
   -- EC: byequiv=> //=; proc.
   byequiv
@@ -2049,11 +2046,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
         rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
         rfl
-      · have h1 := GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter (Counter.c.get g₁)
-          xk₁.1 xk₁.2
-        have h2 := ‹bounder₂ ≤ Counter.c.get g₁›
-        rw [‹SORO.Bounder.bounder.get g₂ = bounder₂ + 1›]
-        omega
+      · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
+          (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
     · ec_auto
   -- EC: + by inline*; auto; smt(mem_empty).
   --     (`inv` of the empty maps)
@@ -3057,9 +3051,6 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       · ec_auto
     -- EC: + smt(mem_empty).
     ec_auto; ec_progress
-    · have hd := ‹(IRO.mp.get globals₁).dom (x, j)›
-      rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-      exact absurd hd (FMap.mem_empty _)
   rw [h3]; clear h3
   -- EC: byequiv=> //=; proc.
   --     (the fact `Heq` about `&m` is in the precondition; the right game's parameter is named)
@@ -3308,11 +3299,8 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
             GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
           rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
           rfl
-        · have h1 := GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter (Counter.c.get g₁)
-            xk₁.1 xk₁.2
-          have h2 := ‹bounder₂ ≤ Counter.c.get g₁›
-          rw [‹SORO.Bounder.bounder.get g₂ = bounder₂ + 1›]
-          omega
+        · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
+            (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
       · ec_auto
     -- EC: + by move=> |>; smt(mem_empty).
     --     (`inv` of the empty maps)
@@ -4230,9 +4218,6 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       · ec_auto
     -- EC: + smt(mem_empty).
     ec_auto; ec_progress
-    · have hd := ‹(IRO.mp.get globals₁).dom (x, j)›
-      rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-      exact absurd hd (FMap.mem_empty _)
   rw [h3]; clear h3
   -- EC: byequiv=> //=; proc.
   byequiv
@@ -4470,11 +4455,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
         rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
         rfl
-      · have h1 := GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter (Counter.c.get g₁)
-          xk₁.1 xk₁.2
-        have h2 := ‹bounder₂ ≤ Counter.c.get g₁›
-        rw [‹SORO.Bounder.bounder.get g₂ = bounder₂ + 1›]
-        omega
+      · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
+          (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
     · ec_auto
   -- EC: + by move=> |>; smt(mem_empty).
   --     (`inv` of the empty maps)

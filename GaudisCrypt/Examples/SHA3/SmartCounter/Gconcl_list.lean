@@ -157,15 +157,9 @@ noncomputable abbrev P : PRIMITIVE := Perm
 /-! `clone IRO as BIRO2 with type from <- block list, type to <- block, op valid <- predT,
 op dto <- bdistr` -/
 
-namespace BIRO2
-/-- The clone's module variable `BIRO2.IRO.mp`. -/
-global_var IRO.mp : FMap (List block × ℤ) block
-noncomputable abbrev IRO := IRO.IRO block (List block) (fun _ => true) bdistr IRO.mp
-noncomputable abbrev IRO.init :=
-  GaudisCrypt.SHA3.IRO.IRO.init block (List block) (fun _ => true) bdistr IRO.mp
-noncomputable abbrev IRO.f :=
-  GaudisCrypt.SHA3.IRO.IRO.f block (List block) (fun _ => true) bdistr IRO.mp
-end BIRO2
+clone GaudisCrypt.SHA3.Pilot.IRO as BIRO2 with
+  type «from» <- List block, type «to» <- block,
+  op valid <- fun _ => true, op dto <- bdistr
 
 module Valid using (F : DFUNCTIONALITY) : FUNCTIONALITY {
   proc init () : Unit {
@@ -883,20 +877,6 @@ omit [BlockSponge.Params] [Params] in
 /-- `PC` touches `C.c` only.  Not an EC lemma. -/
 @[fp_bound] theorem fvP_PC : FVP.fvP BlockSponge.PC ≤ (BlockSponge.C.c).footprint := by
   fp_module BlockSponge.C.c
-
-omit [BlockSponge.Params] [Params] in
-/-- `IRO.init` touches its map only.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_IRO_init (valid : List block → Bool) (d : SubProbability block)
-    (mp : Lens (FMap (List block × ℤ) block) VariableAssignment) :
-    FVP.fvP (IRO.IRO.init block (List block) valid d mp) ≤ mp.footprint := by
-  fp_module mp
-
-omit [BlockSponge.Params] [Params] in
-/-- `IRO.f` touches its map only.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_IRO_f (valid : List block → Bool) (d : SubProbability block)
-    (mp : Lens (FMap (List block × ℤ) block) VariableAssignment) :
-    FVP.fvP (IRO.IRO.f block (List block) valid d mp) ≤ mp.footprint := by
-  fp_module mp
 
 omit [Params] in
 /-- `SimLast(S)` touches `S`'s globals and `BIRO2.IRO.mp`.  Not an EC lemma. -/

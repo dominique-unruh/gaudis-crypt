@@ -260,6 +260,14 @@ example (h : Z.x = 7) : Z.y = 7 := by
   guard_target =ₛ Z.x = 7
   exact h
 
+-- an operator under `simp`: the value the clone gave it (EC's `op f <- v` is a substitution), in
+-- the clone's spelling and in the theory's; another clone of the theory is not touched
+example (P : Nat → Prop) (a : Nat) (h : P a) : P (C1.f a) := by simp; exact h
+example (P : Nat → Prop) (a : Nat) (h : P a) : P (T.f C1.params a) := by simp; exact h
+example (P : (Nat → Nat) → Prop) (h : P id) : P id := by
+  fail_if_success simp
+  exact h
+
 -- `simp only` with the clone's names unfolds to the theory's; with the theory's names it works
 example (h : Z.a + 5 = 7) : Z.y = 7 := by
   simp only [U.y, U.x]
@@ -283,5 +291,32 @@ example (h : Z2.b + 5 + 1 = 9) : Z2.z = 9 := by
   rw [Z2.z, Z2.W.y, Z2.W.x, Z2.W.a]
   guard_target =ₛ Z2.b + 5 + 1 = 9
   exact h
+
+/-! ## A host's instance that is only about another instance
+
+SHA-3's hosts: `[SLCommon.Params] [BlockSponge.Params]`, the second a class over the first.  An
+alias takes the instance its value mentions, not the one that is about it. -/
+
+namespace HostTest
+
+class Base where
+  b : Nat
+
+class Over [Base] where
+  o : Nat
+
+variable [Base] [Over]
+
+clone X as HX with γ <- Fin (Base.b + 1)
+
+/-- info: @HX.N.z : [inst : Base] → Lens (Fin (Base.b + 1)) VariableAssignment -/
+#guard_msgs in
+#check @HX.N.z
+-- the theory's variable at the clone's name reads back as the alias
+/-- info: HX.N.z : Lens (Fin (Base.b + 1)) VariableAssignment -/
+#guard_msgs in
+#check (X.N.z (γ := Fin (Base.b + 1)) "GaudisCrypt.TheoryTest.HostTest.HX")
+
+end HostTest
 
 end GaudisCrypt.TheoryTest

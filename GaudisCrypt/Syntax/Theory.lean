@@ -530,7 +530,8 @@ def opValue (pn : Name) (b : Lean.Expr) : MetaM Lean.Expr := do
 definition `c`: `al used ys = b`, with `b` the body of `c` at `args` in the clone's names
 (`fold`), an operator of the package at the value the clone gave it.  As EC unfolds a cloned
 operator: `rewrite /Z.y` gives `Z.x`, not the theory's `X.y`.  Named as Lean's own (`eq_1`,
-`eq_def`): `rw [Z.y]` and `unfold Z.y` use them.  (`simp only [Z.y]` does not: `simp` unfolds a
+`eq_def`): `rw [Z.y]` and `unfold Z.y` use them.  For an operator also the simp lemma
+`Z.f.op_eq : X.f … Z.params = v`: `simp` reads the clone's operator as its value.  (`simp only [Z.y]` does not: `simp` unfolds a
 definition that is not recursive by its value first, to the theory's `X.y`.) -/
 def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
     (fold : Lean.Expr → MetaM Lean.Expr) : MetaM Unit := do
@@ -538,7 +539,8 @@ def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
   let lvls := ci.levelParams.map mkLevelParam
   let args := e.getAppArgs
   let add (ys : Array Lean.Expr) (b : Lean.Expr) : MetaM Unit := do
-    let b ← opValue pn (← fold b)
+    let b₀ ← fold b
+    let b ← opValue pn b₀
     let lhs := mkAppN (mkAppN (Lean.mkConst al lvls) used) ys
     unless ← isDefEq lhs b do return
     let ty ← instantiateMVars (← mkForallFVars (used ++ ys) (← mkEq lhs b))
@@ -546,6 +548,17 @@ def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
     for sfx in ["eq_1", "eq_def"] do
       addDecl (.thmDecl { name := .str al sfx, levelParams := ci.levelParams, type := ty,
                           value := pf })
+    -- an operator: EC's `op f <- v` is a substitution, the clone's `f` *is* `v`.  Here the
+    -- theory's code at the clone has the theory's accessor at the clone's package, which `simp`
+    -- does not open by itself: a simp lemma for it, `T.f … C.params = v`
+    if b != b₀ then
+      let lhs' := mkAppN e ys
+      let ty ← instantiateMVars (← mkForallFVars (used ++ ys) (← mkEq lhs' b))
+      let pf ← instantiateMVars (← mkLambdaFVars (used ++ ys) (← mkEqRefl lhs'))
+      let name := Name.str al "op_eq"
+      addDecl (.thmDecl { name, levelParams := ci.levelParams, type := ty, value := pf })
+      addSimpTheorem simpExtension name (post := true) (inv := false) AttributeKind.global
+        (eval_prio default)
   -- the body of `c` at `args`: its own unfolding equation's where it has one (`c` an alias, of
   -- a clone made inside the theory: the body in that clone's names), else its value
   match (← getEnv).find? (.str c "eq_def") with
@@ -555,6 +568,37 @@ def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
       let some (_, _, rhs) := t.eq? | return
       add ys rhs
   | none => lambdaTelescope (ci.value.beta args) fun ys b => add ys b
+
+/-- The section variables `vars` that an alias built from `es` takes: those that occur, those
+their types mention, and the section's instances about what is taken — an instance variable
+whose type mentions a variable that is no instance (`[Inhabited pkey]`, a host's
+`[CyclicGroup.Params group exp]`: where the alias is used alone it is what determines the types),
+all of what it mentions being taken.  Not an instance that is only about other instances
+(`[BlockSponge.Params]`, a class over `[SLCommon.Params]`): an alias would take it unused, and a
+theory constant at the clone's values would then no longer be read back as the alias. -/
+def usedSectionVars (vars : Array Lean.Expr) (es : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
+  let mut s : CollectFVars.State := {}
+  for e in es do s := collectFVars s (← instantiateMVars e)
+  let mut changed := true
+  while changed do
+    changed := false
+    for v in vars do
+      if s.fvarSet.contains v.fvarId! then
+        let s' := collectFVars s (← instantiateMVars (← inferType v))
+        if s'.fvarSet.size != s.fvarSet.size then
+          s := s'
+          changed := true
+    for v in vars do
+      if s.fvarSet.contains v.fvarId! then continue
+      let d ← v.fvarId!.getDecl
+      unless d.binderInfo.isInstImplicit do continue
+      let ts := (collectFVars {} (← instantiateMVars d.type)).fvarIds
+      let aboutPlain ← ts.anyM fun f => do
+        return !(← f.getDecl).binderInfo.isInstImplicit
+      if aboutPlain && ts.all (s.fvarSet.contains ·) then
+        s := { s with fvarSet := s.fvarSet.insert v.fvarId!, fvarIds := s.fvarIds.push v.fvarId! }
+        changed := true
+  return vars.filter fun v => s.fvarSet.contains v.fvarId!
 
 /-- `x <- v` in a `clone`: the theory's section variable `x` at `v`.  Any named section
 variable: a type (`type x <- τ` is this), the package (`params <- { f := … }`, what `op …` and
@@ -733,7 +777,7 @@ elab_rules : command
             s := collectFVars s (← instantiateMVars (← inferType o))
         let args := (← instantiateMVars es[0]!).getAppArgs
         let pos (x : Expr) : Nat := (args.findIdx? (· == x)).getD args.size
-        let sec ← usedVars vars (es ++ (← os.mapM (inferType ·)))
+        let sec ← usedSectionVars vars (es ++ (← os.mapM (inferType ·)))
         return sec ++ os.reverse.insertionSort fun a b => pos a < pos b
       -- inside a cloneable theory, what the clone declares takes that theory's section
       -- variables: recorded, as for a declaration written there

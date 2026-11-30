@@ -124,7 +124,6 @@ theorem D6_Sample : equiv[ D6.sample ~ D4_6.SampleWi.sample : §r{2} = 5 ==> ={r
     smt_close [supp_dinter]
   -- EC: by auto.
   equiv_auto
-  smt_close
 
 theorem D4_D6 (f finv : ℤ → ℤ) :
     (∀ i, 1 ≤ i ∧ i ≤ 4 ↔ 1 ≤ f i ∧ f i ≤ 4) →

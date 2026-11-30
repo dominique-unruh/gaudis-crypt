@@ -237,22 +237,14 @@ module_subtype BlockSponge.PRIMITIVE <: DPRIMITIVE
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- bool list,
 type to <- bool, op valid <- valid_toplevel, op dto <- dbool` -/
 
-namespace BIRO
-/-- `op valid <- valid_toplevel`, as a test. -/
-def valid (bs : List Bool) : Bool := decide (valid_toplevel bs)
-abbrev IRO_T := IRO.IRO_T Bool (List Bool)
-/-- The clone's module variable `BIRO.IRO.mp`. -/
-global_var IRO.mp : FMap (List Bool × ℤ) Bool
-noncomputable abbrev IRO := IRO.IRO Bool (List Bool) valid dbool IRO.mp
-noncomputable abbrev IRO.init := GaudisCrypt.SHA3.IRO.IRO.init Bool (List Bool) valid dbool IRO.mp
-noncomputable abbrev IRO.fill_in :=
-  GaudisCrypt.SHA3.IRO.IRO.fill_in Bool (List Bool) valid dbool IRO.mp
-noncomputable abbrev IRO.f := GaudisCrypt.SHA3.IRO.IRO.f Bool (List Bool) valid dbool IRO.mp
+clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
+  type «from» <- List Bool, type «to» <- Bool,
+  op valid <- fun bs => decide (valid_toplevel bs), op dto <- dbool
+
 /-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
-noncomputable def IRO.asF : FUNCTIONALITY :=
+noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
   Indifferentiability.FUNCTIONALITY.mk (block × capacity) (List Bool × ℤ) (List Bool)
-    { init := IRO.init, f := IRO.f }
-end BIRO
+    { init := BIRO.IRO.init, f := BIRO.IRO.f }
 
 /-! ## The sponge construction -/
 

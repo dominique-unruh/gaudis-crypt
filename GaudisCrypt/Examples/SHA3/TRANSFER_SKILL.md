@@ -148,6 +148,8 @@ EC's `rewrite /C.y` (unfold a cloned definition) is `rw [C.y]` or `unfold C.y`: 
 in the clone's names, an operator as the value the clone gave it.  In a simp set name the
 theory's definition (`simp only [T.y]`): `simp only [C.y]` gives the theory's `T.y`
 (`notes/CloneSections.md`, "Unfolding a cloned definition").
+A clone's *operator* needs no step: `simp` (and so `ec_auto`, `smt_close`) reads `C.f` as the
+value `op f <- v` gave it (`C.f.op_eq`), as EC does.  With `simp only`, name `C.f.op_eq`.
 In a file that clones a converted theory, closers name the clone's operators
 (`SRO.increase_counter`, not `SecureRO.increase_counter`: the theory's constant now takes the
 package), and hand steps that followed `ec_auto` may be left without goals: delete them.

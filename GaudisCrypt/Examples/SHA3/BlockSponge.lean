@@ -56,25 +56,14 @@ module_subtype FUNCTIONALITY <: DFUNCTIONALITY
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- block list,
 type to <- block, op valid <- valid_block, op dto <- bdistr` -/
 
-namespace BIRO
-/-- `op valid <- valid_block`, as a test. -/
-def valid (p : List block) : Bool := decide (valid_block p)
-abbrev IRO_T := IRO.IRO_T block (List block)
-/-- The clone's module variable `BIRO.IRO.mp`. -/
-global_var IRO.mp : FMap (List block × ℤ) block
-noncomputable abbrev IRO := IRO.IRO block (List block) valid bdistr IRO.mp
-noncomputable abbrev IRO.init :=
-  GaudisCrypt.SHA3.IRO.IRO.init block (List block) valid bdistr IRO.mp
-noncomputable abbrev IRO.fill_in :=
-  GaudisCrypt.SHA3.IRO.IRO.fill_in block (List block) valid bdistr IRO.mp
-noncomputable abbrev IRO.f :=
-  GaudisCrypt.SHA3.IRO.IRO.f block (List block) valid bdistr IRO.mp
+clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
+  type «from» <- List block, type «to» <- block,
+  op valid <- fun p => decide (valid_block p), op dto <- bdistr
+
 /-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
-noncomputable def IRO.asF : FUNCTIONALITY :=
+noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
   Indifferentiability.FUNCTIONALITY.mk state (List block × ℤ) (List block)
-    { init := GaudisCrypt.SHA3.IRO.IRO.init block (List block) valid bdistr IRO.mp
-      f := GaudisCrypt.SHA3.IRO.IRO.f block (List block) valid bdistr IRO.mp }
-end BIRO
+    { init := BIRO.IRO.init, f := BIRO.IRO.f }
 
 /-! ## Validity and parsing/formatting of functionality queries -/
 
