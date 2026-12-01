@@ -271,6 +271,22 @@ def keepsAllGlobals (A : Lean.Expr) : MetaM Bool := do
   withLocalDeclD `σ₁ ps fun σ₁ => withLocalDeclD `σ₂ ps fun σ₂ =>
     return hasGlobalsEq σ₁.fvarId! σ₂.fvarId! (mkApp2 A σ₁ σ₂).headBeta
 
+/-- Is the module `M` of a call a concrete one, a constant under its accessors and applications
+(`T.fi (Module.app S X)`), which `inline*` opens?  Not a declared module's (`A(O).guess`). -/
+partial def concreteCallee (M : Lean.Expr) : MetaM Bool := do
+  if M.isAppOfArity ``Module.app 6 then return ← concreteCallee (M.getArg! 4)
+  let some c := M.getAppFn.constName? | return false
+  if M.getAppNumArgs ≥ 1 && (← Flatten.isAccessor c) then concreteCallee M.appArg!
+  else return true
+
+/-- The module called by the last statement of `s`, if that is a call of a module's procedure. -/
+def lastCalleeModule? (s : Lean.Expr) : Option Lean.Expr := do
+  let l := stripLets (lastOf s)
+  guard (l.isAppOf ``Stmt.call || l.isAppOf ``StmtWithHoles.call)
+  let p := l.getArg! (l.getAppNumArgs - 2)
+  guard (p.isAppOfArity ``Module.Proc.procedure 2)
+  return p.appArg!
+
 /-- EC's `sim` through a call with an equality set: when the judgment's precondition keeps a
 region `R` equal (`R.touched_getter.get σ₁.globals = R.touched_getter.get σ₂.globals`) that
 contains the callee `M` (`fp_le`), the call rule `prhlStmt_seq_call_glob`, its frames the global
@@ -910,6 +926,15 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
       match ← callGlob g eqset with
       | (some g', _) => return ← sim g' frame? (fuel - 1) eqset inv?
       | (none, e?) => noEqset? := e?
+    -- two concrete callees the equality set's call rule does not take (they are not the same
+    -- term: `S(IF'(F)).fi`, `S(Valid2(F)).fi`), in strict mode: `sim` stops here, and its caller
+    -- inlines them, as EC's `sim` goes into such callees.  Not the plain call rule below on
+    -- callees `simp` proves equal: there it is a fallback, an error
+    if noEqset?.isSome && ec.strict.get (← getOptions) then
+      let ty ← instantiateMVars (← g.getType)
+      if let some M₁ := lastCalleeModule? (ty.getArg! 1) then
+        if let some M₂ := lastCalleeModule? (ty.getArg! 2) then
+          if (← concreteCallee M₁) && (← concreteCallee M₂) then return [g]
     let s ← saveState
     let called? ← try
       -- calls of procedures spelled differently (an abstract procedure with oracles that are

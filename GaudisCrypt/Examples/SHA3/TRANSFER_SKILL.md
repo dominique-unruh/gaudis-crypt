@@ -157,9 +157,42 @@ A file that suddenly builds serially (wall time = CPU time): run `lean -Dtrace.c
 on it and look for `failed to generate …congr_simp`; the constant named lacks
 `enableRealizationsForConst` (`notes/CloneSections.md`, conversion step 1).
 
-**Clone-level lemmas** (`RO_LRO_D` of a cloned `PROM.FullRO`): a theorem whose statement is
-`type_of% (Lib.lemma … clone args …)`, its side conditions auto-params
-(`(hD : … := by ec_module) (hdisj : … := by fp_disjoint)`), so the use is EC's `call (RO_LRO_D D)`.
+**A library theory's lemma at a clone** (`RO_LRO_D` of a cloned `PROM.FullRO`) is the clone's
+alias, `F.FullEager.RO_LRO_D`: do not restate it per clone.  The side conditions EC checks
+itself are auto-params of the theory's lemma (`(hD : … := by ec_module)
+(hdisj : … := by fp_disjoint)`); EC's `_` (`dout_ll`) is given as a term:
+`equiv_call (F.FullEager.RO_LRO_D (D2 D) fun _ => BitWord.dunifin_ll)`.
+(GAP: a hole `?_` in the lemma of `equiv_call`/`byequiv` is not turned into a goal, as EC's
+`call (L _)` does.)
+
+**`PROM.FullRO` is a cloneable theory** (2026-11-30): `clone import GaudisCrypt.EC.PROM.FullRO as
+RO with type in_t <- «from», type out_t <- «to», op dout <- fun _ => sampleto, type d_in_t <-
+Unit, type d_out_t <- Bool` gives EC's names (`RO.RO`, `RO.RO.m`, `RO.FRO`, `RO.LRO`,
+`RO.FullEager.RRO`).  `clone export T as C` (EC's) also makes the clone's names names of the
+enclosing namespace, for the files that open it (Lean's `export`): `Handle`'s `FRO.m`.
+* Write a clone's procedure as EC does, `F.RO.get` (`call F.RO.get (x)`, `stmt_inline
+  (F.RO.get)`), in every file: the accessor on the module (`F.ROmap.get F.RO`) is another term,
+  and `equiv_call (_ : ={F.RO.m})` between the two spellings takes them for two different
+  callees (it leaves their judgment as a goal).
+* Names of a clone that a later file re-uses under a name of its own (`Gext`'s `Eager`, `RRO`
+  for EC's `clone include EagerCore`): `export …ROhandle.FullEager (Eager Eager.main1 RRO)`, not
+  `abbrev Eager := ROhandle.FullEager.Eager`.  An abbreviation of a clone's alias is two steps
+  from the theory's module, and a triple on `Eager(G).main1` then has "no parameter names".
+* A module declared at a clone's module type (`module FInit : SRO.RO.RO_T { … }`) is built with
+  the theory's record (`moduletypeMk?` follows the clone's alias), so `sim` and the accessor
+  lemmas see through it as for the theory's own module type.
+* After `auto` a clone's distribution is its value (`lossless_simp` rewrites with
+  `clone_distr`): a side goal on `RO.dout x` reads `sampleto`, as in EC, where `op dout <- …` is
+  a substitution, and is closed where `sampleto` is `@[ec_lossless]`.  Other operators keep the
+  clone's name in what `auto` leaves (`BIRO.valid`); `simp` reads them as their values.
+* EC's `F.RO` passed as a module of type `RO` (`G3(F.RO)`, `EROExper(ERO.RO, D)`) is
+  `F.RO.asRO`: PROM's `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
+  that view.  The coercion of `F.RO` to `RO_T` is the same module by definition, but
+  `equiv_call (F.FullEager.RO_LRO_D D …)` does not match it ("maximum recursion depth"; GAP).
+* `F.RO.get` (the procedure) and the accessor on the module, `F.ROmap.get F.RO` (what
+  `F.RO.asRO`, `F.LRO` and a coercion of `F.RO` to `RO_T` are built from), are two terms: `sim`
+  and `equiv_call` do not identify them (GAP).  A module assembled by hand from `F.RO`'s
+  procedures (`Gconcl`'s `IF`) takes the spelling of the side it is compared with.
 
 **Concrete modules' footprints** are read off their code (`Logic/ModuleFootprint.lean`); add an
 `@[fp_bound]` lemma (proved `by fp_module m`) only for library modules whose procedures the solver
@@ -851,10 +884,10 @@ Document each in the docstring when it applies.
   one `stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp` per EC line where swaps come in between.
   `stmt_swap [a..b] k` on a relational goal takes a side (`stmt_swap{1} [1..2] 3;
   stmt_swap{2} [1..2] 3` for EC's two-sided `swap[1..2] 3`); `stmt_swap k` does not.
-* **EC's `call (RO_LRO_D D _)`** for a clone of `FullRO`: state the clone's `RO_LRO_D` once,
-  its side conditions as auto-params (`hD := by ec_module`, `hdisj := by fp_disjoint`), as in
-  `SecureRO.lean` and `SHA3OSecurity`'s `Eager.RO_LRO_D`; then
-  `equiv_call (Eager.RO_LRO_D (Dist A))`, with `Dist A` taking `RO_Distinguisher`'s `unit`.
+* **EC's `call (RO_LRO_D D _)`** for a clone of `FullRO`: the clone's alias of the theory's
+  lemma, EC's `_` given as a term, `equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ =>
+  dbool_ll)` (section 2, "A library theory's lemma at a clone"), with `Dist A` taking
+  `RO_Distinguisher`'s `unit`.
 * **`equiv_call (_ : ={x₁, …})` on a declared adversary** gives EC's oracle judgments,
   `={arg, x₁, …} ==> ={res, x₁, …}`, without `={glob A}` (since 2026-11-21; before, the
   postconditions read `glob A` over written memories and `stmt_inline` did not end: invariants

@@ -50,7 +50,11 @@ applied implicitly, and `clone` instantiates them.
   a literal `++ cloneName` inside a cloneable theory).
 
   `clone include T with … rename "A" as "B"` (EC's): the aliases in the current namespace
-  itself, the theory's `A` under the name `B`.
+  itself, the theory's `A` under the name `B`.  `clone import T as C` opens `C`;
+  `clone export T as C` also makes the clone's names names of the current namespace, for who
+  opens it (Lean's `export`).  An operator the clone gives a value (`op f <- v`) reads as `v`
+  to `simp` (`C.f.op_eq`); a distribution also to the `auto` tactics (the simp set
+  `clone_distr`).
 
 * **Printing.**  Inside the theory, a theory constant prints without the variables implicit
   application supplies (`f x`); outside, a theory constant at a clone's name or package prints as
@@ -353,21 +357,22 @@ partial def foldAlias? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let some al := ci.aliases.find? c | continue
     let some ai := env.find? al | continue
     let some v := ai.value? | continue
-    -- the alias's own binders (the section variables where the clone was made), by unification;
-    -- the arguments it gives the theory's constant
-    let rec lams : Lean.Expr → Nat × Lean.Expr
-      | .lam _ _ b _ => let (n, r) := lams b; (n + 1, r)
-      | r => (0, r)
-    let (nl, body) := lams v
-    let k := body.getAppNumArgs
-    unless body.getAppFn.constName? == some c && i < k && k ≤ args.size do continue
-    let aE ← mkConstWithFreshMVarLevels al
-    let (xs, _, _) ← forallMetaBoundedTelescope (← inferType aE) nl
-    let pre := mkAppN e.getAppFn (args.extract 0 k)
-    unless ← withReducible (isDefEq (mkAppN aE xs) pre) do continue
-    let r ← instantiateMVars (mkAppN (mkAppN aE xs) (args.extract k args.size))
-    if r.hasMVar then continue
-    return some ((← foldAlias? r).getD r)
+    -- the alias's own binders (the section variables where the clone was made), by unification
+    let rec lams : Lean.Expr → Nat
+      | .lam _ _ b _ => lams b + 1
+      | _ => 0
+    let nl := lams v
+    -- how many of the constant's arguments the alias gives is not read off its value (the alias
+    -- of an alias has the theory's declaration there, `flattenAlias`): the first number that fits
+    for k in [i + 1 : args.size + 1] do
+      let st ← saveState
+      let aE ← mkConstWithFreshMVarLevels al
+      let (xs, _, _) ← forallMetaBoundedTelescope (← inferType aE) nl
+      let pre := mkAppN e.getAppFn (args.extract 0 k)
+      if ← withReducible (isDefEq (mkAppN aE xs) pre) then
+        let r ← instantiateMVars (mkAppN (mkAppN aE xs) (args.extract k args.size))
+        unless r.hasMVar do return some ((← foldAlias? r).getD r)
+      st.restore
   return none
 
 open PrettyPrinter Delaborator SubExpr in
@@ -534,8 +539,9 @@ definition `c`: `al used ys = b`, with `b` the body of `c` at `args` in the clon
 (`fold`), an operator of the package at the value the clone gave it.  As EC unfolds a cloned
 operator: `rewrite /Z.y` gives `Z.x`, not the theory's `X.y`.  Named as Lean's own (`eq_1`,
 `eq_def`): `rw [Z.y]` and `unfold Z.y` use them.  For an operator also the simp lemma
-`Z.f.op_eq : X.f … Z.params = v`: `simp` reads the clone's operator as its value.  (`simp only [Z.y]` does not: `simp` unfolds a
-definition that is not recursive by its value first, to the theory's `X.y`.) -/
+`Z.f.op_eq : X.f … Z.params = v`: `simp` reads the clone's operator as its value (and the
+`auto` tactics a distribution, by the set `clone_distr`).  (`simp only [Z.y]` does not: `simp`
+unfolds a definition that is not recursive by its value first, to the theory's `X.y`.) -/
 def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
     (fold : Lean.Expr → MetaM Lean.Expr) : MetaM Unit := do
   let some (.defnInfo ci) := (← getEnv).find? c | return
@@ -554,14 +560,23 @@ def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
     -- an operator: EC's `op f <- v` is a substitution, the clone's `f` *is* `v`.  Here the
     -- theory's code at the clone has the theory's accessor at the clone's package, which `simp`
     -- does not open by itself: a simp lemma for it, `T.f … C.params = v`
+    -- (a value that is a function, `op dout _ <- sampleto`: stated at its arguments,
+    -- `T.dout … C.params x = sampleto`, which is how `simp` finds it at a use `dout x`)
     if b != b₀ then
-      let lhs' := mkAppN e ys
-      let ty ← instantiateMVars (← mkForallFVars (used ++ ys) (← mkEq lhs' b))
-      let pf ← instantiateMVars (← mkLambdaFVars (used ++ ys) (← mkEqRefl lhs'))
-      let name := Name.str al "op_eq"
-      addDecl (.thmDecl { name, levelParams := ci.levelParams, type := ty, value := pf })
-      addSimpTheorem simpExtension name (post := true) (inv := false) AttributeKind.global
-        (eval_prio default)
+      lambdaTelescope b fun zs body => do
+        let lhs' := mkAppN (mkAppN e ys) zs
+        let ty ← instantiateMVars (← mkForallFVars (used ++ ys ++ zs) (← mkEq lhs' body))
+        let pf ← instantiateMVars (← mkLambdaFVars (used ++ ys ++ zs) (← mkEqRefl lhs'))
+        let name := Name.str al "op_eq"
+        addDecl (.thmDecl { name, levelParams := ci.levelParams, type := ty, value := pf })
+        addSimpTheorem simpExtension name (post := true) (inv := false) AttributeKind.global
+          (eval_prio default)
+        -- … a distribution also in the set the `auto` tactics rewrite with (`clone_distr`),
+        -- which know the value lossless, not the clone's name for it
+        if (← whnfR (← inferType body)).isAppOf ``SubProbability then
+          if let some ext ← getSimpExtension? `clone_distr then
+            addSimpTheorem ext name (post := true) (inv := false) AttributeKind.global
+              (eval_prio default)
   -- the body of `c` at `args`: its own unfolding equation's where it has one (`c` an alias, of
   -- a clone made inside the theory: the body in that clone's names), else its value
   match (← getEnv).find? (.str c "eq_def") with
@@ -603,6 +618,17 @@ def usedSectionVars (vars : Array Lean.Expr) (es : Array Lean.Expr) :
         s := { s with fvarSet := s.fvarSet.insert v.fvarId!, fvarIds := s.fvarIds.push v.fvarId! }
         changed := true
   return vars.filter fun v => s.fvarSet.contains v.fvarId!
+
+/-- `e`, an application of a clone's alias, at the declaration the alias stands for, through
+nested clones: `B.C.x args` is `T.x …`.  The value of the alias a clone of `B` makes for
+`B.C.x`: every alias is then one step from the theory's declaration (the tactics that open a
+module type's accessor under an alias look one step). -/
+partial def flattenAlias (e : Lean.Expr) : MetaM Lean.Expr := do
+  let some c := e.getAppFn.constName? | return e
+  unless isCloneAlias (← getEnv) c do return e
+  match ← unfoldDefinition? e with
+  | some e' => flattenAlias e'.headBeta
+  | none => return e
 
 /-- `x <- v` in a `clone`: the theory's section variable `x` at `v`.  Any named section
 variable: a type (`type x <- τ` is this), the package (`params <- { f := … }`, what `op …` and
@@ -706,11 +732,12 @@ syntax (name := cloneIncludeCmd) "clone " &"include " ident
   (&"proof" "*" ppSpace Lean.Parser.Term.byTactic)? : command
 
 open Clone in
-/-- The `clone` command: `T` cloned as the namespace `C?` (opened if `imp`), or, with no `C?`,
-included in the current namespace; `renames`: `("A", "B")` of `rename "A" as "B"`. -/
+/-- The `clone` command: `T` cloned as the namespace `C?` (opened if `imp`; if `exp`, its names
+are names of the current namespace too, EC's `clone export`), or, with no `C?`, included in the
+current namespace; `renames`: `("A", "B")` of `rename "A" as "B"`. -/
 def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyntax `cloneSubst))
-    (renames : Array (String × String)) (tac? : Option (TSyntax ``Lean.Parser.Term.byTactic)) :
-    CommandElabM Unit := do
+    (renames : Array (String × String)) (tac? : Option (TSyntax ``Lean.Parser.Term.byTactic))
+    (exp : Bool := false) : CommandElabM Unit := do
     let env ← getEnv
     let some T' := (← resolveNamespace T).head? | throwErrorAt T "clone: unknown theory {T}"
     let some info := (theoryExt.getState env).find? T'
@@ -911,7 +938,7 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
           let s ← saveState
           try
             let used ← usedOf #[e, ty0]
-            let lam ← instantiateMVars (← mkLambdaFVars used e)
+            let lam ← instantiateMVars (← mkLambdaFVars used (← flattenAlias e))
             let ty ← instantiateMVars (← mkForallFVars used ty0)
             let info ← getConstInfo c
             let lps := info.levelParams
@@ -951,13 +978,22 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
         let m := p ++ cname
         elabCommand (← `(variable_name_key_theorem $(mkIdent kx) $(quote m)))
         liftTermElabM (addSlotInstance av p none (ns ++ kx) (some m))
-    if imp && C?.isSome then
+    if (imp || exp) && C?.isSome then
       modifyScope fun sc => { sc with openDecls := .simple Cn [] :: sc.openDecls }
+    -- `clone export`: the clone's names are names of the enclosing theory too, for who opens it
+    -- (EC's `export C`).  Lean's `export`: `ns.x` is a name of `ns.C.x`
+    if exp && C?.isSome then
+      if let some ci := (cloneExt.getState (← getEnv)).clones.find? key then
+        modifyEnv fun env => ci.aliases.foldl (init := env) fun env _ a =>
+          if Cn.isPrefixOf a then addAlias env (a.replacePrefix Cn ns) a else env
 
 elab_rules : command
-  | `(cloneCmd| clone $[import%$imp]? $T:ident as $C:ident $[with $substs,*]?
-        $[proof * $tac?]?) =>
-    elabClone T (some C) imp.isSome ((substs.map (·.getElems)).getD #[]) #[] tac?
+  | `(cloneCmd| clone $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
+    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) #[] tac?
+  | `(cloneCmd| clone import $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
+    elabClone T (some C) true ((substs.map (·.getElems)).getD #[]) #[] tac?
+  | `(cloneCmd| clone export $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
+    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) #[] tac? (exp := true)
   | `(cloneIncludeCmd| clone include $T:ident $[with $substs,*]? $[rename $rs*]?
         $[proof * $tac?]?) => do
     let renames := (rs.getD #[]).filterMap fun r =>

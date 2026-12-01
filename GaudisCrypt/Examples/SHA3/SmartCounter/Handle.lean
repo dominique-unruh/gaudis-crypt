@@ -53,8 +53,8 @@ Definitions and plain lemmas of the first port of this file (2026-10/11) that th
 use; its program-logic proofs are gone.
 
 The first port's translation notes (some mention declarations that went with its proofs):
-* `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity …` is the
-  namespace `ROhandle`; its exported `FRO.m` is the alias `FRO.m` here.
+* `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity …` is a
+  `clone export` of the theory `PROM.FullRO` (`Lib/EC/PROM.lean`).
 * `clone export ConcreteF as ConcreteF1` clones a theory without parameters: it is `ConcreteF`
   itself, opened.
 * `G1`'s inner modules `M`, `S` do not depend on `D`: they are the modules `G1.M`, `G1.S`.
@@ -75,18 +75,9 @@ variable [SLCommon.Params]
 
 -- `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity,
 -- op dout _ <- cdistr, type d_in_t <- unit, type d_out_t <- bool`
-namespace ROhandle
-noncomputable abbrev dout : handle → SubProbability capacity := fun _ => cdistr
-/-- The clone's module variable `ROhandle.RO.m`. -/
-global_var RO.m : FMap handle capacity
-/-- The clone's module variable `ROhandle.FRO.m`. -/
-global_var FRO.m : FMap handle (capacity × flag)
-noncomputable abbrev RO := PROM.FullRO.RO handle capacity dout RO.m
-noncomputable abbrev FRO := PROM.FullRO.FRO handle capacity dout FRO.m
-end ROhandle
-
-/-- The exported `FRO.m` of the `ROhandle` clone. -/
-noncomputable abbrev FRO.m := ROhandle.FRO.m
+clone export GaudisCrypt.EC.PROM.FullRO as ROhandle with
+  type in_t <- handle, type out_t <- capacity, op dout <- fun _ => cdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 /-! ## The game `G1` -/
 
@@ -124,7 +115,7 @@ module G1.M : DFUNCTIONALITY {
             (elems (FMap.fdom ($C.queries : FMap (List block) block)))))) {
           sc <$ cdistr;
           G1.bcol <- $G1.bcol || decide (hinv $FRO.m $sc ≠ none);
-          sa' <- call (PROM.FullRO.ROmap.get (List block) block F.RO) (take ($i + 1) $p);
+          sa' <- call F.RO.get (take ($i + 1) $p);
           sa <- $sa +^ nth default $p $i;
           G1.mh <- FMap.set $G1.mh ($sa, $h) ($sa', $G1.chandle);
           G1.mhi <- FMap.set $G1.mhi ($sa', $G1.chandle) ($sa, $h);
@@ -136,7 +127,7 @@ module G1.M : DFUNCTIONALITY {
       }
       i <- $i + 1;
     }
-    sa <- call (PROM.FullRO.ROmap.get (List block) block F.RO) ($p);
+    sa <- call F.RO.get ($p);
     return $sa
   };
 }
@@ -149,7 +140,7 @@ module G1.S : DPRIMITIVE {
     if (!(decide (FMap.dom ($G1.m : smap) $x))) {
       if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
         p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
-        y1 <- call (PROM.FullRO.ROmap.get (List block) block F.RO) (rcons $p ($v +^ ($x).1));
+        y1 <- call F.RO.get (rcons $p ($v +^ ($x).1));
         y2 <$ cdistr;
       } else {
         y1 <$ bdistr;
@@ -3439,7 +3430,7 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
         rw [huniq_hinvK_h hx2 _ _ inv0.1.1 hs_hx2]
         simp [oget, FMap.domE, notin_m_notin_mh _ _ _ _ _ _ _ inv0.4 PFm_x1x2 hs_hx2]
       stmt_rcondt{2} 15; · hoare_auto; hoare_inline*; hoare_auto; smt_close [FMap.domE]
-      stmt_inline (PROM.FullRO.ROmap.get (List block) block F.RO)
+      stmt_inline (F.RO.get)
       stmt_rcondt{2} 4
       · hoare_auto; auto_prep
         simp [x2_in_pi, oget, FMap.domE,
@@ -3495,7 +3486,7 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
     obtain ⟨p0, v0, Hro, Hpath⟩ := h3
     have pi_x2 := (inv0.9.1 x2 p0 v0).2 ⟨hx2, Hpath, hs_hx2⟩
     stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
-    stmt_inline (PROM.FullRO.ROmap.get (List block) block F.RO)
+    stmt_inline (F.RO.get)
     stmt_rcondf{2} 4; · hoare_auto; auto_prep; simp [pi_x2, oget, FMap.domE, Hro]
     stmt_rcondf{2} 8; · hoare_auto; smt_close [FMap.rngE]
     stmt_rcondt{2} 9

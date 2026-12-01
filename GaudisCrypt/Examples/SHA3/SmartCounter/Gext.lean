@@ -32,7 +32,8 @@ The first port's translation notes (some mention declarations that went with its
 * `clone export Gcol as Gcol0` clones a theory without parameters: it is `Gcol`, opened.
 * `G2(D, HS)`: its inner modules `M`, `S` depend on `HS` only: they are the functors `G2.M`, `G2.S`
   of `HS`.  `G2 D` is the `FRO` distinguisher, with `D` a Lean parameter.
-* `clone include EagerCore` is the `ROhandle` instance of `PROM.FullRO.FullEager`: `Eager`, `RRO`.
+* `clone include EagerCore` is an `export` of the names `Eager`, `RRO` of the clone `ROhandle`'s
+  `FullEager`.
 * The local module `ReSample`'s variable `count` is the lens parameter `ReSample_count` of the
   local declarations that mention it, fresh by hypothesis (exception E6).
 * The local modules `ReSample`, `Gext` are modules; `Gext.resample` is its own module, and
@@ -62,7 +63,7 @@ noncomputable def hinvc (m : FMap handle capacity) (c : capacity) : Option handl
   FMap.find (fun _ y => decide (y = c)) m
 
 /-- The handle oracle's type: `FRO` at `handle`, `capacity`. -/
-abbrev HFRO := PROM.FullRO.FRO_T handle capacity
+abbrev HFRO := ROhandle.FRO_T
 
 /-! ## The game `G2` -/
 
@@ -81,7 +82,7 @@ module G2.M using (HS : HFRO) : DFUNCTIONALITY {
         if (decide ($counter < size $p - «prefix» $p (get_max_prefix $p
             (elems (FMap.fdom ($C.queries : FMap (List block) block)))))) {
           _ <- call HS.sample ($G1.chandle);
-          sa' <- call (PROM.FullRO.ROmap.get (List block) block F.RO) (take ($i + 1) $p);
+          sa' <- call F.RO.get (take ($i + 1) $p);
           sa <- $sa +^ nth default $p $i;
           G1.mh <- FMap.set $G1.mh ($sa, $h) ($sa', $G1.chandle);
           G1.mhi <- FMap.set $G1.mhi ($sa', $G1.chandle) ($sa, $h);
@@ -92,7 +93,7 @@ module G2.M using (HS : HFRO) : DFUNCTIONALITY {
       }
       i <- $i + 1;
     }
-    sa <- call (PROM.FullRO.ROmap.get (List block) block F.RO) ($p);
+    sa <- call F.RO.get ($p);
     return $sa
   };
 }
@@ -105,7 +106,7 @@ module G2.S using (HS : HFRO) : DPRIMITIVE {
     if (!(decide (FMap.dom ($G1.m : smap) $x))) {
       if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
         p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
-        y1 <- call (PROM.FullRO.ROmap.get (List block) block F.RO) (rcons $p ($v +^ ($x).1));
+        y1 <- call F.RO.get (rcons $p ($v +^ ($x).1));
         y2 <$ cdistr;
       } else {
         y1 <$ bdistr;
@@ -219,15 +220,8 @@ theorem fvP_G2 (D : DISTINGUISHER) :
         (Lens.pair G1.paths G1.bext)))))))))
 
 -- `clone include EagerCore` (of `ROhandle`'s `FullEager`)
-noncomputable abbrev Eager :=
-  PROM.FullRO.FullEager.Eager handle capacity Unit Bool ROhandle.dout ROhandle.FRO.m
-noncomputable abbrev Eager.main1 :=
-  PROM.FullRO.FullEager.Eager.main1 handle capacity Unit Bool ROhandle.dout ROhandle.FRO.m
-noncomputable abbrev Eager.main2 :=
-  PROM.FullRO.FullEager.Eager.main2 handle capacity Unit Bool ROhandle.dout ROhandle.FRO.m
-noncomputable abbrev RRO := PROM.FullRO.FullEager.RRO handle capacity ROhandle.dout ROhandle.FRO.m
-noncomputable abbrev RRO.resample := PROM.FullRO.FullEager.RRO.own.resample handle capacity
-  ROhandle.dout ROhandle.FRO.m
+export GaudisCrypt.SHA3.Handle.ROhandle.FullEager (Eager Eager.main1 Eager.main2 RRO)
+noncomputable abbrev RRO.resample := ROhandle.FullEager.RRO.own.resample
 
 /-! ## The first section: `G1` and the lazy `G2` -/
 
@@ -490,43 +484,36 @@ abbrev state := GaudisCrypt.SHA3.SLCommon.state
 /-! The footprints of `RRO`'s procedures (as `Lib/EC/PROM.lean`'s for `RO`; to move there). -/
 
 @[fp_bound] theorem fvP_FRO_init_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.init.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.init.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_get_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.get.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.get.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_set_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.set.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.set.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_rem_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.rem.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.rem.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_sample_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.sample.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.sample.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_queried_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.queried.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.queried.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_FRO_allKnown_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FRO.allKnown.procedure handle capacity ROhandle.dout
-      ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FRO.allKnown.procedure)) ≤ (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 @[fp_bound] theorem fvP_RRO_own_get_proc :
-    FVP.fvP (Module.proc (PROM.FullRO.FullEager.RRO.own.get.procedure handle capacity
-      ROhandle.dout ROhandle.FRO.m)) ≤ (ROhandle.FRO.m).footprint := by
+    FVP.fvP (Module.proc (ROhandle.FullEager.RRO.own.get.procedure)) ≤
+      (ROhandle.FRO.m).footprint := by
   fp_module ROhandle.FRO.m
 
 /-- The footprint of the functor `G2.S` (for the solver, which reads concrete modules off their
@@ -1166,8 +1153,8 @@ theorem ext_hit {m mi : smap} {F : handles} {k : handle} {a : capacity}
 /-- EC's `local equiv RROset_inv_lt : RRO.set ~ RRO.set : ={x, y, FRO.m} /\ inv_lt G1.m{2}
 G1.mi{2} C.c{1} FRO.m{2} ReSample.count{2} ==> ={res,FRO.m} /\ inv_lt G1.m{2} G1.mi{2} C.c{1}
 FRO.m{2} ReSample.count{2}`. -/
-theorem RROset_inv_lt : equiv[ (PROM.FullRO.FRO_T.set handle capacity RRO) ~
-    (PROM.FullRO.FRO_T.set handle capacity RRO) :
+theorem RROset_inv_lt : equiv[ (ROhandle.FRO_T.set RRO) ~
+    (ROhandle.FRO_T.set RRO) :
     ={x, y, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ==>
     ={res, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ] := by
   -- EC: proc;auto=> &ml&mr[#]3!-> /= @/inv_lt [*].
@@ -1541,8 +1528,8 @@ theorem Real_G2 (m : VariableAssignment) :
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
   refine le_trans (Pilot.Handle.Real_G1 D D_ll m) ?_
   -- EC's `Eager_1_2 (G2(DRestr(D)))`
-  have e12 := PROM.FullRO.FullEager.Eager_1_2 handle capacity Unit Bool ROhandle.dout
-    ROhandle.FRO.m (fun _ => BitWord.dunifin_ll) (G2 (DRestr D)) (by ec_module) (by fp_disjoint)
+  have e12 := ROhandle.FullEager.Eager_1_2 (fun _ => BitWord.dunifin_ll) (G2 (DRestr D))
+    (by ec_module) (by fp_disjoint)
   -- EC: do !apply ler_add => //.
   --     + have ->: Pr[G1(DRestr(D)).main() @ &m : res] =
   --                Pr[Eager(G2(DRestr(D))).main1() @ &m : res].
@@ -1579,8 +1566,8 @@ theorem Real_G2 (m : VariableAssignment) :
     --     eager equality of the runs instead, `Eager.main2_eq_main1`)
     · apply le_of_eq
       unfold Procedure.Pr
-      rw [PROM.FullRO.FullEager.Eager.main2_eq_main1 handle capacity Unit Bool ROhandle.dout
-        ROhandle.FRO.m (fun _ => BitWord.dunifin_ll) (G2 (DRestr D)) (by ec_module) (by fp_disjoint)]
+      rw [ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll) (G2 (DRestr D))
+        (by ec_module) (by fp_disjoint)]
     refine le_trans ?_ (Pr_ext D m)
     byequiv (EG2_Gext D)
   linarith

@@ -81,12 +81,6 @@ many global variables (`Footprint.FinitelySupported`), as `Module.ECModule` for 
 def SIMULATOR.ECModule (S : SIMULATOR) : Prop :=
   SIMULATOR.Representable S ∧ (FVP.fvP S).FinitelySupported
 
-/-- A `PRIMITIVE` built as a pair: its `init` is the first component. -/
-theorem PRIMITIVE.init_pair (a : Module.Proc (procsig () -> Unit))
-    (b : Module.Prod (Module.Proc (procsig (p) -> p)) (Module.Proc (procsig (p) -> p))) :
-    PRIMITIVE.init (Module.pair a b) = a :=
-  Module.fst_pair a b
-
 /-- The simulator's `init`, as a functor of the oracle. -/
 noncomputable def SIMULATOR.initF (S : SIMULATOR) :
     GaudisCrypt.Module (.arr (DFUNCTIONALITY.typeRep) (.proc (procsig () -> Unit))) :=

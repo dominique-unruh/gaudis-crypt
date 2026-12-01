@@ -129,6 +129,16 @@ clone B as D with type δ <- Nat, op k <- 7
 
 example : D.kk = 8 := rfl
 example : D.C.nn = 8 := rfl
+
+-- the alias of an alias is the theory's declaration at once: `D.C.nn` is `T.nn …`, not
+-- `B.C.nn …` (the tactics follow an alias one step)
+open Lean in
+run_meta do
+  let some v := ((← getEnv).find? ``D.C.nn).bind (·.value?) | throwError "no value"
+  let rec body : Lean.Expr → Lean.Expr
+    | .lam _ _ b _ => body b
+    | e => e
+  unless (body v).getAppFn.isConstOf ``T.nn do throwError "not the theory's: {v}"
 example : Lens.Disjoint D.C.M.x C1.M.x := inferInstance
 example : Lens.Disjoint D.C.M.x D.V.w := inferInstance
 example : Lens.Disjoint D.C.M.x D.C.M.y := inferInstance
@@ -183,6 +193,11 @@ clone T as CH with type α <- Nat, type β <- Nat, op f <- (fun x => m * x), op 
   proof * by intro x y h; exact Nat.eq_of_mul_eq_mul_left hm h
 
 example : True := by have := @CH.params.congr_simp; trivial
+
+-- an operator whose value is a function (EC's `op f x <- m * x`): `simp` finds it at its use
+set_option linter.flexible false in
+example (P : Nat → Prop) (h : P (m * 3)) : P (CH.f m hm 3) := by
+  simp; exact h
 
 end
 
@@ -356,5 +371,59 @@ example : Inc.count = 3 := rfl
 /-- info: Inc.Mem.x : Lens ℕ VariableAssignment -/
 #guard_msgs in
 #check (T.M.x (α := Nat) "GaudisCrypt.TheoryTest.Inc:GaudisCrypt.TheoryTest.T")
+
+/-! ### A distribution among the operators
+
+`op d <- μ`: the clone's `d` reads as `μ` to `simp`, and to the `auto` tactics by the simp set
+`clone_distr`, which holds the distributions only (`k`, a number, is not in it). -/
+
+namespace DT
+
+theory_params where
+  d : SubProbability Nat
+  k : Nat
+
+end DT
+
+section
+variable (μ : SubProbability Nat)
+
+clone DT as DC with op d <- μ, op k <- 3
+
+example (P : SubProbability Nat → Prop) (h : P μ) : P (DC.d μ) := by
+  simp only [clone_distr]
+  guard_target =ₛ P μ
+  exact h
+example (P : Nat → Prop) (h : P 3) : P (DC.k μ) := by
+  fail_if_success simp only [clone_distr]
+  simp only [DC.k.op_eq]
+  guard_target =ₛ P 3
+  exact h
+end
+
+/-! ### `clone export T as C`
+
+The clone's names are names of the enclosing namespace too: who opens `Exp` sees the clone's
+`nn`, `M.x`, as with EC's `export`. -/
+
+namespace Exp
+
+clone export T as K with type α <- Nat, type β <- Nat, op f <- id, op n <- 6
+  proof * by intro x y h; exact h
+
+example : K.nn = 7 := rfl
+example : nn = 7 := rfl
+
+end Exp
+
+-- from outside: under the clone's name, and under the namespace's
+example : Exp.K.nn = 7 := rfl
+example : Exp.nn = 7 := rfl
+example : Lens.Disjoint Exp.M.x C1.M.x := inferInstance
+
+section
+open Exp
+example : nn = 7 := rfl
+end
 
 end GaudisCrypt.TheoryTest

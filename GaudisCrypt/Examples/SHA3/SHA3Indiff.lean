@@ -226,7 +226,7 @@ theorem SimLast_ECModule : Indifferentiability.SIMULATOR.ECModule (Gconcl_list.S
     Footprint.FinitelySupported.mono ((Gconcl_list.fvP_SimLast _).trans
       (sup_le_sup_right Gconcl_list.fvP_S _)) ?_⟩
   · simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
-      Gconcl.S.apply_simp, Gconcl.S.init.apply_simp, Indifferentiability.PRIMITIVE.init_pair]
+      Gconcl.S.apply_simp, Gconcl.S.init.apply_simp, Indifferentiability.PRIMITIVE.init.mk_simp]
   · exact ((Footprint.FinitelySupported.globalVar _).sup
       ((Footprint.FinitelySupported.globalVar _).sup (Footprint.FinitelySupported.globalVar _))).sup
       (Footprint.FinitelySupported.globalVar _)

@@ -54,8 +54,8 @@ Translation:
   a coercion of `SH.OIndif.OFUNCTIONALITY` to `SORO.Oracle` (`get` is `f`);
 * (GAP 1, closed 2026-11-23: a loop that does not write a variable the condition after it reads
   is EC's `conseq (: _ ==> true)` and `while I`, with EC's frame;)
-* `clone import FullRO as Eager with …` is the first port's namespace `SHA3OSecurity.Eager`
-  (`RO_T`, `RO`, `LRO`, the variables `Eager.RO.m`, `Eager.FRO.m`), re-exported under `Eager`;
+* `clone import FullRO as Eager with …` is the first port's `clone` of `PROM.FullRO`
+  (`SHA3OSecurity.Eager`), its names re-exported under `Eager`;
 * a variable of an inlined callee whose name is also one of the other side, or of the
   precondition at another type (`x1`{1}, `x0`{2}), and a variable the statement no longer
   mentions (`k` after `wp`, in `splitwhile`'s condition) are written with their lenses,
@@ -142,9 +142,9 @@ The first port's translation notes (some mention declarations that went with its
 * Name resolution follows EasyCrypt's (checked with `print`): unqualified `OFUNCTIONALITY` …
   are `SHA3_OIndiff.OIndif`'s; `OIndif.X` is `SH.OIndif.X` (the clone `SH` comes later); `Oracle`
   and `RF` are `SORO`'s; `RO`, `FRO`, `LRO` are `Eager`'s.
-* `clone import SecureORO as SORO`, `clone import SecureHash as SH`, `clone import FullRO as Eager`
-  are namespaces of abbreviations that declare the clones' module variables; their `realize`s are
-  `SORO.axioms`, `SH.axioms`.
+* `clone import SecureORO as SORO`, `clone import SecureHash as SH` are namespaces of
+  abbreviations that declare the clones' module variables; their `realize`s are `SORO.axioms`,
+  `SH.axioms`.  `clone import FullRO as Eager` is a `clone` of `PROM.FullRO`.
 * `FSetSize` and `ExtendOutput` have `proc get = f`, a procedure outside their type: it is
   `FSetSize.get`, the same procedure as `FSetSize.f` (an abbreviation).  Their aliases of a
   parameter's procedures are EC's (`proc f = c;`, since 2026-11-20), as are `FInit`'s, `PInit`'s,
@@ -263,15 +263,9 @@ end PBool
 /-! `clone import FullRO as Eager with type in_t <- bool list * int, type out_t <- bool,
 op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool` -/
 
-namespace Eager
-/-- The clone's module variables. -/
-global_var RO.m : FMap (List Bool × ℤ) Bool
-global_var FRO.m : FMap (List Bool × ℤ) (Bool × flag)
-abbrev RO_T := PROM.FullRO.RO_T (List Bool × ℤ) Bool
-abbrev RO_Distinguisher := PROM.FullRO.RO_Distinguisher (List Bool × ℤ) Bool Unit Bool
-noncomputable abbrev RO := PROM.FullRO.RO.asRO (List Bool × ℤ) Bool (fun _ => dbool) RO.m
-noncomputable abbrev LRO := PROM.FullRO.LRO (List Bool × ℤ) Bool (fun _ => dbool) RO.m
-end Eager
+clone GaudisCrypt.EC.PROM.FullRO as Eager with
+  type in_t <- List Bool × ℤ, type out_t <- Bool, op dout <- fun _ => dbool,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 /-- The section `Preimage`'s op `inv`: the map of `BIRO.IRO` and `RFList.m` agree on the first
 `size_out` bits. -/
@@ -535,23 +529,14 @@ noncomputable instance : Coe SH.OIndif.OFUNCTIONALITY SORO.Oracle :=
 
 /-! ## `clone import Program as PBool`, `clone import FullRO as Eager` (EC l. 177–188)
 
-The first port's namespaces: `PBool.LoopSnoc.sample`, and the clone `Eager` of `PROM.FullRO` at
-`bool list * int`, `bool`, with its module variables `Eager.RO.m`, `Eager.FRO.m`. -/
+The first port's namespace `PBool.LoopSnoc.sample`, and its clone `Eager` of `PROM.FullRO` at
+`bool list * int`, `bool`.  EC's `RO` as a module of type `RO` is `Eager.RO.asRO`
+(`Lib/EC/PROM.lean`: `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
+this view). -/
 
 namespace Eager
-export GaudisCrypt.SHA3.SHA3OSecurity.Eager (RO.m FRO.m RO_T RO_Distinguisher RO LRO)
-
-/-- The clone's `RO_LRO_D` (`PROM.FullRO`'s, at the clone's `dout` and module variables, its
-`dout_ll` `dbool_ll`): a distinguisher cannot tell `RO` from `LRO`.  Its side conditions, which
-EC checks itself, are found (`ec_module`, `fp_disjoint`). -/
-theorem RO_LRO_D {sig : ProcedureSignature} (D : RO_T →ₘ Module.Proc sig)
-    (hD : Module.ECModule D (PROM.FullRO.RO_ext (List Bool × ℤ) Bool) := by ec_module)
-    (hdisj : FVP.fvP D ≤ (RO.m.footprint ⊔ FRO.m.footprint)ᶜ := by fp_disjoint) :
-    type_of% (PROM.FullRO.FullEager.RO_LRO_D (List Bool × ℤ) Bool (fun _ => dbool)
-      FRO.m (fun _ => dbool_ll) RO.m D hD hdisj) :=
-  PROM.FullRO.FullEager.RO_LRO_D (List Bool × ℤ) Bool (fun _ => dbool) FRO.m
-    (fun _ => dbool_ll) RO.m D hD hdisj
-
+export GaudisCrypt.SHA3.SHA3OSecurity.Eager (RO.m FRO.m RO_T RO_Distinguisher RO RO.asRO LRO
+  FullEager.RO_LRO_D)
 end Eager
 
 /-! ## Section `Preimage` (EC l. 190–916) -/
@@ -1199,7 +1184,7 @@ set_option maxHeartbeats 4000000 in
 ExtendSample(FSome(BIRO.IRO)).f ~ FSome(Fill_In(RO)).f :
 ={arg} /\ BIRO.IRO.mp{1} = RO.m{2} ==> ={res} /\ BIRO.IRO.mp{1} = RO.m{2}`. -/
 theorem eq_eager_ideal2 :
-    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~ FSome(Fill_In(Eager.RO)).f (x) :
+    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~ FSome(Fill_In(Eager.RO.asRO)).f (x) :
       ={x} ∧ §IRO.mp{1} = §Eager.RO.m{2} ==> ={res} ∧ §IRO.mp{1} = §Eager.RO.m{2} ] := by
   -- EC: proc; inline*; sp.
   equiv_proc; stmt_inline*; stmt_sp
@@ -1443,7 +1428,7 @@ section
 declare module A <: SH.AdvPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO,
   -SLCommon.F.FRO, -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO,
   -BlockSponge.C, -IRO, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO, -SORO.FRO,
+  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO.RO, -SORO.RO.FRO,
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m, -SORO.Preimage.Preimage2,
   -Gconcl_list.SimLast, -OSimulator,
   -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
@@ -1548,7 +1533,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)
@@ -1619,7 +1604,7 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.RO_LRO_D (Dist A))
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -2066,7 +2051,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Preimage(SORO_P1(A), SORO.RF(SORO.RO)).main () @ &m : §res ] := by
+    Pr[ SORO.Preimage(SORO_P1(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
   refine (rw_ideal_2 A m).trans ?_
   -- EC: byequiv(: ={glob A} ==> _) => //=; proc; inline*; sp; wp.
@@ -2087,7 +2072,7 @@ theorem rw_ideal (m : VariableAssignment) :
   --     and `h <- hash` are the first two of the three statements)
   equiv_seq 3 3 : (={glob A, Simulator.m, Simulator.mi, Simulator.paths,
     Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m, mi, h, hash} ∧
-    §RFList.m{1} = §SORO.RO.m{2})
+    §RFList.m{1} = §SORO.RO.RO.m{2})
   swap
   -- EC: sp; if; 1, 3: auto; sp; wp 1 2.
   · stmt_inline*; stmt_sp
@@ -2114,7 +2099,7 @@ theorem rw_ideal (m : VariableAssignment) :
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
-    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.m{2})
+    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
@@ -2140,7 +2125,7 @@ theorem rw_ideal (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             equiv_seq 1 1 : (={y, x0, x1, k0, suffix, Simulator.m, Simulator.mi, Simulator.paths,
               Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-              §RFList.m{1} = §SORO.RO.m{2})
+              §RFList.m{1} = §SORO.RO.RO.m{2})
             swap
             · equiv_conseq (: _ ==> ={o0, x0, Simulator.m, Simulator.mi, Simulator.paths,
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
@@ -2195,7 +2180,7 @@ theorem rw_ideal (m : VariableAssignment) :
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-        §RFList.m{1} = §SORO.RO.m{2})
+        §RFList.m{1} = §SORO.RO.RO.m{2})
       swap
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
@@ -2229,8 +2214,9 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_preimage_resistant (SORO_P1(A)) &m)).
   --     (EC checks `SORO_P1(A)` against the restriction of `RO_is_preimage_resistant`)
-  have hP : Module.Declared (SORO_P1 A) (SORO.RO.m.footprint ⊔ SORO.Bounder.bounder.footprint ⊔
-      SORO.Preimage.Preimage2.hash.footprint) := ⟨by fp_finite, by fp_disjoint⟩
+  have hP : Module.Declared (SORO_P1 A) (SORO.RO.RO.m.footprint ⊔
+      SORO.Bounder.bounder.footprint ⊔ SORO.Preimage.Preimage2.hash.footprint) :=
+    ⟨by fp_finite, by fp_disjoint⟩
   refine (SORO.RO_is_preimage_resistant (SORO_P1 A) m).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
@@ -2646,7 +2632,7 @@ section
 declare module A <: SH.AdvSecondPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO,
   -SLCommon.F.FRO, -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO,
   -BlockSponge.C, -IRO, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO, -SORO.FRO,
+  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO.RO, -SORO.RO.FRO,
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m, -Dist_of_P2Adv.m,
   -SORO.SecondPreimage.SecondPreimage2, -SORO.SecondPreimage.D1,
   -Gconcl_list.SimLast, -OSimulator,
@@ -2764,7 +2750,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)
@@ -2848,7 +2834,7 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.RO_LRO_D (Dist A))
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -3321,7 +3307,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
     Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.SecondPreimage(SORO_P2(A), SORO.RF(SORO.RO)).main (mess) @ &m : §res ] := by
+    Pr[ SORO.SecondPreimage(SORO_P2(A), SORO.RF(SORO.RO.RO)).main (mess) @ &m : §res ] := by
   -- EC: move=> Heq.
   intro Heq
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m mess Heq)).
@@ -3337,7 +3323,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
   --       glob Log, mi, m1} /\ RFList.m{1} = SORO.RO.RO.m{2}).
   equiv_seq 1 1 : (={glob A, Simulator.m, Simulator.mi, Simulator.paths,
     Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m, mi, m1} ∧
-    §RFList.m{1} = §SORO.RO.m{2})
+    §RFList.m{1} = §SORO.RO.RO.m{2})
   swap
   -- EC: sp.
   --     seq 4 4 : (={SORO.Bounder.bounder, x0, m1, m2, hash1, y0} /\ y0{1} = None /\
@@ -3346,7 +3332,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
   · stmt_sp
     equiv_conseq (: _ ==> ={m1, m2, hash1, hash2})
     · ec_close
-    equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.m{2})
+    equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
     swap
     · stmt_inline*; stmt_sp; stmt_wp
       stmt_if
@@ -3381,7 +3367,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
-    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.m{2})
+    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
@@ -3407,7 +3393,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             equiv_seq 1 1 : (={y, x0, x1, k0, suffix, Simulator.m, Simulator.mi, Simulator.paths,
               Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-              §RFList.m{1} = §SORO.RO.m{2})
+              §RFList.m{1} = §SORO.RO.RO.m{2})
             swap
             · equiv_conseq (: _ ==> ={o0, x0, Simulator.m, Simulator.mi, Simulator.paths,
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
@@ -3462,7 +3448,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-        §RFList.m{1} = §SORO.RO.m{2})
+        §RFList.m{1} = §SORO.RO.RO.m{2})
       swap
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
@@ -3499,8 +3485,9 @@ theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_second_preimage_resistant (SORO_P2(A)) &m mess)).
   --     (EC checks `SORO_P2(A)` against the restriction of `RO_is_second_preimage_resistant`)
-  have hP : Module.Declared (SORO_P2 A) (SORO.Bounder.bounder.footprint ⊔ SORO.RO.m.footprint ⊔
-      SORO.FRO.m.footprint ⊔ SORO.SecondPreimage.SecondPreimage2.m2.footprint ⊔
+  have hP : Module.Declared (SORO_P2 A) (SORO.Bounder.bounder.footprint ⊔
+      SORO.RO.RO.m.footprint ⊔
+      SORO.RO.FRO.m.footprint ⊔ SORO.SecondPreimage.SecondPreimage2.m2.footprint ⊔
       SORO.SecondPreimage.D1.m1.footprint) := ⟨by fp_finite, by fp_disjoint⟩
   refine (SORO.RO_is_second_preimage_resistant (SORO_P2 A) m mess).trans ?_
   -- EC: by rewrite doutE1.
@@ -3820,7 +3807,7 @@ section
 declare module A <: SH.AdvCollision {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO,
   -SLCommon.F.FRO, -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO,
   -BlockSponge.C, -IRO, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO, -SORO.FRO,
+  -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO.RO, -SORO.RO.FRO,
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m,
   -Gconcl_list.SimLast, -OSimulator,
   -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
@@ -3937,7 +3924,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)
@@ -4021,7 +4008,7 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.RO_LRO_D (Dist A))
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -4475,7 +4462,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Collision(SORO_Coll(A), SORO.RF(SORO.RO)).main () @ &m : §res ] := by
+    Pr[ SORO.Collision(SORO_Coll(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
   refine (rw_ideal_2 A m).trans ?_
   -- EC: byequiv(: ={glob A} ==> _) => //=; proc; inline*; sp; wp.
@@ -4489,7 +4476,7 @@ theorem rw_ideal (m : VariableAssignment) :
   --       glob Log, mi} /\ RFList.m{1} = SORO.RO.RO.m{2}).
   equiv_seq 1 1 : (={glob A, Simulator.m, Simulator.mi, Simulator.paths,
     Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m, mi} ∧
-    §RFList.m{1} = §SORO.RO.m{2})
+    §RFList.m{1} = §SORO.RO.RO.m{2})
   swap
   -- EC: sp.
   --     seq 4 4 : (={SORO.Bounder.bounder, x0, m1, m2, hash1, y0} /\ y0{1} = None /\
@@ -4498,7 +4485,7 @@ theorem rw_ideal (m : VariableAssignment) :
   · stmt_sp
     equiv_conseq (: _ ==> ={m1, m2, hash1, hash2})
     · ec_close
-    equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.m{2})
+    equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
     swap
     · stmt_inline*; stmt_sp; stmt_wp
       stmt_if
@@ -4533,7 +4520,7 @@ theorem rw_ideal (m : VariableAssignment) :
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
-    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.m{2})
+    SORO.Bounder.bounder, Counter.c, Log.m} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
@@ -4559,7 +4546,7 @@ theorem rw_ideal (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             equiv_seq 1 1 : (={y, x0, x1, k0, suffix, Simulator.m, Simulator.mi, Simulator.paths,
               Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-              §RFList.m{1} = §SORO.RO.m{2})
+              §RFList.m{1} = §SORO.RO.RO.m{2})
             swap
             · equiv_conseq (: _ ==> ={o0, x0, Simulator.m, Simulator.mi, Simulator.paths,
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
@@ -4614,7 +4601,7 @@ theorem rw_ideal (m : VariableAssignment) :
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
-        §RFList.m{1} = §SORO.RO.m{2})
+        §RFList.m{1} = §SORO.RO.RO.m{2})
       swap
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
@@ -4648,7 +4635,7 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_collision_resistant (SORO_Coll(A)) &m)).
   --     (EC checks `SORO_Coll(A)` against the restriction of `RO_is_collision_resistant`)
-  have hP : Module.Declared (SORO_Coll A) (SORO.RO.m.footprint ⊔ SORO.FRO.m.footprint ⊔
+  have hP : Module.Declared (SORO_Coll A) (SORO.RO.RO.m.footprint ⊔ SORO.RO.FRO.m.footprint ⊔
       SORO.Bounder.bounder.footprint) := ⟨by fp_finite, by fp_disjoint⟩
   refine (SORO.RO_is_collision_resistant (SORO_Coll A) m).trans ?_
   -- EC: by rewrite doutE1.

@@ -400,7 +400,7 @@ typeclass in Lean's own sense), OTP, WhileSampling, HashedElGamal's own paramete
 helpers; its tests (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`) are on cloneable
 theories.  A `clone` of a namespace without `theory_params` is an error that says so.
 
-## Conversion step 3: `IRO`, with `BIRO`, `BIRO2` as clones (2026-11-30/12-01)
+## Conversion step 3: `IRO`, with `BIRO`, `BIRO2` as clones (2026-11-30)
 
 `IRO.lean` is a cloneable theory; BlockSponge's `BIRO`, Sponge's `BIRO` and Gconcl_list's
 `BIRO2` were namespaces with a hand-declared `global_var IRO.mp` and abbreviations over the
@@ -437,7 +437,7 @@ GAP 14 (`auto_progress` rewriting with an invariant between two clones' variable
 here, did not show: Gconcl_list's proofs state the invariant as one predicate over the four
 maps.
 
-## `clone include` and `rename` (2026-12-01)
+## `clone include` and `rename` (2026-11-30)
 
 EC's `clone include T with … rename [module] "GReal" as "RealIndif"` (SLCommon, BlockSponge and
 Sponge clone `Indifferentiability` so): the clone's declarations in the current namespace
@@ -451,7 +451,7 @@ The registry of clones (`Syntax/CloneRegistry.lean`) no longer reads an alias of
 its clone.  `cloneBase`, `globalVarsOf`, the inliner's and `proc`'s test for an alias, and the
 printer read that record.
 
-## Conversion step 4: `Indifferentiability`'s stand-ins are `clone include` (2026-12-01)
+## Conversion step 4: `Indifferentiability`'s stand-ins are `clone include` (2026-11-30)
 
 SLCommon, BlockSponge and Sponge had ten to twelve abbreviations each over the first port's
 `Indifferentiability` (explicit type arguments), for EC's
@@ -481,6 +481,111 @@ Removed with the stand-ins: nine `module_subtype` declarations (the theory's own
 each of the three files, and what bridged SLCommon's and BlockSponge's primitives in Gconcl_list
 and Sponge): duplicates of the theory's coercions once both sides are clones of it at the same
 `state`.
+
+## Conversion step 5: `PROM.FullRO` is a cloneable theory (2026-11-30)
+
+EC's library theory of programmable random oracles (`Lib/EC/PROM.lean`) took its four types,
+`dout` and the two module variables as explicit arguments of every declaration (about 390
+places in the file), and each of its eight clones in the SHA-3 development was a namespace of
+abbreviations with its own `global_var`s and, for five of them, a restated `RO_LRO_D`.  Now:
+
+    namespace FullRO
+    variable {in_t out_t d_in_t d_out_t : Type}
+    theory_params where
+      dout : in_t → SubProbability out_t
+    …
+    module_var RO.m : FMap in_t out_t
+
+and the clones are EC's lines: `clone import PROM.FullRO as RO with …` (SecureRO, SecureORO),
+`… as F` (SLCommon), `clone export … as ROhandle` (Handle), `F2`, `IRO2` (Gconcl_list), `ERO`
+(Sponge), `Eager` (SHA3OSecurity).  The names are EC's as a consequence: `SRO.RO.RO.m`,
+`SRO.RO.FRO`, `F.FullEager.RO_LRO_D`.  The proofs inside `PROM.lean` are unchanged.
+
+What the mechanism needed:
+
+* **`clone export T as C`**: the clone, opened, and Lean's `export` of each of its aliases
+  (`ns.x` is a name of `ns.C.x`), so that a file opening the enclosing namespace sees the
+  clone's names, as with EC's `export`.
+* **An alias of an alias is flattened** (`flattenAlias`): `SRO.RO.RO.get` (IndifRO_is_secure's
+  clone of SecureRO, which clones PROM) is defined as the theory's `FullRO.RO.get` at the
+  values, not as `SecureRO.RO.RO.get …`.  The tactics unfold one alias to reach the theory's
+  module; two levels stopped `sim` and `inline`.  `declare module`'s restriction reader
+  (`globalVarsOf`) follows the registry instead of the alias's value.
+* **An operator whose value is a function**: `C.f.op_eq` is stated at the function's arguments
+  (`T.dout … C.params x = sampleto`), which is how `simp` finds it at a use `dout x`.
+* **`clone_distr`**, a simp set of the `op_eq` lemmas of the clones' distributions, used by
+  `lossless_simp` (the `auto` tactics): after `auto` a side goal reads `sampleto`, not
+  `RO.dout x`, as in EC, where `op dout <- …` is a substitution.  (Before `phoare_skip`
+  generalises the reads: with the operator still applied to `x`, the goal kept a quantifier
+  over `x`.)  Only distributions: with every operator in the set, closers after `auto` in
+  Gconcl_list met `valid_block …` where they named `valid … = true` (`op valid <- …` of `BIRO`).
+  EC shows the value everywhere; here that is `simp`'s reading only.
+* **A module declared at a clone's module type** (`module FInit : SRO.RO.RO_T { … }`) was built
+  as nested pairs: `moduletypeMk?` looked for `SRO.RO.RO_T.Structure`, which a clone does not
+  alias.  It follows the alias to the theory's record now, and uses the clone's `mk`.
+
+  A consequence, in `sim`: SLCommon's and BlockSponge's modules at the included
+  `PRIMITIVE`/`FUNCTIONALITY` had been pairs since the stand-ins, and `sim`'s last resort at two
+  calls (the plain call rule, when `simp` proves the callees equal) could not see that
+  `S(IF'(F)).fi` and `S(Valid2(F)).fi` are one procedure; it stopped, and its caller inlined
+  them.  With records `simp` proves it, the last resort fired, and strict mode reported it.
+  `sim` now stops at two concrete callees that are not the same term (strict mode only, where
+  the last resort is an error anyway), so they are inlined as before.
+
+What the files needed:
+
+* `F.RO.get` for the oracle's procedure in the games that call it (Handle and Gext had the
+  accessor on the module, `ROmap.get … F.RO`): `equiv_call (_ : ={F.RO.m})` between the two
+  spellings takes them for different callees.  With the stand-in, `F.RO.get` *was* the accessor
+  on the module (Lean's field notation on an abbreviation); now it is the clone's alias of the
+  procedure.  GAP: `sim` and `equiv_call` do not identify the two (the accessor on a clone's
+  module is not read off to the procedure), so a module assembled from `F.RO`'s procedures
+  (`Gconcl`'s `IF`, compared in Gconcl_list with `F.RO.asRO`, which PROM builds from the
+  accessors) keeps the accessor spelling.
+* Gext's abbreviations `Eager`, `RRO` (EC's `clone include EagerCore`) are an `export` of the
+  clone's names: an abbreviation of an alias hid the module from the triple syntax.
+* A hand step on a sampling's mass after `ec_progress` (Gconcl_list's GAP 2,
+  `simp only [bdistr_expected_one]`) is `lossless_simp`: the mass is `(F.dout x).expected …`
+  and only that tactic reads the clone's distribution as `bdistr`.
+* Sponge's `ERO` and SHA3OSecurity's `Eager` had named the view `RO.asRO` `RO`; with the clone
+  their `RO` is the theory's module (at `ROmap`), and where EC passes it as a module of type
+  `RO` they write `ERO.RO.asRO`, as the SmartCounter files write `F.RO.asRO`.  GAP: the
+  coercion of `ERO.RO` to `RO_T` is that view by definition, but `equiv_call (RO_LRO_D D …)`
+  on it runs out of recursion depth (stated on the coercion, the lemma is found at once).
+* EC's `call (RO_LRO_D D _)`: the `_` (`dout_ll`) is given as a term, `fun _ => dunifin_ll`.
+  The five restated `RO_LRO_D`s hid it; EC makes it a goal.  GAP: a hole in the lemma of
+  `equiv_call`/`byequiv` is not turned into a goal.
+
+Not EC's: Gconcl_list's `clone F as F2` (a clone of a clone) is written as a second clone of
+`PROM.FullRO` with `F`'s substitution (GAP: cloning a clone).
+
+Build times (single-thread full builds, previous commit → this one; the three files marked *
+from builds at four threads, the others' spread between runs is about ±10%: Gext was 241 s,
+271 s and 274 s in three builds of the previous state):
+
+| file | before | after |
+|---|---|---|
+| SecureRO * | 52 s | 55 s |
+| IndifRO_is_secure * | 37 s | 43 s |
+| SecureORO * | 109 s | 102 s |
+| SLCommon | 34 s | 37 s |
+| Handle | 217 s | 218 s |
+| Gcol | 91 s | 98 s |
+| Gext | 241 s | 261 s |
+| Gconcl | 120 s | 132 s |
+| Gconcl_list | 404 s | 501 s |
+| Sponge | 46 s | 50 s |
+| SHA3Indiff | 47 s | 49 s |
+| SHA3_OIndiff | 152 s | 155 s |
+| SHA3Security | 143 s | 147 s |
+| SHA3OSecurity | 438 s | 402 s |
+
+Gconcl_list's +24% is not explained yet.  Ruled out: instance search for the clones' variables
+(a `Lens.Disjoint` query between a clone's variable and a plain one takes 1 ms, as between two
+plain ones), duplicate `module_subtype` coercions (none added), the serial-build trap (user
+time is 2.7 times the wall time).  Candidates: its modules at the included module types are
+records now (see above), three more clones of `PROM.FullRO` in the file.  To do: profile the
+previous commit per declaration.
 
 ## Not yet
 

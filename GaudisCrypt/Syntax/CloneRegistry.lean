@@ -10,6 +10,13 @@ follow a clone's aliases to the theory's modules).  Apart from the command, so t
 can change without the framework being rebuilt.
 -/
 
+/-- The distributions among the clones' operators, at their values: `T.d … C.params = v` for a
+clone's `op d <- v` with `v` a distribution (`C.d.op_eq`, `Syntax/Theory.lean`).  In EC that
+clause is a substitution: the clone's code samples from `v`, and `auto` knows `v` lossless.  The
+`auto` tactics rewrite with this set (`lossless_simp`) before they look for lossless
+distributions. -/
+register_simp_attr clone_distr
+
 namespace GaudisCrypt
 
 open Lean

@@ -54,7 +54,7 @@ Translation:
   parameters as one tuple there, so a statement names them at the triple
   (`StdSponge(P).f (x) ~ …`, `HybridIROLazy.f (xs, n) ~ …`);
 * the theory `HybridIRO` is a namespace; its module variables `HybridIROLazy.mp`,
-  `HybridIROEager.mp` and those of the local clone `ERO` are `global_var`s;
+  `HybridIROEager.mp` are `global_var`s; the local clone `ERO` is a `clone` of `PROM.FullRO`;
 * a local clone's variables are fresh for a declared module in EC; here the restriction names
   them (`-ERO.RO.m, -ERO.FRO.m`).
 
@@ -450,21 +450,11 @@ noncomputable def HybridIROEager.asHI : HYBRID_IRO :=
 {-HybridIROEager, -HybridIROLazy}`
 
 `local clone import PROM.FullRO as ERO with type in_t <- block list * int, type out_t <- bool,
-op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`: the namespace `ERO` of
-`PROM.FullRO` at the clone's types, its module variables `global_var`s. -/
+op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`. -/
 
-namespace ERO
-noncomputable abbrev dout : List block × ℤ → SubProbability Bool := fun _ => dbool
-abbrev RO_T := PROM.FullRO.RO_T (List block × ℤ) Bool
-abbrev RO_Distinguisher := PROM.FullRO.RO_Distinguisher (List block × ℤ) Bool Unit Bool
-noncomputable abbrev RO_ext := PROM.FullRO.RO_ext (List block × ℤ) Bool
-/-- The clone's module variable `ERO.RO.m`. -/
-global_var RO.m : FMap (List block × ℤ) Bool
-/-- The clone's module variable `ERO.FRO.m`. -/
-global_var FRO.m : FMap (List block × ℤ) (Bool × flag)
-noncomputable abbrev RO := PROM.FullRO.RO.asRO (List block × ℤ) Bool dout RO.m
-noncomputable abbrev LRO := PROM.FullRO.LRO (List block × ℤ) Bool dout RO.m
-end ERO
+clone GaudisCrypt.EC.PROM.FullRO as ERO with
+  type in_t <- List block × ℤ, type out_t <- Bool, op dout <- fun _ => dbool,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 section LazyEager
 
@@ -1182,11 +1172,14 @@ noncomputable abbrev HybridIROEager.fill_in :=
   GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEager.fill_in
 
 /-! EC's `local clone import PROM.FullRO as ERO with type in_t <- block list * int,
-type out_t <- bool, op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`: the namespace
-`ERO` of the section `FirstPort`. -/
+type out_t <- bool, op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`: the clone
+`ERO` of the section `FirstPort`.  EC's `ERO.RO` as a module of type `RO` is `ERO.RO.asRO`
+(`Lib/EC/PROM.lean`: `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
+this view). -/
 
 namespace ERO
-export GaudisCrypt.SHA3.Sponge.HybridIRO.ERO (dout RO_T RO_Distinguisher RO.m FRO.m RO LRO)
+export GaudisCrypt.SHA3.Sponge.HybridIRO.ERO (dout RO_T RO_Distinguisher RO.m FRO.m RO RO.asRO
+  LRO FullEager.RO_LRO_D)
 end ERO
 
 set_option hygiene false in
@@ -1200,7 +1193,7 @@ Pr[EROExper(LRO, D).main() @ &m : res] = Pr[EROExper(ERO.RO, D).main() @ &m : re
 theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
     ∀ m : VariableAssignment,
     Pr[ EROExper(ERO.LRO, D).main () @ &m : §res ] =
-      Pr[ EROExper(ERO.RO, D).main () @ &m : §res ] := by
+      Pr[ EROExper(ERO.RO.asRO, D).main () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=> //; proc.
   byequiv; equiv_proc
@@ -1209,8 +1202,7 @@ theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
   · sim
   -- EC: by symmetry; call (FullEager.RO_LRO_D D _); auto; rewrite dbool_ll.
   equiv_sym
-  equiv_call (PROM.FullRO.FullEager.RO_LRO_D (List block × ℤ) Bool ERO.dout ERO.FRO.m
-    (fun _ => dbool_ll) ERO.RO.m D (by ec_module) (by fp_disjoint))
+  equiv_call (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
   ec_auto
 
 /-- EC's `local lemma HybridIROLazy_HIRO_LRO_init : equiv[HybridIROLazy.init ~ HIRO(LRO).init :
@@ -1279,7 +1271,7 @@ theorem HybridIROLazy_HIRO_LRO_f :
 /-- EC's `local lemma HIRO_RO_HybridIROEager_init : equiv[HIRO(ERO.RO).init ~ HybridIROEager.init :
 true ==> ={res} /\ ERO.RO.m{1} = HybridIROEager.mp{2}]`. -/
 theorem HIRO_RO_HybridIROEager_init :
-    equiv[ HIRO(ERO.RO).init ~ HybridIROEager.init :
+    equiv[ HIRO(ERO.RO.asRO).init ~ HybridIROEager.init :
       True ==> ={res} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc; inline*; auto.
   equiv_proc; stmt_inline*; ec_auto
@@ -1345,7 +1337,7 @@ theorem RO_sample_HybridIROEager_fill_in :
 ={xs, n} /\ ERO.RO.m{1} = HybridIROEager.mp{2} ==>
 ={res} /\ ERO.RO.m{1} = HybridIROEager.mp{2}]`. -/
 theorem HIRO_RO_HybridIROEager_f :
-    equiv[ HIRO(ERO.RO).f (xs, n) ~ HybridIROEager.f (xs, n) :
+    equiv[ HIRO(ERO.RO.asRO).f (xs, n) ~ HybridIROEager.f (xs, n) :
       ={xs, n} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ==>
       ={res} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc; first sp=> /=.
@@ -1390,7 +1382,7 @@ theorem Exper_HybridIROLazy_LRO (m : VariableAssignment) :
 Pr[EROExper(ERO.RO, RODist).main() @ &m : res] =
 Pr[HybridIROExper(HybridIROEager, D).main() @ &m : res]`. -/
 theorem Exper_RO_HybridIROEager (m : VariableAssignment) :
-    Pr[ EROExper(ERO.RO, RODist(D)).main () @ &m : §res ] =
+    Pr[ EROExper(ERO.RO.asRO, RODist(D)).main () @ &m : §res ] =
       Pr[ HybridIROExper(HybridIROEager, D).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc; inline*; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp

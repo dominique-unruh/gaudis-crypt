@@ -422,6 +422,12 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
         n := n + 1
         if seen.contains (c, ctx) then continue
         seen := seen.insert (c, ctx)
+        -- an alias of a clone: the declaration it stands for, under that clone (the registry's
+        -- record, not the alias's value: the alias of an alias has the theory's declaration
+        -- there, past the clones in between)
+        if let some (b, k) := (cloneExt.getState env).base.find? c then
+          todo := (b, k :: ctx) :: todo
+          continue
         if isGlobalVar env c then
           let v := ctx.foldl (fun v k => (cloneRename? env k v).getD v) c
           unless out.contains v do out := out.push v
@@ -429,10 +435,7 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
         unless inScope env c do continue
         let some ci := env.find? c | continue
         unless ci matches .defnInfo _ do continue
-        let ctx' := match cloneKeyOf? env c with
-          | some k => k :: ctx
-          | none => ctx
-        todo := (ci.value!.getUsedConstants.toList.map (·, ctx')) ++ todo
+        todo := (ci.value!.getUsedConstants.toList.map (·, ctx)) ++ todo
     return out
 
 open Elab Term in

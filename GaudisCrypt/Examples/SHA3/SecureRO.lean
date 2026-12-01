@@ -31,8 +31,12 @@ Translation:
 * a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators and
   axioms the fields of `theory_params`, so `bound`, `sampleto`, the module types `RF`, `Oracle`,
   `RO_T` are written without types, as in EC;
-* module variables are `global_var`s and `module_var`s (`Counter.c`, `RO.m`, `D1.m1`), found
-  disjoint by instance search; `declare module A <: T {-…}` is EC's declaration;
+* `clone import PROM.FullRO as RO with …` is a `clone` of the theory `PROM.FullRO`
+  (`Lib/EC/PROM.lean`), with EC's names: the module `RO.RO`, its variable `RO.RO.m`, `RO.FRO`,
+  `RO.FullEager.RO_LRO_D`;
+* module variables are `global_var`s and `module_var`s (`Counter.c`, `D1.m1`, the clone's
+  `RO.RO.m`), found disjoint by instance search; `declare module A <: T {-…}` is EC's
+  declaration;
 * EC's paths `M(A, B).f` are terms (`Syntax/ModuleApplicationSyntax.lean`), EC's subtyping of
   module types coercions (`module_subtype`), inserted on the arguments (`A(Bounder(F))`);
 * the proofs use EC's tactics under prefixed names: `proc`, `inline*`, `sim`, `auto`, `seq`,
@@ -61,13 +65,13 @@ theory_params where
   bound_counter_ge0 : 0 ≤ bound_counter
 
 /-! `clone import PROM.FullRO as RO with type in_t <- from, type out_t <- to,
-op dout _ <- sampleto, …`: its module variable `RO.m`, and its module `RO`. -/
+op dout _ <- sampleto, type d_in_t <- unit, type d_out_t <- bool.` -/
 
-/-- The clone's module variables `RO.m`, `FRO.m` (`module_var`s: each clone of the theory has its
-own). -/
-module_var RO.m : FMap «from» «to»
+clone import GaudisCrypt.EC.PROM.FullRO as RO with
+  type in_t <- «from», type out_t <- «to», op dout <- fun _ => sampleto,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
-module_var FRO.m : FMap «from» («to» × flag)
+open FullEager
 
 /-! The module types.  Their types are the theory's (implicit), so they are written as in EC:
 `RF`, `Oracle`, `AdvPreimage`. -/
@@ -106,37 +110,8 @@ callee like `A(Bounder(F))` back from (a named coercion function it would not se
 /-- An `RF` is an `Oracle` (its `get`). -/
 module_subtype RF <: Oracle
 
-/-- The random oracle (`PROM`'s `RO`) is an `RF` (its `init` and `get`). -/
-module_subtype (PROM.FullRO.RO_T «from» «to») <: RF
-
-/-- EC's module type `RO` of the clone (`F : RO`): `PROM`'s `RO_T` at the theory's types (EC
-names the module type and the module alike; here the module is `RO`). -/
-abbrev RO_T : Type 1 := PROM.FullRO.RO_T «from» «to»
-
-
-/-- The clone's `RO`. -/
-noncomputable abbrev RO : PROM.FullRO.RO_T «from» «to» :=
-  PROM.FullRO.RO.asRO «from» «to» (fun _ => sampleto) RO.m
-
-/-- The clone's lazy `LRO`. -/
-noncomputable abbrev RO.LRO : PROM.FullRO.RO_T «from» «to» :=
-  PROM.FullRO.LRO «from» «to» (fun _ => sampleto) RO.m
-
-/-- The clone's `FRO`. -/
-noncomputable abbrev FRO : PROM.FullRO.FRO_T «from» «to» :=
-  PROM.FullRO.FRO «from» «to» (fun _ => sampleto) FRO.m
-
-/-- The clone's `RO_LRO_D` (`PROM.FullRO`'s, at the clone's `dout` and module variables, its
-`dout_ll` the theory's `sampleto_ll`): a distinguisher cannot tell `RO` from `LRO`.  Its side
-conditions, which EC checks itself, are found (`ec_module`, `fp_disjoint`). -/
-theorem RO_LRO_D [Countable «from»] [Countable «to»] {sig : ProcedureSignature}
-    (D : PROM.FullRO.RO_T «from» «to» →ₘ Module.Proc sig)
-    (hD : Module.ECModule D (PROM.FullRO.RO_ext «from» «to») := by ec_module)
-    (hdisj : FVP.fvP D ≤ (RO.m.footprint ⊔ FRO.m.footprint)ᶜ := by fp_disjoint) :
-    type_of% (PROM.FullRO.FullEager.RO_LRO_D «from» «to» (fun _ => sampleto) FRO.m
-      (fun _ => sampleto_ll) RO.m D hD hdisj) :=
-  PROM.FullRO.FullEager.RO_LRO_D «from» «to» (fun _ => sampleto) FRO.m
-    (fun _ => sampleto_ll) RO.m D hD hdisj
+/-- The random oracle is an `RF` (its `init` and `get`). -/
+module_subtype RO_T <: RF
 
 /-- `RO` at the module type `RF` (the coercion, written out where a name is wanted). -/
 noncomputable abbrev RO.asRF : RF := (RO : RF)
@@ -444,7 +419,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
   calc Pr[ SecondPreimage(A, RO).main (mess1) @ &m : §res ]
       = Pr[ SecondPreimage(A, RO.LRO).main (mess1) @ &m : §res ] := by
         -- at the module type `RF`, `RO` and `LRO` are the same module (they differ in `sample`)
-        simp only [RO, RO.LRO, PROM.FullRO.LRO, PROM.FullRO.RO.asRO,
+        simp only [RO, RO.LRO, PROM.FullRO.LRO,
           PROM.FullRO.RO_T.init.mk_simp, PROM.FullRO.RO_T.get.mk_simp]
     _ = Pr[ SecondPreimage.SecondPreimage2(A, RO.LRO).main (mess1) @ &m : §res ] := by
         byequiv; equiv_proc; stmt_inline*; sim
@@ -455,7 +430,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
         -- EC's `proc; call (RO_LRO_D (D1(A)) _); inline*; auto`
         symm
         byequiv; equiv_proc
-        equiv_call (RO_LRO_D (D1 A))
+        equiv_call (RO_LRO_D (D1 A) fun _ => sampleto_ll)
         stmt_inline*; sim
     _ = Pr[ SecondPreimage.SecondPreimage2(A, RO).main (mess1) @ &m : §res ] := by
         -- EC's `inline*; wp -2 11; sim`

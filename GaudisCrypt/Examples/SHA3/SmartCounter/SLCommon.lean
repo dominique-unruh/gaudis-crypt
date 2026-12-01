@@ -40,8 +40,7 @@ with `max_size`, `state`, the `Prefix` theory, the handle operators) are
 Translation (as the pilots' `IndifRO_is_secure`):
 * `clone include Indifferentiability with type p <- state, … rename [module] "GReal" as
   "RealIndif" [module] "GIdeal" as "IdealIndif"` is `clone include … rename …`;
-* `clone import FullRO as F with …` is the namespace `F` of `PROM.FullRO` at the clone's types,
-  its module variables `global_var`s;
+* `clone import FullRO as F with …` is a `clone` of `PROM.FullRO` (`Lib/EC/PROM.lean`);
 * the procedure aliases of `PRestr`, `FRestr` (`proc f = DPRestr(P).f`) are wrapped in a call
   (exception E5);
 * `DRestr(D, F, P)` takes `D` as a Lean parameter: `DRestr(D)` is EC's partial application.
@@ -58,8 +57,8 @@ use; its program-logic proofs are gone.
 The first port's translation notes (some mention declarations that went with its proofs):
 * `op max_size : { int | 0 <= max_size } as max_ge0` extends the parameter class: `Params`.
 * `prefix` is a Lean keyword, hence `«prefix»`.
-* `clone include Indifferentiability with type p <- state …` is that clone (since 2026-12-01;
-  the first port had abbreviations); `clone import FullRO as F …` is the namespace `F`.
+* `clone include Indifferentiability with type p <- state …` and `clone import FullRO as F …`
+  are those clones (since 2026-11-30; the first port had abbreviations).
 * Modules whose procedures alias another module's (`PRestr`, `FRestr`: `proc f = DPRestr(P).f`)
   are Lean functions assembling the procedures with `T.mk`.
 * `DRestr(D : DISTINGUISHER, F, P)` takes `D` as a Lean parameter, so that `DRestr D` is a
@@ -84,24 +83,9 @@ clone include GaudisCrypt.SHA3.Indifferentiability with
 
 -- `clone import FullRO as F with type in_t <- block list, type out_t <- block,
 -- op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`
-namespace F
-noncomputable abbrev dout : List block → SubProbability block := fun _ => bdistr
-/-- The clone's module variable `F.RO.m`. -/
-global_var RO.m : FMap (List block) block
-/-- The clone's module variable `F.FRO.m`. -/
-global_var FRO.m : FMap (List block) (block × flag)
-noncomputable abbrev RO := PROM.FullRO.RO (List block) block dout RO.m
-/-- `F.RO` as its type `RO` (`PROM.FullRO.RO.asRO`). -/
-noncomputable abbrev RO.asRO := PROM.FullRO.RO.asRO (List block) block dout RO.m
-/-- The module type `F.RO` (exception E3). -/
-abbrev RO_T := PROM.FullRO.RO_T (List block) block
-noncomputable abbrev LRO := PROM.FullRO.LRO (List block) block dout RO.m
-noncomputable abbrev FRO := PROM.FullRO.FRO (List block) block dout FRO.m
-abbrev RO_Distinguisher := PROM.FullRO.RO_Distinguisher (List block) block Unit Bool
-namespace FullEager
-noncomputable abbrev RRO := PROM.FullRO.FullEager.RRO (List block) block dout FRO.m
-end FullEager
-end F
+clone import GaudisCrypt.EC.PROM.FullRO as F with
+  type in_t <- List block, type out_t <- block, op dout <- fun _ => bdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 /-! ## The squeezeless sponge -/
 

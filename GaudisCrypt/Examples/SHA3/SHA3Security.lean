@@ -516,7 +516,7 @@ theorem SimSetSize_init_eq (F : Indiff0.FUNCTIONALITY) :
   unfold SimSetSize
   rw [Module.app_comp]
   erw [Simulator.apply_simp]
-  exact Module.fst_pair _ _
+  simp only [Indifferentiability.PRIMITIVE.init.mk_simp]
 
 /-- `CSetSize(Sponge)` applied to `Perm` at the clone's module types (in `Indiff0.GReal`) is
 `CSetSize(Sponge, Perm)` at the sponge's, by definition: `init`. -/
@@ -648,10 +648,10 @@ Cntr.c{2} = c + ((size m + 1) %/ Common.r + 1) + max ((size_out + Common.r - 1) 
 (EC's `c` is `c'`.) -/
 theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     equiv[ FInit(RO).get (x) ~ FInit(DFSetSize(FC(IRO.asF))).get (x) :
-      ={x} ∧ same_ro §SRO.RO.m{1} §IRO.mp{2} ∧ §x{2} = m ∧ §Cntr.c{2} = c' ∧
+      ={x} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ §x{2} = m ∧ §Cntr.c{2} = c' ∧
         §Cntr.c{2} + ((size §x{2} + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0 ≤
           GaudisCrypt.SHA3.SHA3Indiff.limit ==>
-      ={res} ∧ same_ro §SRO.RO.m{1} §IRO.mp{2} ∧
+      ={res} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧
         §Cntr.c{2} = c' + ((size m + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0 ] := by
   -- EC: proc; inline *; sp; rcondt{2} 1; 1: auto.
   equiv_proc; stmt_inline*; stmt_sp
@@ -661,13 +661,13 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
   stmt_sp; stmt_wp 2 1
   -- EC: conseq(:_==> oget SRO.RO.RO.m{1}.[x{1}] = oget (of_list bs0{2}) /\
   --       same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); 1:by auto.
-  equiv_conseq (: _ ==> oget (FMap.get §SRO.RO.m{1} §x{1}) = oget (of_list §bs0{2}) ∧
-    same_ro §SRO.RO.m{1} §IRO.mp{2})
+  equiv_conseq (: _ ==> oget (FMap.get §SRO.RO.RO.m{1} §x{1}) = oget (of_list §bs0{2}) ∧
+    same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
   · ec_close
   -- EC: rcondt{2} 1; 1: auto.
   stmt_rcondt{2} 1; on_goals 1 => hoare_auto
   -- EC: case: (x{1} \in SRO.RO.RO.m{1}).
-  equiv_case (FMap.dom §SRO.RO.m{1} §x{1})
+  equiv_case (FMap.dom §SRO.RO.RO.m{1} §x{1})
   -- EC: + rcondf{1} 2; auto.
   · stmt_rcondf{1} 2
     · hoare_auto
@@ -680,8 +680,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     --       (size_out - i{2}); auto.
     equiv_while{2} (§bs0{2} =
           List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}) ∧
-        §n0{2} = size_out ∧ FMap.dom §SRO.RO.m{1} §x1{2} ∧ 0 ≤ §i{2} ∧ §i{2} ≤ size_out ∧
-        same_ro §SRO.RO.m{1} §IRO.mp{2} ∧ §IRO.mp{2} = mp)
+        §n0{2} = size_out ∧ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧ 0 ≤ §i{2} ∧ §i{2} ≤ size_out ∧
+        same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ §IRO.mp{2} = mp)
       ((size_out - §i{2}).toNat)
     · while_ll_phoare
       intro σ₁
@@ -731,7 +731,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     equiv_exists* §IRO.mp{2}
     intro mp
     -- EC: conseq(:_==> same_ro SRO.RO.RO.m{1} mp /\ i{2} = size_out /\ … ); progress=>//=.
-    equiv_conseq (: _ ==> same_ro §SRO.RO.m{1} mp ∧ §i{2} = size_out ∧
+    equiv_conseq (: _ ==> same_ro §SRO.RO.RO.m{1} mp ∧ §i{2} = size_out ∧
       (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
       (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
       (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
@@ -780,8 +780,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         §allGlobals{1} = §allGlobals{2} ∧
           §(localVarLens "r" f_out){1} = §(localVarLens "r" f_out){2})
       (§x{1} = §x1{2} ∧ §i{2} = 0 ∧ §n0{2} = size_out ∧ mp = §IRO.mp{2} ∧
-          same_ro §SRO.RO.m{1} §IRO.mp{2} ∧ ¬ FMap.dom §SRO.RO.m{1} §x{1} ∧ §bs0{2} = [] ==>
-        same_ro §SRO.RO.m{1} mp ∧ §i{2} = size_out ∧
+          same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ ¬ FMap.dom §SRO.RO.RO.m{1} §x{1} ∧ §bs0{2} = [] ==>
+        same_ro §SRO.RO.RO.m{1} mp ∧ §i{2} = size_out ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
         (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
@@ -799,8 +799,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     -- EC: inline*; sp; wp.
     · stmt_inline*; stmt_sp; stmt_wp
       -- EC: conseq(:_==> i{2} = size_out /\ size l0{1} = i{2} /\ … ); progress.
-      equiv_conseq (: _ ==> §i{2} = size_out ∧ size §l0{1} = §i{2} ∧ same_ro §SRO.RO.m{1} mp ∧
-        ¬ FMap.dom §SRO.RO.m{1} §x1{2} ∧
+      equiv_conseq (: _ ==> §i{2} = size_out ∧ size §l0{1} = §i{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
+        ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
         (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
@@ -818,8 +818,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       -- EC: while(0 <= i{2} <= size_out /\ size l0{1} = i{2} /\ n0{2} = size_out /\ ={i} /\
       --       n{1} = n0{2} /\ … ).
       equiv_while (0 ≤ §i{2} ∧ §i{2} ≤ size_out ∧ size §l0{1} = §i{2} ∧ §n0{2} = size_out ∧
-        §i0{1} = §i{2} ∧ §n{1} = §n0{2} ∧ same_ro §SRO.RO.m{1} mp ∧
-        ¬ FMap.dom §SRO.RO.m{1} §x1{2} ∧
+        §i0{1} = §i{2} ∧ §n{1} = §n0{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
+        ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
         (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
@@ -896,7 +896,7 @@ section
 --   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -BIRO.IRO, -F.RO, -F.FRO, -Redo, -C, -Gconcl.S,
 --   -BlockSponge.BIRO.IRO, -BlockSponge.C, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
 --   -Gconcl_list.Simulator, -DPre}.
-declare module A <: SRO.AdvPreimage {-SRO.RO, -SRO.FRO, -SRO.Bounder, -Perm,
+declare module A <: SRO.AdvPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Perm,
   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -IRO, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO, -BlockSponge.C,
   -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO, -Gconcl_list.Simulator, -DPre,
@@ -1034,7 +1034,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       --       /\ ={c}(SRO.Counter,Cntr) /\ DPre.h{1} = hash{1}
       --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); last first.
       equiv_seq 1 1 : (={m, SRO.Counter.c, DPre.h, hash} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
-        §DPre.h{1} = §hash{1} ∧ same_ro §SRO.RO.m{1} §IRO.mp{2})
+        §DPre.h{1} = §hash{1} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
       swap
       -- EC: - if; auto; sp.
       · stmt_if
@@ -1053,13 +1053,13 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       --       /\ ={c}(SRO.Counter,Cntr)
       --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); progress.
       equiv_conseq (: _ ==> ={m, SRO.Counter.c, SRO.Bounder.bounder, DPre.h} ∧
-        §SRO.Counter.c{1} = §Cntr.c{2} ∧ same_ro §SRO.RO.m{1} §IRO.mp{2})
+        §SRO.Counter.c{1} = §Cntr.c{2} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
       · ec_progress
       -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder, glob DPre}
       --       /\ ={c}(SRO.Counter,Cntr)
       --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
       equiv_call (_ : ={SRO.Counter.c, SRO.Bounder.bounder, DPre.h} ∧
-        §SRO.Counter.c{1} = §Cntr.c{2} ∧ same_ro §SRO.RO.m{1} §IRO.mp{2})
+        §SRO.Counter.c{1} = §Cntr.c{2} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
       -- EC: + proc; sp; if; auto; sp; if; auto; sp.
       · equiv_proc; stmt_sp
         stmt_if
@@ -1124,7 +1124,7 @@ section
 --   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -BIRO.IRO, -F.RO, -F.FRO, -Redo, -C, -Gconcl.S,
 --   -BlockSponge.BIRO.IRO, -BlockSponge.C, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
 --   -Gconcl_list.Simulator, -D2Pre}.
-declare module A <: SRO.AdvSecondPreimage {-SRO.RO, -SRO.FRO, -SRO.Bounder, -Perm,
+declare module A <: SRO.AdvSecondPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Perm,
   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -IRO, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO, -BlockSponge.C,
   -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO, -Gconcl_list.Simulator, -D2Pre,
@@ -1357,7 +1357,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     --       /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); last first.
     equiv_seq 1 1 : (={m1, m2, SRO.Counter.c} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
-      same_ro §SRO.RO.m{1} §IRO.mp{2})
+      same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     swap
     -- EC: - if; auto; sp.
     · stmt_if
@@ -1435,7 +1435,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
     equiv_call (_ : ={SRO.Counter.c, SRO.Bounder.bounder} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
-      same_ro §SRO.RO.m{1} §IRO.mp{2})
+      same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
       stmt_if
@@ -1505,7 +1505,7 @@ section
 --   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -BIRO.IRO, -F.RO, -F.FRO, -Redo, -C, -Gconcl.S,
 --   -BlockSponge.BIRO.IRO, -BlockSponge.C, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
 --   -Gconcl_list.Simulator}.
-declare module A <: SRO.AdvCollision {-SRO.RO, -SRO.FRO, -SRO.Bounder, -Perm,
+declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Perm,
   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -IRO, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO, -BlockSponge.C,
   -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO, -Gconcl_list.Simulator,
@@ -1732,7 +1732,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     --       /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); last first.
     equiv_seq 1 1 : (={m1, m2, SRO.Counter.c} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
-      same_ro §SRO.RO.m{1} §IRO.mp{2})
+      same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     swap
     -- EC: - if; auto; sp.
     · stmt_if
@@ -1810,7 +1810,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
     equiv_call (_ : ={SRO.Counter.c, SRO.Bounder.bounder} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
-      same_ro §SRO.RO.m{1} §IRO.mp{2})
+      same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
       stmt_if
@@ -1905,7 +1905,7 @@ section
 --   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -BIRO.IRO, -F.RO, -F.FRO, -Redo, -C, -Gconcl.S,
 --   -BlockSponge.BIRO.IRO, -BlockSponge.C, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
 --   -Gconcl_list.Simulator}.
-declare module A <: SRO.AdvCollision {-SRO.RO, -SRO.FRO, -SRO.Bounder, -Perm,
+declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Perm,
   -Gconcl_list.BIRO2.IRO, -Simulator, -Cntr, -IRO, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl.S, -BlockSponge.BIRO.IRO, -BlockSponge.C,
   -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO, -Gconcl_list.Simulator,

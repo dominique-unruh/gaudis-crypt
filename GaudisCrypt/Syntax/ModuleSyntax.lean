@@ -1908,7 +1908,9 @@ def moduletypeMk? (mt? : Option Term) (fns : Array Name) : CommandElabM (Option 
   let some n ← (try pure (some (← resolveGlobalConstNoOverload id)) catch _ => pure none)
     | return none
   let env ← getEnv
-  let structName := n.str "Structure"
+  -- (an alias of a clone stands for the theory's module type: its record is the theory's, its
+  -- `mk` the clone's alias of the theory's)
+  let structName := (cloneBase env n).str "Structure"
   unless env.contains (n.str "mk") && isStructure env structName do return none
   let fields := getStructureFields env structName
   unless fields.size == fns.size && fns.all fields.contains do return none

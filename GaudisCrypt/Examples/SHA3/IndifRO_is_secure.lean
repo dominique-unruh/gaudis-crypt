@@ -25,10 +25,10 @@ Translation (as the pilot `SecureRO`'s):
 * `clone import SecureRO as SRO with …` and `clone import Indifferentiability as Indiff0 with …`
   are `clone`: the package `SRO.params` (`Indifferentiability` has no operators, so `Indiff0`
   has none), and the aliases `SRO.Bounder`, `SRO.RO_is_collision_resistant`, `Indiff0.GReal`, …
-  opened; their module variables are this theory's own (`SRO.RO.m` of two clones of this file
+  opened; their module variables are this theory's own (`SRO.RO.RO.m` of two clones of this file
   are disjoint);
-* EC's `SRO.RO.RO` is the pilot's `RO` (the pilot's clone of `PROM.FullRO` is flattened into
-  `RO`, `RO.LRO`, `FRO`, `RO.m`), so here `SRO.RO`;
+* `SRO.RO` is `SecureRO`'s clone of `PROM.FullRO`: `SRO.RO.RO`, `SRO.RO.RO.m`, `SRO.RO.FRO`,
+  as in EC;
 * the procedure aliases of `FInit`, `GetF`, `SInit`, `FM`, `DColl` are EC's (`proc f = c;`, since
   2026-11-20; `RO`'s are its procedures themselves); `FInit` and `FM` are declared at `SRO`'s
   module type `RO_T` (EC's `RO`), their procedure `f`, which nothing calls, left out (EC types
@@ -72,11 +72,11 @@ clone import GaudisCrypt.SHA3.Indifferentiability as Indiff0 with
   type p <- block, type f_in <- f_in, type f_out <- f_out
 
 /-- EC's `module RO : FUNCTIONALITY = { proc init = SRO.RO.RO.init proc f = SRO.RO.RO.get }`: its
-aliases are `SRO.RO`'s procedures themselves. -/
+aliases are `SRO.RO.RO`'s procedures themselves. -/
 noncomputable abbrev RO : FUNCTIONALITY :=
-  FUNCTIONALITY.mk { init := SRO.RO.init, f := SRO.RO.get }
+  FUNCTIONALITY.mk { init := SRO.RO.RO.init, f := SRO.RO.RO.get }
 
-module FInit using (F : DFUNCTIONALITY) : (PROM.FullRO.RO_T f_in f_out) {
+module FInit using (F : DFUNCTIONALITY) : SRO.RO.RO_T {
   proc init () : Unit {
     return ()
   };
@@ -92,12 +92,12 @@ module FInit using (F : DFUNCTIONALITY) : (PROM.FullRO.RO_T f_in f_out) {
   };
 }
 
-module GetF using (F : RO_T) : FUNCTIONALITY {
+module GetF using (F : SRO.RO.RO_T) : FUNCTIONALITY {
   proc init = F.init;
   proc f = F.get;
 }
 
-module SInit using (F : RO_T, S : SIMULATOR) : (PROM.FullRO.RO_T f_in f_out) {
+module SInit using (F : SRO.RO.RO_T, S : SIMULATOR) : SRO.RO.RO_T {
   proc init () : Unit {
     _ <- call S(GetF(F)).init ();
     _ <- call F.init ();
@@ -109,7 +109,7 @@ module SInit using (F : RO_T, S : SIMULATOR) : (PROM.FullRO.RO_T f_in f_out) {
   proc sample = F.sample;
 }
 
-module FM using (C : CONSTRUCTION, P : PRIMITIVE) : (PROM.FullRO.RO_T f_in f_out) {
+module FM using (C : CONSTRUCTION, P : PRIMITIVE) : SRO.RO.RO_T {
   proc init () : Unit {
     _ <- call P.init ();
     _ <- call «C»(P).init ();
@@ -135,7 +135,7 @@ module DColl (A : AdvCollision) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
 
 section Collision
 
-declare module A <: AdvCollision {-Bounder, -SRO.RO, -SRO.FRO}
+declare module A <: AdvCollision {-Bounder, -SRO.RO.RO, -SRO.RO.FRO}
 
 section
 declare module «C» <: CONSTRUCTION {-A, -Bounder}
@@ -159,11 +159,11 @@ theorem coll_resistant_if_indifferentiable [Countable f_in] (m : VariableAssignm
     _ ≤ _ := by
       have : Pr[ GIdeal(RO, S, DColl(A)).main () @ &m : §res ]
           ≤ ((limit * (limit - 1) + 2 : ℤ) : ℝ) / 2 * mu1 sampleto default := by
-        calc _ = Pr[ Collision(A, SRO.RO).main () @ &m : §res ] := by
+        calc _ = Pr[ Collision(A, SRO.RO.RO).main () @ &m : §res ] := by
               byequiv; equiv_proc; stmt_inline*
               --     (EC's `sim 3 1`, on the inlined code: `sim` after the adversary's call)
               sim 10 7
-              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.m})
+              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.RO.m})
               · equiv_proc; stmt_inline*; sim
               · stmt_wp
                 equiv_call{1} (S_ll RO ?_) / glob A
@@ -191,7 +191,7 @@ module DPre (A : AdvPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
 
 section Preimage
 
-declare module A <: AdvPreimage {-Bounder, -SRO.RO, -SRO.FRO, -DPre}
+declare module A <: AdvPreimage {-Bounder, -SRO.RO.RO, -SRO.RO.FRO, -DPre}
 
 section
 declare module «C» <: CONSTRUCTION {-A, -Bounder, -DPre}
@@ -216,11 +216,11 @@ theorem preimage_resistant_if_indifferentiable [Countable f_in] (m : VariableAss
     _ ≤ _ := by
       have : Pr[ GIdeal(RO, S, DPre(A)).main () @ &m : §res ]
           ≤ ((limit + 1 : ℤ) : ℝ) * mu1 sampleto hash := by
-        calc _ = Pr[ Preimage(A, SRO.RO).main (hash) @ &m : §res ] := by
+        calc _ = Pr[ Preimage(A, SRO.RO.RO).main (hash) @ &m : §res ] := by
               byequiv; equiv_proc; stmt_inline*
               --     (EC's `sim 3 1`, on the inlined code: `sim` after the adversary's call)
               sim 14 9
-              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.m})
+              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.RO.m})
               · equiv_proc; stmt_inline*; sim
               · stmt_wp
                 equiv_call{1} (S_ll RO ?_) / glob A, DPre.h
@@ -252,7 +252,8 @@ section SecondPreimage
 -- EC: `{-Bounder, -SRO.RO.RO, -SRO.RO.FRO, -D2Pre}`; `SRO`'s section-local modules' variables are
 -- fresh in EC, here a restriction (as in `SecureRO`'s section)
 declare module A <: AdvSecondPreimage
-  {-Bounder, -SRO.RO, -SRO.FRO, -D2Pre, -SRO.SecondPreimage.SecondPreimage2, -SRO.SecondPreimage.D1}
+  {-Bounder, -SRO.RO.RO, -SRO.RO.FRO, -D2Pre, -SRO.SecondPreimage.SecondPreimage2,
+   -SRO.SecondPreimage.D1}
 
 section
 declare module «C» <: CONSTRUCTION {-A, -Bounder, -D2Pre}
@@ -277,11 +278,11 @@ theorem second_preimage_resistant_if_indifferentiable [Countable f_in] [Countabl
     _ ≤ _ := by
       have : Pr[ GIdeal(RO, S, D2Pre(A)).main () @ &m : §res ]
           ≤ ((limit + 1 : ℤ) : ℝ) * mu1 sampleto default := by
-        calc _ = Pr[ SecondPreimage(A, SRO.RO).main (mess) @ &m : §res ] := by
+        calc _ = Pr[ SecondPreimage(A, SRO.RO.RO).main (mess) @ &m : §res ] := by
               byequiv; equiv_proc; stmt_inline*
               --     (EC's `sim 3 1`, on the inlined code: `sim` after the adversary's call)
               sim 12 7
-              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.m})
+              equiv_call (_ : ={glob A, Bounder.bounder, Counter.c, SRO.RO.RO.m})
               · equiv_proc; stmt_inline*; sim
               · stmt_wp
                 equiv_call{1} (S_ll RO ?_) / glob A, D2Pre.m2

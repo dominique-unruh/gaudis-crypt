@@ -36,9 +36,8 @@ The first port's translation notes (some mention declarations that went with its
 * Both `SLCommon` and `BlockSponge` define `C`, `DRestr`, `DISTINGUISHER` …; as in EasyCrypt (where
   `BlockSponge` is imported last), the unqualified names are `BlockSponge`'s, and `SLCommon`'s are
   written `SLCommon.X`.
-* The clones `BIRO2` (of `IRO`), `F2` (of `SLCommon`'s `F`) declare their own module variables;
-  the section's local `IRO2` (of `PROM.FullRO`) has its variable as a lens parameter of the local
-  declarations, fresh by hypothesis (exception E6).
+* The clones `BIRO2` (of `IRO`), `F2` (of `SLCommon`'s `F`: of `PROM.FullRO` again, with `F`'s
+  substitution) and the section's local `IRO2` (of `PROM.FullRO`) are `clone`s.
 * `SLCommon`'s and `BlockSponge`'s `PRIMITIVE`/`DPRIMITIVE` are one module type in EasyCrypt (they
   depend on `state` only); in Lean their instances differ, so a module passing one as the other
   repackages it with `mk` (`A`'s `P`).
@@ -194,18 +193,10 @@ module SimLast (S : SLCommon.SIMULATOR) using (F : DFUNCTIONALITY) : PRIMITIVE {
 
 /-! `clone F as F2`: a second random oracle `block list -> block`, with its own variables -/
 
-namespace F2
-noncomputable abbrev dout : List block → SubProbability block := fun _ => bdistr
-/-- The clone's module variable `F2.RO.m`. -/
-global_var RO.m : FMap (List block) block
-/-- The clone's module variable `F2.FRO.m`. -/
-global_var FRO.m : FMap (List block) (block × flag)
-noncomputable abbrev RO := PROM.FullRO.RO (List block) block dout RO.m
-noncomputable abbrev RO.asRO := PROM.FullRO.RO.asRO (List block) block dout RO.m
-noncomputable abbrev LRO := PROM.FullRO.LRO (List block) block dout RO.m
-noncomputable abbrev FRO := PROM.FullRO.FRO (List block) block dout FRO.m
-abbrev RO_T := PROM.FullRO.RO_T (List block) block
-end F2
+-- GAP: EC clones the clone (`clone F as F2`); here the theory again, with `F`'s substitution
+clone GaudisCrypt.EC.PROM.FullRO as F2 with
+  type in_t <- List block, type out_t <- block, op dout <- fun _ => bdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 /-! ## The section `Ideal` -/
 
@@ -1031,10 +1022,9 @@ namespace Simplify_Simulator
 
 -- `local clone import PROM.FullRO as IRO2 with type in_t <- block list * int,
 -- type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`
-namespace IRO2
-noncomputable abbrev dout : List block × ℤ → SubProbability block := fun _ => bdistr
-abbrev RO_T := PROM.FullRO.RO_T (List block × ℤ) block
-end IRO2
+clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
+  type in_t <- List block × ℤ, type out_t <- block, op dout <- fun _ => bdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 -- EC's local `Simu(FRO : IRO2.RO)(F : DFUNCTIONALITY)`; both parameters are module parameters, so
 -- that `L` (which applies it to its own parameter) is an `IRO2.RO_Distinguisher`
@@ -1128,7 +1118,8 @@ set_option ec.strict true
 * GAP 2: EC's `auto` takes a one-sided sampling of a lossless distribution (`r <$ dout`) as
   lossless; ours does since 2026-11-22 (`@[ec_lossless]`: `bdistr_expected_one`,
   `cdistr_expected_one`).  Left: a `conseq`'s postcondition closed by `ec_progress` (EC's `smt`
-  with `dunifin_ll`) keeps `bdistr`'s mass: `simp only [bdistr_expected_one]` (two places).
+  with `dunifin_ll`) keeps `bdistr`'s mass: `lossless_simp`, `exact bdistr_expected_one` (two
+  places).
 * (GAP 3, fixed: after `sp`, `hoare_auto`'s `skip` simplifies the reads through writes before it
   generalizes the reads, so a test's reads and the precondition's are the same values.)
 * EC's `have := prefix_le1 …` side goals (`move=> /> &hr …`): by hand, the hypotheses by
@@ -1472,7 +1463,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         equiv_auto; auto_progress
         --     - have//= /#:= prefix_le1 bl{2} SLCommon.C.queries{1} i_R H _.
         --       by rewrite domE H1.
-        · rename_i hw _ _ _ _ _ _ _ hq _ _
+        · rename_i hw _ _ _ _ _ _ _ hq _
           have h := prefix_le1 _ _ _ hw
             ((FMap.domE _ _).mpr (by rw [hq]; exact Option.some_ne_none _))
           omega
@@ -2317,7 +2308,7 @@ theorem equiv_L3_L4 :
       --     (GAP 2: `rnd{1}`'s mass of `bdistr`, in a postcondition `ec_progress` closes)
       case post =>
         ec_progress
-        simp only [bdistr_expected_one]
+        lossless_simp
       --     (EC's `smt` on what `sim` leaves: the two keys are the valid `p`)
       sim
       smt_close [format_one, parse_valid, valid]
@@ -2910,18 +2901,6 @@ module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
 }
 
-/-- The clone `F`'s `FullEager.RO_LRO_D` (`PROM.FullRO`'s, at `F`'s `dout` and module variables,
-its `dout_ll` EC's `dunifin_ll`): a distinguisher cannot tell `F.RO` from `F.LRO`.  Its side
-conditions, which EC checks itself, are found (`ec_module`, `fp_disjoint`). -/
-theorem F.FullEager.RO_LRO_D {sig : ProcedureSignature} (D : SLCommon.F.RO_T →ₘ Module.Proc sig)
-    (hD : Module.ECModule D (PROM.FullRO.RO_ext (List block) block) := by ec_module)
-    (hdisj : FVP.fvP D ≤ ((SLCommon.F.RO.m).footprint ⊔ (SLCommon.F.FRO.m).footprint)ᶜ :=
-      by fp_disjoint) :
-    type_of% (PROM.FullRO.FullEager.RO_LRO_D (List block) block SLCommon.F.dout
-      SLCommon.F.FRO.m (fun _ => BitWord.dunifin_ll) SLCommon.F.RO.m D hD hdisj) :=
-  PROM.FullRO.FullEager.RO_LRO_D (List block) block SLCommon.F.dout SLCommon.F.FRO.m
-    (fun _ => BitWord.dunifin_ll) SLCommon.F.RO.m D hD hdisj
-
 -- EC's `local module D5 (D : DISTINGUISHER) (F : F.RO) =
 --   D(FC(FValid(DSqueeze2(F, F2.RO))), PC(S(Last(DSqueeze2(F, F2.RO)))))`, with `S2(…)` for EC's
 -- `S(Last(…))`: EC's `S2` is that by definition (`module S2 (F) = S(Last(F))`), ours a module of
@@ -2939,15 +2918,6 @@ module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) {
   proc distinguish = D(FC(FValid(DSqueeze2(SLCommon.F.LRO, F2'))),
     PC(S2(DSqueeze2(SLCommon.F.LRO, F2')))).distinguish;
 }
-
-/-- The clone `F2`'s `FullEager.RO_LRO_D` (as `F.FullEager.RO_LRO_D`). -/
-theorem F2.FullEager.RO_LRO_D {sig : ProcedureSignature} (D : F2.RO_T →ₘ Module.Proc sig)
-    (hD : Module.ECModule D (PROM.FullRO.RO_ext (List block) block) := by ec_module)
-    (hdisj : FVP.fvP D ≤ ((F2.RO.m).footprint ⊔ (F2.FRO.m).footprint)ᶜ := by fp_disjoint) :
-    type_of% (PROM.FullRO.FullEager.RO_LRO_D (List block) block F2.dout F2.FRO.m
-      (fun _ => BitWord.dunifin_ll) F2.RO.m D hD hdisj) :=
-  PROM.FullRO.FullEager.RO_LRO_D (List block) block F2.dout F2.FRO.m
-    (fun _ => BitWord.dunifin_ll) F2.RO.m D hD hdisj
 
 -- ten `byequiv`s over the section's games, four of them with the side conditions of a
 -- clone's `RO_LRO_D` (`ec_module`, `fp_disjoint` over `D2(D)` … `D6(D)`)
@@ -2984,12 +2954,12 @@ theorem equiv_ideal :
   --     + byequiv=>//=;proc;sp;inline*;sp;wp.
   --       call(F.FullEager.RO_LRO_D (D2(D)) _);auto.
   --       by move=> _; exact/dunifin_ll.
-  --     (EC's `_`, `dout_ll`, is the clone's `RO_LRO_D`'s own)
+  --     (EC's `F` is `SLCommon.F` here; its `_`, `dout_ll`, which EC's `auto` closes: given)
   have e3 : Pr[ L2(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
       Pr[ L2(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (F.FullEager.RO_LRO_D (D2 D)); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D2 D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: have->:Pr[IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res] =
   --       Pr[L4(D,F.LRO,F2.LRO).distinguish() @ &m : res].
   --     + by rewrite eq_sym;byequiv(equiv_L4_ideal D)=>//=.
@@ -3013,11 +2983,11 @@ theorem equiv_ideal :
         Pr[ L4(D, SLCommon.F.LRO, F2.RO.asRO).distinguish () @ &m : §res ] := by
       --     (EC's first `sp`: nothing to do here)
       byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-      equiv_call (F.FullEager.RO_LRO_D (D5 D)); ec_auto
+      equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5 D) fun _ => BitWord.dunifin_ll); ec_auto
     refine e5a.trans ?_
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (F2.FullEager.RO_LRO_D (D6 D)); ec_auto
+    equiv_call (F2.FullEager.RO_LRO_D (D6 D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: have<-:Pr[L3(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L4(D, F.RO, F2.RO).distinguish() @ &m : res].
   --     + by byequiv(equiv_L3_L4 D)=>//=.
@@ -3039,7 +3009,7 @@ theorem equiv_ideal :
       Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (F.FullEager.RO_LRO_D (D3 D)); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D3 D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: rewrite eq_sym.
   --     by byequiv(Ideal_equiv_valid D).
   have e9 : Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] =
@@ -4975,20 +4945,11 @@ namespace Simplify_Simulator
 open GaudisCrypt.SHA3.Gconcl_list.Simplify_Simulator (Simu)
 
 /-! EC's `local clone import PROM.FullRO as IRO2 with type in_t <- block list * int,
-type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`: the
-clone's module variables are `global_var`s (the first port's are lens parameters). -/
+type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`. -/
 
-namespace IRO2
-noncomputable abbrev dout : List block × ℤ → SubProbability block := fun _ => bdistr
-/-- The clone's module variable `IRO2.RO.m`. -/
-global_var RO.m : FMap (List block × ℤ) block
-/-- The clone's module variable `IRO2.FRO.m`. -/
-global_var FRO.m : FMap (List block × ℤ) (block × flag)
-noncomputable abbrev RO := PROM.FullRO.RO (List block × ℤ) block dout RO.m
-noncomputable abbrev RO.asRO := PROM.FullRO.RO.asRO (List block × ℤ) block dout RO.m
-noncomputable abbrev LRO := PROM.FullRO.LRO (List block × ℤ) block dout RO.m
-abbrev RO_T := PROM.FullRO.RO_T (List block × ℤ) block
-end IRO2
+clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
+  type in_t <- List block × ℤ, type out_t <- block, op dout <- fun _ => bdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
 
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
@@ -5321,8 +5282,7 @@ theorem Simplify_simulator : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO
     byequiv; equiv_proc; stmt_inline*; sim
   rw [b1, b2]
   -- EC: by byequiv(RO_LRO_D L _)=> //=; exact/dunifin_ll.
-  byequiv (PROM.FullRO.FullEager.RO_LRO_D (List block × ℤ) block IRO2.dout IRO2.FRO.m
-    (fun _ => BitWord.dunifin_ll) IRO2.RO.m (LF D) (by ec_module) (by fp_disjoint))
+  byequiv (IRO2.FullEager.RO_LRO_D (LF D) fun _ => BitWord.dunifin_ll)
 
 end Simplify_Simulator
 

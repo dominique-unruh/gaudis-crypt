@@ -48,8 +48,8 @@ variable [SLCommon.Params]
 /-- EC's `module IF = { proc init = F.RO.init  proc f = F.RO.get }`. -/
 noncomputable def IF : FUNCTIONALITY :=
   Indifferentiability.FUNCTIONALITY.mk
-    { init := PROM.FullRO.ROmap.init (List block) block F.RO
-      f := PROM.FullRO.ROmap.get (List block) block F.RO }
+    { init := F.ROmap.init F.RO
+      f := F.ROmap.get F.RO }
 
 /-- EC's `S.m`. -/
 global_var S.m : smap
@@ -121,7 +121,7 @@ module G3.M using (RO : F.RO_T) : DFUNCTIONALITY {
       } else {
         if (decide ($counter < size $p - «prefix» $p (get_max_prefix $p
             (elems (FMap.fdom ($C.queries : FMap (List block) block)))))) {
-          _ <- call (PROM.FullRO.FRO_T.sample handle capacity RRO) ($G1.chandle);
+          _ <- call (ROhandle.FRO_T.sample RRO) ($G1.chandle);
           sa' <- call RO.get (take ($i + 1) $p);
           sa <- $sa +^ nth default $p $i;
           G1.mh <- FMap.set $G1.mh ($sa, $h) ($sa', $G1.chandle);
@@ -154,14 +154,14 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
       }
       y2 <$ cdistr;
       y <- ($y1, $y2);
-      handles_ <- call (PROM.FullRO.FRO_T.allKnown handle capacity RRO) ();
+      handles_ <- call (ROhandle.FRO_T.allKnown RRO) ();
       if (!(decide (FMap.rng $handles_ ($x).2))) {
-        _ <- call (PROM.FullRO.FRO_T.set handle capacity RRO) ($G1.chandle, ($x).2);
+        _ <- call (ROhandle.FRO_T.set RRO) ($G1.chandle, ($x).2);
         G1.chandle <- $G1.chandle + 1;
       }
-      handles_ <- call (PROM.FullRO.FRO_T.allKnown handle capacity RRO) ();
+      handles_ <- call (ROhandle.FRO_T.allKnown RRO) ();
       hx2 <- oget (hinvc $handles_ ($x).2);
-      t <- call (PROM.FullRO.FRO_T.queried handle capacity RRO)
+      t <- call (ROhandle.FRO_T.queried RRO)
         ((oget (FMap.get ($G1.mh : hsmap) (($x).1, $hx2))).2, Unknown);
       if (decide (FMap.dom ($G1.mh : hsmap) (($x).1, $hx2)) && $t) {
         hy2 <- (oget (FMap.get ($G1.mh : hsmap) (($x).1, $hx2))).2;
@@ -171,7 +171,7 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
       } else {
         hy2 <- $G1.chandle;
         G1.chandle <- $G1.chandle + 1;
-        _ <- call (PROM.FullRO.FRO_T.set handle capacity RRO) ($hy2, ($y).2);
+        _ <- call (ROhandle.FRO_T.set RRO) ($hy2, ($y).2);
         G1.m <- FMap.set $G1.m $x $y;
         G1.mh <- FMap.set $G1.mh (($x).1, $hx2) (($y).1, $hy2);
         G1.mi <- FMap.set $G1.mi $y $x;
@@ -190,14 +190,14 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
     var y : state, y1 : block, y2 : capacity, hx2 : handle, hy2 : handle,
       handles_ : FMap handle capacity, t : Bool;
     if (!(decide (FMap.dom ($G1.mi : smap) $x))) {
-      handles_ <- call (PROM.FullRO.FRO_T.allKnown handle capacity RRO) ();
+      handles_ <- call (ROhandle.FRO_T.allKnown RRO) ();
       if (!(decide (FMap.rng $handles_ ($x).2))) {
-        _ <- call (PROM.FullRO.FRO_T.set handle capacity RRO) ($G1.chandle, ($x).2);
+        _ <- call (ROhandle.FRO_T.set RRO) ($G1.chandle, ($x).2);
         G1.chandle <- $G1.chandle + 1;
       }
-      handles_ <- call (PROM.FullRO.FRO_T.allKnown handle capacity RRO) ();
+      handles_ <- call (ROhandle.FRO_T.allKnown RRO) ();
       hx2 <- oget (hinvc $handles_ ($x).2);
-      t <- call (PROM.FullRO.FRO_T.queried handle capacity RRO)
+      t <- call (ROhandle.FRO_T.queried RRO)
         ((oget (FMap.get ($G1.mhi : hsmap) (($x).1, $hx2))).2, Unknown);
       y1 <$ bdistr;
       y2 <$ cdistr;
@@ -210,7 +210,7 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
       } else {
         hy2 <- $G1.chandle;
         G1.chandle <- $G1.chandle + 1;
-        _ <- call (PROM.FullRO.FRO_T.set handle capacity RRO) ($hy2, ($y).2);
+        _ <- call (ROhandle.FRO_T.set RRO) ($hy2, ($y).2);
         G1.mi <- FMap.set $G1.mi $x $y;
         G1.mhi <- FMap.set $G1.mhi (($x).1, $hx2) (($y).1, $hy2);
         G1.m <- FMap.set $G1.m $y $x;
@@ -235,8 +235,8 @@ module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
     G1.mh <- (FMap.empty : hsmap);
     G1.mhi <- (FMap.empty : hsmap);
     -- the empty path is initially known by the adversary to lead to capacity 0^c
-    _ <- call (PROM.FullRO.FRO_T.init handle capacity RRO) ();
-    _ <- call (PROM.FullRO.FRO_T.set handle capacity RRO) (0, c0);
+    _ <- call (ROhandle.FRO_T.init RRO) ();
+    _ <- call (ROhandle.FRO_T.set RRO) (0, c0);
     G1.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
     G1.chandle <- 1;
     b <- call DRestr(D, G3.M(RO), G3.S(RO)).distinguish ();
@@ -391,8 +391,7 @@ theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
     ={glob D} ==> ={res} ] := by
   -- EC: proc;wp;call{1} RRO_resample_ll;inline *;wp.
   equiv_proc; stmt_wp
-  equiv_call{1} (PROM.FullRO.FullEager.RRO_resample_ll handle capacity ROhandle.dout
-    ROhandle.FRO.m (fun _ => BitWord.dunifin_ll))
+  equiv_call{1} (ROhandle.FullEager.RRO_resample_ll (fun _ => BitWord.dunifin_ll))
   stmt_inline*; stmt_wp
   -- EC: call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       last by auto.
@@ -721,8 +720,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G3(D, F.RO.asRO).distinguish (()) @ &m : §res ]) ?_ ?_
   · symm
-    byequiv (PROM.FullRO.FullEager.RO_LRO_D (List block) block F.dout F.FRO.m
-      (fun _ => BitWord.dunifin_ll) F.RO.m (G3 D) (by ec_module) (by fp_disjoint))
+    byequiv (F.FullEager.RO_LRO_D (G3 D) fun _ => BitWord.dunifin_ll)
   -- EC: apply (eq_trans _ Pr[G4(F.RO ).distinguish() @ &m : res]);1:by byequiv G3_G4.
   refine Eq.trans (b := Pr[ G4(D, F.RO.asRO).distinguish (()) @ &m : §res ]) ?_ ?_
   · byequiv (G3_G4 D)
@@ -730,8 +728,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   --     + byequiv (F.FullEager.RO_LRO_D G4 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G4(D, F.LRO).distinguish (()) @ &m : §res ]) ?_ ?_
-  · byequiv (PROM.FullRO.FullEager.RO_LRO_D (List block) block F.dout F.FRO.m
-      (fun _ => BitWord.dunifin_ll) F.RO.m (G4 D) (by ec_module) (by fp_disjoint))
+  · byequiv (F.FullEager.RO_LRO_D (G4 D) fun _ => BitWord.dunifin_ll)
   -- EC: by byequiv G4_Ideal.
   byequiv (G4_Ideal D)
 

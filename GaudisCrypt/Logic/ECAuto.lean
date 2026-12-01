@@ -175,9 +175,11 @@ elab "glob_reads" : tactic => do replaceMainGoal [← ECAuto.globReads (← getM
 
 /-- The samplings' mass where the distribution is lossless (`@[ec_lossless]`, EC's `auto`), in the
 goal, and nothing else: the other reductions of `simp` (projections, `β`, `ζ`, …) are off
-(`Simp.neutralConfig`), so that the goal keeps the form the hand proofs after `auto` read. -/
+(`Simp.neutralConfig`), so that the goal keeps the form the hand proofs after `auto` read.  A
+clone's distribution is read as the value the clone gave it (`clone_distr`: EC's `op dout <- v`
+is a substitution, the clone's code samples from `v`). -/
 macro "lossless_simp" : tactic => `(tactic|
-  simp (config := Lean.Meta.Simp.neutralConfig) only [ec_lossless])
+  simp (config := Lean.Meta.Simp.neutralConfig) only [clone_distr, ec_lossless])
 
 open Lean Elab Tactic ECAuto in
 /-- **EC's `auto`** on a `phoare` statement judgment: wp back to the last call, then `skip` if
