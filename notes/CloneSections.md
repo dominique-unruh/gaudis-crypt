@@ -559,33 +559,48 @@ What the files needed:
 Not EC's: Gconcl_list's `clone F as F2` (a clone of a clone) is written as a second clone of
 `PROM.FullRO` with `F`'s substitution (GAP: cloning a clone).
 
-Build times (single-thread full builds, previous commit → this one; the three files marked *
-from builds at four threads, the others' spread between runs is about ±10%: Gext was 241 s,
-271 s and 274 s in three builds of the previous state):
+Build times (single-thread full builds; before the conversion → after it, with the two fixes
+below; the spread between runs is about ±10%: Gext was 241 s, 271 s and 274 s in three builds of
+the previous state):
 
 | file | before | after |
 |---|---|---|
-| SecureRO * | 52 s | 55 s |
-| IndifRO_is_secure * | 37 s | 43 s |
-| SecureORO * | 109 s | 102 s |
-| SLCommon | 34 s | 37 s |
-| Handle | 217 s | 218 s |
-| Gcol | 91 s | 98 s |
-| Gext | 241 s | 261 s |
-| Gconcl | 120 s | 132 s |
-| Gconcl_list | 404 s | 501 s |
-| Sponge | 46 s | 50 s |
+| SecureRO | 52 s | 49 s |
+| IndifRO_is_secure | 37 s | 37 s |
+| SecureORO | 109 s | 95 s |
+| SLCommon | 34 s | 34 s |
+| Handle | 217 s | 213 s |
+| Gcol | 91 s | 95 s |
+| Gext | 241 s | 254 s |
+| Gconcl | 120 s | 130 s |
+| Gconcl_list | 404 s | 416 s |
+| Sponge | 46 s | 48 s |
 | SHA3Indiff | 47 s | 49 s |
-| SHA3_OIndiff | 152 s | 155 s |
-| SHA3Security | 143 s | 147 s |
-| SHA3OSecurity | 438 s | 402 s |
+| SHA3_OIndiff | 152 s | 156 s |
+| SHA3Security | 143 s | 146 s |
+| SHA3OSecurity | 438 s | 405 s |
+| BR93 | 92 s | 84 s |
 
-Gconcl_list's +24% is not explained yet.  Ruled out: instance search for the clones' variables
-(a `Lens.Disjoint` query between a clone's variable and a plain one takes 1 ms, as between two
-plain ones), duplicate `module_subtype` coercions (none added), the serial-build trap (user
-time is 2.7 times the wall time).  Candidates: its modules at the included module types are
-records now (see above), three more clones of `PROM.FullRO` in the file.  To do: profile the
-previous commit per declaration.
+**A `clone` waited for the proofs before it.**  The conversion's first commit had Gconcl_list
+at 501 s.  Its third clone (the section's `IRO2`) comes after the file's long proofs, and the
+command took 317 s (`lean -Dtrace.profiler=true`: `[Elab.command] [317.4] clone …`), nearly
+all of it waiting; what follows the clone could not start meanwhile.  Two calls of the command
+wait for every proof of the file that is still being checked:
+
+* `env.constants` (the list of the theory's declarations): the table belongs to the checked
+  environment.  An imported theory's declarations are read off the imported modules' tables
+  now (`env.header.moduleData`); the environment's table only for a theory with declarations
+  in the file of the clone.
+* `env.find?` of a reserved name that is not declared (`T.x.eq_def`, in `addAliasEqns`): Lean
+  then waits for all realizations.  With `skipRealize := true` it does not; an equation that a
+  clone declared is a constant, and is found.
+
+Measured on a clone after a proof that sleeps for 8 s: 8.7 s before, 0.85 s with both (each
+alone leaves 8 s).  Not the cause, and looked at first: instance search for the clones'
+variables (1 ms a query, as for plain variables), duplicate coercions (none).
+How to see it: the `[Elab.command]` time of a command far above its own work, and
+`blocked (unaccounted)` in `-Dprofiler=true`; then timing prints at the command's phases, run
+after a `theorem … := by sleep 8000; trivial`.
 
 ## Not yet
 

@@ -153,6 +153,12 @@ value `op f <- v` gave it (`C.f.op_eq`), as EC does.  With `simp only`, name `C.
 In a file that clones a converted theory, closers name the clone's operators
 (`SRO.increase_counter`, not `SecureRO.increase_counter`: the theory's constant now takes the
 package), and hand steps that followed `ec_auto` may be left without goals: delete them.
+A command that takes minutes after long proofs (`lean -Dtrace.profiler=true`: `[Elab.command]
+[317.4] clone …`) is waiting for them: `env.constants`, and `env.find?` of a reserved name that
+is not declared (`x.eq_def`), wait for every proof of the file still being checked; what follows
+the command cannot start meanwhile (Gconcl_list: +100 s).  In a command elaborator read imported
+constants from `env.header.moduleData`, and look reserved names up with `skipRealize := true`
+(`notes/CloneSections.md`, conversion step 5).
 A file that suddenly builds serially (wall time = CPU time): run `lean -Dtrace.congr.thm=true`
 on it and look for `failed to generate …congr_simp`; the constant named lacks
 `enableRealizationsForConst` (`notes/CloneSections.md`, conversion step 1).

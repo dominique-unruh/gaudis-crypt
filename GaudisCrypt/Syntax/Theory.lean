@@ -579,7 +579,10 @@ def addAliasEqns (pn al c : Name) (e : Lean.Expr) (used : Array Lean.Expr)
               (eval_prio default)
   -- the body of `c` at `args`: its own unfolding equation's where it has one (`c` an alias, of
   -- a clone made inside the theory: the body in that clone's names), else its value
-  match (← getEnv).find? (.str c "eq_def") with
+  -- (`skipRealize`: `c.eq_def` is a reserved name, and the lookup of a reserved name that is not
+  -- declared waits for every proof of the file still being checked; an equation a clone
+  -- declared is a constant, found without that)
+  match (← getEnv).find? (.str c "eq_def") (skipRealize := true) with
   | some ei =>
     if ei.levelParams != ci.levelParams then return
     forallTelescope (← instantiateForall ei.type args) fun ys t => do
@@ -782,12 +785,27 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
       | some _ => `(ClonePath.sub $(quote (cname ++ "/")) $(mkIdent cloneNameVar))
       | none => `($(quote cname))
     modifyEnv (cloneExt.addEntry · (.clone key T'))
-    let consts := env.constants.fold (init := #[]) fun acc n _ =>
-      if T'.isPrefixOf n && n != T' && (pn.isAnonymous || !pn.isPrefixOf n) && !skip env n &&
-          -- instances and slot keys: the clone makes its own (its variables' slots)
-          !isInstanceCore env n && !isSlotKey n then acc.push n
-      else acc
-    let consts := consts.qsort Name.lt
+    let keep (n : Name) : Bool :=
+      T'.isPrefixOf n && n != T' && (pn.isAnonymous || !pn.isPrefixOf n) && !skip env n &&
+        -- instances and slot keys: the clone makes its own (its variables' slots)
+        !isInstanceCore env n && !isSlotKey n
+    -- The theory's declarations.  Those of imported modules from the modules' tables: the
+    -- environment's own table of constants (`env.constants`) waits for every proof of this file
+    -- still being checked, so a clone after long proofs held up everything after it (Gconcl_list:
+    -- five minutes, with `addAliasEqns`' lookup).  Only for a theory with declarations in this
+    -- file is that table read.
+    let mut found : Array Name := #[]
+    for md in env.header.moduleData do
+      for n in md.constNames do
+        if keep n then found := found.push n
+    let here := (theoryExt.getEntries env).any (fun
+        | .theory ns .. => ns == T'
+        | .var ns .. => ns == T') ||
+      (declVarsExt.getEntries env).any fun (c, _) => T'.isPrefixOf c
+    if here then
+      found := env.constants.map₂.foldl (init := found) fun acc n _ =>
+        if keep n then acc.push n else acc
+    let consts := found.qsort Name.lt
     runTermElabM fun vars => do
       -- what the clone gives the theory's section variables, by name: the types and the clone's
       -- name now; a `x <- v` when a declaration takes `x`; the package below
