@@ -535,23 +535,20 @@ What the mechanism needed:
 What the files needed:
 
 * `F.RO.get` for the oracle's procedure in the games that call it (Handle and Gext had the
-  accessor on the module, `ROmap.get … F.RO`): `equiv_call (_ : ={F.RO.m})` between the two
-  spellings takes them for different callees.  With the stand-in, `F.RO.get` *was* the accessor
+  accessor on the module, `ROmap.get … F.RO`).  With the stand-in, `F.RO.get` *was* the accessor
   on the module (Lean's field notation on an abbreviation); now it is the clone's alias of the
-  procedure.  GAP: `sim` and `equiv_call` do not identify the two (the accessor on a clone's
-  module is not read off to the procedure), so a module assembled from `F.RO`'s procedures
-  (`Gconcl`'s `IF`, compared in Gconcl_list with `F.RO.asRO`, which PROM builds from the
-  accessors) keeps the accessor spelling.
+  procedure, another term.  (The call tactics did not identify the two at first, and `Gconcl`'s
+  `IF` kept the accessor spelling; closed the next day, see "One procedure, several spellings"
+  below.)
 * Gext's abbreviations `Eager`, `RRO` (EC's `clone include EagerCore`) are an `export` of the
   clone's names: an abbreviation of an alias hid the module from the triple syntax.
 * A hand step on a sampling's mass after `ec_progress` (Gconcl_list's GAP 2,
   `simp only [bdistr_expected_one]`) is `lossless_simp`: the mass is `(F.dout x).expected …`
   and only that tactic reads the clone's distribution as `bdistr`.
 * Sponge's `ERO` and SHA3OSecurity's `Eager` had named the view `RO.asRO` `RO`; with the clone
-  their `RO` is the theory's module (at `ROmap`), and where EC passes it as a module of type
-  `RO` they write `ERO.RO.asRO`, as the SmartCounter files write `F.RO.asRO`.  GAP: the
-  coercion of `ERO.RO` to `RO_T` is that view by definition, but `equiv_call (RO_LRO_D D …)`
-  on it runs out of recursion depth (stated on the coercion, the lemma is found at once).
+  their `RO` is the theory's module (at `ROmap`), coerced where EC passes it as a module of
+  type `RO`.  (`equiv_call (RO_LRO_D D …)` on the coerced module ran out of recursion depth at
+  first, and the two files wrote `ERO.RO.asRO`; closed the next day, see below.)
 * EC's `call (RO_LRO_D D _)`: the `_` (`dout_ll`) is given as a term, `fun _ => dunifin_ll`.
   The five restated `RO_LRO_D`s hid it; EC makes it a goal.  GAP: a hole in the lemma of
   `equiv_call`/`byequiv` is not turned into a goal.
@@ -601,6 +598,48 @@ variables (1 ms a query, as for plain variables), duplicate coercions (none).
 How to see it: the `[Elab.command]` time of a command far above its own work, and
 `blocked (unaccounted)` in `-Dprofiler=true`; then timing prints at the command's phases, run
 after a `theorem … := by sleep 8000; trivial`.
+
+## One procedure, several spellings (2026-12-02)
+
+The conversion of PROM left two workarounds, both about a thing with two spellings that the
+call tactics took for two things.  EC has one name for a procedure; here `get` of a clone's `RO`
+is `F.RO.get` (the procedure), `ROmap.get F.RO` (the module type's accessor on the module: what
+a functor's code has once applied) and `RO_T.get F.RO.asRO` (the accessor on a view, or on the
+record a `module_subtype` coercion builds).  They are equal by lemmas (`T.f.mk_simp`), not by
+unfolding: an accessor is not computed.  The stand-ins had hidden this, because their
+`F.RO.get` was Lean's field notation for the accessor.
+
+* **Two calls of a goal** (`Logic/CalleeNorm.lean`).  `canon` gives a module expression one
+  spelling: clone aliases opened, a module named by a definition whose value is a record (`RO`,
+  the view `RO.asRO`) opened to the record, accessors read off records, the fields of a record
+  and the argument of a functor application likewise.  A functor is not applied: `S(F).fi`,
+  `S(F').fi` stay different (the tactics inline those).  `sim`, `equiv_call (_ : ={…})` and
+  `equiv_call` give the two last callees one spelling first (`unifyCallees`) where they are one
+  procedure.  The form itself is never shown.
+* **A lemma and the goal** (`equiv_call H`, `Logic/ECProcInv.lean`).  A rule for this was there:
+  `H` is taken to the callees as the calls spell them, by their bodies, or by unfolding.  In
+  the last case it handed `H` on unchanged, at its own type, and so came back to itself: that
+  was the "maximum recursion depth" of `equiv_call (ERO.FullEager.RO_LRO_D D …)` on
+  `EROExper(ERO.RO, D)`.  It hands `H` on at the goal's spelling now.  (And it no longer
+  restores the state after elaborating `H`: the proofs of `H`'s side conditions declare
+  auxiliary lemmas, which the restored state lacked; the kernel then met an unknown constant.)
+
+With that the workarounds went: Sponge and SHA3OSecurity pass `ERO.RO`, `Eager.RO` as EC does,
+and `Gconcl`'s `IF` is `{ init := F.RO.init, f := F.RO.get }`, EC's
+`module IF = { proc init = F.RO.init  proc f = F.RO.get }`.
+
+One script changed.  Sponge had `equiv_call (_ : ={glob Perm})` followed by `· equiv_proc; sim`
+twice (EC: `call (_ : ={glob Perm}); first sim`), a goal the rule left because the two sides
+spelled `Perm.f` differently.  There is no such goal now, as wherever the spellings coincided
+before.  (EC always leaves that goal for a concrete procedure; our call rule closes it for one
+procedure by its footprint.  That deviation is older than this change; it no longer depends on
+the spelling.)
+
+Tests: `Logic/CalleeNormTest.lean` (the comparison itself; `equiv_call` and `sim` over the three
+spellings; `RO_LRO_D` on a coerced module, which fails with the old rule).
+
+Not done: the SmartCounter files still write `F.RO.asRO` where EC has `F.RO` (`G3(F.RO)`); the
+tactics no longer need it.
 
 ## Not yet
 

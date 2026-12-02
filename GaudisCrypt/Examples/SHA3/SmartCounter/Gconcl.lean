@@ -48,8 +48,8 @@ variable [SLCommon.Params]
 /-- EC's `module IF = { proc init = F.RO.init  proc f = F.RO.get }`. -/
 noncomputable def IF : FUNCTIONALITY :=
   Indifferentiability.FUNCTIONALITY.mk
-    { init := F.ROmap.init F.RO
-      f := F.ROmap.get F.RO }
+    { init := F.RO.init
+      f := F.RO.get }
 
 /-- EC's `S.m`. -/
 global_var S.m : smap

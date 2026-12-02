@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.HoareWp
 import GaudisCrypt.Syntax.PRHLSyntax
 import GaudisCrypt.Logic.StmtSwap
 import GaudisCrypt.Logic.LoopTransform
+import GaudisCrypt.Logic.CalleeNorm
 
 /-!
 # Tactics for relational judgments (pRHL)
@@ -555,6 +556,8 @@ def equivCallFrameless (h? : Option Term) : TacticM Unit := withMainContext do
   let g ← getMainGoal
   let _ ← prhlGoal g "equiv_call"
   let g ← HoareSplit.hoareSplit 1 g
+  -- one procedure spelled in two ways (`F.RO.get`, `ROmap.get F.RO`): one spelling
+  let g ← if h?.isNone then CalleeNorm.unifyCallees g else pure g
   g.withContext do
     let ty ← prhlGoal g "equiv_call"
     let mut extra : List MVarId := []

@@ -424,15 +424,22 @@ the call is by that judgment (the rules of `Logic/ECCallEquiv.lean`, `Logic/PRHL
 elab_rules (kind := GaudisCrypt.PRHLWp.tacticEquiv_call___) : tactic
   | `(tactic| equiv_call $h:term) => withMainContext do
     if let `(term| (_ : $_)) := h then throwUnsupportedSyntax
-    let s ← saveState
     let g ← getMainGoal
     let _ ← prhlGoal g "equiv_call"
-    let g' ← HoareSplit.hoareSplit 1 g
-    let hJ? : Option Lean.Expr ← g'.withContext <|
+    -- the callees, read off the goal with its last statements split off (the split undone)
+    let s₀ ← saveState
+    let callees? : Option (Lean.Expr × Lean.Expr) ←
       tryCatchRuntimeEx (m := TacticM) (do
-        let ty ← prhlGoal g' "equiv_call"
-        let M₁ ← lastCallee (ty.getArg! 1)
-        let M₂ ← lastCallee (ty.getArg! 2)
+        let g' ← HoareSplit.hoareSplit 1 g
+        g'.withContext do
+          let ty ← prhlGoal g' "equiv_call"
+          return some (← lastCallee (ty.getArg! 1), ← lastCallee (ty.getArg! 2)))
+        (fun _ => pure none)
+    s₀.restore
+    let some (M₁, M₂) := callees? | throwUnsupportedSyntax
+    let s ← saveState
+    let hJ? : Option Lean.Expr ← g.withContext <|
+      tryCatchRuntimeEx (m := TacticM) (do
         let hJ ← Term.elabTerm h none
         Term.synthesizeSyntheticMVarsNoPostponing
         let hJ ← instantiateMVars hJ
@@ -451,11 +458,15 @@ elab_rules (kind := GaudisCrypt.PRHLWp.tacticEquiv_call___) : tactic
           (mkAppN hty.getAppFn ((args.set! 3 q₁).set! 4 q₂))
         let g₁ ← alignProc m.mvarId! 3 p₁
         let g₂ ← alignProc g₁ 4 p₂
-        g₂.assign hJ
+        -- (at the type with the callees as the calls spell them: where the two spellings are
+        -- the same by unfolding only, `alignProc` leaves `H` as it is, and handed on at its own
+        -- type it would come back here, without end)
+        g₂.assign (← mkExpectedTypeHint hJ (← instantiateMVars (← g₂.getType)))
         return some (← instantiateMVars m))
         (fun _ => pure none)
-    s.restore
-    let some hJ := hJ? | throwUnsupportedSyntax
+    -- `H` is handed on as elaborated here: the state is kept (its side conditions' proofs may
+    -- have declared auxiliary lemmas, which a restored state would not have)
+    let some hJ := hJ? | do s.restore; throwUnsupportedSyntax
     evalTactic (← `(tactic| equiv_call $(← Term.exprToSyntax hJ)))
 
 open Lean Meta Elab Tactic GaudisCrypt ECCallEquiv ECProcInv in

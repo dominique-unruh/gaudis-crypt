@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.Inline
+import GaudisCrypt.Logic.CalleeNorm
 import GaudisCrypt.Logic.EqualOutside
 import GaudisCrypt.Syntax.CloneRegistry
 import GaudisCrypt.Logic.ECSimGlob
@@ -297,6 +298,8 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
   let s ← saveState
   try
     let g ← HoareSplit.hoareSplit 1 g
+    -- one procedure spelled in two ways (`F.RO.get`, `ROmap.get F.RO`): one spelling
+    let g ← CalleeNorm.unifyCallees g
     let ty ← prhlGoal g "sim"
     -- the callee `M` (`M.procedure`) of the left side's last statement
     let st ← TacticMisc.openStmt (ty.getArg! 1)

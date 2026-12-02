@@ -530,12 +530,10 @@ noncomputable instance : Coe SH.OIndif.OFUNCTIONALITY SORO.Oracle :=
 /-! ## `clone import Program as PBool`, `clone import FullRO as Eager` (EC l. 177–188)
 
 The first port's namespace `PBool.LoopSnoc.sample`, and its clone `Eager` of `PROM.FullRO` at
-`bool list * int`, `bool`.  EC's `RO` as a module of type `RO` is `Eager.RO.asRO`
-(`Lib/EC/PROM.lean`: `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
-this view). -/
+`bool list * int`, `bool`. -/
 
 namespace Eager
-export GaudisCrypt.SHA3.SHA3OSecurity.Eager (RO.m FRO.m RO_T RO_Distinguisher RO RO.asRO LRO
+export GaudisCrypt.SHA3.SHA3OSecurity.Eager (RO.m FRO.m RO_T RO_Distinguisher RO LRO
   FullEager.RO_LRO_D)
 end Eager
 
@@ -1184,7 +1182,7 @@ set_option maxHeartbeats 4000000 in
 ExtendSample(FSome(BIRO.IRO)).f ~ FSome(Fill_In(RO)).f :
 ={arg} /\ BIRO.IRO.mp{1} = RO.m{2} ==> ={res} /\ BIRO.IRO.mp{1} = RO.m{2}`. -/
 theorem eq_eager_ideal2 :
-    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~ FSome(Fill_In(Eager.RO.asRO)).f (x) :
+    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~ FSome(Fill_In(Eager.RO)).f (x) :
       ={x} ∧ §IRO.mp{1} = §Eager.RO.m{2} ==> ={res} ∧ §IRO.mp{1} = §Eager.RO.m{2} ] := by
   -- EC: proc; inline*; sp.
   equiv_proc; stmt_inline*; stmt_sp
@@ -1533,7 +1531,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)
@@ -2750,7 +2748,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)
@@ -3924,7 +3922,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --       Pr[Game(RO).distinguish() @ &m : res].
   have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
-      Pr[ Game(A, Eager.RO.asRO).distinguish () @ &m : §res ] := by
+      Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp; inline{2} 1; sp.
     --       inline{1} 1; inline{2} 1; sp.  (six times)

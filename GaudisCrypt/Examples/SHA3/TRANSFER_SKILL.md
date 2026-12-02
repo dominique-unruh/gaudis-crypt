@@ -177,9 +177,9 @@ Unit, type d_out_t <- Bool` gives EC's names (`RO.RO`, `RO.RO.m`, `RO.FRO`, `RO.
 `RO.FullEager.RRO`).  `clone export T as C` (EC's) also makes the clone's names names of the
 enclosing namespace, for the files that open it (Lean's `export`): `Handle`'s `FRO.m`.
 * Write a clone's procedure as EC does, `F.RO.get` (`call F.RO.get (x)`, `stmt_inline
-  (F.RO.get)`), in every file: the accessor on the module (`F.ROmap.get F.RO`) is another term,
-  and `equiv_call (_ : ={F.RO.m})` between the two spellings takes them for two different
-  callees (it leaves their judgment as a goal).
+  (F.RO.get)`).  The accessor on the module (`F.ROmap.get F.RO`, what a functor applied to
+  `F.RO` calls) is another term for the same procedure; `sim` and `equiv_call` identify them
+  (`Logic/CalleeNorm.lean`, since 2026-12-02).
 * Names of a clone that a later file re-uses under a name of its own (`Gext`'s `Eager`, `RRO`
   for EC's `clone include EagerCore`): `export …ROhandle.FullEager (Eager Eager.main1 RRO)`, not
   `abbrev Eager := ROhandle.FullEager.Eager`.  An abbreviation of a clone's alias is two steps
@@ -191,14 +191,13 @@ enclosing namespace, for the files that open it (Lean's `export`): `Handle`'s `F
   `clone_distr`): a side goal on `RO.dout x` reads `sampleto`, as in EC, where `op dout <- …` is
   a substitution, and is closed where `sampleto` is `@[ec_lossless]`.  Other operators keep the
   clone's name in what `auto` leaves (`BIRO.valid`); `simp` reads them as their values.
-* EC's `F.RO` passed as a module of type `RO` (`G3(F.RO)`, `EROExper(ERO.RO, D)`) is
-  `F.RO.asRO`: PROM's `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
-  that view.  The coercion of `F.RO` to `RO_T` is the same module by definition, but
-  `equiv_call (F.FullEager.RO_LRO_D D …)` does not match it ("maximum recursion depth"; GAP).
-* `F.RO.get` (the procedure) and the accessor on the module, `F.ROmap.get F.RO` (what
-  `F.RO.asRO`, `F.LRO` and a coercion of `F.RO` to `RO_T` are built from), are two terms: `sim`
-  and `equiv_call` do not identify them (GAP).  A module assembled by hand from `F.RO`'s
-  procedures (`Gconcl`'s `IF`) takes the spelling of the side it is compared with.
+* EC's `F.RO` passed as a module of type `RO` (`EROExper(ERO.RO, D)`) is written `ERO.RO`: the
+  coercion builds the view `RO.asRO` that `RO_LRO_D` is stated on, and `equiv_call
+  (ERO.FullEager.RO_LRO_D D …)` takes the lemma to the goal's spelling.  (The SmartCounter files
+  still write `F.RO.asRO`; not needed any more.)
+* `equiv_call (_ : ={…})` on two calls of one concrete procedure leaves no goal about the
+  callees, however the two sides spell it: EC's `call (_ : ={glob Perm}); first sim` is the
+  one line, without a `· equiv_proc; sim`.
 
 **Concrete modules' footprints** are read off their code (`Logic/ModuleFootprint.lean`); add an
 `@[fp_bound]` lemma (proved `by fp_module m`) only for library modules whose procedures the solver

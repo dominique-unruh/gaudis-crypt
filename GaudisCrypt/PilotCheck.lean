@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.AbstractCallTest
 import GaudisCrypt.Logic.ECAliasTest
 import GaudisCrypt.Logic.ECAutoTest
 import GaudisCrypt.Logic.ECCallsTest
+import GaudisCrypt.Logic.CalleeNormTest
 import GaudisCrypt.Logic.ECCloseTest
 import GaudisCrypt.Logic.ECConseqTest
 import GaudisCrypt.Logic.ECGoalsTest

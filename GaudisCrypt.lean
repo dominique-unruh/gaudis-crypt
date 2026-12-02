@@ -106,6 +106,7 @@ import GaudisCrypt.Logic.HoareFrame
 import GaudisCrypt.Logic.HoareSplit
 import GaudisCrypt.Logic.HoareWp
 import GaudisCrypt.Logic.Inline
+import GaudisCrypt.Logic.CalleeNorm
 import GaudisCrypt.Logic.InlineTest
 import GaudisCrypt.Logic.PHoare
 import GaudisCrypt.Logic.PHoareWp
@@ -139,6 +140,7 @@ import GaudisCrypt.Logic.ECAutoTest
 import GaudisCrypt.Logic.ECCloseTest
 import GaudisCrypt.Logic.ECRulesTest
 import GaudisCrypt.Logic.ECCallsTest
+import GaudisCrypt.Logic.CalleeNormTest
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.RenameReads
 import GaudisCrypt.Logic.ECConseqFrame

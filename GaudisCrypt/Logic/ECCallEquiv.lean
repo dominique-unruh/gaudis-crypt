@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.ECConseq
+import GaudisCrypt.Logic.CalleeNorm
 import GaudisCrypt.Logic.ECCallFrameRel
 import GaudisCrypt.Logic.ECCallOneSided
 
@@ -192,6 +193,8 @@ elab_rules (kind := GaudisCrypt.equivCallConcrete) : tactic
     let g ← getMainGoal
     let _ ← prhlGoal g "equiv_call"
     let g ← HoareSplit.hoareSplit 1 g
+    -- one procedure spelled in two ways (`F.RO.get`, `ROmap.get F.RO`): one spelling
+    let g ← CalleeNorm.unifyCallees g
     let concrete ← g.withContext do
       let ty ← prhlGoal g "equiv_call"
       try

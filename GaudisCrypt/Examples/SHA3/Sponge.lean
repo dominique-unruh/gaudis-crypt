@@ -1173,13 +1173,11 @@ noncomputable abbrev HybridIROEager.fill_in :=
 
 /-! EC's `local clone import PROM.FullRO as ERO with type in_t <- block list * int,
 type out_t <- bool, op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`: the clone
-`ERO` of the section `FirstPort`.  EC's `ERO.RO` as a module of type `RO` is `ERO.RO.asRO`
-(`Lib/EC/PROM.lean`: `RO` is declared at its larger type `ROmap`, and `RO_LRO_D` is stated on
-this view). -/
+`ERO` of the section `FirstPort`. -/
 
 namespace ERO
-export GaudisCrypt.SHA3.Sponge.HybridIRO.ERO (dout RO_T RO_Distinguisher RO.m FRO.m RO RO.asRO
-  LRO FullEager.RO_LRO_D)
+export GaudisCrypt.SHA3.Sponge.HybridIRO.ERO (dout RO_T RO_Distinguisher RO.m FRO.m RO LRO
+  FullEager.RO_LRO_D)
 end ERO
 
 set_option hygiene false in
@@ -1193,7 +1191,7 @@ Pr[EROExper(LRO, D).main() @ &m : res] = Pr[EROExper(ERO.RO, D).main() @ &m : re
 theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
     ∀ m : VariableAssignment,
     Pr[ EROExper(ERO.LRO, D).main () @ &m : §res ] =
-      Pr[ EROExper(ERO.RO.asRO, D).main () @ &m : §res ] := by
+      Pr[ EROExper(ERO.RO, D).main () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=> //; proc.
   byequiv; equiv_proc
@@ -1271,7 +1269,7 @@ theorem HybridIROLazy_HIRO_LRO_f :
 /-- EC's `local lemma HIRO_RO_HybridIROEager_init : equiv[HIRO(ERO.RO).init ~ HybridIROEager.init :
 true ==> ={res} /\ ERO.RO.m{1} = HybridIROEager.mp{2}]`. -/
 theorem HIRO_RO_HybridIROEager_init :
-    equiv[ HIRO(ERO.RO.asRO).init ~ HybridIROEager.init :
+    equiv[ HIRO(ERO.RO).init ~ HybridIROEager.init :
       True ==> ={res} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc; inline*; auto.
   equiv_proc; stmt_inline*; ec_auto
@@ -1337,7 +1335,7 @@ theorem RO_sample_HybridIROEager_fill_in :
 ={xs, n} /\ ERO.RO.m{1} = HybridIROEager.mp{2} ==>
 ={res} /\ ERO.RO.m{1} = HybridIROEager.mp{2}]`. -/
 theorem HIRO_RO_HybridIROEager_f :
-    equiv[ HIRO(ERO.RO.asRO).f (xs, n) ~ HybridIROEager.f (xs, n) :
+    equiv[ HIRO(ERO.RO).f (xs, n) ~ HybridIROEager.f (xs, n) :
       ={xs, n} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ==>
       ={res} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc; first sp=> /=.
@@ -1382,7 +1380,7 @@ theorem Exper_HybridIROLazy_LRO (m : VariableAssignment) :
 Pr[EROExper(ERO.RO, RODist).main() @ &m : res] =
 Pr[HybridIROExper(HybridIROEager, D).main() @ &m : res]`. -/
 theorem Exper_RO_HybridIROEager (m : VariableAssignment) :
-    Pr[ EROExper(ERO.RO.asRO, RODist(D)).main () @ &m : §res ] =
+    Pr[ EROExper(ERO.RO, RODist(D)).main () @ &m : §res ] =
       Pr[ HybridIROExper(HybridIROEager, D).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc; inline*; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp
@@ -3448,8 +3446,8 @@ theorem Sponge_Raise_BlockSponge_f :
           §n0{2} = (§n{1} + r - 1) / r)
       case body =>
         -- EC: wp. call (_ : ={glob Perm}). sim. auto.
+        --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
         stmt_wp; equiv_call (_ : ={glob Perm})
-        · equiv_proc; sim
         equiv_auto
       case hpre => equiv_auto
     · equiv_while (={n, sa, sc, i, glob Perm} ∧ blocks2bits §z0{2} = §z{1} ∧
@@ -3461,8 +3459,8 @@ theorem Sponge_Raise_BlockSponge_f :
           stmt_rcondt{2} 3
           · hoare_auto
           -- EC: call (_ : ={glob Perm}); first sim.
+          --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
           equiv_call (_ : ={glob Perm})
-          · equiv_proc; sim
           -- EC's `auto; progress; by rewrite -cats1 blocks2bits_cat blocks2bits_sing`
           equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
         · stmt_rcondf{1} 3
