@@ -1,4 +1,6 @@
 import GaudisCrypt.Syntax.Syntax
+import GaudisCrypt.Syntax.Theory
+import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Lib.EC.FMap
 import GaudisCrypt.Lib.EC.Distr
@@ -9,10 +11,21 @@ import GaudisCrypt.Logic.ECIf
 /-!
 # EasyCrypt's pseudo-random permutations (`theories/crypto/PRP.eca`)
 
-The abstract type `D` and the operator `dD` are Lean parameters, so EasyCrypt's
-`clone PRP with type D <- …` and `clone RP with op dD <- …` are applications.  So are the module
-variables (`RP.m`, `RP.mi`): a clone declares its own `global_var`s and passes them.  The sub-theories
-`StrongPRP` and `RP` are namespaces.  Only what ported developments use is here (`WeakPRP` is not).
+A cloneable theory (`Syntax/Theory.lean`) with EC's two theories inside it: the type `D` is a
+section variable; `StrongPRP` and `RP` are theories of their own (`abstract theory StrongPRP.`,
+`abstract theory RP.`), `RP` with its operator `dD` and axiom `dD_ll` as its `theory_params` and
+its module variables `RP.m`, `RP.mi` as `module_var`s.  A development clones them as in EC:
+
+    clone export PRP as PRPt with type D <- block × capacity
+    clone export StrongPRP as PRPSec
+    clone export RP as Perm with op dD <- dprod bdistr cdistr rename [module] "RP" as "Perm"
+      proof * by …
+
+(the second and third are clones of theories inside the clone `PRPt`).  Only what ported
+developments use is here (`WeakPRP`, `PseudoRP`, `RP.RP_RF` are not).
+
+EC's `module RP` has no module type (EC's are structural); here it is declared at
+`StrongPRP.PRP`, as its uses take it.
 -/
 
 -- EasyCrypt names a module after its theory (`RP.RP`, `IRO.IRO`); kept (exception E1)
@@ -22,9 +35,15 @@ namespace GaudisCrypt.EC.PRP
 
 open GaudisCrypt GaudisCrypt.EC
 
-variable (D : Type) [DecidableEq D] [Inhabited D]
+variable {D : Type} [DecidableEq D] [Inhabited D]
+
+/-- EC's `type D.` -/
+theory_params
 
 namespace StrongPRP
+
+/-- EC's `abstract theory StrongPRP.` -/
+theory_params
 
 -- EC's `StrongPRP.PRP`
 moduletype PRP {
@@ -39,14 +58,17 @@ moduletype SPRP_Oracles {
   proc fi (x : D) -> D;
 }
 
-/-- EC's `StrongPRP.Distinguisher (P : SPRP_Oracles)`. -/
-abbrev Distinguisher := SPRP_Oracles D →ₘ procmod () → Bool
+/-- A `PRP` is an `SPRP_Oracles` (its `f`, `fi`). -/
+module_subtype PRP <: SPRP_Oracles
 
-module IND using (P : PRP D, Dist : Distinguisher D) {
+/-- EC's `module type Distinguisher (P : SPRP_Oracles) = { proc distinguish(): bool }`. -/
+abbrev Distinguisher := SPRP_Oracles →ₘ procmod () → Bool
+
+module IND using (P : PRP, Dist : Distinguisher) {
   proc main () : Bool {
     var b : Bool;
     _ <- call P.init ();
-    b <- call (Module.app Dist (SPRP_Oracles.mk D { f := PRP.f D P, fi := PRP.fi D P })) ();
+    b <- call Dist(P).distinguish ();
     return $b
   };
 }
@@ -55,46 +77,46 @@ end StrongPRP
 
 namespace RP
 
-/-! The module variables `RP.m`, `RP.mi` are parameters: each clone declares its own (EasyCrypt's
-`clone RP as Perm` has `Perm.m`, `Perm.mi`), so two clones never share them. -/
+/-- EC's `abstract theory RP.` with `op dD: { D distr | is_lossless dD } as dD_ll.` -/
+theory_params where
+  dD : SubProbability D
+  dD_ll : is_lossless dD
 
-variable (dD : SubProbability D) (m mi : Lens (FMap D D) VariableAssignment)
+module_var RP.m : FMap D D
+module_var RP.mi : FMap D D
 
 -- EC's `RP.RP`
-module RP : (StrongPRP.PRP D) {
+module RP : (StrongPRP.PRP) {
   proc init () : Unit {
-    m <- (FMap.empty : FMap D D);
-    mi <- (FMap.empty : FMap D D);
+    RP.m <- (FMap.empty : FMap D D);
+    RP.mi <- (FMap.empty : FMap D D);
     return ()
   };
   proc f (x : D) : D {
     var y : D;
-    if (!(decide (FMap.dom $m $x))) {
-      y <$ dexcepted dD (FMap.rng $m);
-      m <- FMap.set $m $x $y;
-      mi <- FMap.set $mi $y $x;
+    if (!(decide (FMap.dom ($RP.m : FMap D D) $x))) {
+      y <$ dexcepted dD (FMap.rng ($RP.m : FMap D D));
+      RP.m <- FMap.set $RP.m $x $y;
+      RP.mi <- FMap.set $RP.mi $y $x;
     }
-    return oget (FMap.get $m $x)
+    return oget (FMap.get $RP.m $x)
   };
   proc fi (y : D) : D {
     var x : D;
-    if (!(decide (FMap.dom $mi $y))) {
-      x <$ dexcepted dD (FMap.rng $mi);
-      mi <- FMap.set $mi $y $x;
-      m <- FMap.set $m $x $y;
+    if (!(decide (FMap.dom ($RP.mi : FMap D D) $y))) {
+      x <$ dexcepted dD (FMap.rng ($RP.mi : FMap D D));
+      RP.mi <- FMap.set $RP.mi $y $x;
+      RP.m <- FMap.set $RP.m $x $y;
     }
-    return oget (FMap.get $mi $y)
+    return oget (FMap.get $RP.mi $y)
   };
 }
 
--- the clone's parameters, as EC's `f_ll _` leaves them: implicit
-variable {D dD m mi}
-
-/-- `lemma f_ll: is_full dD => islossless RP.f` (with the theory's axiom `dD_ll`): `RP.f`
+/-- `lemma f_ll: is_full dD => islossless RP.f` (with the theory's axiom `dD_ll`; `RP.f` as a
+client's field notation has it, the module type's accessor on `RP`): `RP.f`
 samples from `dD \ rng RP.m`, which keeps a value when `RP.m` misses the queried key
 (`endo_dom_rng`). -/
-theorem f_ll (dD_ll : is_lossless dD) (dD_fu : is_full dD) :
-    (StrongPRP.PRP.f D (RP D dD m mi)).procedure.IsLossless := by
+theorem f_ll (dD_fu : is_full dD) : (StrongPRP.PRP.f RP).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc; stmt_if
   · phoare_auto
@@ -104,8 +126,7 @@ theorem f_ll (dD_ll : is_lossless dD) (dD_fu : is_full dD) :
   · phoare_auto
 
 /-- `lemma fi_ll: is_full dD => islossless RP.fi` (as `f_ll`). -/
-theorem fi_ll (dD_ll : is_lossless dD) (dD_fu : is_full dD) :
-    (StrongPRP.PRP.fi D (RP D dD m mi)).procedure.IsLossless := by
+theorem fi_ll (dD_fu : is_full dD) : (StrongPRP.PRP.fi RP).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc; stmt_if
   · phoare_auto

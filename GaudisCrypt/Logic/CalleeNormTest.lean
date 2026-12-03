@@ -142,4 +142,32 @@ theorem E_RO_LRO : ∀ (D <: T.RO_Distinguisher {-T.RO.m, -T.FRO.m}), ∀ m : Va
   equiv_call (T.FullEager.RO_LRO_D D fun _ => dbool_ll)
   ec_auto
 
+/-! ### An exported clone's module: its procedures by field notation
+
+`clone export` does not export the procedures of an exported module: in a file that opens the
+namespace, `RO.get` is Lean's field notation, the module type's accessor on `RO`, as a functor's
+code and a lemma about `O.get` at `O := RO` have it; the procedure constant is `X.RO.get`. -/
+
+namespace Exported
+
+clone export GaudisCrypt.EC.PROM.FullRO as X with
+  type in_t <- Nat, type out_t <- Bool, op dout <- fun _ => dbool,
+  type d_in_t <- Unit, type d_out_t <- Bool
+
+end Exported
+
+section
+open Exported
+
+-- the accessor on the module (not the constant `X.RO.get`, which is equal by a lemma only)
+example : RO.get = X.ROmap.get RO := rfl
+-- the module and its variable are exported
+example : RO = X.RO := rfl
+example : RO.m = X.RO.m := rfl
+-- EC's `glob` of a clone's module: its variables, under the clone's names (`Logic/ECGlobVars`)
+example : glob_region RO = RO.m.footprint := rfl
+example : glob_region T.RO = T.RO.m.footprint := rfl
+
+end
+
 end GaudisCrypt.CalleeNormTest

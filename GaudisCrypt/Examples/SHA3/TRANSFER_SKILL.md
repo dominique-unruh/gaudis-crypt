@@ -97,7 +97,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | EC | Gaudí | Notes |
 |---|---|---|
 | `type from, to.` + `op`s + `axiom`s of a theory | `class Params («from» «to» : outParam Type)` with the ops and axioms as fields; `export Params (…)` | outParams: the one instance in scope (= EC's clone) fixes the types, so ops and module types are written without types. Then `variable {«from» «to» : Type} [Params «from» «to»]`. |
-| `clone [import] T as C with type a <- τ, op o <- e` | `clone [import] GaudisCrypt.….T as C with type a <- τ, op o <- e` (`Syntax/Clone.lean`; the theory **fully qualified**), `proof * by tac` on its own line | Theory = namespace with `class T.Params`. Clone = instance `C.params` + reducible aliases `C.x`. Limits: no per-axiom `realize x by t` / `proof x by t` (only `proof *`); no clone `rename`; two clones of one theory at the same types share module variables, and same-type clones with different ops are unsupported (`Clone.lean` docstring). Clones of theories still in old (lens-parameter) style — `Lib/EC`'s `BitWord`/`PRP`/`RP`/`Strong_RP_RF`, `Common` (not re-ported) — are a `namespace C` with `global_var`s for its module variables, `abbrev`s applying the library modules at them, and its `realize`d axioms as theorems (`ConcreteF`'s `Switching`, `SLCommon`'s `F`). |
+| `clone [import] T as C with type a <- τ, op o <- e` | `clone [import] GaudisCrypt.….T as C with type a <- τ, op o <- e` (`Syntax/Clone.lean`; the theory **fully qualified**), `proof * by tac` on its own line | Theory = namespace with `class T.Params`. Clone = instance `C.params` + reducible aliases `C.x`. Limits: no per-axiom `realize x by t` / `proof x by t` (only `proof *`); two clones of one theory at the same types share module variables, and same-type clones with different ops are unsupported (`Clone.lean` docstring). A clone of a theory still in old style (`Lib/EC`'s `BitWord`: `Common`'s `Block`, `Capacity`) is a `namespace C` of `abbrev`s applying the library's declarations, its `realize`d axioms theorems. |
 | `rename [module] "A" as "B"` | `noncomputable abbrev B := @C.A` | |
 | `op f (x : t) = e` / `pred P (x : t) = e` | `def` (or `abbrev` when closers must see through it) / `def … : Prop` | EC's provers see through `op` bodies, ours don't: an opaque `def` must be passed to `smt_close`/`simp`. |
 | `inductive P = \| C of …` (e.g. `INV_CF_G1`) | `inductive P … : Prop` (or `structure` for one constructor) | Fields by `.1`/`obtain ⟨…⟩`, as the old port's `INV_CF_G1`. |
@@ -170,6 +170,29 @@ itself are auto-params of the theory's lemma (`(hD : … := by ec_module)
 `equiv_call (F.FullEager.RO_LRO_D (D2 D) fun _ => BitWord.dunifin_ll)`.
 (GAP: a hole `?_` in the lemma of `equiv_call`/`byequiv` is not turned into a goal, as EC's
 `call (L _)` does.)
+
+**A theory inside a theory, a clone of a clone** (2026-12-03).  EC's `abstract theory RP. … end
+RP.` inside a theory is a namespace with its own `theory_params` (its operators) inside the
+theory's.  `clone export PRP as PRPt with type D <- τ` then `clone export RP as Perm with op dD
+<- d rename [module] "RP" as "Perm" proof * by …` is written as in EC: `RP` is `PRPt.RP`, a
+theory inside the clone.  `clone F as F2` (a clone of a clone) likewise.  Such a clone is made
+where the first clone's section variables are in scope.
+* `PRP`, `Strong_RP_RF` (`Lib/EC`) are cloneable theories: `Common`'s `PRPt`/`PRPSec`/`Perm` and
+  `ConcreteF`'s `Switching` are EC's clone lines.  A client names a clone's inner clone as EC
+  does: `PRPi.PRPi.m` (the theory itself, where `clone import` opened `PRPi`, writes `PRPi.m`).
+* An exported clone's module (`Common`'s `Perm`): `Perm.f` in a file that opens `Common` is
+  field notation, the accessor on `Perm` (not exported as a name), so `islossless Perm.f` fits a
+  lemma about `P.f` at `P := Perm` and the calls of a functor's code, as before the clone.
+* `realize x.` with a proof of several lines: a lemma before the clone (`dstate_uf_fu`), then
+  `proof * by first | exact dstate_uf_fu | …`.
+* Two clones of one theory in scope (`Common`'s `PRPSec`, `Switching`'s): EC's later `import`
+  shadows, Lean's `open` does not.  Write the clone's name in full where Lean says ambiguous.
+* A library file written over lens parameters becomes a theory by: lens parameters to
+  `module_var`s, their `[Lens.Disjoint …]` and finiteness hypotheses dropped (instance search,
+  `fp_finite`), the explicit `D uD …` arguments dropped (implicit application).  The variable
+  of a section's *local* module stays a lens parameter where a lemma chooses it fresh
+  (exception E6).  Old-style proofs that unify on reads of the variables: `attribute [local
+  irreducible]` on them for that section.
 
 **`PROM.FullRO` is a cloneable theory** (2026-11-30): `clone import GaudisCrypt.EC.PROM.FullRO as
 RO with type in_t <- «from», type out_t <- «to», op dout <- fun _ => sampleto, type d_in_t <-

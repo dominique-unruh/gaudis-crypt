@@ -264,11 +264,15 @@ def procedureOf (M : Term) : TermElabM (Lean.Expr × Term × Lean.Expr) := do
 
 /-- The parameter names `@[gaudiProcParamNames]` records for the procedure `e`, if any.  A
 procedure written as `X.f.procedure` carries them on that constant, so no special case is
-needed for the `Module.Proc.procedure` wrapper. -/
+needed for the `Module.Proc.procedure` wrapper.  A clone's alias has the names of the theory's
+declaration it stands for. -/
 private def recordedParamNames? {m} [Monad m] [MonadEnv m] (e : Lean.Expr) :
     m (Option (Array Name)) := do
   let some c := e.getAppFn.constName? | return none
-  return gaudiProcParamNamesAttr.getParam? (← getEnv) c
+  let env ← getEnv
+  -- (a clone's alias of a procedure or of a module type's accessor has the theory's names)
+  return gaudiProcParamNamesAttr.getParam? env c <|>
+    gaudiProcParamNamesAttr.getParam? env (cloneBase env c)
 
 /-- `Module.Proc.procedure M` ↦ the procedure module `M` it is the procedure of. -/
 def procModule? (p : Lean.Expr) : Option Lean.Expr :=

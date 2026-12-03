@@ -25,10 +25,17 @@ declare_syntax_cat cloneSubst (behavior := symbol)
 syntax (name := cloneType) &"type" ident " <- " withPosition(term) : cloneSubst
 syntax (name := cloneOp) &"op" ident " <- " withPosition(term) : cloneSubst
 
-/-- EasyCrypt's `clone [import | export] T as C with type a <- τ, op o <- e proof * by tac`: see
-the module docstring. -/
+/-- EC's `rename [kind] "A" as "B"`: the theory's declaration `A` (and what belongs to it,
+`A.main`) is `B` in the clone.  The kind is read and not used: names are not shared across
+kinds here. -/
+syntax cloneRename :=
+  ("[" (atomic("module" &"type") <|> "module" <|> ident) "]")? str " as " str
+
+/-- EasyCrypt's `clone [import | export] T as C with type a <- τ, op o <- e rename "A" as "B"
+proof * by tac`: see the module docstring. -/
 syntax (name := cloneCmd) "clone " (&"import" <|> &"export")? ident ppSpace &"as" ppSpace ident
-  (" with " sepBy1(cloneSubst, ", "))? (&"proof" "*" ppSpace Lean.Parser.Term.byTactic)? : command
+  (" with " sepBy1(cloneSubst, ", "))? (" rename " (ppSpace cloneRename)+)?
+  (&"proof" "*" ppSpace Lean.Parser.Term.byTactic)? : command
 
 namespace Clone
 

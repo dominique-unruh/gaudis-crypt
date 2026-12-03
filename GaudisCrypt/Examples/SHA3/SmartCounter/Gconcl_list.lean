@@ -36,8 +36,8 @@ The first port's translation notes (some mention declarations that went with its
 * Both `SLCommon` and `BlockSponge` define `C`, `DRestr`, `DISTINGUISHER` …; as in EasyCrypt (where
   `BlockSponge` is imported last), the unqualified names are `BlockSponge`'s, and `SLCommon`'s are
   written `SLCommon.X`.
-* The clones `BIRO2` (of `IRO`), `F2` (of `SLCommon`'s `F`: of `PROM.FullRO` again, with `F`'s
-  substitution) and the section's local `IRO2` (of `PROM.FullRO`) are `clone`s.
+* The clones `BIRO2` (of `IRO`), `F2` (of `SLCommon`'s clone `F`: EC's `clone F as F2`) and the
+  section's local `IRO2` (of `PROM.FullRO`) are `clone`s.
 * `SLCommon`'s and `BlockSponge`'s `PRIMITIVE`/`DPRIMITIVE` are one module type in EasyCrypt (they
   depend on `state` only); in Lean their instances differ, so a module passing one as the other
   repackages it with `mk` (`A`'s `P`).
@@ -193,10 +193,7 @@ module SimLast (S : SLCommon.SIMULATOR) using (F : DFUNCTIONALITY) : PRIMITIVE {
 
 /-! `clone F as F2`: a second random oracle `block list -> block`, with its own variables -/
 
--- GAP: EC clones the clone (`clone F as F2`); here the theory again, with `F`'s substitution
-clone GaudisCrypt.EC.PROM.FullRO as F2 with
-  type in_t <- List block, type out_t <- block, op dout <- fun _ => bdistr,
-  type d_in_t <- Unit, type d_out_t <- Bool
+clone SLCommon.F as F2
 
 /-! ## The section `Ideal` -/
 
@@ -893,7 +890,7 @@ omit [BlockSponge.Params] [Params] in
 /-- `P.f` is lossless (`RP`'s `f_ll`: `dstate` is full). -/
 theorem P_f_ll :
     (Indifferentiability.PRIMITIVE.f P).procedure.IsLossless :=
-  EC.PRP.RP.f_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+  Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
 
 omit [BlockSponge.Params] [Params] in
 /-- `Sponge` has no globals.  Not an EC lemma. -/
@@ -3024,7 +3021,7 @@ theorem equiv_ideal :
 /-- `Perm` where `SLCommon`'s `DPRIMITIVE` is expected (`SqueezelessSponge(Perm)`): EC's
 subtyping.  EC's `module P = Perm` is not declared: the old port's alias `P` is a `BlockSponge`
 primitive that `inline*` does not open, and EC's scripts are the same with `Perm` for `P`. -/
-module_subtype (EC.PRP.StrongPRP.PRP (block × capacity)) <: SLCommon.DPRIMITIVE
+module_subtype Common.PRPSec.PRP <: SLCommon.DPRIMITIVE
 
 /-! The absorbing loop of `equiv_sponge` extends `Redo.prefixes` by `take (i + 1) p`, a prefix
 it does not know.  EC proves the invariant's facts on the extended map inline, in both branches
@@ -4713,9 +4710,9 @@ permutation are not inlined: EC's `inline*` on the functionality's oracle is `ph
 (the sponge's call only), so that `call P_f_ll` applies to the permutation's calls. -/
 theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).main := by
   have p_ll : islossless Perm.f :=
-    EC.PRP.RP.f_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+    Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   have pi_ll : islossless Perm.fi :=
-    EC.PRP.RP.fi_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+    Perm.fi_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   --     (the permutation as `Sponge` calls it, through the first port's `PRIMITIVE.view`)
   have pv_ll : islossless (GaudisCrypt.SHA3.Indifferentiability.DPRIMITIVE.f (GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view Perm)) := by
     rw [GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view_f]; exact P_f_ll

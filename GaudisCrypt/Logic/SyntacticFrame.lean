@@ -185,6 +185,21 @@ def writesKeepSplit (g : MVarId) (onStuck? : Option (MVarId → MetaM MVarId) :=
     MetaM (List MVarId) :=
   stmtPredSplit ``StmtWithHoles.WritesKeep g (onStuck? := onStuck?)
 
+open Lean Meta Elab Tactic in
+/-- A leaf of `writes_keep` about a write to a global lens `X`,
+`∀ v σ, G ((liftLens X).set v σ).globals = G σ.globals`: by `touched_set_of_le_compl` at `X`, read
+off the goal, with a hypothesis `X.footprint ≤ Fᶜ` from the context.  (Without `X` given,
+unification has to find it through `liftLens`; where `X` is a constant, a module variable, it
+unfolds `X` too and does not, and the hypothesis is then picked blindly.) -/
+elab "writes_keep_lens" : tactic => withMainContext do
+  let ty ← instantiateMVars (← getMainTarget)
+  let some l := ty.find? fun e => e.isAppOf ``liftLens && e.getAppNumArgs == 4 &&
+      !e.appArg!.hasLooseBVars
+    | throwError "writes_keep_lens: no write to a global lens"
+  let X ← Term.exprToSyntax l.appArg!
+  evalTactic (← `(tactic|
+    exact fun v σ => touched_set_of_le_compl (X := $X) (by assumption) v σ.globals))
+
 open Lean Elab Tactic in
 /-- `writes_keep`: on a goal `StmtWithHoles.WritesKeep G s`, the conditions on the single writes
 of `s`, callees included.  Writes to local variables are closed by `rfl`, writes to a global lens
@@ -194,6 +209,7 @@ elab "writes_keep" : tactic => do
   evalTactic (← `(tactic| all_goals first
     | exact fun _ _ => rfl
     | exact fun v σ => touched_set_of_le_compl (by assumption) v σ.globals
+    | writes_keep_lens
     | skip))
 
 end GaudisCrypt

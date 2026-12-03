@@ -50,6 +50,12 @@ def theoryOf? (env : Environment) (ns : Name) : Option (Name × Info) := Id.run 
     p := p.getPrefix
   return none
 
+/-- The module variables of the theory `T` and of the theories inside it (a theory of EC's
+inside a theory: a namespace with a `theory_params` of its own). -/
+def varsUnder (env : Environment) (T : Name) : Array (Name × String) :=
+  (theoryExt.getState env).foldl (init := #[]) fun acc ns i =>
+    if T.isPrefixOf ns then acc ++ i.vars else acc
+
 /-- The records of the declarations of cloneable theories (`declVarsExt`): for a declaration, the
 section variables implicit application supplies to it; and the last components of the recorded
 names, a first test of whether an identifier can name one. -/

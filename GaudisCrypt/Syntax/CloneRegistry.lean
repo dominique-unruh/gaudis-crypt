@@ -33,7 +33,7 @@ structure CloneInfo where
 of its aliases, its parameter package. -/
 inductive CloneEntry where
   | clone (key theory : Name)
-  | alias (key base alias : Name)
+  | alias (key base alias : Name) (nsec : Nat := 0)
   | params (c key : Name)
 
 /-- The clones made so far, by key; for each alias the declaration it stands for and its clone;
@@ -41,15 +41,19 @@ the clone of each parameter package. -/
 structure CloneState where
   clones : NameMap CloneInfo := {}
   base : NameMap (Name × Name) := {}
+  /-- For an alias: how many of its leading binders are section variables of the place the clone
+  was made at (the others: the theory's variables the clone left open). -/
+  sec : NameMap Nat := {}
   params : NameMap Name := {}
   deriving Inhabited
 
 def CloneState.add (s : CloneState) : CloneEntry → CloneState
   | .clone k t => { s with clones := s.clones.insert k { theory := t } }
-  | .alias k b a =>
+  | .alias k b a n =>
     let i := (s.clones.find? k).getD { theory := .anonymous }
     { s with clones := s.clones.insert k { i with aliases := i.aliases.insert b a }
-             base := s.base.insert a (b, k) }
+             base := s.base.insert a (b, k)
+             sec := if n == 0 then s.sec else s.sec.insert a n }
   | .params c k => { s with params := s.params.insert c k }
 
 initialize cloneExt : SimplePersistentEnvExtension CloneEntry CloneState ←

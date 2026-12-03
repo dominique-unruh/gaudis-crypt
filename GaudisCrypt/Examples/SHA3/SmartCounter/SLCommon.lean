@@ -248,7 +248,7 @@ set_option ec.strict true
 namespace GaudisCrypt.SHA3.Pilot.SLCommon
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM
-open GaudisCrypt.SHA3.Common hiding PRIMITIVE
+open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
 
 variable [SLCommon.Params]
@@ -438,7 +438,7 @@ end COUNT
 /-- `module GReal(D : DISTINGUISHER) = RealIndif(SqueezelessSponge, PC(Perm), D)`, `Perm` the
 `PRIMITIVE` of `Common`'s permutation (EC's clone of `RP` at `block * capacity`). -/
 
-module_subtype (EC.PRP.StrongPRP.PRP (block × capacity)) <: GaudisCrypt.SHA3.SLCommon.PRIMITIVE
+module_subtype Common.PRPSec.PRP <: GaudisCrypt.SHA3.SLCommon.PRIMITIVE
 
 noncomputable abbrev GReal (D : DISTINGUISHER) : procmod () → Bool :=
   RealIndif SqueezelessSponge (Module.app PC (Perm : PRIMITIVE)) D

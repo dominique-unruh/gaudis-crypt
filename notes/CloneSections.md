@@ -641,6 +641,108 @@ spellings; `RO_LRO_D` on a coerced module, which fails with the old rule).
 Not done: the SmartCounter files still write `F.RO.asRO` where EC has `F.RO` (`G3(F.RO)`); the
 tactics no longer need it.
 
+## A theory inside a theory; a clone of a clone (2026-12-03)
+
+EC's `PRP.eca` is a theory with the type `D` and, inside it, the abstract theories `StrongPRP`
+and `RP` (`RP` with an operator `dD` of its own).  `Common.ec` and `Strong_RP_RF.eca` clone it
+in three lines:
+
+    clone export PRP as PRPt with type D <- block * capacity.
+    clone export StrongPRP as PRPSec.
+    clone export RP as Perm with op dD <- bdistr `*` cdistr rename … "RP" as "Perm" proof dD_ll.
+
+The second and third clone theories *inside the clone* `PRPt`.  Gconcl_list's `clone F as F2`
+clones a clone outright.  Neither was possible: these were the stand-ins of `Common`, of
+`ConcreteF` (`Switching`) and Gconcl_list's GAP.  Both are now.
+
+* **A theory inside a theory**: a namespace with a `theory_params` of its own, inside a theory.
+  It declares its own package (its operators and axioms); the clone name and the types are the
+  enclosing theory's.  A clone of the outer theory leaves the inner package open (a binder of
+  the aliases that use it) and gives the inner theory's module variables slots at its own name.
+* **`clone K as C`, `clone K.Sub as C`** for a clone `K`: the theory it stands for (`K`'s theory,
+  or the namespace `Sub` of it), at what `K` gave its section variables and what the new clone
+  gives; the new clone's name, so its own module variables.  What `K` gave is read off `K`'s
+  aliases: `K.x := fun sec opens => T.x vals`, `vals` by the names of `T.x`'s binders (its
+  record).  `sec`, the section variables of the place `K` was made at, are found again where the
+  new clone is made: named ones by name, instances by search.  (So a clone is cloned where its
+  section variables are in scope; SHA-3's `[Params]` is.)  The registry records for each alias
+  how many of its binders are `sec` (`CloneState.sec`).
+* **`rename` on a named clone** (it was `clone include`'s only), with EC's kinds
+  (`[module type]`, `[module]`; read and not used).
+
+Converted with it:
+
+* `Lib/EC/PRP.lean`: a cloneable theory with `StrongPRP` and `RP` inside.  `RP.m`, `RP.mi` are
+  `module_var`s; `f_ll`, `fi_ll` take `is_full dD` only, as EC's.
+* `Common.lean`: EC's three clone lines (22 lines of stand-in went).  `Perm`, `Perm.m`,
+  `Perm.mi`, `dD_ll`, `PRPSec.IND` are the clones' exported names.
+* `Lib/EC/Strong_RP_RF.lean`: a cloneable theory (was: 1,790 lines over lens parameters, each
+  lemma with up to fifteen `[Lens.Disjoint …]` hypotheses and a finiteness hypothesis).  Its
+  types `D`, `K`; `uD`, `uD_uf_fu`, `dK`, `dK_ll`, `q`, `ge0_q` in `theory_params`; EC's three
+  clones of `PRP` inside; `ARP.*`, `DBounder.FBounder.c` `module_var`s.  The variable of the
+  section `Upto`'s local module stays a lens parameter (exception E6: `PartialConclusion` chooses
+  it fresh for the distinguisher).  `Conclusion` has EC's statement (it was ConcreteF's wrapper).
+* `ConcreteF.lean`: `clone import Strong_RP_RF as Switching with type D <- state, op uD <-
+  dstate, type K <- Unit, op dK <- dunit (), op q <- max_size proof * by …` (36 lines of
+  stand-in and the wrapper lemma went).
+* `Gconcl_list.lean`: `clone SLCommon.F as F2`.
+
+What the conversion asked of the tactic layer:
+
+* **Parameter names through an alias.**  `*_proc_to_stmt` names the variables of a procedure by
+  the names recorded on its constant.  A clone's alias of a module type's accessor had none
+  (`arg1`), which also changed which locals an inlining renames (`x0`).  `recordedParamNames?`
+  follows the registry (`cloneBase`).
+* **`writes_keep` and constant lenses.**  Its leaf `∀ v σ, G ((liftLens X).set v σ).globals = …`
+  was closed by `touched_set_of_le_compl (by assumption)`, `X` found by unification.  With `X`
+  a constant unification opens `X` too and does not find it, and `assumption` then takes any
+  hypothesis.  The tactic reads `X` off the goal (`writes_keep_lens`).
+* **Unification on reads.**  Old-style proofs that close a goal by `exact lemma _ _ …` over the
+  reads `X.get σ.globals` time out when `X` is a constant (it is unfolded): in the one section
+  concerned (`CollisionProbability`) the variables are `local irreducible`.
+
+**`Perm.f` in the files that open `Common`.**  With the stand-in, `Perm.f` was Lean's field
+notation: the module type's accessor on `Perm`, the spelling of a functor's code
+(`SqueezelessSponge(Perm)` calls `P.f` at `P := Perm`) and of a lemma about `P.f` at `P := Perm`
+(`Pr_restr Perm … p_ll`).  With `clone export`, `Perm.f` first resolved to the exported
+procedure constant (`Perm.Perm.f`), equal to the accessor by a lemma only: `phoare_call p_ll`
+no longer met its call, and `p_ll` no longer fit `Pr_restr`'s hypothesis.  `clone export`
+therefore does not export the procedures of an exported module: `X.f` stays field notation.
+(`Lib/EC/PRP.lean` states `f_ll` on the accessor for the same reason.)  Test:
+`Logic/CalleeNormTest.lean`, `Exported`.
+
+**`glob` of a clone's module.**  `glob M` of a concrete module is its variables
+(`ECGlob.moduleVars`: the `M.x` its code mentions).  For an alias the lookup found none, and
+`glob Perm` fell back to the footprint `FVP.fvP Perm`; `Sponge`'s conseq against
+`Sponge_Raise_BlockSponge_f` (stated with `={glob Perm}`) then failed.  The lookup follows the
+registry: a clone's module has the theory module's variables under the clone's names.  Their
+order is that of the theory module's code (`Perm.mi`, `Perm.m`): one hand step in `Sponge`
+that spells the tuple out was turned around.  Test: `CalleeNormTest`, `glob_region`.
+
+**An operator in arithmetic.**  `op q <- max_size`: the clone's code has `Switching.q`, which
+`simp` reads as `max_size` (`Switching.q.op_eq`) and `omega` does not.  One closer in ConcreteF
+names it (`simp only [Switching.q.op_eq] at *; omega`).
+
+**Long names.**  `Switching.PRPi.PRPi.m` is the slot
+`…PRP.RP.RP.m/…Strong_RP_RF.PRPi/…ConcreteF.Switching` (about 100 characters).  Two ConcreteF
+lemmas need `maxRecDepth 4000` for the disjointness of such variables.
+
+**Names where two clones meet.**  `ConcreteF` sees `Common`'s `PRPSec` and `Switching`'s.  EC's
+later `import` shadows; Lean's `open` does not, and the two `PRPSec.IND` are ambiguous.  There
+the name is written in full (`Switching.PRPSec.IND`).  Inside a theory the theory's own clone
+wins (namespaces before `open`s).
+
+**Build times** (wall, two threads, before → after): Handle 213 → 211 s, Gcol 95 → 93,
+Gext 254 → 251, Gconcl 130 → 130, Gconcl_list 427 → 415, Sponge 48 → 53, SHA3Indiff 49 → 48,
+SHA3Security 147 → 150, SHA3_OIndiff 173 → 175, SHA3OSecurity 396 → 391.  ConcreteF 162 s (not
+measured before; its `DoubleBounding` needs twice the heartbeats it did, 8M).
+Strong_RP_RF 16 s.
+
+**Limits.**  One open package per clone: two inner theories with operators of their own, both
+left open by a clone of the outer theory, would both be called `params`.  A clone of a clone of
+a theory that has clones inside folds the types of its aliases less (the inner clone's
+declarations are met in the theory's spelling); they are the same types.
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).

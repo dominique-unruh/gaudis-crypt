@@ -50,12 +50,23 @@ applied implicitly, and `clone` instantiates them.
   a literal `++ cloneName` inside a cloneable theory).
 
   `clone include T with … rename "A" as "B"` (EC's): the aliases in the current namespace
-  itself, the theory's `A` under the name `B`.  `clone import T as C` opens `C`;
+  itself, the theory's `A` under the name `B` (`rename` also on a named clone).
+  `clone import T as C` opens `C`;
   `clone export T as C` also makes the clone's names names of the current namespace, for who
-  opens it (Lean's `export`).  An operator the clone gives a value (`op f <- v`) reads as `v`
-  to `simp` (`C.f.op_eq`); a distribution also to the `auto` tactics (the simp set
-  `clone_distr`).
+  opens it (Lean's `export`); a procedure of an exported module `X` is reached as `X.f`, field
+  notation (the module type's accessor on `X`).  An operator the clone gives a value
+  (`op f <- v`) reads as `v` to `simp` (`C.f.op_eq`); a distribution also to the `auto` tactics
+  (the simp set `clone_distr`).
 
+* **Theories inside a theory.**  EC's `abstract theory RP. … end RP.` inside `PRP` is a namespace
+  with a `theory_params` of its own, inside the theory's: its operators are its own package, its
+  clone name and types the enclosing theory's.  A clone of the outer theory leaves the inner
+  package open.
+* **A clone of a clone**, or of a theory inside one (EC's `clone F as F2`; `clone PRP as PRPt
+  with type D <- τ` then `clone RP as Perm with op dD <- d`, `RP` being `PRPt.RP`): the theory it
+  stands for, at what the first clone gave its section variables (read off that clone's aliases)
+  and what this one gives; its name, and so its module variables, its own.  Made where the first
+  clone's section variables are in scope (they are found by name, instances by search).
 * **Printing.**  Inside the theory, a theory constant prints without the variables implicit
   application supplies (`f x`); outside, a theory constant at a clone's name or package prints as
   the clone's alias (`H.Lazy.LRO.m`, nested clones too).  What is printed reads back to the same
@@ -395,8 +406,10 @@ elab_rules : command
     let ts := ts.getD #[]
     let ds := ds.getD (fs.map fun _ => none)
     let ns ← getCurrNamespace
-    -- the clone's name: a section variable, which `clone` sets
-    elabCommand (← `(variable ($(mkIdent cloneNameVar) : String)))
+    -- the clone's name: a section variable, which `clone` sets (a theory inside a theory, EC's
+    -- `abstract theory RP. … end RP.` inside `PRP`: the enclosing theory's)
+    unless (theoryOf? (← getEnv) ns).isSome do
+      elabCommand (← `(variable ($(mkIdent cloneNameVar) : String)))
     -- the package: an ordinary structure of the operators and axioms, and the section variable
     -- `params : @Params a b …` at the section variables the structure took (its instances found
     -- again)
@@ -723,11 +736,6 @@ partial def CloneVars.withOpens {α} (r : IO.Ref CloneVars) (k : Array Lean.Expr
     r.modify fun s => { s with frozen := true }
     k xs
 
-/-- EC's `rename [kind] "A" as "B"`: the theory's declaration `A` (and what belongs to it,
-`A.main`) is `B` in the clone.  The kind is read and not used: names are not shared across
-kinds here. -/
-syntax cloneRename := ("[" (ident <|> "module") "]")? str " as " str
-
 /-- EC's `clone include T with … rename …`: the clone's declarations in the current namespace
 itself (`foo`, and `N.foo` from outside), not in a namespace of their own. -/
 syntax (name := cloneIncludeCmd) "clone " &"include " ident
@@ -742,9 +750,32 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
     (renames : Array (String × String)) (tac? : Option (TSyntax ``Lean.Parser.Term.byTactic))
     (exp : Bool := false) : CommandElabM Unit := do
     let env ← getEnv
-    let some T' := (← resolveNamespace T).head? | throwErrorAt T "clone: unknown theory {T}"
-    let some info := (theoryExt.getState env).find? T'
+    -- `T`: a cloneable theory, or a clone `K` or a namespace inside one (EC's clone of a clone,
+    -- `clone F as F2`; of a theory inside a clone, `clone PRP as PRPt` then `clone RP as Perm`).
+    -- The latter is the theory it stands for (`B`), at what `K` gave it (`src?`: `K`'s key)
+    let cst := cloneExt.getState env
+    let srcOf (n : Name) : Option (Name × Name) := Id.run do
+      let mut p := n
+      while !p.isAnonymous do
+        if let some ci := cst.clones.find? (cloneKey p.toString) then
+          return some (cloneKey p.toString, ci.theory ++ n.replacePrefix p .anonymous)
+        p := p.getPrefix
+      return none
+    let cands ← resolveNamespace T
+    let some T' := (cands.find? fun n =>
+        (theoryExt.getState env).contains n || (srcOf n).isSome) <|> cands.head?
+      | throwErrorAt T "clone: unknown theory {T}"
+    let src? : Option Name := if (theoryExt.getState env).contains T' then none
+      else (srcOf T').map (·.1)
+    let B : Name := match src? with
+      | some _ => ((srcOf T').map (·.2)).getD T'
+      | none => T'
+    let some (th, info) := theoryOf? env B
       | throwErrorAt T "clone: {T'} is not a cloneable theory (`theory_params` marks one)"
+    unless src?.isSome || th == B do
+      throwErrorAt T "clone: {T'} is not a cloneable theory (`theory_params` marks one)"
+    -- (a namespace inside a theory that is no theory itself has no package of its own)
+    let info := if th == B then info else { info with params := .anonymous }
     let tys : Array (Name × Term) := substs.filterMap fun s =>
       if s.raw.isOfKind ``cloneType then
         some (s.raw[1].getId.eraseMacroScopes, ⟨s.raw[3]⟩) else none
@@ -766,12 +797,12 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
       | none => ns
     let cname : String := match C? with
       | some _ => Cn.toString
-      | none => ns.toString ++ ":" ++ T'.toString
+      | none => ns.toString ++ ":" ++ B.toString
     let key := cloneKey cname
     -- the clone's name for the theory's `c` (EC's `rename`: by the first component of its name
     -- in the theory)
     let aliasOf (c : Name) : Name :=
-      let n := c.replacePrefix T' .anonymous
+      let n := c.replacePrefix B .anonymous
       let n' := match n.components with
         | h :: t =>
           match renames.find? (·.1 == h.toString) with
@@ -784,9 +815,9 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
     let cloneNameStx : Term ← match outer with
       | some _ => `(ClonePath.sub $(quote (cname ++ "/")) $(mkIdent cloneNameVar))
       | none => `($(quote cname))
-    modifyEnv (cloneExt.addEntry · (.clone key T'))
+    modifyEnv (cloneExt.addEntry · (.clone key B))
     let keep (n : Name) : Bool :=
-      T'.isPrefixOf n && n != T' && (pn.isAnonymous || !pn.isPrefixOf n) && !skip env n &&
+      B.isPrefixOf n && n != B && (pn.isAnonymous || !pn.isPrefixOf n) && !skip env n &&
         -- instances and slot keys: the clone makes its own (its variables' slots)
         !isInstanceCore env n && !isSlotKey n
     -- The theory's declarations.  Those of imported modules from the modules' tables: the
@@ -799,9 +830,9 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
       for n in md.constNames do
         if keep n then found := found.push n
     let here := (theoryExt.getEntries env).any (fun
-        | .theory ns .. => ns == T'
-        | .var ns .. => ns == T') ||
-      (declVarsExt.getEntries env).any fun (c, _) => T'.isPrefixOf c
+        | .theory ns .. => B.isPrefixOf ns
+        | .var ns .. => B.isPrefixOf ns) ||
+      (declVarsExt.getEntries env).any fun (c, _) => B.isPrefixOf c
     if here then
       found := env.constants.map₂.foldl (init := found) fun acc n _ =>
         if keep n then acc.push n else acc
@@ -817,6 +848,72 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
         vals := types.insert cloneNameVar (← instantiateMVars cnE)
         pending := given.foldl (init := {}) fun m (x, v) => m.insert x.getId.eraseMacroScopes v
         : CloneVars })
+      -- a clone of the clone `K`: what `K` gave the theory's section variables, read off its
+      -- aliases (`K.x := fun sec opens => T.x vals`: `vals`, by the names of `T.x`'s binders).
+      -- `sec`, the section variables of where `K` was made, are those in scope here, by name
+      -- (instances: found); `opens`, what `K` left open, is left open or given here.
+      if let some kkey := src? then
+        let kci := (cst.clones.find? kkey).getD { theory := .anonymous }
+        let mut kv : NameMap Expr := {}
+        let mut failed : Option Name := none
+        for (c, a) in kci.aliases do
+          unless T'.isPrefixOf a && !isCloneAlias env c do continue
+          let some recorded := declVars? env c | continue
+          let some (.defnInfo ai) := env.find? a | continue
+          unless ai.levelParams.isEmpty do continue
+          let nsec := (cst.sec.find? a).getD 0
+          let mut xs : Array Expr := #[]
+          let mut body := ai.value
+          let mut holes : Array MVarId := #[]
+          let mut ok := true
+          while ok do
+            let .lam n d b bi := body | break
+            let d := d.instantiateRev xs
+            let n := n.eraseMacroScopes
+            let s ← r.get
+            let x? : Option Expr ←
+              if xs.size < nsec then
+                if bi.isInstImplicit then
+                  try some <$> synthInstance d catch _ => pure none
+                else vars.findSomeM? fun x => do
+                  let ld ← x.fvarId!.getDecl
+                  if ld.userName.eraseMacroScopes == n && (← isDefEq ld.type d) then
+                    return some x
+                  else return none
+              else if !bi.isInstImplicit && (s.vals.contains n || s.pending.contains n) then
+                some <$> CloneVars.value r n d bi
+              else
+                let m ← mkFreshExprMVar d
+                holes := holes.push m.mvarId!
+                pure (some m)
+            match x? with
+            | some x => xs := xs.push x; body := b
+            | none => ok := false
+          unless ok do failed := failed <|> some a; continue
+          let app := (body.instantiateRev xs).headBeta
+          unless app.getAppFn.constName? == some c do continue
+          let args := app.getAppArgs
+          let mut t := (← getConstInfo c).type
+          for i in [0:args.size] do
+            let .forallE n _ b bi := t | break
+            let n := n.eraseMacroScopes
+            t := b
+            if recorded.contains n then
+              let s ← r.get
+              unless n == cloneNameVar || s.vals.contains n || s.pending.contains n ||
+                  kv.contains n do
+                let val ← instantiateMVars args[i]!
+                unless (val.findMVar? holes.contains).isSome do kv := kv.insert n val
+            else unless bi.isInstImplicit do break
+        if let some a := failed then
+          if kv.isEmpty then
+            throwErrorAt T "clone: {a} takes section variables that are not in scope here \
+              (the clone {T} is cloned where its section variables are)"
+        if kv.contains paramsVar && (!ops.isEmpty || tac?.isSome) then
+          throwErrorAt T "clone: {T} has its operators already"
+        let vals := kv.foldl (init := (← r.get).vals) fun m n v =>
+          if m.contains n then m else m.insert n v
+        r.modify fun s => { s with vals }
       -- a theory declaration at these: its leading binders that are section variables (its
       -- record), by name; its instance binders, found here
       let inst (c : Name) : TermElabM Expr := do
@@ -842,7 +939,7 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
       if let some ex := (← r.get).error then throw ex
       for (x, _) in given do
         unless (← r.get).vals.contains x.getId.eraseMacroScopes do
-          throwErrorAt x "clone: no declaration of {T'} takes a section variable {x}"
+          throwErrorAt x "clone: no declaration of {B} takes a section variable {x}"
       CloneVars.withOpens r fun opens => do
       -- the variables an alias takes: the section's here, then the open ones in the order the
       -- declaration takes them
@@ -887,7 +984,7 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
         let lam ← instantiateMVars (← mkLambdaFVars used pv)
         let cpn := match C? with
           | some _ => Cn ++ `params
-          | none => Cn ++ Name.mkSimple (T'.getString! ++ "_params")
+          | none => Cn ++ Name.mkSimple (B.getString! ++ "_params")
         addDecl (.defnDecl { name := cpn, levelParams := [], type := ← inferType lam, value := lam,
                              hints := ReducibilityHints.abbrev, safety := .safe })
         modifyEnv (addNoncomputable · cpn)
@@ -972,7 +1069,8 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
               eqns := eqns.push (aliasN, c, e, used)
             if let some doc ← findDocString? (← getEnv) c then addDocStringCore aliasN doc
             record aliasN used
-            modifyEnv (cloneExt.addEntry · (.alias key c aliasN))
+            modifyEnv (cloneExt.addEntry · (.alias key c aliasN
+              (used.takeWhile vars.contains).size))
           catch _ => s.restore
         pending := rest
       -- the definitions' unfolding equations, once every alias they may mention is declared
@@ -981,7 +1079,7 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
         let s ← saveState
         try addAliasEqns pn aliasN c e used fold catch _ => s.restore
     -- the clone's module variables at their names
-    for (v, p) in info.vars do
+    for (v, p) in varsUnder env B do
       let av := aliasOf v
       unless (← getEnv).contains av do continue
       let kx := av.replacePrefix ns .anonymous ++ `key_eq
@@ -1000,24 +1098,50 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
       modifyScope fun sc => { sc with openDecls := .simple Cn [] :: sc.openDecls }
     -- `clone export`: the clone's names are names of the enclosing theory too, for who opens it
     -- (EC's `export C`).  Lean's `export`: `ns.x` is a name of `ns.C.x`
+    -- Not a procedure of an exported module: `X.f` is then Lean's field notation on the module
+    -- `X`, the module type's accessor on it (`T.f X`), which is how a functor's code and a lemma
+    -- about `P.f` at `P := X` spell that procedure.  (The constant itself is `C.X.f`.  The two
+    -- are equal by a lemma, not by unfolding: one spelling in the files that open the namespace.)
     if exp && C?.isSome then
       if let some ci := (cloneExt.getState (← getEnv)).clones.find? key then
+        let byField : NameSet ← liftTermElabM do
+          let env ← getEnv
+          let mut acc : NameSet := {}
+          for (_, a) in ci.aliases do
+            let .str p f := a | continue
+            unless Cn.isPrefixOf a && isCloneAlias env p do continue
+            let some pinfo := env.find? p | continue
+            let isProc ← forallTelescope pinfo.type fun _ t => do
+              let t ← instantiateMVars t
+              let some T := t.getAppFn.constName? | return false
+              return !t.isSort &&
+                (env.contains (.str T f) || env.contains (.str (cloneBase env T) f))
+            if isProc then acc := acc.insert a
+          return acc
         modifyEnv fun env => ci.aliases.foldl (init := env) fun env _ a =>
-          if Cn.isPrefixOf a then addAlias env (a.replacePrefix Cn ns) a else env
+          if Cn.isPrefixOf a && !byField.contains a then addAlias env (a.replacePrefix Cn ns) a
+          else env
+
+/-- `("A", "B")` of each `rename "A" as "B"`. -/
+def renamesOf (rs : Option (Array (TSyntax ``cloneRename))) : Array (String × String) :=
+  (rs.getD #[]).filterMap fun r =>
+    match r.raw[1].isStrLit?, r.raw[3].isStrLit? with
+    | some a, some b => some (a, b)
+    | _, _ => none
 
 elab_rules : command
-  | `(cloneCmd| clone $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
-    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) #[] tac?
-  | `(cloneCmd| clone import $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
-    elabClone T (some C) true ((substs.map (·.getElems)).getD #[]) #[] tac?
-  | `(cloneCmd| clone export $T:ident as $C:ident $[with $substs,*]? $[proof * $tac?]?) =>
-    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) #[] tac? (exp := true)
+  | `(cloneCmd| clone $T:ident as $C:ident $[with $substs,*]? $[rename $rs*]?
+        $[proof * $tac?]?) =>
+    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) (renamesOf rs) tac?
+  | `(cloneCmd| clone import $T:ident as $C:ident $[with $substs,*]? $[rename $rs*]?
+        $[proof * $tac?]?) =>
+    elabClone T (some C) true ((substs.map (·.getElems)).getD #[]) (renamesOf rs) tac?
+  | `(cloneCmd| clone export $T:ident as $C:ident $[with $substs,*]? $[rename $rs*]?
+        $[proof * $tac?]?) =>
+    elabClone T (some C) false ((substs.map (·.getElems)).getD #[]) (renamesOf rs) tac?
+      (exp := true)
   | `(cloneIncludeCmd| clone include $T:ident $[with $substs,*]? $[rename $rs*]?
-        $[proof * $tac?]?) => do
-    let renames := (rs.getD #[]).filterMap fun r =>
-      match r.raw[1].isStrLit?, r.raw[3].isStrLit? with
-      | some a, some b => some (a, b)
-      | _, _ => none
-    elabClone T none false ((substs.map (·.getElems)).getD #[]) renames tac?
+        $[proof * $tac?]?) =>
+    elabClone T none false ((substs.map (·.getElems)).getD #[]) (renamesOf rs) tac?
 
 end GaudisCrypt.Theory

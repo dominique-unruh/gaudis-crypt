@@ -18,8 +18,8 @@ The mapping conventions are in `notes/SHA3/README.md`, the declaration-by-declar
 * `clone export BitWord as Block with op n <- r rename "word" as "block" …` is the namespace
   `Block` of abbreviations at `n := r`, exported; `Capacity` likewise.
 * `clone export PRP as PRPt with type D <- block * capacity`, `clone export StrongPRP as PRPSec`
-  and `clone export RP as Perm with op dD <- bdistr \`*\` cdistr` are applications of
-  `GaudisCrypt/Lib/EC/PRP.lean` at `D := block × capacity`.
+  and `clone export RP as Perm with op dD <- bdistr \`*\` cdistr` are these clones (of
+  `GaudisCrypt/Lib/EC/PRP.lean`; the last two of theories inside the clone `PRPt`).
 * `int` is `ℤ`, `%/`, `%%`, `%|` are `/`, `%`, `∣` (EasyCrypt's division is Euclidean, as Lean's
   on `ℤ`), and list operations on `int` are those of `GaudisCrypt/Lib/EC/List.lean`.
 -/
@@ -140,31 +140,15 @@ theorem last_drop_all_but_last {α : Type} (y : α) (xs : List α) :
   · right
     simp [drop, size, last]
 
-/-! ## The primitive: `clone export PRP as PRPt with type D <- block * capacity`,
-`clone export StrongPRP as PRPSec`, `clone export RP as Perm with op dD <- bdistr \`*\` cdistr` -/
+/-! ## The primitive -/
 
-namespace PRPSec
-abbrev PRP := EC.PRP.StrongPRP.PRP (block × capacity)
-abbrev SPRP_Oracles := EC.PRP.StrongPRP.SPRP_Oracles (block × capacity)
-abbrev Distinguisher := EC.PRP.StrongPRP.Distinguisher (block × capacity)
-end PRPSec
+clone export PRP as PRPt with type D <- block × capacity
 
-/-- The `RP` clone's `op dD <- bdistr \`*\` cdistr`. -/
-noncomputable abbrev dD : SubProbability (block × capacity) := dprod bdistr cdistr
+clone export StrongPRP as PRPSec
 
-/-- `realize dD_ll`. -/
-theorem dD_ll : is_lossless dD := by
-  exact dprod_ll BitWord.dunifin_ll BitWord.dunifin_ll
-
-/-- `[module type] "PRP" as "PRIMITIVE"`. -/
-abbrev PRIMITIVE := EC.PRP.StrongPRP.PRP (block × capacity)
-
-/-- The clone's module variables `Perm.m`, `Perm.mi`. -/
-global_var Perm.m : FMap (block × capacity) (block × capacity)
-global_var Perm.mi : FMap (block × capacity) (block × capacity)
-
-/-- `[module] "RP" as "Perm"`: the ideal permutation on `block * capacity`. -/
-noncomputable abbrev Perm := EC.PRP.RP.RP (block × capacity) dD Perm.m Perm.mi
+clone export RP as Perm with op dD <- dprod bdistr cdistr
+  rename [module type] "PRP" as "PRIMITIVE" [module] "RP" as "Perm"
+  proof * by exact dprod_ll BitWord.dunifin_ll BitWord.dunifin_ll
 
 /-! ## Needed blocks computation -/
 

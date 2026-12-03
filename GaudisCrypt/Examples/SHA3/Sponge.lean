@@ -3416,10 +3416,10 @@ end HybridIRO
 /-! ## `Sponge_Raise_BlockSponge_f` (EC l. 1922), the second tactic experiment -/
 
 /-- `Perm` (EC's `RP`, a `PRP`) where a `DPRIMITIVE` is expected: its `f`, `fi`. -/
-module_subtype (PRP.StrongPRP.PRP (block × capacity)) <: DPRIMITIVE
+module_subtype Common.PRPSec.PRP <: DPRIMITIVE
 
 /-- `Perm` where a `BlockSponge.DPRIMITIVE` is expected. -/
-module_subtype (PRP.StrongPRP.PRP (block × capacity)) <: BlockSponge.DPRIMITIVE
+module_subtype Common.PRPSec.PRP <: BlockSponge.DPRIMITIVE
 
 /-- `BlockSponge.Sponge(Perm)`, as `stmt_inline` names the callee. -/
 noncomputable abbrev BlockSpongePerm : BlockSponge.FUNCTIONALITY :=
@@ -3539,15 +3539,15 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
   · equiv_conseq Sponge_Raise_BlockSponge_f
     · rintro a₁ g₁ a₂ g₂ ⟨rfl, hm, hmi⟩
       refine ⟨rfl, ?_⟩
-      change (Perm.m.footprint ⊔ Perm.mi.footprint).touched_getter.get g₁ =
-        (Perm.m.footprint ⊔ Perm.mi.footprint).touched_getter.get g₂
-      rw [TacticMisc.touched_getter_eq_iff_of_lens (X := Lens.pair Perm.m Perm.mi)
-        (Footprint.lens_pair Perm.m Perm.mi)]
-      exact Prod.ext hm hmi
+      change (Perm.mi.footprint ⊔ Perm.m.footprint).touched_getter.get g₁ =
+        (Perm.mi.footprint ⊔ Perm.m.footprint).touched_getter.get g₂
+      rw [TacticMisc.touched_getter_eq_iff_of_lens (X := Lens.pair Perm.mi Perm.m)
+        (Footprint.lens_pair Perm.mi Perm.m)]
+      exact Prod.ext hmi hm
     · rintro r₁ g₁ r₂ g₂ ⟨hr, hg⟩
       have hg' := Eq.mp (TacticMisc.touched_getter_eq_iff_of_lens
-        (X := Lens.pair Perm.m Perm.mi) (Footprint.lens_pair Perm.m Perm.mi) g₁ g₂) hg
-      exact ⟨hr, congrArg Prod.fst hg', congrArg Prod.snd hg'⟩
+        (X := Lens.pair Perm.mi Perm.m) (Footprint.lens_pair Perm.mi Perm.m) g₁ g₂) hg
+      exact ⟨hr, congrArg Prod.snd hg', congrArg Prod.fst hg'⟩
   -- EC: auto.
   ec_auto
 

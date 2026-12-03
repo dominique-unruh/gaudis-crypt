@@ -19,10 +19,10 @@ The real game with the ideal permutation is close to the same game with `PF`, a 
 with an inverse, up to the PRP/PRF switching bound (`Real_Concrete`).
 
 Translation (as `SmartCounter/SLCommon.lean`):
-* `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate, …` is the
-  namespace `Switching`: the clone's module variables (`PRPi.m`, `ARP.coll`, `DBounder.FBounder.c`,
-  …) `global_var`s, its modules the library's (`Lib/EC/Strong_RP_RF.lean`) at them, its realized
-  axioms lemmas.  (EC's `local` has no counterpart: the clone's names stay visible.)
+* `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate, …` is that
+  clone (of `Lib/EC/Strong_RP_RF.lean`).  (EC's `local` has no counterpart: the clone's names stay
+  visible.)  Where the clone's `PRPSec` and `Common`'s meet, the name is written in full
+  (`Switching.PRPSec.IND`: EC's later `import` shadows, Lean's `open` does not).
 * `declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}` and `declare axiom D_ll` as in
   EC; the local modules `GReal'`, `D'` are definitions (`D'` with `D` a Lean parameter, as
   `DRestr`).
@@ -39,10 +39,6 @@ use; its program-logic proofs are gone.
 The first port's translation notes (some mention declarations that went with its proofs):
 * The section's `declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}` and `declare axiom
   D_ll` are hypotheses of the lemmas.  So are the local modules' parameters.
-* `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate,
-  type K <- unit, op dK <- dunit tt, op q <- max_size` is the namespace `Switching`, and its
-  realized axioms `ge0_q`, `uD_uf_fu` are lemmas.  The clone is local, so its module variables are
-  lens parameters of the local declarations that mention them (exception E6).
 * EasyCrypt checks this file only up to an anomaly at line 418 (inside the proof of
   `Real_Concrete`); see `notes/SHA3/README.md`.
 -/
@@ -104,7 +100,7 @@ set_option ec.strict true
 namespace GaudisCrypt.SHA3.Pilot.ConcreteF
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet
-open GaudisCrypt.SHA3.Common hiding PRIMITIVE
+open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
 open GaudisCrypt.SHA3.Pilot.SLCommon
 
@@ -123,43 +119,20 @@ noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
     (Module.pair PF D))
 
 /-! `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate,
-type K <- unit, op dK <- (MUnit.dunit<:unit> tt), op q <- max_size`. -/
-
-namespace Switching
-
-global_var PRPi.m : FMap state state
-global_var PRPi.mi : FMap state state
-global_var ARP.coll : Bool
-global_var ARP.m : FMap state state
-global_var ARP.mi : FMap state state
-global_var DBounder.FBounder.c : ℤ
-
-set_option linter.dupNamespace false in
--- EasyCrypt names the module after its theory (exception E1)
-/-- The clone's `PRPi.PRPi` (the theory's `clone import RP as PRPi`). -/
-noncomputable abbrev PRPi.PRPi := Strong_RP_RF.PRPi.PRPi state dstate PRPi.m PRPi.mi
-/-- The clone's `ARP`. -/
-noncomputable abbrev ARP := Strong_RP_RF.ARP state dstate ARP.coll ARP.m ARP.mi
-/-- The clone's `DBounder`. -/
-noncomputable abbrev DBounder := Strong_RP_RF.DBounder state max_size DBounder.FBounder.c
-abbrev PRPSec.PRP := EC.PRP.StrongPRP.PRP state
-abbrev PRPSec.SPRP_Oracles := EC.PRP.StrongPRP.SPRP_Oracles state
-abbrev PRPSec.Distinguisher := EC.PRP.StrongPRP.Distinguisher state
-noncomputable abbrev PRPSec.IND := EC.PRP.StrongPRP.IND state
-
-/-- `realize ge0_q by smt w=max_ge0`. -/
-theorem ge0_q : 0 ≤ (max_size : ℤ) := max_ge0
+type K <- unit, op dK <- (MUnit.dunit<:unit> tt), op q <- max_size proof *.` with its `realize`s
+(`uD_uf_fu` is the lemma `dstate_uf_fu`, stated before the clone, which takes the proofs where it
+is made).  EC's `local` has no counterpart: the clone's names stay visible. -/
 
 /-- `realize uD_uf_fu`: `dstate` is uniform, lossless and full. -/
-theorem uD_uf_fu : dstate.1 Set.univ = 1 ∧ ∀ x y, dstate.1 {x} = dstate.1 {y} := by
+theorem dstate_uf_fu : dstate.1 Set.univ = 1 ∧ ∀ x y, dstate.1 {x} = dstate.1 {y} := by
   refine ⟨dprod_ll BitWord.dunifin_ll BitWord.dunifin_ll, ?_⟩
   rintro ⟨x1, x2⟩ ⟨y1, y2⟩
   rw [dstate, dprod1E, dprod1E, bdistr, cdistr, Block.DBlock.dunifin, Capacity.DCapacity.dunifin,
     BitWord.dunifin_funi x1 y1, BitWord.dunifin_funi x2 y2]
 
-end Switching
-
-open Switching
+clone import Strong_RP_RF as Switching with
+  type D <- state, op uD <- dstate, type K <- Unit, op dK <- dunit (), op q <- max_size
+  proof * by first | exact dstate_uf_fu | exact dunit_ll () | exact max_ge0
 
 /-! The `glob`s of `SqueezelessSponge` and `Perm`, which EC reads off their code
 (`Module.GlobBound`: instance search derives the restrictions against them).  Not EC lemmas. -/
@@ -494,7 +467,7 @@ theorem rc_first_in (Q : FMap (List block) block) (R : FMap (List block) state)
   exact take_get_max_prefix2 bs R j ⟨_, (FMap.domE _ _).2 (by rw [hR]; simp)⟩ hall hj
 
 /-- A `PRPSec.SPRP_Oracles` is a `DPRIMITIVE` (its `f`, `fi`). -/
-module_subtype (EC.PRP.StrongPRP.SPRP_Oracles state) <: DPRIMITIVE
+module_subtype Switching.PRPSec.SPRP_Oracles <: DPRIMITIVE
 
 section
 
@@ -529,7 +502,10 @@ section
 -- section, so fresh for it: EC's freshness, as the pilots' `SecureRO`)
 declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo, -DBounder, -ARP, -PRPi.PRPi}
 
-set_option maxHeartbeats 4000000 in
+-- (the clone's variables have long names, `…RP.RP.m/…Strong_RP_RF.PRPi/…ConcreteF.Switching`:
+-- comparing their keys takes more depth)
+set_option maxRecDepth 4000 in
+set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, with the loops of `SqueezelessSponge`
 /-- EC's `local lemma DoubleBounding (P <: PRPSec.PRP {-D, -C, -DBounder, -Redo}) &m:
 Pr[PRPSec.IND(P,D').main() @ &m: res] = Pr[PRPSec.IND(P,DBounder(D')).main() @ &m: res]`. -/
@@ -603,7 +579,8 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
             · stmt_sp
               stmt_rcondt{2} 1
               · intros; apply hoare_skip_of_imp
-                auto_prep; generalize_reads_all; subst_vars; omega
+                auto_prep; generalize_reads_all; subst_vars
+                simp only [Switching.q.op_eq] at *; omega
               sim
               auto_progress
               all_goals first
@@ -841,12 +818,12 @@ instance search derives the restrictions against them).  Not EC lemmas. -/
 set_option maxHeartbeats 2000000 in
 theorem fvP_PRPi :
     FVP.fvP (Switching.PRPi.PRPi : Switching.PRPSec.PRP) ≤
-      Switching.PRPi.m.footprint ⊔ Switching.PRPi.mi.footprint := by
+      Switching.PRPi.PRPi.m.footprint ⊔ Switching.PRPi.PRPi.mi.footprint := by
   rw [← Footprint.lens_pair]
-  fp_module (Lens.pair Switching.PRPi.m Switching.PRPi.mi)
+  fp_module (Lens.pair Switching.PRPi.PRPi.m Switching.PRPi.PRPi.mi)
 
 instance : @Module.GlobBound Switching.PRPSec.PRP _ Switching.PRPi.PRPi
-    (Switching.PRPi.m.footprint ⊔ Switching.PRPi.mi.footprint) :=
+    (Switching.PRPi.PRPi.m.footprint ⊔ Switching.PRPi.PRPi.mi.footprint) :=
   ⟨fvP_PRPi, by fp_finite⟩
 
 set_option maxHeartbeats 2000000 in
@@ -880,32 +857,6 @@ instance (D : DISTINGUISHER) {R : Footprint VariableAssignment} [h : Module.ECGl
       hGF.sup (by fp_finite), sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
       (Footprint.le_glob_of_le le_sup_right)⟩⟩
 
-namespace Switching
-
-/-- The clone's `lemma Conclusion (D <: Distinguisher {-PRPi, -ARP, -DBounder}) &m:
-(forall (O <: SPRP_Oracles{-D}), islossless O.f => islossless O.fi =>
-islossless D(O).distinguish) => `|Pr[IND(PRPi,DBounder(D)).main() @ &m: res] -
-Pr[IND(ARP,DBounder(D)).main() @ &m: res]| <= (q^2 - q)%r / 2%r * mu uD (pred1 witness)`: the
-library's (`Lib/EC/Strong_RP_RF.lean`) at the clone's variables.  EC's restrictions are on EC's
-`glob D` (`Module.ECGlob`, a local module's `glob` from its code): `D` outside the clone's
-variables, the oracles `O <: SPRP_Oracles{-D}` declared against it. -/
-theorem Conclusion (D : PRPSec.Distinguisher) {R : Footprint VariableAssignment}
-    [hR : Module.ECGlob D R] [hD : Footprint.Outside R (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)]
-    (m : VariableAssignment) :
-    (∀ (O : PRPSec.SPRP_Oracles) [Module.Declared O R], islossless O.f → islossless O.fi →
-      islossless (Module.app D O)) →
-    |Pr[ PRPSec.IND(PRPi.PRPi, DBounder(D)).main () @ &m : §res ] -
-      Pr[ PRPSec.IND(ARP, DBounder(D)).main () @ &m : §res ]| ≤
-      ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal := by
-  intro hll
-  obtain ⟨GF, hGF, hRGF⟩ := hR.base
-  exact Strong_RP_RF.Conclusion_of_region state dstate max_size uD_uf_fu PRPi.m PRPi.mi
-    ARP.m ARP.mi ARP.coll DBounder.FBounder.c (by fp_finite) D hR.finite R GF hGF hRGF hR.le hD.le
-    m (fun O hOf hO hf hfi => @hll O ⟨hOf, hO⟩ hf hfi)
-
-end Switching
-
 section
 
 -- EC's section's `D`, with the local clone's modules fresh for it (as `DoubleBounding`'s)
@@ -916,6 +867,8 @@ declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo, -DBounder, -ARP, -PRPi
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
+-- (long variable names, as `DoubleBounding`)
+set_option maxRecDepth 4000 in
 set_option maxHeartbeats 4000000 in
 -- EC's restriction checks by instance search (`{-PRPi, -ARP, -DBounder}` on `glob D'`: 18 pairs
 -- of variables)
@@ -930,9 +883,9 @@ theorem Real_Concrete (m : VariableAssignment) :
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal := by
   rw [Real_GReal' D m]
   have p_ll : islossless Perm.f :=
-    EC.PRP.RP.f_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+    Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   have pi_ll : islossless Perm.fi :=
-    EC.PRP.RP.fi_ll dD_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+    Perm.fi_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   have f_ll : islossless SqueezelessSponge(Perm).f := by
     phoare_proc
     phoare_while True ((size §p - §i).toNat)
@@ -942,17 +895,17 @@ theorem Real_Concrete (m : VariableAssignment) :
     · phoare_auto
   apply le_trans (Pr_restr Perm SqueezelessSponge D p_ll pi_ll f_ll D_ll m)
   have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, DRestr(D)).main () @ &m : §res ] =
-      Pr[ PRPSec.IND(PRPi.PRPi, DBounder(D'(D))).main () @ &m : §res ] := by
+      Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder(D'(D))).main () @ &m : §res ] := by
     rw [← DoubleBounding D PRPi.PRPi m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
-    equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §Perm.m{1} = §PRPi.m{2} ∧
-      §Perm.mi{1} = §PRPi.mi{2})
+    equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §Perm.m{1} = §PRPi.PRPi.m{2} ∧
+      §Perm.mi{1} = §PRPi.PRPi.mi{2})
     all_goals try (equiv_proc; stmt_inline*)
-    all_goals sim (_ : §Perm.m{1} = §PRPi.m{2} ∧ §Perm.mi{1} = §PRPi.mi{2})
+    all_goals sim (_ : §Perm.m{1} = §PRPi.PRPi.m{2} ∧ §Perm.mi{1} = §PRPi.PRPi.mi{2})
     all_goals auto_close
   simp only [e1]
   have e2 : Pr[ (CF (DRestr D)) () @ &m : §res ] =
-      Pr[ PRPSec.IND(ARP, DBounder(D'(D))).main () @ &m : §res ] := by
+      Pr[ Switching.PRPSec.IND(ARP, DBounder(D'(D))).main () @ &m : §res ] := by
     rw [← DoubleBounding D ARP m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §PF.m{1} = §ARP.m{2} ∧

@@ -426,4 +426,127 @@ open Exp
 example : nn = 7 := rfl
 end
 
+/-! ### A theory inside a theory; a clone of a clone
+
+EC's `PRP.eca`: a theory with a type, and inside it the abstract theories `StrongPRP` and `RP`
+(with an operator of its own).  `clone export PRP as PRPt with type D <- …`, then
+`clone export StrongPRP as PRPSec` and `clone export RP as Perm with op dD <- … rename …`: clones
+of theories inside the clone `PRPt`.  Such a clone is the theory it stands for, at what the
+first clone gave and what the second gives.  Its variables are its own. -/
+
+namespace Nest
+
+namespace P
+variable {D : Type} [Inhabited D]
+theory_params
+
+namespace S
+theory_params
+def two (x : D) : D × D := (x, x)
+end S
+
+namespace Rp
+theory_params where
+  dD : D
+  n : Nat
+module_var RP.m : D
+def nn : Nat := n + 1
+theorem nn_pos : 0 < nn := Nat.succ_pos _
+noncomputable def push : Stmt := GaudiProg[
+  RP.m <- dD;
+]
+end Rp
+end P
+
+-- the inner theory's declarations take its package, the outer theory's clone name
+/-- info: @P.Rp.push : {D : Type} → [Inhabited D] → String → P.Rp.Params → Stmt -/
+#guard_msgs in
+#check @P.Rp.push
+
+clone export P as Pt with type D <- Nat
+-- the inner theory's operators stay open in the clone of the outer one
+/-- info: Rp.nn : P.Rp.Params → ℕ -/
+#guard_msgs in
+#check @Pt.Rp.nn
+example : Lens.IsGlobalVar Pt.Rp.RP.m
+    (VariableName.mk "GaudisCrypt.TheoryTest.Nest.P.Rp.RP.m/GaudisCrypt.TheoryTest.Nest.Pt" ℕ) :=
+  inferInstance
+
+clone export S as PSec
+example : PSec.two 3 = (3, 3) := rfl
+example : two 3 = (3, 3) := rfl
+
+clone export Rp as Perm with op dD <- 5, op n <- 2 rename [module] "RP" as "Perm"
+example : Perm.nn = 3 := rfl
+example : 0 < Perm.nn := Perm.nn_pos
+-- the alias is the theory's declaration, one step
+open Lean in
+run_meta do
+  let some v := ((← getEnv).find? ``Perm.nn).bind (·.value?) | throwError "no value"
+  unless v.getAppFn.isConstOf ``P.Rp.nn do throwError "not the theory's: {v}"
+-- its variable under the renamed module, and exported
+example : Lens.IsGlobalVar Perm.Perm.m
+    (VariableName.mk "GaudisCrypt.TheoryTest.Nest.P.Rp.RP.m/GaudisCrypt.TheoryTest.Nest.Perm" ℕ) :=
+  inferInstance
+example : Perm.m = Perm.Perm.m := rfl
+example : Lens.Disjoint Perm.m Pt.Rp.RP.m := inferInstance
+
+-- a clone of a clone (EC's `clone F as F2`): the same values, its own variables
+clone Perm as Perm2
+example : Perm2.nn = 3 := rfl
+example : Lens.Disjoint Perm.m Perm2.RP.m := inferInstance
+/-- error: clone: Perm has its operators already -/
+#guard_msgs in
+clone Perm as Perm3 with op n <- 4
+
+-- inside a theory (EC's `Strong_RP_RF`), and that theory cloned
+namespace SR
+variable {E : Type} [Inhabited E]
+theory_params where
+  uD : E
+  q : Nat
+module_var ARP.coll : Bool
+
+clone import P as Pt with type D <- E
+clone import S as PSec
+clone import Rp as Pi with op dD <- uD, op n <- q rename "RP" as "PRPi"
+
+noncomputable def both : Stmt := GaudiProg[
+  PRPi.m <- uD;
+  ARP.coll <- true;
+]
+noncomputable def qq : Nat := Pi.nn
+theorem qq_eq : qq = q + 1 := rfl
+example : Lens.Disjoint PRPi.m ARP.coll := inferInstance
+example (x : E) : PSec.two x = (x, x) := rfl
+end SR
+
+/-- info: @SR.Pi.PRPi.m : {E : Type} → [Inhabited E] → String → Lens E VariableAssignment -/
+#guard_msgs in
+#check @SR.Pi.PRPi.m
+clone import SR as Sw with type E <- Nat, op uD <- 7, op q <- 9
+example : Sw.qq = 10 := rfl
+example : Sw.Pi.nn = 10 := rfl
+example : Lens.Disjoint Sw.Pi.PRPi.m Perm.m := inferInstance
+example : Lens.Disjoint Sw.Pi.PRPi.m Sw.ARP.coll := inferInstance
+
+-- in a section with a host's instance (SHA-3's `Common`): the second clone finds it again
+class Host where
+  r : Nat
+section
+variable [Host]
+def blk : Type := Fin (Host.r + 1)
+instance : Inhabited blk := ⟨⟨0, Nat.succ_pos _⟩⟩
+clone export P as Ht with type D <- blk
+clone export Rp as HPerm with op dD <- (default : blk), op n <- Host.r
+  rename [module type] "PRP" as "PRIMITIVE" [module] "RP" as "HP"
+example : HPerm.nn = Host.r + 1 := rfl
+end
+-- (printed under its exported name)
+/-- info: @HP.m : [inst : Host] → Lens blk VariableAssignment -/
+#guard_msgs in
+#check @HPerm.HP.m
+
+end Nest
+
 end GaudisCrypt.TheoryTest

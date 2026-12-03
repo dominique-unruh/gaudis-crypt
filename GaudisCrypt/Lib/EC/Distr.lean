@@ -13,6 +13,7 @@ use is here.  Names are EasyCrypt's.
 | `d1 \`*\` d2` (`DProd`) | `dprod d1 d2` |
 | `d \ P` (`Dexcepted`) | `dexcepted d P` |
 | `{0,1}`, `dbool` (`DBool`) | `dbool` |
+| `MUnit.dunit x` (`DUnit`) | `dunit x` |
 | `is_lossless d`, `is_full d`, `is_funiform d` | the same |
 -/
 
@@ -54,6 +55,14 @@ theorem uniform_ll [Fintype α] [Nonempty α] :
   change (PMF.uniformOfFintype α).toMeasure Set.univ = 1
   haveI := @PMF.toMeasure.isProbabilityMeasure α ⊤ (PMF.uniformOfFintype α)
   exact MeasureTheory.IsProbabilityMeasure.measure_univ
+
+/-- `MUnit.dunit x` (`DUnit`): the distribution of `x` alone. -/
+noncomputable def dunit (x : α) : SubProbability α := pure x
+
+/-- `lemma dunit_ll`. -/
+theorem dunit_ll (x : α) : is_lossless (dunit x) := by
+  rw [is_lossless_iff_expected]
+  simp only [dunit, expected_pure]
 
 /-- `is_full d`: every value is in the support of `d`. -/
 def is_full (d : SubProbability α) : Prop := ∀ x, 0 < d.1 {x}

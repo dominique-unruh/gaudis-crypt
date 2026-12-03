@@ -1,4 +1,4 @@
-import Lean
+import GaudisCrypt.Syntax.CloneRegistry
 
 /-!
 # The variables of a concrete module (for EasyCrypt's `glob M`)
@@ -15,8 +15,13 @@ namespace ECGlob
 open Lean
 
 /-- EC's variables of the concrete module `c`: the `global_var`s `c.x` (those with a `c.x.key_eq`)
-that `c`'s definition and its procedures' (`c.f`, `c.f.procedure`, …) mention. -/
-def moduleVars (env : Environment) (c : Name) : Array Name := Id.run do
+that `c`'s definition and its procedures' (`c.f`, `c.f.procedure`, …) mention.  A clone's module
+(`Perm` of `clone RP as Perm`, an alias of the theory's `RP`) has the theory's module's
+variables, under the clone's names (`Perm.m` for `RP.m`). -/
+partial def moduleVars (env : Environment) (c : Name) : Array Name := Id.run do
+  if let some (b, k) := (cloneExt.getState env).base.find? c then
+    if b != c then
+      return (moduleVars env b).map fun v => (cloneRename? env k v).getD v
   let mut seen : NameSet := {}
   let mut todo := #[c]
   let mut out := #[]
