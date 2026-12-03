@@ -44,8 +44,8 @@ Translation:
   an `OPRIMITIVE` an `ODPRIMITIVE` of `SH.OIndif` too.  Here the sponge's `OIndif` and
   `SH.OIndif` are clones of one theory at the same `state`, so these are the same module types,
   and the subtyping is the theory's (`module_subtype`, declared there once);
-* EC's theory `Program` (the clone `PBool`: `Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is the
-  first port's `PBool.LoopSnoc.sample` and the rule `prhlStmt_dlist_left`
+* EC's theory `Program` (the clone `PBool`: `Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is
+  `DList.Program` with `LoopSnoc.sample` and the rule `prhlStmt_dlist_left`
   (`Lib/EC/DListCall.lean`); EC's two `transitivity` steps through `Sample.sample` and
   `LoopSnoc.sample` are one, its first leg the lemma `Preimage.dlist_LoopSnoc` (as in E12);
 * the sections' operators on maps (`inv`, `eq_extend_size`) and the value lemmas about them
@@ -254,11 +254,7 @@ end SH
 @[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge.Sponge ≤ ⊥ := by
   fp_module
 
-/-! `clone import Program as PBool with type t <- bool, op d <- dbool` -/
-
-namespace PBool
-noncomputable abbrev LoopSnoc.sample := DList.Program.LoopSnoc.sample Bool dbool
-end PBool
+clone import DList.Program as PBool with type t <- Bool, op d <- dbool
 
 /-! `clone import FullRO as Eager with type in_t <- bool list * int, type out_t <- bool,
 op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool` -/
@@ -529,7 +525,7 @@ noncomputable instance : Coe SH.OIndif.OFUNCTIONALITY SORO.Oracle :=
 
 /-! ## `clone import Program as PBool`, `clone import FullRO as Eager` (EC l. 177–188)
 
-The first port's namespace `PBool.LoopSnoc.sample`, and its clone `Eager` of `PROM.FullRO` at
+The clone `PBool` of `Program`, and the clone `Eager` of `PROM.FullRO` at
 `bool list * int`, `bool`. -/
 
 namespace Eager
@@ -696,7 +692,8 @@ theorem dlist_LoopSnoc :
       { var z : List Bool;
         z <- call
           GaudisCrypt.SHA3.SHA3OSecurity.PBool.LoopSnoc.sample (size_out); } := by
-  refine prhlStmt_dlist_left _ { get := fun _ => size_out } (fun _ => rfl) ?_
+  refine GaudisCrypt.SHA3.SHA3OSecurity.PBool.prhlStmt_dlist_left _
+    { get := fun _ => size_out } (fun _ => rfl) ?_
   equiv_call (_ : ={arg} ==> ={res})
   · equiv_proc; sim
   · ec_auto

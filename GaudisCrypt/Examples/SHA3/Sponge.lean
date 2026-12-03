@@ -896,15 +896,13 @@ module BlockSpongeTrans {
 /-! `clone Program as Prog with type t = bool, op d = {0,1}` (the `Program` abstract theory of
 `DList`) -/
 
-namespace Prog
-noncomputable abbrev LoopSnoc.sample := DList.Program.LoopSnoc.sample Bool dbool
-end Prog
+clone DList.Program as Prog with type t <- Bool, op d <- dbool
 
 theorem PrLoopSnoc_sample (m : VariableAssignment) (bs : List Bool) :
-    (Procedure.Pr Prog.LoopSnoc.sample.procedure r m (fun res _ => res = bs) : ENNReal) =
+    (Procedure.Pr (Prog.LoopSnoc.sample).procedure r m (fun res _ => res = bs) : ENNReal) =
       (dlist dbool r).1 {bs} :=
   -- EC: `Sample_LoopSnoc_eq` then `pr_Sample`, together `LoopSnoc.pr_sample`
-  DList.Program.LoopSnoc.pr_sample Bool dbool r m bs
+  Prog.LoopSnoc.pr_sample r m bs
 
 theorem iter_mul_one_half_pos (n : ℤ) :
     0 < n → iter n ((1 / 2 : ℝ) * ·) 1 = (((2 ^ n.toNat : ℤ) : ℝ))⁻¹ := by

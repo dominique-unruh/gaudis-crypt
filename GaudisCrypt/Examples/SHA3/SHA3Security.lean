@@ -88,7 +88,7 @@ The first port's translation notes (some mention declarations that went with its
   `SimSetSize(S)(F) = S(FGetSize(F))` is `Module.comp S FGetSize`.
 * The sections' local lemmas, repeated in each section, go into namespaces named after the sections
   (`Preimage.invmC` …).  Their `clone import Program as Prog` (`Prog2`, `Prog3`) are
-  `DList.Program` at `bool`, `dbool`.
+  clones of `DList.Program`.
 * `declare axiom A_ll` is the hypothesis `_A_ll` (`S.D_ll`).
 -/
 
@@ -239,8 +239,7 @@ theorem useful (m mi : FMap state state) (a : state) :
     invm m mi → ¬ FMap.dom m a → is_lossless (dexcepted (dprod bdistr cdistr) (FMap.rng m)) :=
   fun _ h => Pilot.ConcreteF.Switching.excepted_lossless m ⟨a, h⟩
 
-/-- `clone import Program as Prog with type t <- bool, op d <- dbool`. -/
-noncomputable abbrev Prog.LoopSnoc.sample := DList.Program.LoopSnoc.sample Bool dbool
+clone import DList.Program as Prog with type t <- Bool, op d <- dbool
 
 end Preimage
 
@@ -250,8 +249,7 @@ end Preimage
 
 namespace SecondPreimage
 
-/-- `clone import Program as Prog2 with type t <- bool, op d <- dbool`. -/
-noncomputable abbrev Prog2.LoopSnoc.sample := DList.Program.LoopSnoc.sample Bool dbool
+clone import DList.Program as Prog2 with type t <- Bool, op d <- dbool
 
 end SecondPreimage
 
@@ -260,8 +258,7 @@ end SecondPreimage
 
 namespace Collision
 
-/-- `clone import Program as Prog3 with type t <- bool, op d <- dbool`. -/
-noncomputable abbrev Prog3.LoopSnoc.sample := DList.Program.LoopSnoc.sample Bool dbool
+clone import DList.Program as Prog3 with type t <- Bool, op d <- dbool
 
 end Collision
 

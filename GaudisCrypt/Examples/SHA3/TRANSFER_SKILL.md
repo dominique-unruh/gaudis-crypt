@@ -183,6 +183,11 @@ where the first clone's section variables are in scope.
 * An exported clone's module (`Common`'s `Perm`): `Perm.f` in a file that opens `Common` is
   field notation, the accessor on `Perm` (not exported as a name), so `islossless Perm.f` fits a
   lemma about `P.f` at `P := Perm` and the calls of a functor's code, as before the clone.
+* `DList.Program` is a cloneable theory: `clone import DList.Program as Prog with type t <- Bool,
+  op d <- dbool`.  The procedure of a clone's module as a `Procedure` is `(Prog.LoopSnoc.sample)
+  .procedure`, with the parentheses: `Prog.LoopSnoc.sample.procedure` is another constant (the
+  procedure with holes).  No `private` lemmas inside a theory (implicit application does not
+  reach them).
 * `realize x.` with a proof of several lines: a lemma before the clone (`dstate_uf_fu`), then
   `proof * by first | exact dstate_uf_fu | …`.
 * Two clones of one theory in scope (`Common`'s `PRPSec`, `Switching`'s): EC's later `import`

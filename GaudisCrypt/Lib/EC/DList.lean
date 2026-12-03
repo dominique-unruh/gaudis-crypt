@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.Syntax
+import GaudisCrypt.Syntax.Theory
 import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Lib.EC.Distr
 import GaudisCrypt.Logic.PHoareWp
@@ -7,8 +8,10 @@ import GaudisCrypt.Logic.PRHL.Prhl
 /-!
 # EasyCrypt's list distributions (`theories/distributions/DList.ec`)
 
-`dlist d n` samples `n` values from `d`, independently.  The abstract theory `Program`'s type `t`
-and operator `d` are section variables, so a `clone` is an application.  Only what ported
+`dlist d n` samples `n` values from `d`, independently.  The abstract theory `Program` is a
+cloneable theory (`Syntax/Theory.lean`): its type `t` a section variable, its operator `d` the
+field of `theory_params`; a development clones it as in EC,
+`clone import DList.Program as Prog with type t <- Bool, op d <- dbool`.  Only what ported
 developments use is here.
 -/
 
@@ -117,7 +120,11 @@ namespace DList.Program
 
 open GaudisCrypt
 
-variable (t : Type) [Inhabited t] (d : SubProbability t)
+variable {t : Type} [Inhabited t]
+
+/-- EC's `abstract theory Program.` with `type t.` and `op d : t distr.` -/
+theory_params where
+  d : SubProbability t
 
 module LoopSnoc {
   proc sample (n : ℤ) : (List t) {
@@ -135,8 +142,8 @@ module LoopSnoc {
 
 /-- The expectation after `LoopSnoc.sample`, from above (the loop's invariant: the samples still to
 come are a `dlist` of the remaining length). -/
-private theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
-    phoareProc (fun _ _ => True) (LoopSnoc.sample t d).procedure G LE.le
+theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
+    phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G LE.le
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc_to_stmt
   phoare_inline 0
@@ -164,8 +171,8 @@ private theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → EN
 
 /-- The expectation after `LoopSnoc.sample`, from below (the same invariant, the variant
 `n0 - i`). -/
-private theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
-    phoareProc (fun _ _ => True) (LoopSnoc.sample t d).procedure G GE.ge
+theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
+    phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G GE.ge
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc_to_stmt
   phoare_inline 0
@@ -202,15 +209,15 @@ private theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → EN
 being `r <$ dlist d n`), as expectations. -/
 theorem LoopSnoc.sample_ewp (G : List t → VariableAssignment → ENNReal) (n : ℤ)
     (g : VariableAssignment) :
-    (LoopSnoc.sample t d).procedure.ewp n G g = (dlist d n).expected fun l => G l g :=
-  phoareProc_eq_of_le_ge (LoopSnoc.sample_ewp_le t d G) (LoopSnoc.sample_ewp_ge t d G) n g trivial
+    (LoopSnoc.sample).procedure.ewp n G g = (dlist d n).expected fun l => G l g :=
+  phoareProc_eq_of_le_ge (LoopSnoc.sample_ewp_le G) (LoopSnoc.sample_ewp_ge G) n g trivial
 
 /-- `LoopSnoc.sample n`'s run: a sample of `dlist d n`, the globals kept. -/
 theorem LoopSnoc.sample_denotation (n : ℤ) (g : VariableAssignment) :
-    procedureDenotation (LoopSnoc.sample t d).procedure n g =
+    procedureDenotation (LoopSnoc.sample).procedure n g =
       (dlist d n).hbind fun l => pure (l, g) :=
   SubProbability.ext_of_expected fun F => by
-    have := LoopSnoc.sample_ewp t d (fun l g => F (l, g)) n g
+    have := LoopSnoc.sample_ewp (fun l g => F (l, g)) n g
     simp only [Procedure.ewp, ProgramDenotation.wp] at this
     rw [SubProbability.expected_hbind]
     simp only [expected_pure]
@@ -219,7 +226,7 @@ theorem LoopSnoc.sample_denotation (n : ℤ) (g : VariableAssignment) :
 /-- EC's `pr_Sample` for `LoopSnoc` (`Sample_LoopSnoc_eq` and `pr_Sample`):
 `Pr[LoopSnoc.sample(n) @ &m : res = xs] = mu1 (dlist d n) xs`. -/
 theorem LoopSnoc.pr_sample (n : ℤ) (m : VariableAssignment) (xs : List t) :
-    ((LoopSnoc.sample t d).procedure.Pr n m (fun res _ => res = xs) : ENNReal) =
+    ((LoopSnoc.sample).procedure.Pr n m (fun res _ => res = xs) : ENNReal) =
       (dlist d n).1 {xs} := by
   rw [Procedure.Pr_eq_ewp, LoopSnoc.sample_ewp, mu1_eq_expected]
   simp [indicatorE]

@@ -743,6 +743,22 @@ left open by a clone of the outer theory, would both be called `params`.  A clon
 a theory that has clones inside folds the types of its aliases less (the inner clone's
 declarations are met in the theory's spelling); they are the same types.
 
+## `Program` (2026-12-03)
+
+`DList.Program` (`Lib/EC/DList.lean`, continued in `DListCall.lean`) is a cloneable theory: type
+`t`, operator `d`.  Its five stand-ins (an `abbrev LoopSnoc.sample := DList.Program.LoopSnoc.sample
+Bool dbool` each) are EC's lines: `clone DList.Program as Prog with type t <- Bool, op d <- dbool`
+in Sponge, `clone import … as Prog` / `Prog2` / `Prog3` in SHA3Security, `… as PBool` in
+SHA3OSecurity.  Two things met:
+
+* a `private` lemma of a theory is not applied implicitly (the two helper lemmas of
+  `LoopSnoc.sample_ewp` are ordinary lemmas now);
+* `C.M.f.procedure` is the alias of the theory's `M.f.procedure` (the procedure with holes), not
+  `(C.M.f).procedure`: write the parentheses.
+
+Stand-ins left in SHA-3: `HybridIRO` (an abstract theory inside `Sponge.ec`, cloned once),
+`local clone import Gext as Gext0` (Gconcl), `BitWord` (`Common`'s `Block`, `Capacity`).
+
 ## Not yet
 
 * A clone that gives some operators and leaves others open (`op f <- e` without the rest).
