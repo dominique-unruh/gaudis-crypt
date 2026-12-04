@@ -120,7 +120,7 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   the same procedure at every oracle; `Logic/DependsOnlyOn.lean`,
   `SimulatorRepresentable.lean`).  From it: `BlockSim_init_call` for EC's `call (_ : true)` on
   `BlockSim(F).init`.  EC's `proc (I)` on `BlockSim(F).f`, `.fi` is `equiv_proc (I)`
-  (`Logic/ECProcInv.lean`) with the rules `SIMULATOR.call_f`, `call_fi` tagged `@[proc_inv]`.
+  (`Logic/ECProcInv.lean`), as on any procedure of a declared functor.
   EC's `swap` past `BlockSim(F).init` has no footprint to check (the oracle list is known for
   the procedure's behaviour, not for its code): the call's invariant says what the swap would
   (`equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIROLazy.mp{2} = FMap.empty)`, the rule
@@ -3492,9 +3492,8 @@ omit [BlockSponge.Params] in
     FVP.fvP GaudisCrypt.SHA3.Sponge.HybridIRO.LowerHybridIRO ≤ ⊥ := by
   fp_module
 
--- EC's `call (_ : I)` and `proc (I)` on a procedure of the simulator: the first port's rules
+-- EC's `call (_ : I)` on the simulator's `init`, which calls no oracle: its rule
 attribute [local proc_inv] Indifferentiability.SIMULATOR.call_init
-  Indifferentiability.SIMULATOR.call_f Indifferentiability.SIMULATOR.call_fi
 
 /-! ## The main result (EC l. 1913–2146)
 

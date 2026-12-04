@@ -56,7 +56,7 @@ open GaudisCrypt.SHA3.BlockSponge (format parse formatK parseK parse_nil Last Sp
 
 export GaudisCrypt.SHA3.SLCommon (state max_size)
 export GaudisCrypt.SHA3.BlockSponge (PRIMITIVE DPRIMITIVE FUNCTIONALITY DFUNCTIONALITY
-  CONSTRUCTION SIMULATOR DISTINGUISHER C FC PC DRestr RealIndif IdealIndif distExt)
+  CONSTRUCTION SIMULATOR DISTINGUISHER C FC PC DRestr RealIndif IdealIndif)
 
 variable [SLCommon.Params] [BlockSponge.Params]
 

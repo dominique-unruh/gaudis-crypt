@@ -2,17 +2,15 @@ import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
 import GaudisCrypt.Logic.AbstractCall
 
 /-!
-# Abstract calls of a simulator
+# The abstract call of a simulator's `init`
 
-EasyCrypt's `call (_ : inv)` on a simulator's procedure `S(F).init`, `S(F).f`, `S(F).fi` (in
-`proc (inv)` of an outer abstract call): each is a procedure with the hole `F.f` (none for
-`init`), and the abstract call rule applies at a region `F ⊇ glob S`
-(`prhlProc_abstract_callF`).  Used for the nested calls `Dist(…, S(F))` of the
-indifferentiability proofs.
+EasyCrypt's `call (_ : inv)` on `S(F).init` for a declared simulator `S`: `init` calls no oracle
+(EC's `proc init() : unit { }`, here the promise `SIMULATOR.InitCallsNoOracle S`,
+`SimulatorRepresentable.lean`), so it is code without holes and the abstract call rule applies
+with no premise about an oracle, at a region `F ⊇ glob S` (`prhlProc_abstract_callF`).
 
-The rules for `f` and `fi` have no hypothesis on the simulator: they may call all of the oracle
-(`SIMULATOR.exists_f`, `SIMULATOR.exists_fi`).  The rule for `init` takes EC's `{ }` as the
-promise `SIMULATOR.InitCallsNoOracle S` (`SimulatorRepresentable.lean`).
+`S(F).f` and `S(F).fi` may call all of the oracle: they need no rule of their own
+(`equiv_proc (I)`, `Logic/ECProcInv.lean`).
 -/
 
 namespace GaudisCrypt.SHA3.Indifferentiability
@@ -34,51 +32,5 @@ theorem SIMULATOR.call_init [Nonempty f_in] [Nonempty f_out]
   rw [hrep F₁ a₁, hrep F₂ a₂]
   exact prhlProc_abstract_callF (holes := .empty) L PUnit.unit PUnit.unit pinit F
     (hfp.trans hSF) hFL I (fun n => nomatch n) (fun n => nomatch n) a₁ a₂
-
-/-- The abstract call rule for a simulator's `f`, whose oracle is the functionality's `f`. -/
-theorem SIMULATOR.call_f [Nonempty f_in] [Nonempty f_out]
-    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out))
-    (F : Footprint VariableAssignment) (hSF : FVP.fvP S ≤ F) (hFL : F ≤ (L.footprint)ᶜ)
-    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY)
-    (horacle : prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (DFUNCTIONALITY.f F₁).procedure (DFUNCTIONALITY.f F₂).procedure
-      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂)) :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (PRIMITIVE.f (Module.app S F₁)).procedure
-      (PRIMITIVE.f (Module.app S F₂)).procedure
-      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) := by
-  obtain ⟨pf, hfp, hrep⟩ := SIMULATOR.exists_f S
-  intro a₁ a₂
-  rw [hrep F₁ a₁, hrep F₂ a₂]
-  exact prhlProc_abstract_callF L (simExt F₁) (simExt F₂) pf F (hfp.trans hSF) hFL I
-    (fun n => by cases n with
-      | zero => exact inferInstanceAs (Countable f_in)
-      | succ n => nomatch n)
-    (fun n => by cases n with
-      | zero => exact horacle
-      | succ n => nomatch n) a₁ a₂
-
-/-- The abstract call rule for a simulator's `fi`. -/
-theorem SIMULATOR.call_fi [Nonempty f_in] [Nonempty f_out]
-    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out))
-    (F : Footprint VariableAssignment) (hSF : FVP.fvP S ≤ F) (hFL : F ≤ (L.footprint)ᶜ)
-    (I : Ω → Ω → Prop) [Countable f_in] (F₁ F₂ : DFUNCTIONALITY)
-    (horacle : prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (DFUNCTIONALITY.f F₁).procedure (DFUNCTIONALITY.f F₂).procedure
-      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂)) :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
-      (PRIMITIVE.fi (Module.app S F₁)).procedure
-      (PRIMITIVE.fi (Module.app S F₂)).procedure
-      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) := by
-  obtain ⟨pfi, hfp, hrep⟩ := SIMULATOR.exists_fi S
-  intro a₁ a₂
-  rw [hrep F₁ a₁, hrep F₂ a₂]
-  exact prhlProc_abstract_callF L (simExt F₁) (simExt F₂) pfi F (hfp.trans hSF) hFL I
-    (fun n => by cases n with
-      | zero => exact inferInstanceAs (Countable f_in)
-      | succ n => nomatch n)
-    (fun n => by cases n with
-      | zero => exact horacle
-      | succ n => nomatch n) a₁ a₂
 
 end GaudisCrypt.SHA3.Indifferentiability

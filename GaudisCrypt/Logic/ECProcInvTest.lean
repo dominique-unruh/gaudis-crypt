@@ -10,8 +10,8 @@ import GaudisCrypt.Syntax.Syntax
 
 (`Logic/ECProcInv.lean`; see `Logic/ECAutoTest.lean` for the format, `scripts/update_golden.py`
 refreshes the expected text.)  Two oracles that count in steps of one and of two, a declared
-adversary with one procedure, and a declared functor with two procedures, whose oracle lists are
-a hypothesis and whose procedures have a rule tagged `@[proc_inv]`.
+adversary with one procedure, and a declared functor with two procedures: one with a rule tagged
+`@[proc_inv]` (its oracle list a hypothesis), one without (it may call all of the oracles).
 -/
 
 namespace GaudisCrypt.ECProcInvTest
@@ -225,6 +225,24 @@ section
 
 declare module S <: SIM {-pCount, -pOther}
 
+-- a procedure without a rule may call all of the functor's oracles: the rule of
+-- `equiv_call (_ : I)` through the module type's accessor, at the goal's region; the oracle's
+-- judgment in EC's form, the two implications closed.  No hypothesis about `S`.
+/--
+trace: case oracle
+S : SIM
+inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ pCount.get g₂ = 2 * pCount.get g₁) Inc.get.procedure Inc2.get.procedure
+    fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ pCount.get g₂ = 2 * pCount.get g₁
+-/
+#guard_msgs in
+example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :
+    ={x, glob S} ∧ §pCount{2} = 2 * §pCount{1} ==>
+    ={res, glob S} ∧ §pCount{2} = 2 * §pCount{1} ] := by
+  equiv_proc (§pCount{2} = 2 * §pCount{1})
+  trace_state
+  exact Inc_Inc2
+
 variable (S_rep : SIM.Rep S)
 
 -- EC's `proc (I)` on a procedure of the functor: the rule's premises about `S` from the context,
@@ -305,21 +323,6 @@ example (R : ℤ → ℤ → Prop) : equiv[ ={x, glob S} ∧ §pCount{2} = 2 * �
   equiv_call (_ : ={glob S} ∧ §pCount{2} = 2 * §pCount{1})
   trace_state
   all_goals sorry
-
--- a procedure without a rule
-include S_rep in
-/--
-error: equiv_proc: no rule (`@[proc_inv]`) for the procedures
-  S(Inc).q.procedure
-and
-  S(Inc2).q.procedure
-GaudisCrypt.ECProcInvTest.SIM.call_p: not about the left procedure
--/
-#guard_msgs in
-example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :
-    ={x, glob S} ∧ §pCount{2} = 2 * §pCount{1} ==>
-    ={res, glob S} ∧ §pCount{2} = 2 * §pCount{1} ] := by
-  equiv_proc (§pCount{2} = 2 * §pCount{1})
 
 end
 

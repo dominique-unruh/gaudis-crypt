@@ -17,10 +17,13 @@ On a judgment about the same abstract procedure with two oracles, EC's `proc (I)
 invariant `I` across it if the oracles do.  `I` is written as for `equiv_call (_ : I)`
 (`Logic/ECCallUpto.lean`): `={glob M, x, …} ∧ J` or a relation `J` between the two memories.
 
-The abstract procedure is either
+The abstract procedure is one of
 * `D(O₁).f ~ D(O₂).f` with `D` declared (`declare module`): the rule of `equiv_call (_ : I)`;
-* a procedure that a rule tagged `@[proc_inv]` is about: a procedure of a declared functor with
-  several procedures (a simulator `S(F).f`), whose oracle lists `declare module` does not state.
+* a procedure of a declared functor with several procedures (a simulator's `S(F₁).f ~ S(F₂).f`)
+  that may call all of its oracles: the same rule through the module type's accessor, at the
+  region the goal keeps equal (the `glob`s of its precondition), the oracles' goals as EC's;
+* a procedure that a rule tagged `@[proc_inv]` is about (it comes first): a procedure whose
+  oracle list is shorter than the module type's (a simulator's `S(F).init`, which calls none).
   A rule has the form
 
       … → prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂) p₁ p₂
@@ -349,28 +352,6 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
     throwError "equiv_proc: no rule (`@[proc_inv]`) for the procedures{indentExpr p₁}\nand\
       {indentExpr p₂}{MessageData.joinSep (errs.toList.map fun e => m!"\n{e}") ""}"
 
-/-- **EC's `proc (I)`** on an abstract procedure: see the module docstring.  Goals: the oracles'
-judgments, then `pre`. -/
-syntax (name := equivProcInv) "equiv_proc" colGt " (" term ")" : tactic
-
-open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallEquiv in
-elab_rules (kind := equivProcInv) : tactic
-  | `(tactic| equiv_proc ($I)) => do
-    liftMetaTactic1 fun g => some <$> (ECProc.accessorNorm g >>= equivProcToStmt)
-    let declared ← withMainContext do
-      let ty ← prhlGoal (← getMainGoal) "equiv_proc"
-      let M ← lastCallee (ty.getArg! 1)
-      return M.isAppOfArity ``GaudisCrypt.Module.app 6 && (M.getArg! 4).isFVar
-    if declared then equivCallInvAndCore I else ECProcInv.byRule I
-    -- EC's two implications (`pre`): closed if `auto` closes them
-    let gs ← getGoals
-    let mut out : Array MVarId := #[]
-    for g in gs do
-      if (← g.getTag) == `pre then
-        if let some g' ← ECProcInv.tryClose g (← `(tactic| (ec_auto; done))) then out := out.push g'
-      else out := out.push g
-    setGoals out.toList
-
 open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallEquiv in
 /-- Do the two sides end with calls of procedures that a rule tagged `@[proc_inv]` is about
 (and that are not a declared module applied to its oracles, which `equiv_call` has rules for)? -/
@@ -396,6 +377,64 @@ def ECProcInv.lastCallsHaveRule : TacticM Bool := withMainContext do
       return false
   catch _ => return false
   finally s.restore
+
+open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallUpto ECCallEquiv ECProcInv in
+/-- The region that a judgment about two call statements keeps equal: the `glob`s of its
+precondition and those the invariant `I` names (as `ECProcInv.byRule` reads it).  The goal is left
+as it is. -/
+def ECProcInv.regionOfGoal (I : Term) : TacticM (Option Lean.Expr) := withMainContext do
+  let s ← saveState
+  try
+    let g ← getMainGoal
+    let _ ← prhlGoal g "equiv_proc"
+    let (_, globs) ← splitGlobs I
+    let g ← HoareSplit.hoareSplit 1 g
+    g.withContext do
+      let ty ← instantiateMVars (← g.getType)
+      let mut Rs ← ECConseqFrame.regionsOf #[ty.getArg! 0]
+      for t in globs do
+        let R ← Term.elabTerm t none
+        Term.synthesizeSyntheticMVarsNoPostponing
+        let R ← instantiateMVars R
+        unless Rs.contains R do Rs := Rs.push R
+      match Rs.back? with
+      | none => return none
+      | some last => do
+        let ss ← Rs.pop.mapM fun R => (Term.exprToSyntax R : TermElabM Term)
+        let FS ← ss.foldrM (fun x acc => `($x ⊔ $acc)) (← Term.exprToSyntax last)
+        let F ← Term.elabTerm FS none
+        Term.synthesizeSyntheticMVarsNoPostponing
+        return some (← instantiateMVars F)
+  finally s.restore
+
+/-- **EC's `proc (I)`** on an abstract procedure: see the module docstring.  Goals: the oracles'
+judgments, then `pre`. -/
+syntax (name := equivProcInv) "equiv_proc" colGt " (" term ")" : tactic
+
+open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallEquiv in
+elab_rules (kind := equivProcInv) : tactic
+  | `(tactic| equiv_proc ($I)) => do
+    liftMetaTactic1 fun g => some <$> (ECProc.accessorNorm g >>= equivProcToStmt)
+    -- `D(O)` itself, or a procedure of it (`acc (D O)`, `D` with several procedures)
+    let (declared, accDeclared) ← withMainContext do
+      let ty ← prhlGoal (← getMainGoal) "equiv_proc"
+      let M ← lastCallee (ty.getArg! 1)
+      let isApp (e : Lean.Expr) : Bool :=
+        e.isAppOfArity ``GaudisCrypt.Module.app 6 && (e.getArg! 4).isFVar
+      return (isApp M, M.isApp && isApp M.appArg!)
+    if declared then equivCallInvAndCore I
+    else if accDeclared && !(← ECProcInv.lastCallsHaveRule) then
+      -- the rule of `equiv_call (_ : I)` at the goal's region, the oracles' goals as EC's
+      equivCallInvAndCore I (← ECProcInv.regionOfGoal I) (some ECProcInv.oracleGoal)
+    else ECProcInv.byRule I
+    -- EC's two implications (`pre`): closed if `auto` closes them
+    let gs ← getGoals
+    let mut out : Array MVarId := #[]
+    for g in gs do
+      if (← g.getTag) == `pre then
+        if let some g' ← ECProcInv.tryClose g (← `(tactic| (ec_auto; done))) then out := out.push g'
+      else out := out.push g
+    setGoals out.toList
 
 /-- **EC's `call (_ : ={glob M, …} ∧ I)`** on the last statements, calls of a procedure with a
 rule tagged `@[proc_inv]` (a simulator's `S(F).init`, `S(F).f`): as `equiv_proc (I)`.  Goals: the

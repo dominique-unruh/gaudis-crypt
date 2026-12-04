@@ -77,8 +77,9 @@ with one procedure with holes: `Logic/RepresentationTest.lean` (nested applicati
 that returns an oracle procedure).
 
 First use: the simulator.  `SIMULATOR.Representable` (a structure of three procedures with holes,
-written by hand) is gone.  `f`, `fi` may call all of the oracle and need no hypothesis
-(`SIMULATOR.exists_f`, `exists_fi`); EC's `init { }` is `SIMULATOR.InitCallsNoOracle S`, which is
+written by hand) is gone.  `f`, `fi` may call all of the oracle and need neither a hypothesis
+nor a rule of their own (`equiv_proc (I)` on a procedure of a declared functor,
+`Logic/ECProcInv.lean`); EC's `init { }` is `SIMULATOR.InitCallsNoOracle S`, which is
 `(SIMULATOR.initF S).DependsOnlyOn (Module.toUnit _)`: `init` is the same procedure at every
 oracle.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init` proves
 it for the concrete simulator by unfolding.  Not done: restricted lists of a functor with one

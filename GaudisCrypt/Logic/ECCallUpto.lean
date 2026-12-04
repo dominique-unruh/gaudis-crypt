@@ -625,8 +625,14 @@ syntax (name := equivCallInvAnd) "equiv_call" " (" "_" " : " "={" term,+ "}" " �
   tactic
 
 /-- `equiv_call (_ : cond)` for `cond` an invariant `={…} ∧ I`, or `={…}` alone (see
-`equivCallInvAnd`). -/
-def equivCallInvAndCore (cond : Term) : TacticM Unit :=
+`equivCallInvAnd`).
+
+For `equiv_proc (I)` on a procedure of a declared module with several procedures
+(`Logic/ECProcInv.lean`): `region?` is the region kept equal, as the goal has it (instead of
+`glob D` and the `glob`s `cond` names; the region rule is then the one used), and `oracleHook?`
+shapes each oracle's goal, given that region (instead of unfolding the invariant in it). -/
+def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
+    (oracleHook? : Option (MVarId → Lean.Expr → TacticM MVarId) := none) : TacticM Unit :=
     withMainContext do
     let g ← getMainGoal
     let ty0 ← prhlGoal g "equiv_call"
@@ -660,7 +666,9 @@ def equivCallInvAndCore (cond : Term) : TacticM Unit :=
         let acc? ← accessorOfCall? last₁ c₁
         let DS ← Term.exprToSyntax D
         let gs := #[← `(FVP.fvP $DS)] ++ globs
-        let FS ← gs.pop.foldrM (fun x acc => `($x ⊔ $acc)) gs.back!
+        let FS ← match region? with
+          | some R => (Term.exprToSyntax R : TermElabM Term)
+          | none => gs.pop.foldrM (fun x acc => `($x ⊔ $acc)) gs.back!
         let T ← inferType O₁
         let TS ← Term.exprToSyntax T
         let extS ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
@@ -716,9 +724,16 @@ def equivCallInvAndCore (cond : Term) : TacticM Unit :=
           let hs := (← splitHoles go k).toArray
           for i in ecOrder do
             let h ← niceGoal hs[i]! O₁ fs₁[i]! fs₂[i]!
-            let h ← (do
-              let [h'] ← evalTacticAt (← `(tactic| dsimp only [globInvF])) h | pure h
-              pure h') <|> pure h
+            let h ← match oracleHook? with
+              | some hook => do
+                let F ← h.withContext do
+                  let F ← Term.elabTerm FS none
+                  Term.synthesizeSyntheticMVarsNoPostponing
+                  instantiateMVars F
+                hook h F
+              | none => (do
+                let [h'] ← evalTacticAt (← `(tactic| dsimp only [globInvF])) h | pure h
+                pure h') <|> pure h
             h.setTag `oracle
             oracleGs := oracleGs.push h
           done := done.push go
@@ -741,7 +756,7 @@ def equivCallInvAndCore (cond : Term) : TacticM Unit :=
         setGoals (oracleGs.toList ++ rest)
     -- no other `glob`s: EC's rule (`prhlProc_abstract_call_module_ec`), unless its frame goals
     -- are out of reach (an oracle through a view the frame splitter cannot open): the region rule
-    if globs.isEmpty then
+    if globs.isEmpty && region?.isNone then
       let s ← saveState
       try go true
       catch e =>
