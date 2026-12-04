@@ -326,4 +326,67 @@ example (R : ℤ → ℤ → Prop) : equiv[ ={x, glob S} ∧ §pCount{2} = 2 * �
 
 end
 
+/-! ## `equiv_proc (I)` on a procedure that calls no oracle -/
+
+section
+
+declare module S <: SIM {-pCount, -pOther}
+
+-- EC's module type says `proc q(x : int) : int { }`: the promise is in the context
+variable (S_q : Module.CallsNoOracle Two.q S)
+
+-- EC's `proc (I)`: no oracle's judgment, the two implications closed
+include S_q in
+example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :
+    ={x, glob S} ∧ §pCount{2} = 2 * §pCount{1} ==>
+    ={res, glob S} ∧ §pCount{2} = 2 * §pCount{1} ] := by
+  equiv_proc (§pCount{2} = 2 * §pCount{1})
+
+-- EC's `call (_ : ={glob S} ∧ I)` on the procedure as the last statement: the code before is left
+include S_q in
+/--
+trace: case pre
+S : SIM
+inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+S_q : Module.CallsNoOracle Two.q S
+R : ℤ → ℤ → Prop
+⊢ prhlStmt
+    (fun σ₁ σ₂ ↦
+      (§(localVarLens "x" ℤ) = §(localVarLens "x" ℤ) ∧ §(FVP.fvP S).touched_getter = §(FVP.fvP S).touched_getter) ∧
+        §pCount = 2 * §pCount)
+    (GaudiProg[
+        var x : ℤ;
+        x <- §x + 1;
+  ])
+    (GaudiProg[
+        var x : ℤ;
+        x <- §x + 1;
+  ])
+    fun σ₁ σ₂ ↦
+    (§(localVarLens "x" ℤ) = §(localVarLens "x" ℤ) ∧
+        (FVP.fvP S).touched_getter.get σ₁.globals = (FVP.fvP S).touched_getter.get σ₂.globals ∧
+          pCount.get σ₂.globals = 2 * pCount.get σ₁.globals) ∧
+      ∀ (r₁ : ℤ) (g₁ : VariableAssignment) (r₂ : ℤ) (g₂ : VariableAssignment),
+        r₁ = r₂ ∧
+            (FVP.fvP S).touched_getter.get g₁ = (FVP.fvP S).touched_getter.get g₂ ∧ pCount.get g₂ = 2 * pCount.get g₁ →
+          R §(localVarLens "r" ℤ) §(localVarLens "r" ℤ)
+---
+warning: declaration uses `sorry`
+-/
+#guard_msgs in
+example (R : ℤ → ℤ → Prop) : equiv[ ={x, glob S} ∧ §pCount{2} = 2 * §pCount{1} ==> R §r{1} §r{2} ] {
+      var x : ℤ, r : ℤ;
+      x <- §x + 1;
+      r <- call (S(Inc).q).procedure (§x);
+    } ~ {
+      var x : ℤ, r : ℤ;
+      x <- §x + 1;
+      r <- call (S(Inc2).q).procedure (§x);
+    } := by
+  equiv_call (_ : ={glob S} ∧ §pCount{2} = 2 * §pCount{1})
+  trace_state
+  all_goals sorry
+
+end
+
 end GaudisCrypt.ECProcInvTest

@@ -135,7 +135,7 @@ Files in this directory:
   theory at the lenses `HIRO_Lazy_mp`, `HIRO_Eager_mp`.
 * **Abstract modules** (`declare module D <: …`) carry `Module.ECModule D ext`: representable with
   the oracle calls `ext` (E2) and with finitely many global variables (E6).  Abstract simulators
-  (`declare module BlockSim <: SIMULATOR`) carry `Indifferentiability.SIMULATOR.InitCallsNoOracle`
+  (`declare module BlockSim <: SIMULATOR`) carry `Module.CallsNoOracle PRIMITIVE.init BlockSim`
   (EC's `proc init() : unit { }`; since 2026-12-04, before that `SIMULATOR.ECModule`).
 * **Equivalences between procedures of different signatures** give them:
   `prhlProc (sig₁ := …) (sig₂ := …)`.  Arguments are tuples: `a₁.2.1` is the second parameter.
@@ -162,7 +162,7 @@ Files in this directory:
 * **A `.ec` file with abstract types and operators that is cloned** (`IndifRO_is_secure`, cloned
   by `SHA3Security`) is translated like an abstract theory: section variables.
 * **`exists (S <: SIMULATOR {…})`** in a statement ranges over simulators whose `init` calls no
-  oracle (`SIMULATOR.InitCallsNoOracle`, E2) with that footprint.
+  oracle (`Module.CallsNoOracle PRIMITIVE.init S`, E2) with that footprint.
 * **Abstract theories cloned with `include`** (`clone include Indifferentiability with …` in
   `SLCommon`) are abbreviations of the instantiated declarations in the including file.
 

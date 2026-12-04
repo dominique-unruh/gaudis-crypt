@@ -123,6 +123,7 @@ import GaudisCrypt.Logic.RepresentationTest
 import GaudisCrypt.Logic.ModuleEquiv
 import GaudisCrypt.Logic.DependsOnlyOn
 import GaudisCrypt.Logic.DependsOnlyOnTest
+import GaudisCrypt.Logic.CallsNoOracle
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.CallSpec
@@ -278,11 +279,10 @@ import GaudisCrypt.Examples.SHA3.BlockSponge
 import GaudisCrypt.Examples.SHA3.Common
 import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Examples.SHA3.CloneSectionsTest
-import GaudisCrypt.Examples.SHA3.IndifferentiabilityCalls
 import GaudisCrypt.Examples.SHA3.IRO
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
-import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
+import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
 import GaudisCrypt.Examples.SHA3.SHA3OSecurity
 import GaudisCrypt.Examples.SHA3.SHA3Security
 import GaudisCrypt.Examples.SHA3.SHA3_OIndiff

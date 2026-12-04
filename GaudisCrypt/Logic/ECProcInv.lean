@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.ECCallUpto
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.CallsNoOracle
 
 /-!
 # EasyCrypt's `proc (I)` on an abstract procedure, and `conseq H` with EC's frame
@@ -22,9 +23,11 @@ The abstract procedure is one of
 * a procedure of a declared functor with several procedures (a simulator's `S(F₁).f ~ S(F₂).f`)
   that may call all of its oracles: the same rule through the module type's accessor, at the
   region the goal keeps equal (the `glob`s of its precondition), the oracles' goals as EC's;
-* a procedure that a rule tagged `@[proc_inv]` is about (it comes first): a procedure whose
-  oracle list is shorter than the module type's (a simulator's `S(F).init`, which calls none).
-  A rule has the form
+* a procedure of a declared functor that calls no oracle (a simulator's `S(F).init`, EC's
+  `proc init() : unit { }`), the promise `Module.CallsNoOracle T.init S` in the context
+  (`Logic/CallsNoOracle.lean`): no goal for an oracle;
+* a procedure that a rule tagged `@[proc_inv]` is about (the rules come first).  A rule has the
+  form
 
       … → prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂) p₁ p₂
             (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂)
@@ -257,6 +260,30 @@ def oracleGoal (o : MVarId) (F : Lean.Expr) : TacticM MVarId := do
 
 end ECProcInv
 
+open Lean Meta Elab Tactic in
+/-- Close a goal `Module.IsAccessor (T.f …)` for the accessor `T.f` of a module type: the accessor
+as a module (`T.f.utilities`), which touches nothing. -/
+elab "module_accessor" : tactic => withMainContext do
+  let g ← getMainGoal
+  let ty ← instantiateMVars (← g.getType)
+  unless ty.isAppOf ``GaudisCrypt.Module.IsAccessor do
+    throwError "module_accessor: not a goal `Module.IsAccessor acc`"
+  let acc := ty.appArg!
+  let some c := acc.getAppFn.constName?
+    | throwError "module_accessor:{indentExpr acc}\nis not an accessor of a module type"
+  let u := c ++ `utilities
+  unless (← getEnv).contains u do
+    throwError "module_accessor: no `{u}` ({c} is not an accessor of a module type)"
+  let US ← Term.exprToSyntax (mkAppN (Lean.mkConst u acc.getAppFn.constLevels!) acc.getAppArgs)
+  evalTactic (← `(tactic| exact ⟨($US).accessorModule,
+    (by unfold $(mkIdent u):ident; dsimp only; fp_module), ($US).apply_simp⟩))
+
+open Lean in
+/-- The rules of `equiv_proc (I)`: those tagged `@[proc_inv]`, then the rule for a procedure that
+calls no oracle (`prhlProc_abstract_call_noOracle`). -/
+def ECProcInv.rules : CoreM (Array Name) :=
+  return (← labelled `proc_inv).push ``GaudisCrypt.prhlProc_abstract_call_noOracle
+
 open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallUpto ECCallEquiv ECProcInv in
 /-- `equiv_proc (I)` by a rule tagged `@[proc_inv]`, on the judgment about the two call
 statements (see the module docstring). -/
@@ -288,7 +315,7 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
         Term.synthesizeSyntheticMVarsNoPostponing
         pure (some (← instantiateMVars F))
     let mut errs : Array MessageData := #[]
-    for lem in ← labelled `proc_inv do
+    for lem in ← ECProcInv.rules do
       let s ← saveState
       try
         let c ← mkConstWithFreshMVarLevels lem
@@ -322,6 +349,8 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
                 | exact le_rfl
                 | assumption
                 | fp_le
+                | module_accessor
+                | results_nonempty
                 | ((try simp only [Footprint.lens_pair]); (repeat' apply sup_le);
                     all_goals fp_disjoint))) m'.mvarId!
               | throwError "a premise is left"
@@ -353,8 +382,9 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
       {indentExpr p₂}{MessageData.joinSep (errs.toList.map fun e => m!"\n{e}") ""}"
 
 open Lean Meta Elab Tactic GaudisCrypt PRHLWp ECCallEquiv in
-/-- Do the two sides end with calls of procedures that a rule tagged `@[proc_inv]` is about
-(and that are not a declared module applied to its oracles, which `equiv_call` has rules for)? -/
+/-- Do the two sides end with calls of procedures that a rule of `ECProcInv.rules` is about
+(and that are not a declared module applied to its oracles, which `equiv_call` has rules for)?
+For the rule of a procedure that calls no oracle: with its promise in the context. -/
 def ECProcInv.lastCallsHaveRule : TacticM Bool := withMainContext do
   let s ← saveState
   try
@@ -368,12 +398,18 @@ def ECProcInv.lastCallsHaveRule : TacticM Bool := withMainContext do
       if M₁.isAppOfArity ``GaudisCrypt.Module.app 6 && (M₁.getArg! 4).isFVar then return false
       let p₁ ← mkAppM ``Module.Proc.procedure #[M₁]
       let p₂ ← mkAppM ``Module.Proc.procedure #[M₂]
-      for lem in ← labelled `proc_inv do
+      for lem in ← ECProcInv.rules do
         let c ← mkConstWithFreshMVarLevels lem
-        let (_, _, concl) ← forallMetaTelescope (← inferType c)
+        let (ms, _, concl) ← forallMetaTelescope (← inferType c)
         if concl.isAppOfArity ``prhlProc 6 then
           if (← isDefEq (concl.getArg! 3) p₁) && (← isDefEq (concl.getArg! 4) p₂) then
-            return true
+            -- a promise about the procedure (`Module.CallsNoOracle`) must be in the context
+            let promised ← ms.allM fun m => do
+              let mty ← instantiateMVars (← inferType m)
+              if mty.isAppOf ``GaudisCrypt.Module.CallsNoOracle then
+                (do m.mvarId!.assumption; pure true) <|> pure false
+              else pure true
+            if promised then return true
       return false
   catch _ => return false
   finally s.restore

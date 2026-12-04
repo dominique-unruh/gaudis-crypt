@@ -3,7 +3,7 @@ import GaudisCrypt.Examples.SHA3.Sponge
 import GaudisCrypt.Logic.EqualOutside
 import GaudisCrypt.Logic.FrameTactics
 import GaudisCrypt.Logic.GlobMono
-import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
+import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
 
 /-!
 # Indifferentiability of the sponge (EasyCrypt `proof/SHA3Indiff.ec`) — EC-fidelity port, complete
@@ -222,8 +222,8 @@ theorem fvP_DRestr (Dist : DISTINGUISHER) :
 `proc init() : unit { }` of the module type `SIMULATOR`, by unfolding.  Not an EC lemma
 (EasyCrypt's module typing). -/
 theorem SimLast_init :
-    Indifferentiability.SIMULATOR.InitCallsNoOracle (Gconcl_list.SimLast Gconcl.S) :=
-  Indifferentiability.SIMULATOR.initCallsNoOracle_of_procedure _ fun F F' => by
+    Module.CallsNoOracle Indifferentiability.PRIMITIVE.init (Gconcl_list.SimLast Gconcl.S) :=
+  Module.callsNoOracle_of_procedure fun F F' => by
     simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
       Gconcl.S.apply_simp, Gconcl.S.init.apply_simp, Indifferentiability.PRIMITIVE.init.mk_simp]
 

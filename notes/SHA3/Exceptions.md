@@ -79,10 +79,15 @@ that returns an oracle procedure).
 First use: the simulator.  `SIMULATOR.Representable` (a structure of three procedures with holes,
 written by hand) is gone.  `f`, `fi` may call all of the oracle and need neither a hypothesis
 nor a rule of their own (`equiv_proc (I)` on a procedure of a declared functor,
-`Logic/ECProcInv.lean`); EC's `init { }` is `SIMULATOR.InitCallsNoOracle S`, which is
-`(SIMULATOR.initF S).DependsOnlyOn (Module.toUnit _)`: `init` is the same procedure at every
-oracle.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init` proves
-it for the concrete simulator by unfolding.  Not done: restricted lists of a functor with one
+`Logic/ECProcInv.lean`); EC's `init { }` is `Module.CallsNoOracle PRIMITIVE.init S`
+(`Logic/CallsNoOracle.lean`, for any accessor of any module type): `init` is the same procedure
+at every oracle, which is `DependsOnlyOn` with "keep nothing".  Its call rule
+(`prhlProc_abstract_call_noOracle`) needs no flattening: the procedure is closed code, taken at
+an oracle that touches nothing (`ModuleTypeRep.trivial`).  The call tactics find the promise in
+the context.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init`
+proves it for the concrete simulator by unfolding.  `SimulatorRepresentable.lean` and
+`IndifferentiabilityCalls.lean` are gone; the views of EC's subtyping are in
+`IndifferentiabilityViews.lean`.  Not done: restricted lists of a functor with one
 procedure (`HYBRID_IRO_DIST`'s `{HI.f}`, where the port proves one goal more than EC), which
 needs `declare module` to take the promise and a way back for any choice of procedures.
 

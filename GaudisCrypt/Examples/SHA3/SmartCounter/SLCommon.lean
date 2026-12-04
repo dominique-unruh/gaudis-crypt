@@ -1,5 +1,5 @@
 import GaudisCrypt.Examples.SHA3.Indifferentiability
-import GaudisCrypt.Examples.SHA3.SimulatorRepresentable
+import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
 import GaudisCrypt.Syntax.Clone
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Syntax.PrSyntax

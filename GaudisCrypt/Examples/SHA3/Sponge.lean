@@ -35,7 +35,7 @@ import GaudisCrypt.Lib.EC.DList
 import GaudisCrypt.Lib.EC.Int
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.LoopTransform
-import GaudisCrypt.Examples.SHA3.IndifferentiabilityCalls
+import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
 import GaudisCrypt.Logic.SyntacticFrame
 import GaudisCrypt.Logic.ConcreteFootprint
 import GaudisCrypt.Logic.FootprintSolver
@@ -116,15 +116,15 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 14 (exception E2): EC's module type `SIMULATOR` lists the oracles of each procedure
   (`init { }`, `f {F.f}`, `fi {F.f}`); a module type here has no such lists.  `f` and `fi` may
   call all of the oracle, which needs no hypothesis.  `init` may call nothing: the final section
-  states that as the promise `BlockSim_init : SIMULATOR.InitCallsNoOracle BlockSim` (`init` is
-  the same procedure at every oracle; `Logic/DependsOnlyOn.lean`,
-  `SimulatorRepresentable.lean`).  From it: `BlockSim_init_call` for EC's `call (_ : true)` on
-  `BlockSim(F).init`.  EC's `proc (I)` on `BlockSim(F).f`, `.fi` is `equiv_proc (I)`
-  (`Logic/ECProcInv.lean`), as on any procedure of a declared functor.
+  states that as the promise `BlockSim_init : Module.CallsNoOracle PRIMITIVE.init BlockSim`
+  (`init` is the same procedure at every oracle; `Logic/CallsNoOracle.lean`).  From it:
+  `BlockSim_init_call` for EC's `call (_ : true)` on `BlockSim(F).init`.  EC's `proc (I)` on
+  `BlockSim(F).f`, `.fi` is `equiv_proc (I)` (`Logic/ECProcInv.lean`), as on any procedure of a
+  declared functor.
   EC's `swap` past `BlockSim(F).init` has no footprint to check (the oracle list is known for
   the procedure's behaviour, not for its code): the call's invariant says what the swap would
   (`equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIROLazy.mp{2} = FMap.empty)`, the rule
-  `SIMULATOR.call_init`).
+  of a procedure that calls no oracle, `prhlProc_abstract_call_noOracle`).
 * GAP 15: `sim` finds no equality set for a call of `Dist` whose oracles are the same on both
   sides when the precondition's equalities are a `glob` region and a variable
   (`={glob Dist, glob BlockSim, HybridIROLazy.mp}`): the call with EC's set
@@ -3492,9 +3492,6 @@ omit [BlockSponge.Params] in
     FVP.fvP GaudisCrypt.SHA3.Sponge.HybridIRO.LowerHybridIRO ≤ ⊥ := by
   fp_module
 
--- EC's `call (_ : I)` on the simulator's `init`, which calls no oracle: its rule
-attribute [local proc_inv] Indifferentiability.SIMULATOR.call_init
-
 /-! ## The main result (EC l. 1913–2146)
 
 `local clone HybridIRO as HIRO`: the clone's variables are those of `HybridIRO` above; they are
@@ -3554,7 +3551,7 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
 -- module type here has no such lists.  `f`, `fi` may call all of the oracle (nothing to state);
 -- `init` may call nothing, which the section states (exception E2): `BlockSim(F).init` is the
 -- same procedure at every `F`.
-variable (BlockSim_init : Indifferentiability.SIMULATOR.InitCallsNoOracle BlockSim)
+variable (BlockSim_init : Module.CallsNoOracle BlockSponge.PRIMITIVE.init BlockSim)
 
 include BlockSim_init in
 /-- EC's `call (_ : true)` on `BlockSim(F).init ~ BlockSim(F').init`: `init` calls no oracle
@@ -3563,7 +3560,8 @@ include BlockSim_init in
 theorem BlockSim_init_call (F F' : BlockSponge.DFUNCTIONALITY) :
     equiv[ BlockSim(F).init ~ BlockSim(F').init :
       ={glob Dist, glob BlockSim} ==> ={glob Dist, glob BlockSim} ] :=
-  prhlProc_conseq (Indifferentiability.SIMULATOR.call_init IRO.mp BlockSim BlockSim_init
+  prhlProc_conseq (prhlProc_abstract_call_noOracle IRO.mp BlockSim BlockSim_init
+      (by module_accessor) (by results_nonempty)
       (FVP.fvP Dist ⊔ FVP.fvP BlockSim) le_sup_right (by fp_disjoint) (fun _ _ => True) F F')
     (fun _ _ _ _ h => ⟨rfl, h, trivial⟩) (fun _ _ _ _ h => h.2.1)
 
@@ -3876,7 +3874,7 @@ The restrictions also name the variables of the theory `HybridIRO` and of its lo
 and the oracle list `{ }` of `init` in EC's module type `SIMULATOR` is the hypothesis
 `BlockSim_init` (E2). -/
 theorem conclusion
-    (BlockSim_init : Indifferentiability.SIMULATOR.InitCallsNoOracle BlockSim)
+    (BlockSim_init : Module.CallsNoOracle BlockSponge.PRIMITIVE.init BlockSim)
     (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, Dist).main () @ &m : §res ] -
         Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
