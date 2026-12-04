@@ -1,22 +1,30 @@
 import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Logic.Representation
 import GaudisCrypt.Logic.ConcreteFootprint
+import GaudisCrypt.Logic.DependsOnlyOn
 
 /-!
-# Simulators are representable
+# What a simulator may call
 
-A `SIMULATOR` is a functor from `DFUNCTIONALITY` (one procedure) to `PRIMITIVE` (three).  Each of
-the result's procedures `f`, `fi`, as a functor of the oracle, is a first-order functor module
-(`SIMULATOR.fF`, `SIMULATOR.fiF`: the simulator followed by a projection), and so is represented
-(`Module.exists_representation_of_firstOrder`).  `SIMULATOR.RepresentedBy` also asks `init` to be
-a fixed procedure, independent of the oracle (EasyCrypt's `init` calls nothing): that is the one
-hypothesis of `SIMULATOR.representable_of_init`.  Removes exception E2 for a concrete simulator.
+EC's module type `SIMULATOR (F : DFUNCTIONALITY)` lists the oracle procedures of each procedure:
+`proc init() : unit { }`, `proc f(_ : p) : p { F.f }`, `proc fi(_ : p) : p { F.f }`.  A module
+type here carries no such lists.
+
+* `f`, `fi` may call all of the oracle (`F.f` is its one procedure), so nothing is to be said:
+  each, as a functor of the oracle (`SIMULATOR.fF`, `SIMULATOR.fiF`: the simulator followed by a
+  projection), is code with a hole for `F.f`
+  (`Module.exists_representation_of_firstOrder`).
+* `init` may call nothing.  That is the promise `SIMULATOR.InitCallsNoOracle S`: `init`, as a
+  functor of the oracle (`SIMULATOR.initF`), depends on nothing of it
+  (`Module.DependsOnlyOn … (Module.toUnit _)`, `Logic/DependsOnlyOn.lean`); equivalently, it is
+  the same procedure at every oracle (`SIMULATOR.initCallsNoOracle_iff`).  It is a hypothesis on
+  an abstract simulator (EC's `declare module S <: SIMULATOR`), and holds by unfolding for a
+  concrete one whose `init` calls nothing.
 
 None of this is EasyCrypt's: it is what the port adds to the theory `Indifferentiability`
-(`Indifferentiability.lean`, EC's declarations only) for EC's call restrictions, which a module
-type here does not carry.  First the definitions: the views of EC's subtyping as functions, the
-signatures of the oracles a distinguisher or a simulator may call, and
-`SIMULATOR.Representable`.
+(`Indifferentiability.lean`, EC's declarations only) for EC's call restrictions.  First the
+definitions: the views of EC's subtyping as functions, and the signatures of the oracles a
+distinguisher or a simulator may call.  The call rules are in `IndifferentiabilityCalls.lean`.
 -/
 
 namespace GaudisCrypt.SHA3.Indifferentiability
@@ -57,29 +65,6 @@ abbrev simHoles : HoleSigs := .cons (procsig (f_in) -> f_out) .empty
 /-- `F.f` out of the oracle `F`. -/
 noncomputable def simExt (F : DFUNCTIONALITY) : (simHoles).Instantiation :=
   (DFUNCTIONALITY.f F).procedure
-
-/-- `S` applied to an oracle `F` behaves, procedure by procedure, like `pinit`, and like `pf`, `pfi`
-filled with `F.f`, and these touch nothing that `S` does not.  `Module.RepresentedBy` for a
-simulator, whose result has three procedures (exception E2). -/
-structure SIMULATOR.RepresentedBy (S : SIMULATOR)
-    (pinit : ProcedureWithHoles .empty (procsig () -> Unit))
-    (pf pfi : ProcedureWithHoles simHoles (procsig (p) -> p)) : Prop where
-  init : ∀ F a, procedureDenotation (PRIMITIVE.init (Module.app S F)).procedure a =
-    procedureDenotation (pinit.instantiate PUnit.unit) a
-  f : ∀ F a, procedureDenotation (PRIMITIVE.f (Module.app S F)).procedure a =
-    procedureDenotation (pf.instantiate (simExt F)) a
-  fi : ∀ F a, procedureDenotation (PRIMITIVE.fi (Module.app S F)).procedure a =
-    procedureDenotation (pfi.instantiate (simExt F)) a
-  fvP_le : FVP.fvP_proc pinit ⊔ FVP.fvP_proc pf ⊔ FVP.fvP_proc pfi ≤ FVP.fvP S
-
-/-- EC's call restrictions of `SIMULATOR` for an abstract simulator `S` (exception E2). -/
-def SIMULATOR.Representable (S : SIMULATOR) : Prop :=
-  ∃ pinit pf pfi, SIMULATOR.RepresentedBy S pinit pf pfi
-
-/-- `S` is an EC-like simulator: representable (`SIMULATOR.Representable`) and with finitely
-many global variables (`Footprint.FinitelySupported`), as `Module.ECModule` for a distinguisher. -/
-def SIMULATOR.ECModule (S : SIMULATOR) : Prop :=
-  SIMULATOR.Representable S ∧ (FVP.fvP S).FinitelySupported
 
 /-- The simulator's `init`, as a functor of the oracle. -/
 noncomputable def SIMULATOR.initF (S : SIMULATOR) :
@@ -146,57 +131,110 @@ noncomputable def constProc [Nonempty f_in] [Nonempty f_out] :
     Procedure (procsig (f_in) -> f_out) :=
   proc (_x : f_in) : f_out { return (Classical.ofNonempty : f_out) }
 
-/-- **A simulator whose `init` does not depend on the oracle is representable**
-(`SIMULATOR.Representable`, exception E2 as a theorem): its procedures by
-`Module.exists_representation_of_firstOrder`, `init`'s hole filled with `constProc`. -/
-theorem SIMULATOR.representable_of_init [Nonempty f_in] [Nonempty f_out]
-    (S : SIMULATOR)
+/-- `constProc` touches no global. -/
+theorem fvP_constProc [Nonempty f_in] [Nonempty f_out] (R : Footprint VariableAssignment) :
+    FVP.fvP_proc (constProc (f_in := f_in) (f_out := f_out)) ≤ R :=
+  FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _
+
+/-- The oracle type of a simulator is first-order. -/
+theorem DFUNCTIONALITY.typeRep_firstOrder :
+    (DFUNCTIONALITY.typeRep (f_in := f_in) (f_out := f_out)).FirstOrder := by
+  simp [DFUNCTIONALITY.typeRep, ModuleTypeRep.FirstOrder]
+
+/-- The parameter and result types of the oracle's procedure are nonempty. -/
+theorem DFUNCTIONALITY.holes_nonempty [Nonempty f_in] [Nonempty f_out]
+    {sig' : ProcedureSignature}
+    (n : HoleIndex ((DFUNCTIONALITY.typeRep (f_in := f_in) (f_out := f_out)).holesApp .empty)
+      sig') : (∀ U ∈ sig'.params, Nonempty U) ∧ Nonempty sig'.ret := by
+  cases n with
+  | zero => exact ⟨fun U hU => by simp at hU; subst hU; infer_instance, inferInstance⟩
+  | succ n => nomatch n
+
+/-- The simulator's `init`, as a functor of the oracle, touches no more than the simulator. -/
+theorem SIMULATOR.fvP_initF_le (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    FVP.fvpInductiveFunctionGS.evalMexpr (SIMULATOR.initF S).expression ≤ FVP.fvP S :=
+  (FVP.fvPMexpr_upper_bound _).trans (le_of_eq (sup_bot_eq _))
+
+/-- Likewise `f`. -/
+theorem SIMULATOR.fvP_fF_le (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    FVP.fvpInductiveFunctionGS.evalMexpr (SIMULATOR.fF S).expression ≤ FVP.fvP S :=
+  (FVP.fvPMexpr_upper_bound _).trans (le_of_eq (sup_bot_eq _))
+
+/-- Likewise `fi`. -/
+theorem SIMULATOR.fvP_fiF_le (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    FVP.fvpInductiveFunctionGS.evalMexpr (SIMULATOR.fiF S).expression ≤ FVP.fvP S :=
+  (FVP.fvPMexpr_upper_bound _).trans (le_of_eq (sup_bot_eq _))
+
+/-- **EC's `proc init() : unit { }`**: the simulator's `init` calls no oracle.  As a functor of
+the oracle it depends on nothing of it (`Module.DependsOnlyOn`, `Logic/DependsOnlyOn.lean`). -/
+def SIMULATOR.InitCallsNoOracle (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) : Prop :=
+  (SIMULATOR.initF S).DependsOnlyOn (Module.toUnit _)
+
+/-- `init` calls no oracle: it is the same procedure module at every oracle. -/
+theorem SIMULATOR.initCallsNoOracle_iff
+    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    SIMULATOR.InitCallsNoOracle S ↔
+      ∀ F F' : DFUNCTIONALITY,
+        PRIMITIVE.init (Module.app S F) = PRIMITIVE.init (Module.app S F') := by
+  rw [SIMULATOR.InitCallsNoOracle, Module.dependsOnlyOn_toUnit_iff]
+  constructor
+  · intro h F F'
+    have e : Module.app' (SIMULATOR.initF S) F = Module.app' (SIMULATOR.initF S) F' := h F F'
+    rwa [SIMULATOR.initF_app, SIMULATOR.initF_app] at e
+  · intro h F F'
+    change Module.app' (SIMULATOR.initF S) F = Module.app' (SIMULATOR.initF S) F'
+    rw [SIMULATOR.initF_app, SIMULATOR.initF_app]
+    exact h F F'
+
+/-- For a concrete simulator: `init` is the same procedure at every oracle. -/
+theorem SIMULATOR.initCallsNoOracle_of_procedure
+    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out))
     (hinit : ∀ F F', (PRIMITIVE.init (Module.app S F)).procedure =
       (PRIMITIVE.init (Module.app S F')).procedure) :
-    SIMULATOR.Representable S := by
-  have hT : (DFUNCTIONALITY.typeRep).FirstOrder := by
-    simp [DFUNCTIONALITY.typeRep, ModuleTypeRep.FirstOrder]
-  have hne : ∀ {sig' : ProcedureSignature},
-      HoleIndex ((DFUNCTIONALITY.typeRep).holesApp .empty) sig' →
-        (∀ U ∈ sig'.params, Nonempty U) ∧ Nonempty sig'.ret := fun n => by
-    cases n with
-    | zero => exact ⟨fun U hU => by simp at hU; subst hU; infer_instance, inferInstance⟩
-    | succ n => nomatch n
-  obtain ⟨pi, hpi, hdi⟩ :=
-    Module.exists_representation_of_firstOrder hT hne (SIMULATOR.initF S)
-  obtain ⟨pf, hpf, hdf⟩ := Module.exists_representation_of_firstOrder hT hne (SIMULATOR.fF S)
-  obtain ⟨pfi, hpfi, hdfi⟩ :=
-    Module.exists_representation_of_firstOrder hT hne (SIMULATOR.fiF S)
-  -- `init`'s hole gets `constProc`
-  let q : ∀ {sig : ProcedureSignature},
-      HoleIndex ((DFUNCTIONALITY.typeRep).holesApp .empty) sig →
-        ProcedureWithHoles .empty sig :=
-    HoleIndex.consFun (F := ProcedureWithHoles .empty)
-      (ProcedureWithHoles.ofProc constProc)
-      (fun {_} (n : HoleIndex .empty _) => nomatch n)
-  let F₀ : DFUNCTIONALITY := Module.proc constProc
-  refine ⟨pi.substHoles q, pf, pfi, ⟨fun F a => ?_, fun F a => ?_, fun F a => ?_, ?_⟩⟩
-  · rw [hinit F F₀, ← SIMULATOR.initF_app, hdi F₀,
-      ← pi.procedureDenotation_substHoles q _ PUnit.unit (fun n => by
-        cases n with
-        | zero =>
-          refine (Module.procedure_proc' _).trans ?_
-          exact (ProcedureWithHoles.ofProc_instantiate _ _).symm
-        | succ n => nomatch n)]
-  · rw [← SIMULATOR.fF_app]
-    exact congrFun (hdf F) a
-  · rw [← SIMULATOR.fiF_app]
-    exact congrFun (hdfi F) a
-  · refine sup_le (sup_le ((FVP.fvP_proc_substHoles_le pi q ⊥ fun n => ?_).trans
-      (sup_le (hpi.trans ?_) bot_le)) (hpf.trans ?_)) (hpfi.trans ?_)
-    · cases n with
-      | zero =>
-        show FVP.fvP_proc (ProcedureWithHoles.ofProc constProc) ≤ ⊥
-        rw [FVP.fvP_proc_ofProc]
-        exact FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _
-      | succ n => nomatch n
-    all_goals
-      refine (FVP.fvPMexpr_upper_bound _).trans (le_of_eq ?_)
-      exact sup_bot_eq _
+    SIMULATOR.InitCallsNoOracle S :=
+  (SIMULATOR.initCallsNoOracle_iff S).mpr fun F F' =>
+    Module.ext (by rw [Module.procedure_spec, Module.procedure_spec, hinit F F'])
+
+/-- **`init` is code without holes**: from the promise, by `Module.DependsOnlyOn.representable`
+with the oracle `constProc` (which touches nothing) for the way back. -/
+theorem SIMULATOR.exists_init [Nonempty f_in] [Nonempty f_out]
+    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out))
+    (hS : SIMULATOR.InitCallsNoOracle S) :
+    ∃ pinit : ProcedureWithHoles .empty (procsig () -> Unit),
+      FVP.fvP_proc pinit ≤ FVP.fvP S ∧ ∀ F a,
+        procedureDenotation (PRIMITIVE.init (Module.app S F)).procedure a =
+          procedureDenotation (pinit.instantiate PUnit.unit) a := by
+  obtain ⟨pinit, hrep⟩ := hS.representable_toUnit (Module.proc constProc)
+    ((FVP.fvP_module_proc _).le.trans (fvP_constProc _))
+  refine ⟨pinit, hrep.fvP_le.trans (SIMULATOR.fvP_initF_le S), fun F a => ?_⟩
+  rw [← SIMULATOR.initF_app]
+  exact hrep.denote F a
+
+/-- **`f` is code with a hole for `F.f`**: no promise is needed, the oracle has no other
+procedure. -/
+theorem SIMULATOR.exists_f [Nonempty f_in] [Nonempty f_out]
+    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    ∃ pf : ProcedureWithHoles simHoles (procsig (p) -> p),
+      FVP.fvP_proc pf ≤ FVP.fvP S ∧ ∀ F a,
+        procedureDenotation (PRIMITIVE.f (Module.app S F)).procedure a =
+          procedureDenotation (pf.instantiate (simExt F)) a := by
+  obtain ⟨pf, hpf, hdf⟩ := Module.exists_representation_of_firstOrder
+    DFUNCTIONALITY.typeRep_firstOrder DFUNCTIONALITY.holes_nonempty (SIMULATOR.fF S)
+  refine ⟨pf, hpf.trans (SIMULATOR.fvP_fF_le S), fun F a => ?_⟩
+  rw [← SIMULATOR.fF_app]
+  exact congrFun (hdf F) a
+
+/-- **`fi` is code with a hole for `F.f`.** -/
+theorem SIMULATOR.exists_fi [Nonempty f_in] [Nonempty f_out]
+    (S : SIMULATOR (p := p) (f_in := f_in) (f_out := f_out)) :
+    ∃ pfi : ProcedureWithHoles simHoles (procsig (p) -> p),
+      FVP.fvP_proc pfi ≤ FVP.fvP S ∧ ∀ F a,
+        procedureDenotation (PRIMITIVE.fi (Module.app S F)).procedure a =
+          procedureDenotation (pfi.instantiate (simExt F)) a := by
+  obtain ⟨pfi, hpfi, hdfi⟩ := Module.exists_representation_of_firstOrder
+    DFUNCTIONALITY.typeRep_firstOrder DFUNCTIONALITY.holes_nonempty (SIMULATOR.fiF S)
+  refine ⟨pfi, hpfi.trans (SIMULATOR.fvP_fiF_le S), fun F a => ?_⟩
+  rw [← SIMULATOR.fiF_app]
+  exact congrFun (hdfi F) a
 
 end GaudisCrypt.SHA3.Indifferentiability

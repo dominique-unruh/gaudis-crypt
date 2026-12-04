@@ -119,6 +119,10 @@ import GaudisCrypt.Logic.GlobWrites
 import GaudisCrypt.Logic.GlobWritesTest
 import GaudisCrypt.Logic.PRHL
 import GaudisCrypt.Logic.Representation
+import GaudisCrypt.Logic.RepresentationTest
+import GaudisCrypt.Logic.ModuleEquiv
+import GaudisCrypt.Logic.DependsOnlyOn
+import GaudisCrypt.Logic.DependsOnlyOnTest
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.CallSpec

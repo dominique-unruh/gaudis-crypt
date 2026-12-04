@@ -62,6 +62,29 @@ lemmas.  Instances: `PROM.FullRO.RO_Distinguisher.representable`,
 Where `ext` is a restricted list (EasyCrypt's `{HI.f}`, `OI.allowed`, e.g. `HYBRID_IRO_DIST.ext`),
 `hD` stays: our module types do not restrict which oracle procedures a functor calls.
 
+**Restricted lists as a promise next to the type (2026-12-04, branch `depends-only-on`).**
+`Logic/DependsOnlyOn.lean`: for a functor `D : A → B` and a functor `ext : A → U` that keeps the
+allowed part of the oracle, `Module.DependsOnlyOn D ext` says that two oracles which `ext` does
+not tell apart give equivalent modules (`Module.Equiv`, `Logic/ModuleEquiv.lean`: equality of
+modules up to η at functor types; an equivalence relation, kept by every context).  No denotation
+and no procedure with holes in the statement.  `Module.DependsOnlyOn.representable` gives
+`Module.Representable D` over the procedures `ext` keeps, given a way back from the kept part to an
+oracle (the dropped procedures filled with ones that touch nothing: nonempty result types); the
+procedure with holes still comes from the flattening theorem, applied to `D` after the way back.
+The same promise as "`D` factors through `ext`" (`Module.FactorsThrough`) when there is a way
+back, and strictly weaker without one (`Logic/DependsOnlyOnTest.lean`).  Why not equality of `D`
+with one procedure with holes: `Logic/RepresentationTest.lean` (nested applications, a functor
+that returns an oracle procedure).
+
+First use: the simulator.  `SIMULATOR.Representable` (a structure of three procedures with holes,
+written by hand) is gone.  `f`, `fi` may call all of the oracle and need no hypothesis
+(`SIMULATOR.exists_f`, `exists_fi`); EC's `init { }` is `SIMULATOR.InitCallsNoOracle S`, which is
+`(SIMULATOR.initF S).DependsOnlyOn (Module.toUnit _)`: `init` is the same procedure at every
+oracle.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init` proves
+it for the concrete simulator by unfolding.  Not done: restricted lists of a functor with one
+procedure (`HYBRID_IRO_DIST`'s `{HI.f}`, where the port proves one goal more than EC), which
+needs `declare module` to take the promise and a way back for any choice of procedures.
+
 **The hypothesis is not vacuous.** Every functor module written with the `module` command satisfies
 it, by `Module.representedBy_of_app_eq` (`notes/SHA3/Tooling.md`, test `guess_representable`).  So
 a theorem assuming `hD` applies to every distinguisher one can actually write.  What is not yet

@@ -218,18 +218,14 @@ theorem fvP_DRestr (Dist : DISTINGUISHER) :
     FVP.fvP (DRestr Dist) ≤ FVP.fvP Dist ⊔ Cntr.c.footprint := by
   fp_module Cntr.c
 
-/-- `SimLast(Gconcl.S)` is an EasyCrypt-like simulator: its `init` does not depend on the oracle
-(`Gconcl.S.init` calls nothing), so it is representable (`SIMULATOR.representable_of_init`), and
-it has finitely many variables.  Not an EC lemma (EasyCrypt's module typing). -/
-theorem SimLast_ECModule : Indifferentiability.SIMULATOR.ECModule (Gconcl_list.SimLast Gconcl.S) := by
-  refine ⟨Indifferentiability.SIMULATOR.representable_of_init _ fun F F' => ?_,
-    Footprint.FinitelySupported.mono ((Gconcl_list.fvP_SimLast _).trans
-      (sup_le_sup_right Gconcl_list.fvP_S _)) ?_⟩
-  · simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
+/-- `SimLast(Gconcl.S)`'s `init` calls no oracle (`Gconcl.S.init` calls nothing): EC's
+`proc init() : unit { }` of the module type `SIMULATOR`, by unfolding.  Not an EC lemma
+(EasyCrypt's module typing). -/
+theorem SimLast_init :
+    Indifferentiability.SIMULATOR.InitCallsNoOracle (Gconcl_list.SimLast Gconcl.S) :=
+  Indifferentiability.SIMULATOR.initCallsNoOracle_of_procedure _ fun F F' => by
+    simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
       Gconcl.S.apply_simp, Gconcl.S.init.apply_simp, Indifferentiability.PRIMITIVE.init.mk_simp]
-  · exact ((Footprint.FinitelySupported.globalVar _).sup
-      ((Footprint.FinitelySupported.globalVar _).sup (Footprint.FinitelySupported.globalVar _))).sup
-      (Footprint.FinitelySupported.globalVar _)
 
 /-- The bound `(limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r` of
 `security` and `SHA3Indiff` (an abbreviation). -/
@@ -600,7 +596,7 @@ theorem security (m : VariableAssignment) :
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
   rw [@Pilot.Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_finite, by fp_disjoint⟩ _
     instECGlobSimLast ⟨by fp_finite, by fp_disjoint⟩ (DRestr Dist) ⟨by fp_finite, by fp_disjoint⟩
-    GaudisCrypt.SHA3.SHA3Indiff.SimLast_ECModule.1 m]
+    GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
   have h := @Pilot.Gconcl_list.Real_Ideal _ _ _ (LowerDist Dist) ⟨by fp_finite, by fp_disjoint⟩ R
     inferInstance inferInstance ?_ m

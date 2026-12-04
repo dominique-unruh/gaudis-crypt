@@ -114,12 +114,13 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * A statement that names `HIRO(…).f`'s parameters `(xs, n)` as EC does gets a warning: the module
   type `HYBRID_IRO` declares them `(x, n)`.
 * GAP 14 (exception E2): EC's module type `SIMULATOR` lists the oracles of each procedure
-  (`init { }`, `f {F.f}`, `fi {F.f}`); `declare module` knows them only for a functor with one
-  procedure.  The final section states them as a hypothesis (`BlockSim_rep`, the first port's
-  `SIMULATOR.Representable`).  From it: `BlockSim_init_call` for EC's `call (_ : true)` on
-  `BlockSim(F).init`, and EC's `proc (I)` on `BlockSim(F).f`, `.fi` by `equiv_proc (I)`
-  (`Logic/ECProcInv.lean`) with the first port's rules `SIMULATOR.call_f`, `call_fi` tagged
-  `@[proc_inv]`.
+  (`init { }`, `f {F.f}`, `fi {F.f}`); a module type here has no such lists.  `f` and `fi` may
+  call all of the oracle, which needs no hypothesis.  `init` may call nothing: the final section
+  states that as the promise `BlockSim_init : SIMULATOR.InitCallsNoOracle BlockSim` (`init` is
+  the same procedure at every oracle; `Logic/DependsOnlyOn.lean`,
+  `SimulatorRepresentable.lean`).  From it: `BlockSim_init_call` for EC's `call (_ : true)` on
+  `BlockSim(F).init`.  EC's `proc (I)` on `BlockSim(F).f`, `.fi` is `equiv_proc (I)`
+  (`Logic/ECProcInv.lean`) with the rules `SIMULATOR.call_f`, `call_fi` tagged `@[proc_inv]`.
   EC's `swap` past `BlockSim(F).init` has no footprint to check (the oracle list is known for
   the procedure's behaviour, not for its code): the call's invariant says what the swap would
   (`equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIROLazy.mp{2} = FMap.empty)`, the rule
@@ -3550,25 +3551,25 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
   ec_auto
 
 -- EC's module type `BlockSponge.SIMULATOR` lists the oracles of each procedure (`proc init() :
--- unit { }`, `proc f(_ : block * capacity) : block * capacity { F.f }`, likewise `fi`).  `declare
--- module` has no such lists for a functor with several procedures; the section states them
--- (exception E2 of the first port): each procedure of `BlockSim(F)` is code with a hole for
--- `F.f`, `init` code without holes.
-variable (BlockSim_rep : Indifferentiability.SIMULATOR.Representable BlockSim)
+-- unit { }`, `proc f(_ : block * capacity) : block * capacity { F.f }`, likewise `fi`).  A
+-- module type here has no such lists.  `f`, `fi` may call all of the oracle (nothing to state);
+-- `init` may call nothing, which the section states (exception E2): `BlockSim(F).init` is the
+-- same procedure at every `F`.
+variable (BlockSim_init : Indifferentiability.SIMULATOR.InitCallsNoOracle BlockSim)
 
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `call (_ : true)` on `BlockSim(F).init ~ BlockSim(F').init`: `init` calls no oracle
-(`BlockSim_rep`), so the two sides run the same code, which keeps `={glob BlockSim}` (and
+(`BlockSim_init`), so the two sides run the same code, which keeps `={glob BlockSim}` (and
 `={glob Dist}`, which it does not touch).  Not an EC lemma. -/
 theorem BlockSim_init_call (F F' : BlockSponge.DFUNCTIONALITY) :
     equiv[ BlockSim(F).init ~ BlockSim(F').init :
       ={glob Dist, glob BlockSim} ==> ={glob Dist, glob BlockSim} ] :=
-  prhlProc_conseq (Indifferentiability.SIMULATOR.call_init IRO.mp BlockSim BlockSim_rep
+  prhlProc_conseq (Indifferentiability.SIMULATOR.call_init IRO.mp BlockSim BlockSim_init
       (FVP.fvP Dist ⊔ FVP.fvP BlockSim) le_sup_right (by fp_disjoint) (fun _ _ => True) F F')
     (fun _ _ _ _ h => ⟨rfl, h, trivial⟩) (fun _ _ _ _ h => h.2.1)
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO lazy_invar lazy_invar0) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma Ideal_IRO_Experiment_HybridLazy &m :
 Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res] =
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROLazy),
@@ -3587,7 +3588,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
     --     (`BlockSim_init_call`: EC's module type says that `init` calls no oracle)
     simp only [RaiseSim, Module.app_comp]
     stmt_inline*; stmt_wp
-    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_rep _ _)
+    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_init _ _)
     ec_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ IRO.mp{1} = empty /\
   --       HIRO.HybridIROLazy.mp{2} = empty ==> ={res}).
@@ -3617,7 +3618,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
 -- `HybridIRODist(BlockSim, Dist)`.
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma Experiment_HybridIROExper_Lazy &m :
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROLazy),
 BlockSim(HIRO.LowerHybridIRO(HIRO.HybridIROLazy)), Dist).main() @ &m : res] =
@@ -3655,7 +3656,7 @@ theorem Experiment_HybridIROExper_Lazy (m : VariableAssignment) :
   ec_auto
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma HybridIROExper_Experiment_Eager &m :
 Pr[HIRO.HybridIROExper(HIRO.HybridIROEager, HybridIRODist).main() @ &m : res] =
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROEager),
@@ -3694,7 +3695,7 @@ theorem HybridIROExper_Experiment_Eager (m : VariableAssignment) :
 attribute [local fp_bound] GaudisCrypt.SHA3.Sponge.fvP_HybridIRODist_le
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma Experiment_Hybrid_Lazy_Eager &m :
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROLazy),
 BlockSim(HIRO.LowerHybridIRO(HIRO.HybridIROLazy)), Dist).main() @ &m : res] =
@@ -3715,9 +3716,9 @@ theorem Experiment_Hybrid_Lazy_Eager (m : VariableAssignment) :
       (HybridIRO.HybridIROEager.mp.footprint ⊔ HybridIRO.HybridIROLazy.mp.footprint ⊔
         HybridIRO.ERO.RO.m.footprint ⊔ HybridIRO.ERO.FRO.m.footprint) :=
     ⟨by fp_finite, by fp_disjoint⟩
-  rw [Experiment_HybridIROExper_Lazy BlockSim Dist BlockSim_rep m,
+  rw [Experiment_HybridIROExper_Lazy BlockSim Dist BlockSim_init m,
     HybridIRO.HybridIROExper_Lazy_Eager (HybridIRODist BlockSim Dist) m,
-    HybridIROExper_Experiment_Eager BlockSim Dist BlockSim_rep m]
+    HybridIROExper_Experiment_Eager BlockSim Dist BlockSim_init m]
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO eager_invar) in
 /-- EC's `local lemma RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
@@ -3771,7 +3772,7 @@ theorem RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
     rw [blocks2bits_nil]; simp [take]
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO eager_invar eager_invar0) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma Experiment_HybridEager_Ideal_BlockIRO &m :
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROEager),
 BlockSim(HIRO.LowerHybridIRO(HIRO.HybridIROEager)), Dist).main() @ &m : res] =
@@ -3790,7 +3791,7 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
     §BlockSponge.BIRO.IRO.mp{2} = FMap.empty)
   · -- EC: inline*; wp; call (_ : true); auto.
     stmt_inline*; stmt_wp
-    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_rep _ _)
+    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_init _ _)
     ec_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ HIRO.HybridIROEager.mp{1} = empty /\
   --       BlockSponge.BIRO.IRO.mp{2} = empty ==> ={res}).
@@ -3819,7 +3820,7 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
   exact ⟨eager_invar0, fun _ _ _ _ h => by rw [h.1]⟩
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO) in
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `local lemma IdealIndif_IRO_BlockIRO &m :
 Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res] =
 Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main () @ &m : res]`. -/
@@ -3829,11 +3830,11 @@ theorem IdealIndif_IRO_BlockIRO (m : VariableAssignment) :
         @ &m : §res ] := by
   -- EC: by rewrite (Ideal_IRO_Experiment_HybridLazy &m) (Experiment_Hybrid_Lazy_Eager &m)
   --       (Experiment_HybridEager_Ideal_BlockIRO &m).
-  rw [Ideal_IRO_Experiment_HybridLazy BlockSim Dist BlockSim_rep m,
-    Experiment_Hybrid_Lazy_Eager BlockSim Dist BlockSim_rep m,
-    Experiment_HybridEager_Ideal_BlockIRO BlockSim Dist BlockSim_rep m]
+  rw [Ideal_IRO_Experiment_HybridLazy BlockSim Dist BlockSim_init m,
+    Experiment_Hybrid_Lazy_Eager BlockSim Dist BlockSim_init m,
+    Experiment_HybridEager_Ideal_BlockIRO BlockSim Dist BlockSim_init m]
 
-include BlockSim_rep in
+include BlockSim_init in
 /-- EC's `lemma conclu &m :
 `|Pr[RealIndif(Sponge, Perm, Dist).main() @ &m : res] -
 Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res]| =
@@ -3847,7 +3848,7 @@ theorem conclu (m : VariableAssignment) :
           @ &m : §res ]| := by
   -- EC: by rewrite (RealIndif_Sponge_BlockSponge &m) (IdealIndif_IRO_BlockIRO &m).
   rw [RealIndif_Sponge_BlockSponge (R := R) Dist m,
-    IdealIndif_IRO_BlockIRO BlockSim Dist BlockSim_rep m]
+    IdealIndif_IRO_BlockIRO BlockSim Dist BlockSim_init m]
 
 end
 
@@ -3873,16 +3874,18 @@ Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main(
 
 The restrictions also name the variables of the theory `HybridIRO` and of its local clone `ERO`
 (fresh in EC), `Dist`'s restriction against `BlockSim` is the region form (`with glob R`, E14),
-and the oracle lists of EC's module type `SIMULATOR` are the hypothesis `BlockSim_rep` (E2). -/
+and the oracle list `{ }` of `init` in EC's module type `SIMULATOR` is the hypothesis
+`BlockSim_init` (E2). -/
 theorem conclusion
-    (BlockSim_rep : Indifferentiability.SIMULATOR.Representable BlockSim) (m : VariableAssignment) :
+    (BlockSim_init : Indifferentiability.SIMULATOR.InitCallsNoOracle BlockSim)
+    (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, Dist).main () @ &m : §res ] -
         Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
       |Pr[ BlockSponge.RealIndif(BlockSponge.Sponge, Perm, LowerDist(Dist)).main () @ &m : §res ] -
         Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, BlockSim, LowerDist(Dist)).main ()
           @ &m : §res ]| := by
   -- EC: by apply (conclu BlockSim Dist &m).
-  exact conclu BlockSim Dist BlockSim_rep m
+  exact conclu BlockSim Dist BlockSim_init m
 
 end
 

@@ -811,8 +811,12 @@ Document each in the docstring when it applies.
   (`splitwhile_guard_left`, `_right`, `_le` in `Sponge.lean`) and close the leaf with it.
 * **An abstract simulator** (`declare module S <: SIMULATOR {…}`, a functor with several
   procedures; `Sponge.lean`, final section).  EC's module type lists each procedure's
-  oracles; state them once as a section hypothesis (`variable (S_rep :
-  SIMULATOR.Representable … S)`, `include S_rep in` on the lemmas that use it).  Then:
+  oracles.  A procedure that may call all of the oracle (`f {F.f}`, `fi {F.f}`) needs nothing.
+  A shorter list is a promise next to the module type, stated once as a section hypothesis: for
+  `init { }`, `variable (S_init : SIMULATOR.InitCallsNoOracle S)` (`init` is the same procedure
+  at every oracle: `Module.DependsOnlyOn`, `Logic/DependsOnlyOn.lean`), `include S_init in` on
+  the lemmas that use it; for a concrete simulator it holds by unfolding
+  (`SIMULATOR.initCallsNoOracle_of_procedure`, `SHA3Indiff.SimLast_init`).  Then:
   `call (_ : true)` on `S(F).init` is `equiv_call` of a small lemma from `SIMULATOR.call_init`
   (`BlockSim_init_call`), followed by `simp only [Setter.throwaway_set]; ec_auto;
   simp (disch := fp_disjoint) only [touched_set_of_le_compl]; ec_close`; `proc (I)` on `S(F).f`
