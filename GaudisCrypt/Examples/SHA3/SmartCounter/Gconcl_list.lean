@@ -1094,8 +1094,7 @@ module L (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
     var b : Bool;
     b <- call (Module.app (Indifferentiability.Indif)
       (Module.pair BlockSponge.BIRO.IRO.asF (Module.pair (Module.app Simu (Module.pair FRO
-        (Indifferentiability.FUNCTIONALITY.view
-          BlockSponge.BIRO.IRO.asF))) (DRestr D)))) ();
+        (BlockSponge.BIRO.IRO.asF : BlockSponge.DFUNCTIONALITY))) (DRestr D)))) ();
     return $b
   };
 }
@@ -1154,8 +1153,8 @@ set_option ec.strict true
   goals our `auto` takes the code after the loop first.
 * GAP 10: `splitwhile`'s condition reads the variables of the code left only: `p`, which is in
   the conditions alone, is written with its lens.
-* GAP 11 (closed 2026-11-17): `inline*` opens the calls of `Perm` behind the first port's
-  `PRIMITIVE.view` (`RealIndif(Sponge, Perm, D)` applies `Sponge` to that view).
+* GAP 11 (closed 2026-11-17): `inline*` opens the calls of `Perm` behind EC's subtyping
+  `PRIMITIVE <: DPRIMITIVE` (`RealIndif(Sponge, Perm, D)` applies `Sponge` to that view).
 * GAP 12: `phoare_call` on an abstract module has the rule for lossless oracles (EC's
   `call (: true)`), not the one with an invariant (`call (: invm Perm.m Perm.mi)`,
   `Real_lossless`).  Hand-closed: `Perm.f`, `Perm.fi` are lossless in every state here.
@@ -4713,9 +4712,9 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
     Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   have pi_ll : islossless Perm.fi :=
     Perm.fi_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
-  --     (the permutation as `Sponge` calls it, through the first port's `PRIMITIVE.view`)
-  have pv_ll : islossless (GaudisCrypt.SHA3.Indifferentiability.DPRIMITIVE.f (GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view Perm)) := by
-    rw [GaudisCrypt.SHA3.Indifferentiability.PRIMITIVE.view_f]; exact P_f_ll
+  --     (the permutation as `Sponge` calls it: EC's subtyping `PRIMITIVE <: DPRIMITIVE`)
+  have pv_ll : islossless (Indifferentiability.DPRIMITIVE.f (P : DPRIMITIVE)) := by
+    rw [Indifferentiability.DPRIMITIVE.f.mk_simp]; exact P_f_ll
   -- EC: proc;inline*;auto;call(: invm Perm.m Perm.mi);2..:auto.
   --     + exact D_lossless.
   phoare_proc; phoare_inline*; stmt_wp
@@ -4952,8 +4951,7 @@ clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
 noncomputable abbrev L (D : DISTINGUISHER) (F : IRO2.RO_T) : procmod () → Bool :=
   Module.app Experiment (Module.pair BIRO.IRO.asF (Module.pair
-    (Module.app Simu (Module.pair F
-      (Indifferentiability.FUNCTIONALITY.view BIRO.IRO.asF)))
+    (Module.app Simu (Module.pair F (BIRO.IRO.asF : DFUNCTIONALITY)))
     (DRestr D)))
 
 omit [Gconcl_list.Params] in

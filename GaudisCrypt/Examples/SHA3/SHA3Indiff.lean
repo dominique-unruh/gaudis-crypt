@@ -3,7 +3,8 @@ import GaudisCrypt.Examples.SHA3.Sponge
 import GaudisCrypt.Logic.EqualOutside
 import GaudisCrypt.Logic.FrameTactics
 import GaudisCrypt.Logic.GlobMono
-import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
+import GaudisCrypt.Logic.Representation
+import GaudisCrypt.Logic.ConcreteFootprint
 
 /-!
 # Indifferentiability of the sponge (EasyCrypt `proof/SHA3Indiff.ec`) — EC-fidelity port, complete
@@ -551,7 +552,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_f _ _ _
-        (Indifferentiability.FUNCTIONALITY.view IRO.asF)
+        IRO.asF
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto
@@ -561,7 +562,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_fi _ _ _
-        (Indifferentiability.FUNCTIONALITY.view IRO.asF)
+        IRO.asF
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto

@@ -86,8 +86,9 @@ at every oracle, which is `DependsOnlyOn` with "keep nothing".  Its call rule
 an oracle that touches nothing (`ModuleTypeRep.trivial`).  The call tactics find the promise in
 the context.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init`
 proves it for the concrete simulator by unfolding.  `SimulatorRepresentable.lean` and
-`IndifferentiabilityCalls.lean` are gone; the views of EC's subtyping are in
-`IndifferentiabilityViews.lean`.  Not done: restricted lists of a functor with one
+`IndifferentiabilityCalls.lean` are gone, and so are the first port's views of EC's subtyping
+(`FUNCTIONALITY.view`, `PRIMITIVE.view`): the coercions of `module_subtype` in
+`Indifferentiability.lean` are used in their place.  Not done: restricted lists of a functor with one
 procedure (`HYBRID_IRO_DIST`'s `{HI.f}`, where the port proves one goal more than EC), which
 needs `declare module` to take the promise and a way back for any choice of procedures.
 

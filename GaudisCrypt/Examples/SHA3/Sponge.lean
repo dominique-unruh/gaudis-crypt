@@ -35,7 +35,7 @@ import GaudisCrypt.Lib.EC.DList
 import GaudisCrypt.Lib.EC.Int
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.LoopTransform
-import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
+import GaudisCrypt.Logic.Representation
 import GaudisCrypt.Logic.SyntacticFrame
 import GaudisCrypt.Logic.ConcreteFootprint
 import GaudisCrypt.Logic.FootprintSolver
@@ -1137,11 +1137,6 @@ theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
     fun τ₁ τ₂ _ _ hI _ _ => ?_⟩
   obtain ⟨⟨hg, hz, hn, -, -⟩, -⟩ := hI
   exact ⟨hg, by rw [hz, hn]⟩
-
-/-- EC's subtyping: a `FUNCTIONALITY` where a `DFUNCTIONALITY` is expected (the first port's
-view). -/
-noncomputable instance : CoeOut FUNCTIONALITY DFUNCTIONALITY :=
-  ⟨fun F => Indifferentiability.FUNCTIONALITY.view F⟩
 
 /-! ## The theory `HybridIRO` (EC l. 256–1909) -/
 
@@ -3733,10 +3728,10 @@ theorem RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIRO.HybridIROEager.mp{1} ] := by
   -- EC: proc=> /=.
   equiv_proc
-  --     (the one parameter `x` assigned to `bs`, `n` first; the first port's view of
-  --     `BlockSponge.BIRO.IRO` as a functionality opened, so that the callee is `IRO.f`)
+  --     (the one parameter `x` assigned to `bs`, `n` first; `BlockSponge.BIRO.IRO` as a
+  --     functionality opened, so that the callee is `IRO.f`)
   stmt_sp
-  simp only [BlockSponge.BIRO.IRO.asF, Indifferentiability.FUNCTIONALITY.view,
+  simp only [BlockSponge.BIRO.IRO.asF,
     SHA3.Indifferentiability.DFUNCTIONALITY.f.mk_simp,
     SHA3.Indifferentiability.FUNCTIONALITY.f.mk_simp]
   -- EC: exists* n{1}; elim*=> n'.

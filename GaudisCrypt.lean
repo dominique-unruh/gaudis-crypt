@@ -282,7 +282,6 @@ import GaudisCrypt.Examples.SHA3.CloneSectionsTest
 import GaudisCrypt.Examples.SHA3.IRO
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
-import GaudisCrypt.Examples.SHA3.IndifferentiabilityViews
 import GaudisCrypt.Examples.SHA3.SHA3OSecurity
 import GaudisCrypt.Examples.SHA3.SHA3Security
 import GaudisCrypt.Examples.SHA3.SHA3_OIndiff
