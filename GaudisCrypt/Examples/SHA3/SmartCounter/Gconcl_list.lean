@@ -109,22 +109,16 @@ module DSqueeze using (F : SLCommon.DFUNCTIONALITY) : FUNCTIONALITY {
   };
 }
 
--- `Squeeze.init`, the procedure of `Squeeze` that is not `DSqueeze`'s
-module Squeeze.init_ using (F : SLCommon.FUNCTIONALITY) {
+-- EC's `Squeeze(F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY`: `proc init`, and
+-- `proc f = DSqueeze(F).f`
+module Squeeze using (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY {
   proc init () : Unit {
     _ <- call BlockSponge.C.init ();
     _ <- call F.init ();
     return ()
   };
+  proc f = DSqueeze(F).f;
 }
-
-/-- EC's `Squeeze(F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY`: `proc init`, and
-`proc f = DSqueeze(F).f`. -/
-noncomputable def Squeeze (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk
-    { init := Module.app GaudisCrypt.SHA3.Gconcl_list.Squeeze.init_ F
-      f := Indifferentiability.FUNCTIONALITY.f
-        (Module.app DSqueeze (F : SLCommon.DFUNCTIONALITY)) }
 
 -- EC's `A(D : DISTINGUISHER) : SLCommon.DISTINGUISHER`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in

@@ -44,8 +44,9 @@ The first port's translation notes (some mention declarations that went with its
 * `require import SHA3Indiff` comes last, so its `state`, `parse` and `valid` win over the
   root-level `state` and `Sponge.BIRO.valid`; stated with `export`.
 * `FSome(F)` has `proc init = F.init` and is used as a functor (`CSome`): EC's alias (`proc f = c;`,
-  since 2026-11-20; before, its `init` called `F.init`, exception E5).  `PSome(P)` is only applied to `Perm`: it is a Lean function assembling
-  `P.init` with its own `f`, `fi` (`PSome.own`).  `CSome(C)(P) = FSome(C(Poget(P)))` is
+  since 2026-11-20; before, its `init` called `F.init`, exception E5).  `PSome(P)` is EC's module too,
+  `proc init = P.init` with its own `f`, `fi` (since 2026-12-05; before, a Lean function
+  assembling them).  `CSome(C)(P) = FSome(C(Poget(P)))` is
   `Module.comp FSome (Module.comp C Poget)`.
 * `OSimulator`, `OFC`, `OPC`, `DFSome`, `DPSome` have no type in EasyCrypt; they are declared at the
   types they are used as.
@@ -85,8 +86,9 @@ module FSome using (F : FUNCTIONALITY) : OFUNCTIONALITY {
   };
 }
 
--- `PSome(P).f` and `PSome(P).fi`, the procedures of `PSome` that are not `P`'s
-module PSome.own using (P : PRIMITIVE) {
+-- EC's `PSome (P : PRIMITIVE) : OPRIMITIVE`: `proc init = P.init`, and `proc f`, `proc fi`
+module PSome using (P : PRIMITIVE) : OPRIMITIVE {
+  proc init = P.init;
   proc f (x : state) : (Option state) {
     var z : state;
     z <- call P.f ($x);
@@ -98,13 +100,6 @@ module PSome.own using (P : PRIMITIVE) {
     return some $z
   };
 }
-
-/-- EC's `PSome (P : PRIMITIVE) : OPRIMITIVE`: `proc init = P.init`, and `proc f`, `proc fi`. -/
-noncomputable def PSome (P : PRIMITIVE) : OPRIMITIVE :=
-  OIndif.OPRIMITIVE.mk
-    { init := Indifferentiability.PRIMITIVE.init P
-      f := Module.app PSome.own.f P
-      fi := Module.app PSome.own.fi P }
 
 module Poget using (P : ODPRIMITIVE) : DPRIMITIVE {
   proc f (x : state) : state {

@@ -230,12 +230,8 @@ theorem doutE1 (x : f_out) : (dout.1 {x}).toReal = ((2 : ℝ) ^ size_out)⁻¹ :
 @[fp_bound] theorem fvP_Poget : FVP.fvP Poget ≤ ⊥ := by
   fp_module
 
-/-- `PSome`'s `f` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_PSome_own_f : FVP.fvP PSome.own.f ≤ ⊥ := by
-  fp_module
-
-/-- `PSome`'s `fi` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_PSome_own_fi : FVP.fvP PSome.own.fi ≤ ⊥ := by
+/-- `PSome` has no globals.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_PSome : FVP.fvP PSome ≤ ⊥ := by
   fp_module
 
 /-- `Sponge` has no globals.  Not an EC lemma. -/
@@ -382,7 +378,7 @@ end Preimage
 /-- `OGReal(CSome(Sponge), PSome(Perm))` is
 `OIndif(FSome(Sponge(Poget(PSome(Perm)))), PSome(Perm))`. -/
 theorem OGReal_eq (D : ODISTINGUISHER) :
-    OGReal (CSome Sponge.Sponge) (PSome Perm) D =
+    OGReal(CSome(Sponge.Sponge), PSome(Perm), D) =
       OIndif.OIndif(FSome(Sponge.Sponge(Poget(PSome(Perm)))), PSome(Perm), D) := by
   unfold OIndif.OGReal CSome
   erw [Module.app_comp, Module.app_comp]
