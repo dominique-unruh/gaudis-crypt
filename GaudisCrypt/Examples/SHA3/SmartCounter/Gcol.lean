@@ -20,15 +20,12 @@ Translation:
   module for `D` in `D`'s restriction (as `SecureRO`'s local modules).
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * `clone export Handle as Handle0` clones a theory without parameters: it is `Handle`, opened.
 * The local module `Gcol` calls `sample_c` from its inner modules `M`, `S`: these are the modules
   `Gcol.sample_c`, `Gcol.M`, `Gcol.S`, and `Gcol D` the game (with `D` a Lean parameter).
@@ -108,8 +105,6 @@ macro "gcol_fp" : tactic => `(tactic| ((try unfold C.footprint); fp_mem))
 
 end GaudisCrypt.SHA3.Gcol
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -136,12 +131,11 @@ set_option linter.dupNamespace false
 * (GAP 9, fixed: `fel … [M : pre]` over a procedure the oracles call — `Logic/FelInner.lean`.)
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.Gcol
+namespace GaudisCrypt.SHA3.Gcol
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
 open GaudisCrypt.SHA3.Handle
-open GaudisCrypt.SHA3.Gcol (card_rng_set hinv_image)
 
 variable [SLCommon.Params]
 
@@ -662,4 +656,4 @@ theorem Pr_G1col (m : VariableAssignment) :
 
 end PROOF
 
-end GaudisCrypt.SHA3.Pilot.Gcol
+end GaudisCrypt.SHA3.Gcol

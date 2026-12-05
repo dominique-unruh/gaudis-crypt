@@ -43,7 +43,7 @@ Translation:
   `call (: …)`, `fel`, `rnd`, `byequiv`, `byphoare` (`notes/SHA3/Refactor.md`, phase 2).
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.SecureRO
+namespace GaudisCrypt.SHA3.SecureRO
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
@@ -855,4 +855,4 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
 
 end CollisionSection
 
-end GaudisCrypt.SHA3.Pilot.SecureRO
+end GaudisCrypt.SHA3.SecureRO

@@ -21,7 +21,7 @@ Translation (as the pilot `SecureRO`'s):
 * EC's commented-out `PROM.GenEager` clone and module type `RF` are left out.
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.SecureHash
+namespace GaudisCrypt.SHA3.SecureHash
 
 open GaudisCrypt GaudisCrypt.EC
 
@@ -39,7 +39,7 @@ theory_params where
   increase_counter : ℤ → «from» → ℤ
   increase_counter_spec : ∀ c m, c ≤ increase_counter c m
 
-clone import GaudisCrypt.SHA3.Pilot.OptionIndifferentiability as OIndif with
+clone import GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
   type p <- block, type f_in <- «from», type f_out <- «to»
 
 global_var Bounder.bounder : ℤ
@@ -158,4 +158,4 @@ module Collision using (A : AdvCollision, F : OCONSTRUCTION, P : OPRIMITIVE) {
   };
 }
 
-end GaudisCrypt.SHA3.Pilot.SecureHash
+end GaudisCrypt.SHA3.SecureHash

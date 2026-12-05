@@ -47,15 +47,12 @@ Translation (as the pilots' `IndifRO_is_secure`):
 * `DRestr(D, F, P)` takes `D` as a Lean parameter: `DRestr(D)` is EC's partial application.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * `op max_size : { int | 0 <= max_size } as max_ge0` extends the parameter class: `Params`.
 * `prefix` is a Lean keyword, hence `«prefix»`.
 * `clone include Indifferentiability with type p <- state …` and `clone import FullRO as F …`
@@ -241,26 +238,19 @@ module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
 
 end GaudisCrypt.SHA3.SLCommon
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Pilot.SLCommon
+namespace GaudisCrypt.SHA3.SLCommon
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM
 open GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
+open GaudisCrypt.SHA3.SLCommon.Prefix
 
 variable [SLCommon.Params]
 
-/-- EC's `type state = block * capacity` (`SLCommonCore`'s, named here: a root `state` exists). -/
-abbrev state := GaudisCrypt.SHA3.SLCommon.state
-
 /-! The module types, the module variables and the modules `C`, `Redo`,
-`SqueezelessSponge`, `PC`, `DPRestr`, `FC`, `DFRestr`, `DRestr` are declared in the section
-`FirstPort` above: one declaration per EC variable, shared with `Handle`, `Gcol`, `Gext`,
-`Gconcl`. -/
+`SqueezelessSponge`, `PC`, `DPRestr`, `FC`, `DFRestr`, `DRestr` are declared above. -/
 
 module PRestr using (P : PRIMITIVE) : PRIMITIVE {
   proc init () : Unit {
@@ -444,4 +434,4 @@ module_subtype Common.PRPSec.PRP <: GaudisCrypt.SHA3.SLCommon.PRIMITIVE
 noncomputable abbrev GReal (D : DISTINGUISHER) : procmod () → Bool :=
   RealIndif SqueezelessSponge (Module.app PC (Perm : PRIMITIVE)) D
 
-end GaudisCrypt.SHA3.Pilot.SLCommon
+end GaudisCrypt.SHA3.SLCommon

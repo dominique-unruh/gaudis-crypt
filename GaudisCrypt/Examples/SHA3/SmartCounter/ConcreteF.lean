@@ -28,15 +28,12 @@ Translation (as `SmartCounter/SLCommon.lean`):
   `DRestr`).
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * The section's `declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}` and `declare axiom
   D_ll` are hypotheses of the lemmas.  So are the local modules' parameters.
 * EasyCrypt checks this file only up to an anomaly at line 418 (inside the proof of
@@ -90,28 +87,21 @@ module PF : PRIMITIVE {
 
 end GaudisCrypt.SHA3.ConcreteF
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 -- (off at one call, `equiv_call (_ : ={glob D, glob P})`: the frameless rule is used there,
 -- `set_option ec.strict false in`)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Pilot.ConcreteF
+namespace GaudisCrypt.SHA3.ConcreteF
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet
 open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
-open GaudisCrypt.SHA3.Pilot.SLCommon
+open GaudisCrypt.SHA3.SLCommon
 
 variable [SLCommon.Params]
 
-/-- EC's `state` (`SLCommonCore`'s, named here: a root `state` exists). -/
-abbrev state := GaudisCrypt.SHA3.SLCommon.state
-
--- EC's `PF.m`, `PF.mi`, `PF`: the first port's (section `FirstPort` above), one declaration
--- per EC variable, shared with the pilots of `Handle`, `Gcol`, `Gext`, `Gconcl`
-open GaudisCrypt.SHA3.ConcreteF (PF PF.m PF.mi)
+-- (EC's `PF.m`, `PF.mi`, `PF` are declared above)
 
 /-- `module CF(D : DISTINGUISHER) = Indif(SqueezelessSponge(PF), PF, D)`. -/
 noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
@@ -878,7 +868,7 @@ include D_ll in
 Pr[CF(DRestr(D)).main()@ &m: res] + (max_size ^ 2 - max_size)%r / 2%r * mu dstate (pred1
 witness)`. -/
 theorem Real_Concrete (m : VariableAssignment) :
-    Pr[ (Pilot.SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
+    Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
       Pr[ (CF (DRestr D)) () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal := by
   rw [Real_GReal' D m]
@@ -940,4 +930,4 @@ theorem Real_Concrete (m : VariableAssignment) :
 
 end
 
-end GaudisCrypt.SHA3.Pilot.ConcreteF
+end GaudisCrypt.SHA3.ConcreteF

@@ -26,7 +26,7 @@ Translation (as the pilot `SecureRO`'s):
 -- EasyCrypt names a module after its theory (`IRO.IRO`); kept (exception E1)
 set_option linter.dupNamespace false
 
-namespace GaudisCrypt.SHA3.Pilot.IRO
+namespace GaudisCrypt.SHA3.IRO
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet
 
@@ -144,4 +144,4 @@ module IRO' {
   };
 }
 
-end GaudisCrypt.SHA3.Pilot.IRO
+end GaudisCrypt.SHA3.IRO

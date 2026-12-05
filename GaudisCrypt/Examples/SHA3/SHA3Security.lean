@@ -237,7 +237,7 @@ theorem invmC (m mi : FMap state state) : invm m mi ↔ invm mi m :=
 
 theorem useful (m mi : FMap state state) (a : state) :
     invm m mi → ¬ FMap.dom m a → is_lossless (dexcepted (dprod bdistr cdistr) (FMap.rng m)) :=
-  fun _ h => Pilot.ConcreteF.Switching.excepted_lossless m ⟨a, h⟩
+  fun _ h => ConcreteF.Switching.excepted_lossless m ⟨a, h⟩
 
 clone import DList.Program as Prog with type t <- Bool, op d <- dbool
 
@@ -298,7 +298,7 @@ module SHA3 using (P : DPRIMITIVE) {
 
 /-! ## `clone import IndifRO_is_secure as S with …` (EC l. 80–100) -/
 
-clone import GaudisCrypt.SHA3.Pilot.IndifRO_is_secure as S with
+clone import GaudisCrypt.SHA3.IndifRO_is_secure as S with
   type block <- block × capacity, type f_in <- List Bool, type f_out <- f_out,
   op sampleto <- dout,
   op bound <-
@@ -902,8 +902,8 @@ declare module A <: SRO.AdvPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Per
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -1131,8 +1131,8 @@ declare module A <: SRO.AdvSecondPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -1511,8 +1511,8 @@ declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Pe
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -1911,8 +1911,8 @@ declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Pe
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)

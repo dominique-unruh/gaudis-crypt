@@ -36,7 +36,7 @@ Translation (as the pilot `SecureRO`'s):
 * EC's `C(P)` is `«C»(P)`: `C(` is Mathlib's notation for continuous maps.
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.IndifRO_is_secure
+namespace GaudisCrypt.SHA3.IndifRO_is_secure
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
@@ -58,7 +58,7 @@ theory_params where
   increase_counter : ℤ → f_in → ℤ
   increase_counter_spec : ∀ c m, c ≤ increase_counter c m
 
-clone import GaudisCrypt.SHA3.Pilot.SecureRO as SRO with
+clone import GaudisCrypt.SHA3.SecureRO as SRO with
   type «from» <- f_in, type «to» <- f_out,
   op bound <- limit,
   op sampleto <- sampleto,
@@ -296,4 +296,4 @@ end
 
 end SecondPreimage
 
-end GaudisCrypt.SHA3.Pilot.IndifRO_is_secure
+end GaudisCrypt.SHA3.IndifRO_is_secure

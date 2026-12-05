@@ -9,7 +9,7 @@ import GaudisCrypt.Logic.ECAutoStrict
 
 `Real_G2` bounds the real game by the eager `G2` plus the switching bound and the probabilities of
 collisions (`Pr_G1col`) and extensions (`Pr_ext`, through the resampling game `Gext`).  Over the
-old port's declarations of `G2`, `Eager`, `RRO` (section `FirstPort` below), as
+old port's declarations of `G2`, `Eager`, `RRO`, as
 `SmartCounter/Handle.lean` and `SmartCounter/Gcol.lean`.
 
 Translation:
@@ -20,15 +20,12 @@ Translation:
   EC's freshness of the local module for `D` in `D`'s restriction.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * `clone export Gcol as Gcol0` clones a theory without parameters: it is `Gcol`, opened.
 * `G2(D, HS)`: its inner modules `M`, `S` depend on `HS` only: they are the functors `G2.M`, `G2.S`
   of `HS`.  `G2 D` is the `FRO` distinguisher, with `D` a Lean parameter.
@@ -438,8 +435,6 @@ end EXT
 
 end GaudisCrypt.SHA3.Gext
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -468,18 +463,13 @@ set_option linter.dupNamespace false
   (it is substituted): `x{1} = x0{1}` dropped, `x` read as `x0`.
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.Gext
+namespace GaudisCrypt.SHA3.Gext
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
 open GaudisCrypt.SHA3.Handle
-open GaudisCrypt.SHA3.Gext (bad_ext hinvc HFRO G2 G2.M G2.S Eager Eager.main1 Eager.main2 RRO
-  RRO.resample inv_ext inv_ext1 inv_lt inv_le)
 
 variable [SLCommon.Params]
-
-/-- EC's `state` (`SLCommonCore`'s, named here: a root `state` exists). -/
-abbrev state := GaudisCrypt.SHA3.SLCommon.state
 
 /-! The footprints of `RRO`'s procedures (as `Lib/EC/PROM.lean`'s for `RO`; to move there). -/
 
@@ -1410,8 +1400,10 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
             «prefix» §bs{1} (get_max_prefix §bs{1} (elems (FMap.fdom §C.queries{1}))) ≤ max_size ∧
           inv_le §G1.m{2} §G1.mi{2} (c0L + §counter{2}) §FRO.m{2} §ReSample.count{2})
       -- EC: + by auto=> />; smt(List.size_ge0).
+      --     (`EC.size_ge0` is EC's `List.size_ge0`: as there, `size_ge0` alone is this file's,
+      --     of a map)
       · auto_progress
-        all_goals smt_close [inv_le, size_ge0]
+        all_goals smt_close [inv_le, EC.size_ge0]
       -- EC: while (={bs,i,p,G1.mh,sa,h,FRO.m,F.RO.m,G1.mh,G1.mhi,G1.chandle,counter,C.queries} /\
       --        bs{1} = p{1} /\ 0 <= i{1} <= size p{1} /\
       --        0 <= counter{1} <= size p{1} -
@@ -1431,7 +1423,7 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
       -- EC: + by auto=> />;smt(List.size_ge0 prefix_sizel).
       case hpre =>
         equiv_auto; auto_progress
-        all_goals smt_close [inv_le, size_ge0, prefix_sizel]
+        all_goals smt_close [inv_le, EC.size_ge0, prefix_sizel]
       -- EC: if=> //;1:by auto=>/#.
       stmt_if; on_goals 1 => auto_close
       on_goals 1 => (equiv_auto; auto_close)
@@ -1486,7 +1478,7 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
         · rintro τ₁ τ₂ - - ⟨-, -, -, hcnt, hI⟩ hl₁ -
           have hl : (localVarLens "l" (List handle)).get τ₁ = [] :=
             List.isEmpty_iff.mp (by simpa using hl₁)
-          exact ⟨(le_add_of_nonneg_right (size_ge0 _)).trans hcnt,
+          exact ⟨(le_add_of_nonneg_right (EC.size_ge0 _)).trans hcnt,
             fun hb => hI (hb.imp_right fun ⟨x, h, hx, hh⟩ => ⟨x, h, hx, hh, by simp [hl]⟩)⟩
 
 end EXT
@@ -1503,9 +1495,9 @@ attribute [fp_bound] GaudisCrypt.SHA3.Gext.fvP_G2
 section REAL
 
 declare module D <: DISTINGUISHER {-C.c, -C.queries, -PF, -G1, -G2, -Perm, -ROhandle.RO.m, -Redo,
-  -ReSample.count, -F.RO, -ROhandle.RO, -Pilot.Gcol.Gcol.sample_c,
-  -Pilot.ConcreteF.Switching.DBounder, -Pilot.ConcreteF.Switching.ARP,
-  -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -ReSample.count, -F.RO, -ROhandle.RO, -Gcol.Gcol.sample_c,
+  -ConcreteF.Switching.DBounder, -ConcreteF.Switching.ARP,
+  -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
@@ -1520,13 +1512,13 @@ Pr[Eager(G2(DRestr(D))).main2() @ &m: res] + (max_size ^ 2 - max_size)%r / 2%r *
 (pred1 witness) + max_size%r * ((2*max_size)%r / (2^c)%r) +
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Real_G2 (m : VariableAssignment) :
-    Pr[ (Pilot.SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
+    Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
       Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
-  refine le_trans (Pilot.Handle.Real_G1 D D_ll m) ?_
+  refine le_trans (Handle.Real_G1 D D_ll m) ?_
   -- EC's `Eager_1_2 (G2(DRestr(D)))`
   have e12 := ROhandle.FullEager.Eager_1_2 (fun _ => BitWord.dunifin_ll) (G2 (DRestr D))
     (by ec_module) (by fp_disjoint)
@@ -1543,7 +1535,7 @@ theorem Real_G2 (m : VariableAssignment) :
     rw [this]
     byequiv e12
   --     + by apply (Pr_G1col D D_ll &m).
-  have h2 := Pilot.Gcol.Pr_G1col D m
+  have h2 := Gcol.Pr_G1col D m
   --     apply (ler_trans Pr[Eager(G2(DRestr(D))).main1()@&m:
   --       G1.bext \/ inv_ext G1.m G1.mi FRO.m]).
   --     + by byequiv (G1_G2 D)=>//#.
@@ -1574,4 +1566,4 @@ theorem Real_G2 (m : VariableAssignment) :
 
 end REAL
 
-end GaudisCrypt.SHA3.Pilot.Gext
+end GaudisCrypt.SHA3.Gext

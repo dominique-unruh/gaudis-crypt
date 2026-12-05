@@ -28,7 +28,7 @@ import GaudisCrypt.Lib.EC.BitWordRing
 
 EC's `CF_G1` (the game-level equivalence of `CF` and `G1` up to the bad events, through EC's
 up-to-bad `call (_: bad, inv, inv')` over the distinguisher's three oracle procedures), stated and
-proven as EC does, over the old port's declarations (section `FirstPort` below).  It drove the
+proven as EC does, over the old port's declarations.  It drove the
 tactics the SmartCounter files need (`notes/SHA3/Refactor.md`, phase 3): `equiv_call (_ : bad, I,
 J)`, `glob D` in conditions, `equiv_conseq H`, `phoare_while I V`, `sp` keeping the precondition,
 `glob_simp`.  The declarations move to EC's form with the port of `SLCommon`, `ConcreteF`,
@@ -44,15 +44,12 @@ Deviations from EC's proof:
 * EC's closers (`smt`, `/#`, `progress`) are `simp`, `split_ifs`, `omega`.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity …` is a
   `clone export` of the theory `PROM.FullRO` (`Lib/EC/PROM.lean`).
 * `clone export ConcreteF as ConcreteF1` clones a theory without parameters: it is `ConcreteF`
@@ -3157,17 +3154,13 @@ theorem INV_CF_G1_init :
 
 end GaudisCrypt.SHA3.Handle
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Pilot.Handle
+namespace GaudisCrypt.SHA3.Handle
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
-open GaudisCrypt.SHA3.Handle
-open GaudisCrypt.SHA3.Pilot.ConcreteF (CF)
 
 variable [SLCommon.Params]
 
@@ -4040,8 +4033,8 @@ section AUX
 -- (`Real_G1` uses `ConcreteF`'s `Real_Concrete`, whose `D` stays outside the section's local
 -- `clone Strong_RP_RF as Switching`: in EC a local clone is fresh, here its modules are named)
 declare module D <: DISTINGUISHER {-PF, -F.RO, -ROhandle.RO, -G1, -Redo, -C, -Perm,
-  -Pilot.ConcreteF.Switching.DBounder, -Pilot.ConcreteF.Switching.ARP,
-  -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -ConcreteF.Switching.DBounder, -ConcreteF.Switching.ARP,
+  -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
@@ -4160,14 +4153,14 @@ Pr[G1(DRestr(D)).main() @ &m: res] + (max_size ^ 2 - max_size)%r * inv 2%r * mu 
 (pred1 witness) + Pr[G1(DRestr(D)).main() @&m: G1.bcol] + Pr[G1(DRestr(D)).main() @&m:
 G1.bext]`. -/
 theorem Real_G1 (m : VariableAssignment) :
-    Pr[ (Pilot.SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
+    Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
       Pr[ G1(DRestr(D)).main () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) * (2 : ℝ)⁻¹ * (dstate.1 {default}).toReal +
         Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol ] +
         Pr[ G1(DRestr(D)).main () @ &m : §G1.bext ] := by
   -- EC: apply (@RealOrder.ler_trans _ _ _ (Real_Concrete D _ &m))=>//=.
   --     + exact: D_ll.
-  refine le_trans (Pilot.ConcreteF.Real_Concrete D D_ll m) ?_
+  refine le_trans (ConcreteF.Real_Concrete D D_ll m) ?_
   -- EC: have : Pr[CF(DRestr(D)).main() @ &m : res] <=
   --           Pr[G1(DRestr(D)).main() @ &m : res] +
   --           Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext].
@@ -4189,4 +4182,4 @@ theorem Real_G1 (m : VariableAssignment) :
 
 end AUX
 
-end GaudisCrypt.SHA3.Pilot.Handle
+end GaudisCrypt.SHA3.Handle

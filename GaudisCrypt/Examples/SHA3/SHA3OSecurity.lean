@@ -230,7 +230,7 @@ type block <- state, op sampleto <- dout, op bound <- sigma, op increase_counter
 namespace SH
 -- (the clone `SH` itself is made below, in the port's part: its `OIndif` here, for the first
 -- port's declarations; the module types are the same, being the theory's at the same types)
-clone GaudisCrypt.SHA3.Pilot.OptionIndifferentiability as OIndif with
+clone GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
   type p <- state, type f_in <- List Bool, type f_out <- f_out
 end SH
 
@@ -430,7 +430,7 @@ variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 /-! ## `clone import SecureORO as SORO with …` (EC l. 88–103) -/
 
-clone import GaudisCrypt.SHA3.Pilot.SecureORO as SORO with
+clone import GaudisCrypt.SHA3.SecureORO as SORO with
   type «from» <- List Bool, type «to» <- f_out,
   op sampleto <- dout,
   op bound <- sigma,
@@ -452,7 +452,7 @@ clone import GaudisCrypt.SHA3.Pilot.SecureORO as SORO with
 
 /-! ## `clone import SecureHash as SH with …` (EC l. 105–118) -/
 
-clone import GaudisCrypt.SHA3.Pilot.SecureHash as SH with
+clone import GaudisCrypt.SHA3.SecureHash as SH with
   type «from» <- List Bool, type «to» <- f_out,
   type block <- GaudisCrypt.SHA3.SHA3Indiff.state,
   op sampleto <- dout,
@@ -1432,8 +1432,8 @@ declare module A <: SH.AdvPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 include R
 
@@ -2637,8 +2637,8 @@ declare module A <: SH.AdvSecondPreimage {-Perm, -Counter, -SH.Bounder, -SLCommo
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 include R
 
@@ -3811,8 +3811,8 @@ declare module A <: SH.AdvCollision {-Perm, -Counter, -SH.Bounder, -SLCommon.F.R
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 include R
 

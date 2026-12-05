@@ -5,7 +5,7 @@ import GaudisCrypt.Examples.SHA3.SmartCounter.Gext
 EC-fidelity port
 
 The equivalences `G2_G3`, `G3_G4`, `G4_Ideal` in EC's scripts, over the old port's declarations of
-`IF`, `S`, `G3`, `G4` (section `FirstPort` below), as `SmartCounter/Gext.lean`.
+`IF`, `S`, `G3`, `G4`, as `SmartCounter/Gext.lean`.
 
 Translation:
 * EC's local `G3(RO)`, `G4(RO)` take `D` as a Lean parameter (the section's `D`): `G3(D, F.LRO)`
@@ -15,15 +15,12 @@ Translation:
   restriction names them (`G1`, `FRO.m`).
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
-
-The first port's translation notes (some mention declarations that went with its proofs):
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
+translation notes (some mention declarations that went with its proofs):
 * `module IF = { proc init = F.RO.init  proc f = F.RO.get }` is a definition assembling the
   aliased procedures.
 * The section's `local clone import Gext as Gext0` is `Gext`, opened.  The clone's module
@@ -347,8 +344,6 @@ end
 
 end GaudisCrypt.SHA3.Gconcl
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -369,13 +364,12 @@ set_option ec.strict true
   goal: EC's invariant `true`.)
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.Gconcl
+namespace GaudisCrypt.SHA3.Gconcl
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
 open GaudisCrypt.SHA3.Handle
 open GaudisCrypt.SHA3.Gext (G2 G2.M G2.S Eager Eager.main2 RRO)
-open GaudisCrypt.SHA3.Gconcl (IF S G3 G3.M G3.S G4 G4.C G4.S)
 
 variable [SLCommon.Params]
 
@@ -684,9 +678,9 @@ attribute [fp_bound] GaudisCrypt.SHA3.Gconcl.fvP_G3 GaudisCrypt.SHA3.Gconcl.fvP_
 section REAL
 
 declare module D <: DISTINGUISHER {-C, -Perm, -F.RO, -F.FRO, -S.m, -S.mi, -S.paths, -Redo, -G1,
-  -G2, -PF, -FRO.m, -ROhandle.RO, -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c,
-  -Pilot.ConcreteF.Switching.DBounder, -Pilot.ConcreteF.Switching.ARP,
-  -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -G2, -PF, -FRO.m, -ROhandle.RO, -Gext.ReSample.count, -Gcol.Gcol.sample_c,
+  -ConcreteF.Switching.DBounder, -ConcreteF.Switching.ARP,
+  -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
@@ -701,13 +695,13 @@ Pr[IdealIndif(IF,S,DRestr(D)).main() @ &m :res] + (max_size ^ 2 - max_size)%r / 
 (pred1 witness) + max_size%r * ((2*max_size)%r / (2^c)%r) +
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Real_Ideal (m : VariableAssignment) :
-    Pr[ (Pilot.SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
+    Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G2 D D_ll &m)).
-  refine le_trans (Pilot.Gext.Real_G2 D D_ll m) ?_
+  refine le_trans (Gext.Real_G2 D D_ll m) ?_
   -- EC: rewrite !(ler_add2l, ler_add2r);apply lerr_eq.
   suffices e : Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] =
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] by
@@ -734,4 +728,4 @@ theorem Real_Ideal (m : VariableAssignment) :
 
 end REAL
 
-end GaudisCrypt.SHA3.Pilot.Gconcl
+end GaudisCrypt.SHA3.Gconcl

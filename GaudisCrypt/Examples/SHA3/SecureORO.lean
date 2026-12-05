@@ -46,7 +46,7 @@ its `bound` queries are used up.  Translated as the pilot `SecureRO`:
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Pilot.SecureORO
+namespace GaudisCrypt.SHA3.SecureORO
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM
 
@@ -893,4 +893,4 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
 
 end CollisionSection
 
-end GaudisCrypt.SHA3.Pilot.SecureORO
+end GaudisCrypt.SHA3.SecureORO

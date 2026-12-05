@@ -272,8 +272,9 @@ set_option ec.strict true
   bit sponge's `D` (one module type in EC); `equiv_proc` opens its procedures as EC's `proc`.
 * GAP 1 (closed 2026-12-05): the four `inline`s of `LowerDist_sponge`, `LowerDist_iro` are by
   EC's paths (`BlockSponge.FC(BlockSponge.Sponge(Perm)).f`,
-  `BlockSponge.FC(BlockSponge.BIRO.IRO).f`): the declared subtyping reads `Perm` as a `BlockSponge.DPRIMITIVE`, and a concrete module is
-  taken at a module type it has the procedures of (`Syntax/ModuleApplicationSyntax.lean`).
+  `BlockSponge.FC(BlockSponge.BIRO.IRO).f`): the declared subtyping reads `Perm` as a
+  `BlockSponge.DPRIMITIVE`, and a concrete module is taken at a module type it has the
+  procedures of (`Syntax/ModuleApplicationSyntax.lean`).
 -/
 
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
@@ -327,8 +328,8 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom Dist_lossless` (`glob Dist` as the region `R`)
 variable (Dist_lossless : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
@@ -633,8 +634,8 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 set_option synthInstance.maxHeartbeats 400000 in
 set_option synthInstance.maxSize 1024 in

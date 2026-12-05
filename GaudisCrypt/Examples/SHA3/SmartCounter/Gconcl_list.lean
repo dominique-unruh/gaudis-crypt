@@ -156,7 +156,7 @@ noncomputable abbrev P : PRIMITIVE := Perm
 /-! `clone IRO as BIRO2 with type from <- block list, type to <- block, op valid <- predT,
 op dto <- bdistr` -/
 
-clone GaudisCrypt.SHA3.Pilot.IRO as BIRO2 with
+clone GaudisCrypt.SHA3.IRO as BIRO2 with
   type «from» <- List block, type «to» <- block,
   op valid <- fun _ => true, op dto <- bdistr
 
@@ -4547,8 +4547,8 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob A(D)`: `glob D` (the region given for `D`; a declared module's is its `glob`) and
@@ -4627,7 +4627,7 @@ theorem concl (m : VariableAssignment) :
   --     (EC's `glob A(D)` written out, `glob D` and `C.c`, exception E14: the instance above;
   --     here EC's two restriction checks, `A(D)` against `Real_Ideal`'s modules and the region
   --     against them)
-  have := @Pilot.Gconcl.Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _
+  have := @Gconcl.Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩
     (A_lossless D D_lossless) m
   -- EC: pose x:=witness;elim:x=>a b.
@@ -4670,8 +4670,8 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob Neg_D(D)`: `glob D` (`Neg_D` has no variables). -/
@@ -5291,8 +5291,8 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -Simplify_Simulator.IRO2.RO.m, -Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Pilot.Gext.ReSample.count, -Pilot.Gcol.Gcol.sample_c, -Pilot.ConcreteF.Switching.DBounder,
-  -Pilot.ConcreteF.Switching.ARP, -Pilot.ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
+  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),

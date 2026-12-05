@@ -42,7 +42,7 @@ clone include GaudisCrypt.SHA3.Indifferentiability with
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- block list,
 type to <- block, op valid <- valid_block, op dto <- bdistr` -/
 
-clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
+clone GaudisCrypt.SHA3.IRO as BIRO with
   type «from» <- List block, type «to» <- block,
   op valid <- fun p => decide (valid_block p), op dto <- bdistr
 

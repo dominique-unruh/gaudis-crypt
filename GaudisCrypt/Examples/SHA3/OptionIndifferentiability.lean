@@ -17,7 +17,7 @@ restrictions (`{ P.f }`) are not part of a module type (exception E2 of the port
 `ext` of `declare module`'s representability.
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.OptionIndifferentiability
+namespace GaudisCrypt.SHA3.OptionIndifferentiability
 
 open GaudisCrypt
 
@@ -88,4 +88,4 @@ noncomputable abbrev OGIdeal (F : OFUNCTIONALITY) (S : OSIMULATOR) (D : ODISTING
     procmod () → Bool :=
   Module.app OIndif (Module.pair F (Module.pair (Module.app S F) D))
 
-end GaudisCrypt.SHA3.Pilot.OptionIndifferentiability
+end GaudisCrypt.SHA3.OptionIndifferentiability
