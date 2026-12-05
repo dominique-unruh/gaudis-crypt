@@ -270,8 +270,9 @@ example (R : ℤ → ℤ → Prop) :
   equiv_call FwT_Inc_Inc2
   all_goals sorry
 
--- `inline*` and a call of a procedure alias: the call is one of the aliased procedure (EC's alias
--- is that procedure), so `FwT(O).get` reads `O.get` and the two sides are the same code
+-- `proc` and a call of a procedure alias: the call is one of the aliased procedure (EC's alias
+-- is that procedure), so `FwT(O).get` reads `O.get` and the two sides are the same code (since
+-- 2026-12-05 after `proc` itself; before, after `inline*`)
 /--
 trace: O : Orc
 ⊢ equiv[ ={x, glob O} ==> ={r, glob O} ] {
@@ -287,7 +288,7 @@ trace: O : Orc
 #guard_msgs in
 example (O : Orc) :
     equiv[ Twice(FwT(O)).main ~ Twice(O).main : ={arg, glob O} ==> ={res, glob O} ] := by
-  equiv_proc; stmt_inline*
+  equiv_proc
   trace_state
   sim
 

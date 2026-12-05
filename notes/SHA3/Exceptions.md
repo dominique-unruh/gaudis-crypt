@@ -158,9 +158,14 @@ and shifted the inlined locals' names back to EC's.)
   module of its own whose three procedures are aliases of `S(Last(F))`'s.  `D5`, `D6` write
   `S2(…)` where EC writes `S(Last(…))`.
 * `Gconcl_list.Simplify_Simulator.L(F) = IdealIndif(BIRO.IRO, Simu(F), DRestr(D))`, used as an
-  `IRO2.RO_Distinguisher`, and `Sponge.LowerDist(D, F) = D(RaiseFun(F))`, used as a
-  `BlockSponge.DISTINGUISHER`: their `distinguish` calls the game's `main`, `D(RaiseFun(F),
-  P).distinguish` (one call more).
+  `IRO2.RO_Distinguisher` (`LF`): its `distinguish` calls the game's `main` (one call more).
+  The alias itself is there too (`L`); what the wrapper adds is the argument of EC's
+  `d_in_t = unit`, which a procedure without parameters does not have here.
+* (Done 2026-12-05: `Sponge.LowerDist(D, F) = D(RaiseFun(F))` is the alias, `proc distinguish =
+  D(RaiseFun(F), P).distinguish`.  A call of an alias is read as the call of the aliased
+  procedure right after `proc` (`ECProc.aliasNorm`), so the rules of an abstract call apply to
+  it; EC's `exact (Dist_lossless (RaiseFun(F)) P …)` is `module_norm; exact
+  Dist_lossless(RaiseFun(F), P) …`.)
 
 **How to remove it.** A module-level alias (`module X = expr`, the module expression itself), or
 `Module.comp` where the module types agree (`BlockSponge.Sim`).

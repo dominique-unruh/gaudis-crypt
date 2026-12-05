@@ -54,7 +54,8 @@ syntax:max (name := ecProcPath) atomic(ident noWs "(" ec_mod,+ ")" noWs "." noWs
 `module GReal (C, P, D) = Indif(C(P), P, D)`, or a module handed to a lemma, `D_ll (DFRestr(F))`).
 No space before the parenthesis (with one it is Lean's application to a tuple), and not in front
 of `.f`, which is the path of a procedure (`M(A).procedure` is the module's field, though).
-With a lemma about declared modules for `M`, its application to them: `Logic/ECModuleBinders.lean`. -/
+With a lemma about declared modules for `M`, its application to them
+(`Logic/ECModuleBinders.lean`). -/
 syntax:max (name := ecModPath) atomic(ident noWs "(" ec_mod,+ ")" notFollowedBy(".")) : term
 
 namespace ModuleApplication

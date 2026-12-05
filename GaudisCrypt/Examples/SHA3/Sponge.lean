@@ -68,9 +68,7 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 3 (closed 2026-11-21): after a call whose result is discarded, the strict `auto` did not
   read through the discarding write (`Setter.throwaway_set` is now among the reads' lemmas).
 * GAP 4: the abstract call asks all of `HYBRID_IRO`'s procedures, where EC's `{HI.f}` restricts
-  `D` to `f`: one more goal, for `init`.  (`HybridIROLazy.init`, `.f` are declared as the module
-  type's procedures of `HybridIROLazy`, the form in which a call of an oracle names them; the
-  first port's own procedures are equal to them only by a rewrite.)
+  `D` to `f`: one more goal, for `init`.
 * GAP 5 (closed 2026-11-22): `equiv_conseq H` left its two implications when the goal's
   conditions are not literally `H`'s; it closes them now when they are logic alone, as EC's.
 * GAP 6 (closed 2026-11-21): the strict `auto` ran out of recursion depth (in its closing
@@ -182,7 +180,7 @@ The first port's translation notes (some mention declarations that went with its
   pair and name its components, as in `BlockSponge`.  `HYBRID_IRO.f` is not a functionality: it
   keeps its two parameters.
 * `LowerDist(D, F) = D(RaiseFun(F))` is used as `LowerDist(Dist) : BlockSponge.DISTINGUISHER`:
-  `D` is a Lean parameter, and the alias is wrapped in a call (exception E5).  `RaiseSim(S, F) =
+  `D` is a Lean parameter, and its procedure the alias.  `RaiseSim(S, F) =
   S(LowerFun(F))` is the composite `Module.comp S LowerFun`.
 * The abstract theory `HybridIRO` is the namespace `HybridIRO`.  Its modules' variables
   (`HybridIROLazy.mp`, `HybridIROEager.mp`) are lens parameters, as for every generic theory.
@@ -313,16 +311,12 @@ module RaiseFun using (F : BlockSponge.DFUNCTIONALITY) : DFUNCTIONALITY {
 }
 
 -- EC's `LowerDist(D : DISTINGUISHER, F : BlockSponge.DFUNCTIONALITY) = D(RaiseFun(F))`, with `D`
--- a Lean parameter so that `LowerDist D` is a `BlockSponge.DISTINGUISHER`; the alias is wrapped
--- in a call (exception E5)
+-- a Lean parameter so that `LowerDist D` is a `BlockSponge.DISTINGUISHER`: its procedure is the
+-- alias (since 2026-12-05; before, it called `D`, exception E5)
 set_option linter.gaudisCrypt.using false in
 module LowerDist (D : DISTINGUISHER)
     using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) {
-  proc distinguish () : Bool {
-    var b : Bool;
-    b <- call D(RaiseFun(F), P).distinguish ();
-    return $b
-  };
+  proc distinguish = D(RaiseFun(F), P).distinguish;
 }
 
 /-- `module RaiseSim (S : BlockSponge.SIMULATOR, F : DFUNCTIONALITY) = S(LowerFun(F))`, used as
@@ -3421,8 +3415,7 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
   --     (`glob Perm` of the concrete `Perm` spelled out, here and in the call's invariant)
   equiv_seq 2 2 : (={glob Dist, Perm.m, Perm.mi})
   · sim
-  --     (E5: `LowerDist(Dist)` wraps EC's alias `Dist(RaiseFun(F), P)` in a call, inlined first)
-  stmt_inline{2} 0; stmt_wp
+  stmt_wp
   -- EC: call (_ : ={glob Perm}); first 2 sim.
   --     (as an invariant: the oracles' goals are then EC's, `glob Dist` framed by the rule)
   equiv_call (_ : §Perm.m{1} = §Perm.m{2} ∧ §Perm.mi{1} = §Perm.mi{2})
@@ -3688,9 +3681,8 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
   --       BlockSponge.BIRO.IRO.mp{2} = empty ==> ={res}).
   --     proc (={glob BlockSim} /\
   --       HIRO.eager_invar BlockSponge.BIRO.IRO.mp{2} HIRO.HybridIROEager.mp{1})=> //.
-  --     (the two lines are EC's `call (_ : I)`; E5: `LowerDist(Dist)` wraps EC's alias in a call,
-  --     inlined first)
-  stmt_inline{2} 0; stmt_wp
+  --     (the two lines are EC's `call (_ : I)`)
+  stmt_wp
   equiv_call (_ : ={glob BlockSim} ∧
     eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIRO.HybridIROEager.mp{1})
   -- EC: proc (HIRO.eager_invar BlockSponge.BIRO.IRO.mp{2} HIRO.HybridIROEager.mp{1})=> //;

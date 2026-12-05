@@ -296,6 +296,12 @@ def aliasNorm (g : MVarId) : MetaM MVarId := g.withContext do
   if r.expr == ty then return g
   applySimpResultToTarget g ty r
 
+/-- `aliasNorm`, the goal as it is where that fails: after `proc`, a call of an alias in the
+procedure's code is the call of the aliased procedure, as EC shows it (`LowerDist(D, F, P)` is
+`D(RaiseFun(F), P)`: the rules of an abstract call then apply to it). -/
+def aliasNormTry (g : MVarId) : MetaM MVarId := do
+  try aliasNorm g catch _ => pure g
+
 end ECProc
 
 open Lean Elab Tactic in
@@ -305,22 +311,24 @@ elab "phoare_proc" : tactic => do
   let g ← getMainGoal
   if (← instantiateMVars (← g.getType)).cleanupAnnotations.isAppOf ``Procedure.IsLossless then
     evalTactic (← `(tactic| rw [Procedure.isLossless_iff_phoareProc]))
-  liftMetaTactic1 fun g => some <$> (ECProc.procStep g >>= ECProc.accessorNorm)
+  liftMetaTactic1 fun g => some <$> (ECProc.procStep g >>= ECProc.accessorNorm >>= ECProc.aliasNormTry)
 
 open Lean Elab Tactic in
 /-- **EC's `proc`** on `hoare[ M.f : P ==> Q ]`: see the module docstring. -/
 elab "hoare_proc" : tactic => liftMetaTactic1 fun g =>
-  some <$> (ECProc.procStep g >>= ECProc.accessorNorm)
+  some <$> (ECProc.procStep g >>= ECProc.accessorNorm >>= ECProc.aliasNormTry)
 
 open Lean Elab Tactic in
 /-- **EC's `proc`** on `equiv[ M₁.f ~ M₂.g : P ==> Q ]`: see the module docstring. -/
 elab "equiv_proc" : tactic => liftMetaTactic1 fun g =>
-  some <$> (ECProc.procStep g >>= ECProc.accessorNorm)
+  some <$> (ECProc.procStep g >>= ECProc.accessorNorm >>= ECProc.aliasNormTry)
 
 end GaudisCrypt
 
 open Lean Elab Tactic in
 /-- `module_norm`: read the procedures off module views in the goal (`ECProc.accessorNorm`:
-`DPRIMITIVE.f (DPRIMITIVE.mk { f := P.f, … })` is `P.f`), as `*_proc` and `sim` do. -/
+`DPRIMITIVE.f (DPRIMITIVE.mk { f := P.f, … })` is `P.f`), and an alias as the procedure it stands
+for (`ECProc.aliasNorm`), as `*_proc` and `sim` do. -/
 elab "module_norm" : tactic =>
-  liftMetaTactic1 fun g => some <$> GaudisCrypt.ECProc.accessorNorm g
+  liftMetaTactic1 fun g => some <$>
+    (GaudisCrypt.ECProc.accessorNorm g >>= GaudisCrypt.ECProc.aliasNormTry)

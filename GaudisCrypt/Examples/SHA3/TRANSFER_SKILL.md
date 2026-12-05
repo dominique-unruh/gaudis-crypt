@@ -264,6 +264,12 @@ call to them).
   (`f (DFRestr(F))`).  No space before the parenthesis.  `M(A).f` is the path of a procedure as
   before, `M(A).procedure` the module's field.  It prints the same way.  Mathlib's token `C(`
   applies here too: `Indif(«C»(P), P, D)`.
+* **EC's module alias with parameters used at a module type** (`module LowerDist (D, F) =
+  D(RaiseFun(F))`): a `module` whose procedures are aliases, `proc distinguish =
+  D(RaiseFun(F), P).distinguish;` (not a procedure that calls it).  After `proc` a call of the
+  alias is the call of the aliased procedure, so `call (_ : I)` on the declared `D` applies as
+  in EC, with no `inline` first.  Where EC closes a goal about the alias by `exact L`:
+  `module_norm; exact L(…)`.
 * **A lemma about declared modules applied to modules**: `L(M₁, …, Mₙ) h &m` for EC's
   `L (M₁) … (Mₙ) h &m` (`D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) …`,
   `equiv_call (equiv_sim_f(IRO))`, `rw [LRO_RO(RODist(D)) m]`).  Each `Module.Declared Mᵢ R` is

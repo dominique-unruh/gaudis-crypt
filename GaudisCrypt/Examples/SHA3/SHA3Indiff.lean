@@ -583,10 +583,9 @@ theorem security (m : VariableAssignment) :
   · intro F _ P _ hp hpi hf'
     have hf : islossless RaiseFun(F).f := by
       phoare_proc; phoare_call hf'; phoare_auto
-    --     (E5: `LowerDist(Dist)` wraps EC's alias in a call)
-    phoare_proc
-    phoare_call (Dist_lossless(RaiseFun(F), P) hp hpi hf)
-    phoare_auto
+    --     (`LowerDist(Dist, F, P)` read as the procedure it is an alias of)
+    module_norm
+    exact Dist_lossless(RaiseFun(F), P) hp hpi hf
   -- EC: rewrite(drestr_commute1 &m) (drestr_commute2 &m).
   rw [drestr_commute1 Dist m, drestr_commute2 Dist m]
   -- EC: have->:=Gconcl_list.Simplify_simulator (LowerDist(Dist)) _ &m.
