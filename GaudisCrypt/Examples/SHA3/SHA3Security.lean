@@ -103,6 +103,19 @@ export GaudisCrypt.SHA3.SHA3Indiff (state PRIMITIVE limit)
 
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
+set_option linter.unusedSectionVars false in
+-- EC's `module SHA3 (P : DPRIMITIVE)`
+module SHA3 using (P : DPRIMITIVE) {
+  proc init () : Unit {
+    return ()
+  };
+  proc f (bl : List Bool, n : ℤ) : (List Bool) {
+    var r : List Bool;
+    r <- call Sponge(P).f (($bl ++ [false, true], $n));
+    return $r
+  };
+}
+
 /-- EasyCrypt's file-level abstract type and operators, with their axioms: `op size_out` with
 `size_out_gt0`, `op sigma` with `sigma_gt0`, `type f_out`, `op dout` with `dout_ll`, `dout_fu`,
 `dout_full`, `op to_list`, `op of_list` with `spec_dout`, `spec2_dout`, `to_list_inj`, `to_listK`
@@ -270,18 +283,6 @@ set_option linter.unusedSectionVars false
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
 open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr)
-
--- EC's `module SHA3 (P : DPRIMITIVE)`
-module SHA3 using (P : DPRIMITIVE) {
-  proc init () : Unit {
-    return ()
-  };
-  proc f (bl : List Bool, n : ℤ) : (List Bool) {
-    var r : List Bool;
-    r <- call Sponge(P).f (($bl ++ [false, true], $n));
-    return $r
-  };
-}
 
 /-! ## `clone import IndifRO_is_secure as S with …` (EC l. 80–100) -/
 

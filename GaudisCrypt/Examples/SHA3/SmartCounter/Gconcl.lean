@@ -21,8 +21,8 @@ Translation:
 The modules, module variables and plain lemmas of this file, before its proofs (in EC each
 stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
 translation notes (some mention declarations that went with its proofs):
-* `module IF = { proc init = F.RO.init  proc f = F.RO.get }` is a definition assembling the
-  aliased procedures.
+* `module IF = { proc init = F.RO.init  proc f = F.RO.get }` is that module, of two aliases
+  (since 2026-12-05; the first port had a definition assembling the procedures).
 * The section's `local clone import Gext as Gext0` is `Gext`, opened.  The clone's module
   variables (`G1.m`, `PF.m`, `ROhandle.FRO.m` …) are fixed `global_var`s here, so their freshness
   for `D` is the hypothesis `Gext0Fresh D` (exception E13).
