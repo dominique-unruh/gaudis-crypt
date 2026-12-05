@@ -71,10 +71,11 @@ clone import GaudisCrypt.SHA3.SecureRO as SRO with
 clone import GaudisCrypt.SHA3.Indifferentiability as Indiff0 with
   type p <- block, type f_in <- f_in, type f_out <- f_out
 
-/-- EC's `module RO : FUNCTIONALITY = { proc init = SRO.RO.RO.init proc f = SRO.RO.RO.get }`: its
-aliases are `SRO.RO.RO`'s procedures themselves. -/
-noncomputable abbrev RO : FUNCTIONALITY :=
-  FUNCTIONALITY.mk { init := SRO.RO.RO.init, f := SRO.RO.RO.get }
+-- EC's `module RO : FUNCTIONALITY = { proc init = SRO.RO.RO.init proc f = SRO.RO.RO.get }`
+module RO : FUNCTIONALITY {
+  proc init = SRO.RO.RO.init;
+  proc f = SRO.RO.RO.get;
+}
 
 module FInit using (F : DFUNCTIONALITY) : SRO.RO.RO_T {
   proc init () : Unit {
