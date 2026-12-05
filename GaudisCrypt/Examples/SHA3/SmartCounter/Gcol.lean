@@ -62,47 +62,6 @@ theorem cdistr1E (x : capacity) : cdistr.1 {x} = 1 / (2 ^ c.toNat : ENNReal) := 
   rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x)]
   simp [capacity, BitWord.word, card_vector]
 
-/-! ## The section `PROOF` -/
-
-omit [SLCommon.Params] in
-theorem card_rng_set {α β : Type} [DecidableEq α] [DecidableEq β] (m : FMap α β) (x : α) (y : β) :
-    ((FMap.frng (FMap.set m x y)).card : ℤ) ≤ (FMap.frng m).card + 1 := by
-  have hsub : FMap.frng (FMap.set m x y) ⊆ insert y (FMap.frng m) := by
-    intro b hb
-    rw [FMap.mem_frng, FMap.rngE] at hb
-    obtain ⟨a, ha⟩ := hb
-    rw [FMap.get_setE] at ha
-    split_ifs at ha with hax
-    · simp at ha; simp [ha]
-    · exact Finset.mem_insert_of_mem ((FMap.mem_frng _ _).mpr ⟨a, ha⟩)
-  exact_mod_cast (Finset.card_le_card hsub).trans (Finset.card_insert_le _ _)
-
-theorem hinv_image (handles : handles) (c : capacity) :
-    hinv handles c ≠ none → c ∈ Finset.image Prod.fst (FMap.frng handles) := by
-  intro hn
-  have hP := hinvP handles c
-  rw [if_neg hn] at hP
-  obtain ⟨f, hf⟩ := hP
-  exact Finset.mem_image.mpr ⟨(c, f), (FMap.mem_frng _ _).mpr ⟨_, hf⟩, rfl⟩
-
-/-- EC's `Mu_mem.mu_mem` for `cdistr`: a set of capacities has probability `card S / 2^c`. -/
-theorem cdistr_expected_mem (S : Finset capacity) :
-    cdistr.expected (fun a => if a ∈ S then (1 : ENNReal) else 0) =
-      (S.card : ENNReal) * (1 / (2 ^ c.toNat : ENNReal)) := by
-  rw [SubProbability.expected_eq_tsum]
-  calc ∑' a, (if a ∈ S then (1 : ENNReal) else 0) * cdistr.1 {a}
-      = ∑' a, if a ∈ S then cdistr.1 {a} else 0 := tsum_congr fun a => by split_ifs <;> simp
-    _ = ∑ a ∈ S, cdistr.1 {a} := by
-        rw [tsum_eq_sum (s := S) (fun a ha => by simp [ha])]
-        exact Finset.sum_congr rfl fun a ha => by simp [ha]
-    _ = _ := by rw [Finset.sum_congr rfl fun a _ => cdistr1E a, Finset.sum_const, nsmul_eq_mul]
-
-/-! ## The invariant of `G1_col` and the oracles' steps -/
-
-/-- A variable's footprint below a join of footprints it is a joinand of (`C.footprint`
-unfolded). -/
-macro "gcol_fp" : tactic => `(tactic| ((try unfold C.footprint); fp_mem))
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -129,10 +88,6 @@ set_option ec.strict true
 
 -- EC's `state` is `SLCommon.state`, written out: a local abbreviation for it types the
 -- procedures' variables at a second (reducibly equal) type, which reads of them do not match.
-
--- `grind` on `card_rng_set` by the map written, not its normalized inequality (EC's
--- `smt(card_rng_set)` as `smt_close [card_rng_set]`)
-grind_pattern card_rng_set => FMap.frng (FMap.set m x y)
 
 /-- EC's `Gcol.count`. -/
 global_var Gcol.count : ℤ
@@ -288,6 +243,8 @@ module Gcol (D : DISTINGUISHER) {
   };
 }
 
+/-! ## The section `PROOF` -/
+
 section PROOF
 
 declare module D <: DISTINGUISHER {-C, -PF, -G1, -Gcol.sample_c}
@@ -295,6 +252,115 @@ declare module D <: DISTINGUISHER {-C, -PF, -G1, -Gcol.sample_c}
 -- EC's `declare axiom D_ll`
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
+
+omit [SLCommon.Params] in
+theorem card_rng_set {α β : Type} [DecidableEq α] [DecidableEq β] (m : FMap α β) (x : α) (y : β) :
+    ((FMap.frng (FMap.set m x y)).card : ℤ) ≤ (FMap.frng m).card + 1 := by
+  have hsub : FMap.frng (FMap.set m x y) ⊆ insert y (FMap.frng m) := by
+    intro b hb
+    rw [FMap.mem_frng, FMap.rngE] at hb
+    obtain ⟨a, ha⟩ := hb
+    rw [FMap.get_setE] at ha
+    split_ifs at ha with hax
+    · simp at ha; simp [ha]
+    · exact Finset.mem_insert_of_mem ((FMap.mem_frng _ _).mpr ⟨a, ha⟩)
+  exact_mod_cast (Finset.card_le_card hsub).trans (Finset.card_insert_le _ _)
+
+-- `grind` on `card_rng_set` by the map written, not its normalized inequality (EC's
+-- `smt(card_rng_set)` as `smt_close [card_rng_set]`)
+grind_pattern card_rng_set => FMap.frng (FMap.set m x y)
+
+theorem hinv_image (handles : handles) (c : capacity) :
+    hinv handles c ≠ none → c ∈ Finset.image Prod.fst (FMap.frng handles) := by
+  intro hn
+  have hP := hinvP handles c
+  rw [if_neg hn] at hP
+  obtain ⟨f, hf⟩ := hP
+  exact Finset.mem_image.mpr ⟨(c, f), (FMap.mem_frng _ _).mpr ⟨_, hf⟩, rfl⟩
+
+/-- EC's `Mu_mem.mu_mem` for `cdistr`: a set of capacities has probability `card S / 2^c`. -/
+theorem cdistr_expected_mem (S : Finset capacity) :
+    cdistr.expected (fun a => if a ∈ S then (1 : ENNReal) else 0) =
+      (S.card : ENNReal) * (1 / (2 ^ c.toNat : ENNReal)) := by
+  rw [SubProbability.expected_eq_tsum]
+  calc ∑' a, (if a ∈ S then (1 : ENNReal) else 0) * cdistr.1 {a}
+      = ∑' a, if a ∈ S then cdistr.1 {a} else 0 := tsum_congr fun a => by split_ifs <;> simp
+    _ = ∑ a ∈ S, cdistr.1 {a} := by
+        rw [tsum_eq_sum (s := S) (fun a ha => by simp [ha])]
+        exact Finset.sum_congr rfl fun a ha => by simp [ha]
+    _ = _ := by rw [Finset.sum_congr rfl fun a _ => cdistr1E a, Finset.sum_const, nsmul_eq_mul]
+
+/-! ## The invariant of `G1_col` and the oracles' steps -/
+
+/-- A variable's footprint below a join of footprints it is a joinand of (`C.footprint`
+unfolded). -/
+macro "gcol_fp" : tactic => `(tactic| ((try unfold C.footprint); fp_mem))
+
+/-- EC's `local lemma Pr_col &m : Pr[Gcol.main()@&m : G1.bcol /\ Gcol.count <= max_size] <=
+max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
+theorem Pr_col (m : VariableAssignment) :
+    Pr[ Gcol(D).main () @ &m : §G1.bcol = true ∧ §Gcol.count ≤ max_size ] ≤
+      (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
+  -- EC: fel 10 Gcol.count (fun x=> (2*max_size)%r / (2^c)%r)
+  --       max_size G1.bcol
+  --       [Gcol.sample_c : (card (image fst (frng FRO.m)) <= 2*max_size /\ Gcol.count < max_size)]
+  --       =>//;2:by auto.
+  --     (our `fel` works on the procedure's body: `byphoare`, `proc`, `inline*` first; the step
+  --     in `ENNReal`; EC's event `bad /\ cntr <= q` weakened to `bad`, the side condition `lt`
+  --     and the oracles' syntactic check closed by `fel`; one more goal, `keep`)
+  byphoare (: True ==> _)
+  · phoare_proc
+    phoare_inline*
+    fel §Gcol.count (fun _ => ((2 * max_size).toNat : ENNReal) / (2 ^ c.toNat : ENNReal))
+      max_size (§G1.bcol = true)
+      [Gcol.sample_c : (((Finset.image Prod.fst (FMap.frng §FRO.m)).card : ℤ) ≤ 2 * max_size ∧
+        §Gcol.count < max_size)]
+    -- EC: + rewrite /felsum Bigreal.sumr_const count_predT size_range.
+    --       apply ler_wpmul2r;1:by apply eps_ge0.
+    --       by rewrite le_fromint;smt ml=0 w=max_ge0.
+    · have hm := max_ge0
+      rw [Finset.sum_const, Int.card_Ico, sub_zero, nsmul_eq_mul,
+        ENNReal.ofReal_mul (by exact_mod_cast hm), ENNReal.ofReal_div_of_pos (by positivity)]
+      have e1 : ((max_size : ℤ) : ℝ) = ((max_size.toNat : ℕ) : ℝ) := by
+        exact_mod_cast (Int.toNat_of_nonneg hm).symm
+      have e2 : ((2 * max_size : ℤ) : ℝ) = (((2 * max_size).toNat : ℕ) : ℝ) := by
+        exact_mod_cast (Int.toNat_of_nonneg (by omega)).symm
+      have e3 : ((2 ^ c.toNat : ℤ) : ℝ) = ((2 ^ c.toNat : ℕ) : ℝ) := by push_cast; rfl
+      rw [e1, e2, e3, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
+      push_cast; rfl
+    -- (EC's `2:by auto`)
+    · hoare_auto
+    -- EC: + proc;sp;if;2:by hoare=>//??;apply eps_ge0.
+    --       wp.
+    --       rnd (mem (image fst (frng FRO.m)));skip;progress;2:smt ml=0.
+    --       have->:=(Mu_mem.mu_mem (image fst (frng FRO.m{hr})) cdistr (1%r/(2^c)%r) _).
+    --       + move=>x _; rewrite DCapacity.dunifin1E;do !congr;smt(@Capacity).
+    --       apply ler_wpmul2r;2:by rewrite le_fromint.
+    --       by apply divr_ge0=>//;apply /c_ge0r.
+    --     (`Mu_mem.mu_mem` for `cdistr`: the old port's `cdistr_expected_mem`)
+    · phoare_proc; ec_auto
+      ec_intro
+      rintro ⟨hb, hg⟩
+      rw [if_pos (by simpa using hg)]
+      simp only [hb, Bool.false_eq_true, false_or, decide_eq_true_eq]
+      set S := Finset.image Prod.fst (FMap.frng FRO_m)
+      calc cdistr.expected (fun a => indicatorE (a ∈ S))
+          = cdistr.expected (fun a => if a ∈ S then (1 : ENNReal) else 0) := by
+            congr 1; funext a; by_cases h : a ∈ S <;> simp [h]
+        _ = (S.card : ENNReal) * (1 / 2 ^ c.toNat) := GaudisCrypt.SHA3.Gcol.cdistr_expected_mem S
+        _ ≤ ((2 * max_size).toNat : ENNReal) / 2 ^ c.toNat := by
+            rw [mul_one_div]
+            exact ENNReal.div_le_div_right (by exact_mod_cast (show S.card ≤ (2 * max_size).toNat
+              by have := hg.1; omega)) _
+    -- EC: + move=>ci;proc;rcondt 2;auto=>/#.
+    · intro ci; hoare_proc; ec_auto
+    -- EC: move=> b c;proc;sp;if;auto;smt ml=0.
+    · intro ci; hoare_proc; ec_auto
+    -- (`keep`: `bad` persists)
+    · hoare_proc; ec_auto
+  · exact mul_nonneg (by exact_mod_cast max_ge0)
+      (div_nonneg (by exact_mod_cast (show (0 : ℤ) ≤ 2 * max_size by have := max_ge0; omega))
+        (by positivity))
 
 set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, the twelve-variable invariant
@@ -555,72 +621,6 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
   · equiv_auto; auto_prep
     refine ⟨⟨trivial, (card_rng_set _ _ _).trans (by simp), max_ge0⟩, ?_⟩
     auto_close
-
-/-- EC's `local lemma Pr_col &m : Pr[Gcol.main()@&m : G1.bcol /\ Gcol.count <= max_size] <=
-max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
-theorem Pr_col (m : VariableAssignment) :
-    Pr[ Gcol(D).main () @ &m : §G1.bcol = true ∧ §Gcol.count ≤ max_size ] ≤
-      (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
-  -- EC: fel 10 Gcol.count (fun x=> (2*max_size)%r / (2^c)%r)
-  --       max_size G1.bcol
-  --       [Gcol.sample_c : (card (image fst (frng FRO.m)) <= 2*max_size /\ Gcol.count < max_size)]
-  --       =>//;2:by auto.
-  --     (our `fel` works on the procedure's body: `byphoare`, `proc`, `inline*` first; the step
-  --     in `ENNReal`; EC's event `bad /\ cntr <= q` weakened to `bad`, the side condition `lt`
-  --     and the oracles' syntactic check closed by `fel`; one more goal, `keep`)
-  byphoare (: True ==> _)
-  · phoare_proc
-    phoare_inline*
-    fel §Gcol.count (fun _ => ((2 * max_size).toNat : ENNReal) / (2 ^ c.toNat : ENNReal))
-      max_size (§G1.bcol = true)
-      [Gcol.sample_c : (((Finset.image Prod.fst (FMap.frng §FRO.m)).card : ℤ) ≤ 2 * max_size ∧
-        §Gcol.count < max_size)]
-    -- EC: + rewrite /felsum Bigreal.sumr_const count_predT size_range.
-    --       apply ler_wpmul2r;1:by apply eps_ge0.
-    --       by rewrite le_fromint;smt ml=0 w=max_ge0.
-    · have hm := max_ge0
-      rw [Finset.sum_const, Int.card_Ico, sub_zero, nsmul_eq_mul,
-        ENNReal.ofReal_mul (by exact_mod_cast hm), ENNReal.ofReal_div_of_pos (by positivity)]
-      have e1 : ((max_size : ℤ) : ℝ) = ((max_size.toNat : ℕ) : ℝ) := by
-        exact_mod_cast (Int.toNat_of_nonneg hm).symm
-      have e2 : ((2 * max_size : ℤ) : ℝ) = (((2 * max_size).toNat : ℕ) : ℝ) := by
-        exact_mod_cast (Int.toNat_of_nonneg (by omega)).symm
-      have e3 : ((2 ^ c.toNat : ℤ) : ℝ) = ((2 ^ c.toNat : ℕ) : ℝ) := by push_cast; rfl
-      rw [e1, e2, e3, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
-      push_cast; rfl
-    -- (EC's `2:by auto`)
-    · hoare_auto
-    -- EC: + proc;sp;if;2:by hoare=>//??;apply eps_ge0.
-    --       wp.
-    --       rnd (mem (image fst (frng FRO.m)));skip;progress;2:smt ml=0.
-    --       have->:=(Mu_mem.mu_mem (image fst (frng FRO.m{hr})) cdistr (1%r/(2^c)%r) _).
-    --       + move=>x _; rewrite DCapacity.dunifin1E;do !congr;smt(@Capacity).
-    --       apply ler_wpmul2r;2:by rewrite le_fromint.
-    --       by apply divr_ge0=>//;apply /c_ge0r.
-    --     (`Mu_mem.mu_mem` for `cdistr`: the old port's `cdistr_expected_mem`)
-    · phoare_proc; ec_auto
-      ec_intro
-      rintro ⟨hb, hg⟩
-      rw [if_pos (by simpa using hg)]
-      simp only [hb, Bool.false_eq_true, false_or, decide_eq_true_eq]
-      set S := Finset.image Prod.fst (FMap.frng FRO_m)
-      calc cdistr.expected (fun a => indicatorE (a ∈ S))
-          = cdistr.expected (fun a => if a ∈ S then (1 : ENNReal) else 0) := by
-            congr 1; funext a; by_cases h : a ∈ S <;> simp [h]
-        _ = (S.card : ENNReal) * (1 / 2 ^ c.toNat) := GaudisCrypt.SHA3.Gcol.cdistr_expected_mem S
-        _ ≤ ((2 * max_size).toNat : ENNReal) / 2 ^ c.toNat := by
-            rw [mul_one_div]
-            exact ENNReal.div_le_div_right (by exact_mod_cast (show S.card ≤ (2 * max_size).toNat
-              by have := hg.1; omega)) _
-    -- EC: + move=>ci;proc;rcondt 2;auto=>/#.
-    · intro ci; hoare_proc; ec_auto
-    -- EC: move=> b c;proc;sp;if;auto;smt ml=0.
-    · intro ci; hoare_proc; ec_auto
-    -- (`keep`: `bad` persists)
-    · hoare_proc; ec_auto
-  · exact mul_nonneg (by exact_mod_cast max_ge0)
-      (div_nonneg (by exact_mod_cast (show (0 : ℤ) ≤ 2 * max_size by have := max_ge0; omega))
-        (by positivity))
 
 /-- EC's `lemma Pr_G1col &m : Pr[G1(DRestr(D)).main() @ &m : G1.bcol] <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/

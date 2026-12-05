@@ -42,11 +42,11 @@ export GaudisCrypt.SHA3.SLCommon (state PRIMITIVE)
 
 variable [SLCommon.Params]
 
-/-- EC's `module IF = { proc init = F.RO.init  proc f = F.RO.get }`. -/
-noncomputable def IF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk
-    { init := F.RO.init
-      f := F.RO.get }
+-- EC's `module IF = { proc init = F.RO.init  proc f = F.RO.get }`
+module IF : FUNCTIONALITY {
+  proc init = F.RO.init;
+  proc f = F.RO.get;
+}
 
 /-- EC's `S.m`. -/
 global_var S.m : smap
@@ -241,77 +241,6 @@ module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
   };
 }
 
--- EC's local `G4(RO).C`
-module G4.C using (RO : F.RO_T) : DFUNCTIONALITY {
-  proc f (p : List block) : block {
-    var sa : block, h : handle, i : ℤ;
-    h <- 0;
-    i <- 0;
-    sa <- b0;
-    while ($i < size $p) {
-      _ <- call RO.sample (take ($i + 1) $p);
-      i <- $i + 1;
-    }
-    sa <- call RO.get ($p);
-    return $sa
-  };
-}
-
--- EC's local `G4(RO).S`
-module G4.S using (RO : F.RO_T) : DPRIMITIVE {
-  proc f (x : state) : state {
-    var p : List block, v : block, y : state, y1 : block, y2 : capacity;
-    if (!(decide (FMap.dom ($G1.m : smap) $x))) {
-      if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
-        y1 <- call RO.get (rcons $p ($v +^ ($x).1));
-      } else {
-        y1 <$ bdistr;
-      }
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      G1.m <- FMap.set $G1.m $x $y;
-      G1.mi <- FMap.set $G1.mi $y $x;
-      if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
-        G1.paths <- FMap.set $G1.paths ($y).2 (rcons $p ($v +^ ($x).1), ($y).1);
-      }
-    } else {
-      y <- oget (FMap.get ($G1.m : smap) $x);
-    }
-    return $y
-  };
-  proc fi (x : state) : state {
-    var y : state, y1 : block, y2 : capacity;
-    if (!(decide (FMap.dom ($G1.mi : smap) $x))) {
-      y1 <$ bdistr;
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      G1.mi <- FMap.set $G1.mi $x $y;
-      G1.m <- FMap.set $G1.m $y $x;
-    } else {
-      y <- oget (FMap.get ($G1.mi : smap) $x);
-    }
-    return $y
-  };
-}
-
--- EC's local `G4(RO).distinguish`, with `D` a Lean parameter (on purpose: `G4 D` is an
--- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
-set_option linter.gaudisCrypt.using false in
-module G4 (D : DISTINGUISHER) using (RO : F.RO_T) {
-  proc distinguish (_u : Unit) : Bool {
-    var b : Bool;
-    _ <- call RO.init ();
-    G1.m <- (FMap.empty : smap);
-    G1.mi <- (FMap.empty : smap);
-    -- the empty path is initially known by the adversary to lead to capacity 0^c
-    G1.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
-    b <- call DRestr(D, G4.C(RO), G4.S(RO)).distinguish ();
-    return $b
-  };
-}
-
 /-! ## The oracles' steps -/
 
 section
@@ -330,15 +259,6 @@ theorem fvP_G3 :
   fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
       (Lens.pair G1.mi (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
         (Lens.pair G1.paths ROhandle.FRO.m))))))))
-
-set_option maxHeartbeats 2000000 in
--- `within_lens` on `G4.S`'s procedures is slow
-/-- `G4 D` touches `glob D` and the variables of `C` and `G1.m`, `G1.mi`, `G1.paths` (as
-`fvP_G3`). -/
-theorem fvP_G4 :
-    FVP.fvP (G4 D) ≤ FVP.fvP D ⊔ (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
-      (Lens.pair G1.mi G1.paths)))).footprint := by
-  fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m (Lens.pair G1.mi G1.paths))))
 
 end
 
@@ -534,6 +454,77 @@ theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
   -- EC: last by auto.
   · equiv_auto; auto_close
 
+-- EC's local `G4(RO).C`
+module G4.C using (RO : F.RO_T) : DFUNCTIONALITY {
+  proc f (p : List block) : block {
+    var sa : block, h : handle, i : ℤ;
+    h <- 0;
+    i <- 0;
+    sa <- b0;
+    while ($i < size $p) {
+      _ <- call RO.sample (take ($i + 1) $p);
+      i <- $i + 1;
+    }
+    sa <- call RO.get ($p);
+    return $sa
+  };
+}
+
+-- EC's local `G4(RO).S`
+module G4.S using (RO : F.RO_T) : DPRIMITIVE {
+  proc f (x : state) : state {
+    var p : List block, v : block, y : state, y1 : block, y2 : capacity;
+    if (!(decide (FMap.dom ($G1.m : smap) $x))) {
+      if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
+        y1 <- call RO.get (rcons $p ($v +^ ($x).1));
+      } else {
+        y1 <$ bdistr;
+      }
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      G1.m <- FMap.set $G1.m $x $y;
+      G1.mi <- FMap.set $G1.mi $y $x;
+      if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
+        G1.paths <- FMap.set $G1.paths ($y).2 (rcons $p ($v +^ ($x).1), ($y).1);
+      }
+    } else {
+      y <- oget (FMap.get ($G1.m : smap) $x);
+    }
+    return $y
+  };
+  proc fi (x : state) : state {
+    var y : state, y1 : block, y2 : capacity;
+    if (!(decide (FMap.dom ($G1.mi : smap) $x))) {
+      y1 <$ bdistr;
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      G1.mi <- FMap.set $G1.mi $x $y;
+      G1.m <- FMap.set $G1.m $y $x;
+    } else {
+      y <- oget (FMap.get ($G1.mi : smap) $x);
+    }
+    return $y
+  };
+}
+
+-- EC's local `G4(RO).distinguish`, with `D` a Lean parameter (on purpose: `G4 D` is an
+-- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
+set_option linter.gaudisCrypt.using false in
+module G4 (D : DISTINGUISHER) using (RO : F.RO_T) {
+  proc distinguish (_u : Unit) : Bool {
+    var b : Bool;
+    _ <- call RO.init ();
+    G1.m <- (FMap.empty : smap);
+    G1.mi <- (FMap.empty : smap);
+    -- the empty path is initially known by the adversary to lead to capacity 0^c
+    G1.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
+    b <- call DRestr(D, G4.C(RO), G4.S(RO)).distinguish ();
+    return $b
+  };
+}
+
 set_option maxHeartbeats 4000000 in
 /-- EC's `local equiv G3_G4 : G3(F.RO).distinguish ~ G4(F.RO).distinguish : ={glob D} ==>
 ={res}`. -/
@@ -658,6 +649,15 @@ theorem G4_Ideal : equiv[ G4(D, F.LRO).distinguish ~ IdealIndif(IF, S, DRestr(D)
   · equiv_auto; auto_close
 
 end
+
+set_option maxHeartbeats 2000000 in
+-- `within_lens` on `G4.S`'s procedures is slow
+/-- `G4 D` touches `glob D` and the variables of `C` and `G1.m`, `G1.mi`, `G1.paths` (as
+`fvP_G3`). -/
+theorem fvP_G4 (D : DISTINGUISHER) :
+    FVP.fvP (G4 D) ≤ FVP.fvP D ⊔ (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
+      (Lens.pair G1.mi G1.paths)))).footprint := by
+  fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m (Lens.pair G1.mi G1.paths))))
 
 /-! ## `Real_Ideal`
 

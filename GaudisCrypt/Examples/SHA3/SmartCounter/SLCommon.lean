@@ -42,8 +42,6 @@ Translation (as the pilots' `IndifRO_is_secure`):
 * `clone include Indifferentiability with type p <- state, … rename [module] "GReal" as
   "RealIndif" [module] "GIdeal" as "IdealIndif"` is `clone include … rename …`;
 * `clone import FullRO as F with …` is a `clone` of `PROM.FullRO` (`Lib/EC/PROM.lean`);
-* the procedure aliases of `PRestr`, `FRestr` (`proc f = DPRestr(P).f`) are wrapped in a call
-  (exception E5);
 * `DRestr(D, F, P)` takes `D` as a Lean parameter: `DRestr(D)` is EC's partial application.
 -/
 
@@ -185,6 +183,16 @@ module DPRestr using (P : DPRIMITIVE) : DPRIMITIVE {
   };
 }
 
+module PRestr using (P : PRIMITIVE) : PRIMITIVE {
+  proc init () : Unit {
+    _ <- call C.init ();
+    _ <- call P.init ();
+    return ()
+  };
+  proc f = DPRestr(P).f;
+  proc fi = DPRestr(P).fi;
+}
+
 module FC using (F : FUNCTIONALITY) : FUNCTIONALITY {
   proc init () : Unit {
     _ <- call F.init ();
@@ -224,6 +232,15 @@ module DFRestr using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
   };
 }
 
+module FRestr using (F : FUNCTIONALITY) : FUNCTIONALITY {
+  proc init () : Unit {
+    _ <- call Redo.init ();
+    _ <- call F.init ();
+    return ()
+  };
+  proc f = DFRestr(F).f;
+}
+
 -- EC's `DRestr(D : DISTINGUISHER, F : DFUNCTIONALITY, P : DPRIMITIVE)`, with `D` a Lean parameter
 -- so that `DRestr D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
@@ -242,40 +259,6 @@ set_option ec.strict true
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM
 open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon.Prefix
-
-/-! The module types, the module variables and the modules `C`, `Redo`,
-`SqueezelessSponge`, `PC`, `DPRestr`, `FC`, `DFRestr`, `DRestr` are declared above. -/
-
-module PRestr using (P : PRIMITIVE) : PRIMITIVE {
-  proc init () : Unit {
-    _ <- call C.init ();
-    _ <- call P.init ();
-    return ()
-  };
-  proc f (x : state) : state {
-    var y : state;
-    y <- call DPRestr(P).f ($x);
-    return $y
-  };
-  proc fi (x : state) : state {
-    var y : state;
-    y <- call DPRestr(P).fi ($x);
-    return $y
-  };
-}
-
-module FRestr using (F : FUNCTIONALITY) : FUNCTIONALITY {
-  proc init () : Unit {
-    _ <- call Redo.init ();
-    _ <- call F.init ();
-    return ()
-  };
-  proc f (bs : List block) : block {
-    var b : block;
-    b <- call DFRestr(F).f ($bs);
-    return $b
-  };
-}
 
 /-- EC's `lemma rp_ll (P <: DPRIMITIVE{-C}): islossless P.f => islossless DPRestr(P).f`. -/
 theorem rp_ll : ∀ (P <: DPRIMITIVE {-C}), islossless P.f → islossless DPRestr(P).f := by

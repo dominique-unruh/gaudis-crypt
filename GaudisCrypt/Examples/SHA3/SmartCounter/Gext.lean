@@ -342,97 +342,6 @@ theorem inv_ext1_hit {b1 b2 : Bool} {m mi m' mi' : smap} {F : handles} {x : stat
       exact Finset.mem_image.mpr ⟨x', hx', rfl⟩
     · exact Or.inr ⟨x', z, hm hx', by rw [FMap.get_set_neqE _ _ _ _ hzy, hz]⟩
 
-/-! ## The section `EXT` -/
-
-def inv_lt (m2 mi2 : smap) (c1 : ℤ) (Fm2 : handles) (count2 : ℤ) : Prop :=
-  ((FMap.fdom m2).card : ℤ) < c1 ∧ ((FMap.fdom mi2).card : ℤ) < c1 ∧
-    count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card < c1 ∧ c1 ≤ max_size
-
-def inv_le (m2 mi2 : smap) (c1 : ℤ) (Fm2 : handles) (count2 : ℤ) : Prop :=
-  ((FMap.fdom m2).card : ℤ) ≤ c1 ∧ ((FMap.fdom mi2).card : ℤ) ≤ c1 ∧
-    count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card ≤ c1 ∧ c1 ≤ max_size
-
-omit [SLCommon.Params] in
-theorem fset0_eqP {α : Type} (s : FSet α) : s = fset0 ↔ ∀ x, x ∉ s := by
-  simp only [fset0]
-  exact Finset.eq_empty_iff_forall_notMem
-
-omit [SLCommon.Params] in
-theorem size_set {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (y : β) :
-    ((FMap.fdom (FMap.set m x y)).card : ℤ) =
-      if FMap.dom m x then (FMap.fdom m).card else (FMap.fdom m).card + 1 := by
-  rw [FMap.fdom_set]
-  split_ifs with hx
-  · rw [Finset.insert_eq_of_mem ((FMap.mem_fdom _ _).mpr hx)]
-  · rw [Finset.card_insert_of_notMem (fun h => hx ((FMap.mem_fdom _ _).mp h))]
-
-omit [SLCommon.Params] in
-theorem size_set_le {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (y : β) :
-    ((FMap.fdom (FMap.set m x y)).card : ℤ) ≤ (FMap.fdom m).card + 1 := by
-  rw [size_set]; split_ifs <;> omega
-
-omit [SLCommon.Params] in
-theorem size_rem {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) :
-    ((FMap.fdom (FMap.rem m x)).card : ℤ) =
-      if FMap.dom m x then (FMap.fdom m).card - 1 else (FMap.fdom m).card := by
-  have he : FMap.fdom (FMap.rem m x) = (FMap.fdom m).erase x := by
-    ext z; simp [FMap.fdom, FMap.rem, Finmap.mem_keys]
-  rw [he]
-  split_ifs with hx
-  · rw [Finset.card_erase_of_mem ((FMap.mem_fdom _ _).mpr hx)]
-  · rw [Finset.erase_eq_of_notMem (fun h => hx ((FMap.mem_fdom _ _).mp h))]
-
-omit [SLCommon.Params] in
-theorem size_rem_le {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) :
-    ((FMap.fdom (FMap.rem m x)).card : ℤ) ≤ (FMap.fdom m).card := by
-  rw [size_rem]; split_ifs <;> omega
-
-omit [SLCommon.Params] in
-theorem size_ge0 {α β : Type} (m : FMap α β) : 0 ≤ ((FMap.fdom m).card : ℤ) := by
-  positivity
-
-omit [SLCommon.Params] in
-theorem size0 {α β : Type} :
-    ((FMap.fdom (FMap.empty : FMap α β)).card : ℤ) = 0 := by
-  simp
-
-section EXT
-
-/-- One oracle step from `inv_lt` to `inv_le`: each of `G1.m`, `G1.mi` gains at most a binding, and
-the count plus the unknown handles does not grow. -/
-theorem inv_lt.step {m2 mi2 m2' mi2' : smap} {c1 : ℤ} {Fm2 Fm2' : handles} {count2 count2' : ℤ}
-    (h : inv_lt m2 mi2 c1 Fm2 count2)
-    (hm : ((FMap.fdom m2').card : ℤ) ≤ (FMap.fdom m2).card + 1)
-    (hmi : ((FMap.fdom mi2').card : ℤ) ≤ (FMap.fdom mi2).card + 1)
-    (hF : count2' + (FMap.fdom (FMap.restr Unknown Fm2')).card ≤
-      count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card) :
-    inv_le m2' mi2' c1 Fm2' count2' := by
-  obtain ⟨h1, h2, h3, h4⟩ := h
-  exact ⟨by omega, by omega, by omega, h4⟩
-
-omit [SLCommon.Params] in
-/-- `set_set_eqE`. -/
-theorem set_set_same {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (b c : β) :
-    FMap.set (FMap.set m x b) x c = FMap.set m x c := by
-  rw [FMap.set_setE, if_pos rfl]
-
-/-- `G2`'s update of `G1.bext` is `ReSample.f1`'s: `bad_ext` is membership in the capacities of
-`G1.m`, `G1.mi`. -/
-theorem bext_eq (b : Bool) (m mi : smap) (c x : capacity) :
-    (b || decide (bad_ext m mi c) || decide (c = x)) =
-      (b || decide (c ∈ Finset.image Prod.snd (FMap.fdom m ∪ FMap.fdom mi) ∪ fset1 x)) := by
-  simp only [bad_ext, fset1, Finset.image_union, Finset.mem_union, Finset.mem_singleton,
-    Bool.or_assoc, ← Bool.decide_or]
-
-/-- `inv_le` at a larger budget (below `max_size`). -/
-theorem inv_le.mono {m2 mi2 : smap} {c1 c1' : ℤ} {Fm2 : handles} {count2 : ℤ}
-    (h : inv_le m2 mi2 c1 Fm2 count2) (hc : c1 ≤ c1') (hc' : c1' ≤ max_size) :
-    inv_le m2 mi2 c1' Fm2 count2 := by
-  obtain ⟨h1, h2, h3, -⟩ := h
-  exact ⟨by omega, by omega, by omega, hc'⟩
-
-end EXT
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -966,6 +875,91 @@ section EXT
 declare module D <: DISTINGUISHER {-C.c, -C.queries, -PF, -G1, -G2, -Perm, -ROhandle.RO.m, -Redo,
   -ReSample.count}
 
+def inv_lt (m2 mi2 : smap) (c1 : ℤ) (Fm2 : handles) (count2 : ℤ) : Prop :=
+  ((FMap.fdom m2).card : ℤ) < c1 ∧ ((FMap.fdom mi2).card : ℤ) < c1 ∧
+    count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card < c1 ∧ c1 ≤ max_size
+
+def inv_le (m2 mi2 : smap) (c1 : ℤ) (Fm2 : handles) (count2 : ℤ) : Prop :=
+  ((FMap.fdom m2).card : ℤ) ≤ c1 ∧ ((FMap.fdom mi2).card : ℤ) ≤ c1 ∧
+    count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card ≤ c1 ∧ c1 ≤ max_size
+
+omit [SLCommon.Params] in
+theorem fset0_eqP {α : Type} (s : FSet α) : s = fset0 ↔ ∀ x, x ∉ s := by
+  simp only [fset0]
+  exact Finset.eq_empty_iff_forall_notMem
+
+omit [SLCommon.Params] in
+theorem size_set {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (y : β) :
+    ((FMap.fdom (FMap.set m x y)).card : ℤ) =
+      if FMap.dom m x then (FMap.fdom m).card else (FMap.fdom m).card + 1 := by
+  rw [FMap.fdom_set]
+  split_ifs with hx
+  · rw [Finset.insert_eq_of_mem ((FMap.mem_fdom _ _).mpr hx)]
+  · rw [Finset.card_insert_of_notMem (fun h => hx ((FMap.mem_fdom _ _).mp h))]
+
+omit [SLCommon.Params] in
+theorem size_set_le {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (y : β) :
+    ((FMap.fdom (FMap.set m x y)).card : ℤ) ≤ (FMap.fdom m).card + 1 := by
+  rw [size_set]; split_ifs <;> omega
+
+omit [SLCommon.Params] in
+theorem size_rem {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) :
+    ((FMap.fdom (FMap.rem m x)).card : ℤ) =
+      if FMap.dom m x then (FMap.fdom m).card - 1 else (FMap.fdom m).card := by
+  have he : FMap.fdom (FMap.rem m x) = (FMap.fdom m).erase x := by
+    ext z; simp [FMap.fdom, FMap.rem, Finmap.mem_keys]
+  rw [he]
+  split_ifs with hx
+  · rw [Finset.card_erase_of_mem ((FMap.mem_fdom _ _).mpr hx)]
+  · rw [Finset.erase_eq_of_notMem (fun h => hx ((FMap.mem_fdom _ _).mp h))]
+
+omit [SLCommon.Params] in
+theorem size_rem_le {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) :
+    ((FMap.fdom (FMap.rem m x)).card : ℤ) ≤ (FMap.fdom m).card := by
+  rw [size_rem]; split_ifs <;> omega
+
+omit [SLCommon.Params] in
+theorem size_ge0 {α β : Type} (m : FMap α β) : 0 ≤ ((FMap.fdom m).card : ℤ) := by
+  positivity
+
+omit [SLCommon.Params] in
+theorem size0 {α β : Type} :
+    ((FMap.fdom (FMap.empty : FMap α β)).card : ℤ) = 0 := by
+  simp
+
+/-- One oracle step from `inv_lt` to `inv_le`: each of `G1.m`, `G1.mi` gains at most a binding, and
+the count plus the unknown handles does not grow. -/
+theorem inv_lt.step {m2 mi2 m2' mi2' : smap} {c1 : ℤ} {Fm2 Fm2' : handles} {count2 count2' : ℤ}
+    (h : inv_lt m2 mi2 c1 Fm2 count2)
+    (hm : ((FMap.fdom m2').card : ℤ) ≤ (FMap.fdom m2).card + 1)
+    (hmi : ((FMap.fdom mi2').card : ℤ) ≤ (FMap.fdom mi2).card + 1)
+    (hF : count2' + (FMap.fdom (FMap.restr Unknown Fm2')).card ≤
+      count2 + (FMap.fdom (FMap.restr Unknown Fm2)).card) :
+    inv_le m2' mi2' c1 Fm2' count2' := by
+  obtain ⟨h1, h2, h3, h4⟩ := h
+  exact ⟨by omega, by omega, by omega, h4⟩
+
+omit [SLCommon.Params] in
+/-- `set_set_eqE`. -/
+theorem set_set_same {α β : Type} [DecidableEq α] (m : FMap α β) (x : α) (b c : β) :
+    FMap.set (FMap.set m x b) x c = FMap.set m x c := by
+  rw [FMap.set_setE, if_pos rfl]
+
+/-- `G2`'s update of `G1.bext` is `ReSample.f1`'s: `bad_ext` is membership in the capacities of
+`G1.m`, `G1.mi`. -/
+theorem bext_eq (b : Bool) (m mi : smap) (c x : capacity) :
+    (b || decide (bad_ext m mi c) || decide (c = x)) =
+      (b || decide (c ∈ Finset.image Prod.snd (FMap.fdom m ∪ FMap.fdom mi) ∪ fset1 x)) := by
+  simp only [bad_ext, fset1, Finset.image_union, Finset.mem_union, Finset.mem_singleton,
+    Bool.or_assoc, ← Bool.decide_or]
+
+/-- `inv_le` at a larger budget (below `max_size`). -/
+theorem inv_le.mono {m2 mi2 : smap} {c1 c1' : ℤ} {Fm2 : handles} {count2 : ℤ}
+    (h : inv_le m2 mi2 c1 Fm2 count2) (hc : c1 ≤ c1') (hc' : c1' ≤ max_size) :
+    inv_le m2 mi2 c1' Fm2 count2 := by
+  obtain ⟨h1, h2, h3, -⟩ := h
+  exact ⟨by omega, by omega, by omega, hc'⟩
+
 /-- EC's `case (l)=>//=; smt w=List.size_ge0`: a list that is not empty has a positive size. -/
 theorem size_pos_of_isEmpty {α : Type} {l : List α} (h : l.isEmpty = false) : 0 < size l := by
   cases l with
@@ -1002,6 +996,21 @@ theorem resample_step {b1 b2 : Bool} {m mi : smap} {F : handles} {l : List handl
         have : h ∉ h1 :: l1 := by
           simp only [List.mem_cons, not_or]; exact ⟨he, by simpa using hn⟩
         simp [hext (Or.inr ⟨x, h, hx, hh, this⟩)]
+
+/-- EC's `local equiv RROset_inv_lt : RRO.set ~ RRO.set : ={x, y, FRO.m} /\ inv_lt G1.m{2}
+G1.mi{2} C.c{1} FRO.m{2} ReSample.count{2} ==> ={res,FRO.m} /\ inv_lt G1.m{2} G1.mi{2} C.c{1}
+FRO.m{2} ReSample.count{2}`. -/
+theorem RROset_inv_lt : equiv[ (ROhandle.FRO_T.set RRO) ~
+    (ROhandle.FRO_T.set RRO) :
+    ={x, y, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ==>
+    ={res, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ] := by
+  -- EC: proc;auto=> &ml&mr[#]3!-> /= @/inv_lt [*].
+  --     rewrite restr_set /=;smt w=(size_set_le size_rem_le).
+  equiv_proc; equiv_auto; auto_prep
+  obtain ⟨h1, h2, h3, h4⟩ := ‹inv_lt _ _ _ _ _›
+  refine ⟨h1, h2, ?_, h4⟩
+  rw [FMap.restr_set, if_neg (by decide)]
+  exact lt_of_le_of_lt (add_le_add_right (GaudisCrypt.SHA3.Gext.size_rem_le _ _) _) h3
 
 set_option maxHeartbeats 4000000 in
 -- the oracles' syntactic check (`exp_decr`) over `Gext`'s oracles and the resampling
@@ -1125,21 +1134,6 @@ theorem ext_hit {m mi : smap} {F : handles} {k : handle} {a : capacity}
     if_pos ((FMap.dom_restr _ _ _).mpr hin)]
   have := Finset.card_pos.mpr ⟨k, (FMap.mem_fdom _ _).mpr ((FMap.dom_restr _ _ _).mpr hin)⟩
   omega
-
-/-- EC's `local equiv RROset_inv_lt : RRO.set ~ RRO.set : ={x, y, FRO.m} /\ inv_lt G1.m{2}
-G1.mi{2} C.c{1} FRO.m{2} ReSample.count{2} ==> ={res,FRO.m} /\ inv_lt G1.m{2} G1.mi{2} C.c{1}
-FRO.m{2} ReSample.count{2}`. -/
-theorem RROset_inv_lt : equiv[ (ROhandle.FRO_T.set RRO) ~
-    (ROhandle.FRO_T.set RRO) :
-    ={x, y, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ==>
-    ={res, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ] := by
-  -- EC: proc;auto=> &ml&mr[#]3!-> /= @/inv_lt [*].
-  --     rewrite restr_set /=;smt w=(size_set_le size_rem_le).
-  equiv_proc; equiv_auto; auto_prep
-  obtain ⟨h1, h2, h3, h4⟩ := ‹inv_lt _ _ _ _ _›
-  refine ⟨h1, h2, ?_, h4⟩
-  rw [FMap.restr_set, if_neg (by decide)]
-  exact lt_of_le_of_lt (add_le_add_right (GaudisCrypt.SHA3.Gext.size_rem_le _ _) _) h3
 
 set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, the resampling loops
