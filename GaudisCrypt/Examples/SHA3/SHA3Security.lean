@@ -1056,9 +1056,8 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       -- EC: smt(mem_empty).
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
-  refine @SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (DPre A)) ⟨by fp_finite, by fp_disjoint⟩
-    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint)))
-    inferInstance ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
+  refine SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)),
+    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint)))) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp; auto.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1470,9 +1469,8 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     ec_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
-  refine @SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (D2Pre A)) ⟨by fp_finite, by fp_disjoint⟩
-    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint)))
-    inferInstance ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
+  refine SHA3Indiff.SHA3Indiff(DSetSize(D2Pre(A)),
+    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint)))) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1861,9 +1859,8 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     ec_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
-  refine @SHA3Indiff.SHA3Indiff _ _ _ (DSetSize (DColl A)) ⟨by fp_finite, by fp_disjoint⟩
-    (R ⊔ (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint))
-    inferInstance ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
+  refine SHA3Indiff.SHA3Indiff(DSetSize(DColl(A)),
+    (R ⊔ (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint))) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp

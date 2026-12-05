@@ -523,9 +523,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     ec_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine @SHA3Indiff.security _ _ _ (OD Dist) ⟨by fp_finite, by fp_disjoint⟩
-    (R ⊔ Counter.c.footprint) inferInstance
-    ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ ?_ m
+  refine SHA3Indiff.security(OD(Dist), (R ⊔ Counter.c.footprint)) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
   -- EC: + by proc; inline*; sp; if; auto; call hp; auto.
@@ -547,15 +545,13 @@ theorem SHA3OIndiff (m : VariableAssignment) :
   --     (GAP 4: `OD` passes the oracles on as the records of their procedures; EC's three goals
   --     are the facts above.  Tried 2026-11-30, with `OIndif` a clone: `h` at the modules
   --     themselves, the subtyping coercions making the records, is not found equal to the call
-  --     in time (`whnf` over the heartbeats); and a module application is no term, `h
-  --     (OFC(DFSome(F)))` does not parse)
+  --     in time (`whnf` over the heartbeats).  Again 2026-12-05, as
+  --     `h(OFC(DFSome(F)), OPC(DPSome(P)))`: past ten minutes)
   phoare_proc
   phoare_call (h
-    (ODFUNCTIONALITY.mk
-      { f := OFUNCTIONALITY.f (Module.app OFC (Module.app DFSome F)) })
+    (ODFUNCTIONALITY.mk { f := OFUNCTIONALITY.f (OFC(DFSome(F))) })
     (ODPRIMITIVE.mk
-      { f := OPRIMITIVE.f (Module.app OPC (Module.app DPSome P))
-        fi := OPRIMITIVE.fi (Module.app OPC (Module.app DPSome P)) })
+      { f := OPRIMITIVE.f (OPC(DPSome(P))), fi := OPRIMITIVE.fi (OPC(DPSome(P))) })
     (by simpa only [ODPRIMITIVE.f.mk_simp] using hp')
     (by simpa only [ODPRIMITIVE.fi.mk_simp] using hpi')
     (by simpa only [ODFUNCTIONALITY.f.mk_simp] using hf'))

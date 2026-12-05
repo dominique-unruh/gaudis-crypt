@@ -274,9 +274,11 @@ call to them).
   `L (M₁) … (Mₙ) h &m` (`D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) …`,
   `equiv_call (equiv_sim_f(IRO))`, `rw [LRO_RO(RODist(D)) m]`).  Each `Module.Declared Mᵢ R` is
   found among the instances or shown by `fp_finite`, `fp_disjoint`: not
-  `@L _ _ M ⟨by fp_finite, by fp_disjoint⟩`.  Not yet where the lemma also takes a region
-  (`declare module D … with glob R`): its `Restricted`/`ECGlob` arguments are still given by
-  hand there.
+  `@L _ _ M ⟨by fp_finite, by fp_disjoint⟩`.  A lemma of a section with `declare module D …
+  with glob R` takes the region next, in the list too (whether the lemma has it explicit or
+  implicit): `SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)), (R ⊔ X.footprint)) m ?_`,
+  `Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m`; its `ECGlob` and `Restricted` instances are
+  found or shown likewise.
 * Variables: EC's `x{1}` is `§x{1}`; module variables `§G1.bcol{2}`; `={x, y}`, `={res}`,
   `={arg}`, `={glob A}`, `={glob A, glob B}` (one region, the join — don't split it).
 * `glob C` of a **concrete** module = its variables (`C.c`, `C.queries`); of a declared/abstract

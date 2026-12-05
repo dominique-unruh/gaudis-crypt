@@ -51,7 +51,9 @@ elab_rules : term
 first explicit arguments; each `Module.Declared Mᵢ R` it asks for is found among the instances
 (a declared module) or shown (`fp_finite`, `fp_disjoint`: a concrete one, EC's check of the
 restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further arguments follow as usual,
-`L(M₁, M₂) h &m`. -/
+`L(M₁, M₂) h &m`.  A lemma of a section with `declare module D … with glob R` takes the region
+next, in the list too: `L(M, (R ⊔ X.footprint)) &m`, its `ECGlob` and `Restricted` found or
+shown likewise. -/
 @[term_elab ecModPath] def elabLemmaOfModules : TermElab := fun stx ty? => do
   match stx with
   | `($m:ident($args,*)) => do
@@ -98,6 +100,23 @@ restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further argu
           out := out.push (← if lastLocal then
               `((by first | infer_instance | exact ⟨by fp_finite, by fp_disjoint⟩))
             else `((by first | exact ⟨by fp_finite, by fp_disjoint⟩ | infer_instance)))
+        else if !bi.isInstImplicit && d.getAppFn.isConstOf ``Footprint && !rest.isEmpty then
+          -- the region of `declare module D … with glob R`, an implicit argument of the
+          -- section's lemmas: named in the list as well
+          match rest with
+          | a :: as =>
+            out := out.push (← ModuleApplication.ecModTerm a)
+            rest := as
+          | [] => pure ()
+        else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.ECGlob then
+          -- (`declare module D … with glob R`: the region's instances, for a region given in
+          -- the list, `L(M, (R ⊔ X.footprint))`)
+          out := out.push (← `((inferInstance)))
+        else if bi.isInstImplicit && d.getAppFn.isConstOf ``Footprint.Restricted then
+          out := out.push (← `((by first
+            | infer_instance
+            | exact ⟨(‹Footprint.Restricted _ _›).finite.sup (by fp_finite), by fp_disjoint⟩
+            | exact ⟨by fp_finite, by fp_disjoint⟩)))
         else out := out.push (← `(_))
         if go then
           T := b

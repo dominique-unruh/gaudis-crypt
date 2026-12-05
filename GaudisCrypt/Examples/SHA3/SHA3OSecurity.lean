@@ -3607,9 +3607,8 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       -- EC: rewrite (rw_real &m mess Heq).
       rw [rw_real A m' _ Heq.symm]
       -- EC: have := SHA3OIndiff (Dist_of_P2Adv(A)) &m _.
-      have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P2Adv A)
-        ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint))
-        inferInstance ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m' ?_
+      have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P2Adv(A),
+        (R ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint))) m' ?_
       · -- EC: by have/#:=leq_ideal &m.
         have h2 := leq_ideal A m' _ Heq.symm
         rw [GaudisCrypt.SHA3.SHA3OSecurity.OGReal_eq] at h

@@ -573,8 +573,7 @@ theorem security (m : VariableAssignment) :
     instECGlobSimLast ⟨by fp_finite, by fp_disjoint⟩ (DRestr Dist) ⟨by fp_finite, by fp_disjoint⟩
     GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
-  have h := @Gconcl_list.Real_Ideal _ _ _ (LowerDist Dist) ⟨by fp_finite, by fp_disjoint⟩ R
-    inferInstance inferInstance ?_ m
+  have h := Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m
   -- EC: + move=>F P hp hpi hf'//=.
   --       have hf:islossless RaiseFun(F).f.
   --       - proc;call hf';auto.
