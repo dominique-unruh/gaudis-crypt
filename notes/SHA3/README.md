@@ -121,8 +121,9 @@ Files in this directory:
   (`invmC` in `Real` and `Real_Ideal_Abs`, `L` in `Ideal` and `Simplify_Simulator`).  The locals of
   the later section go into a Lean namespace named after it (`Real_Ideal_Abs.invmC`).
 * **Two-parameter procedures used as a functionality.** `IRO.f(x, n)` is used as the
-  functionality `f : block list * int -> …`; here it takes the pair (`IRO.f (xn)`), and
-  `BlockSponge.BIRO.IRO.asF` is its view as a `FUNCTIONALITY`.
+  functionality `f : block list * int -> …`; here it takes the pair (`IRO.f (xn)`).  `IRO` is
+  named where a `FUNCTIONALITY` is expected, as in EC (`IdealIndif(IRO, S, D)`): a concrete module
+  is taken at a module type it has the procedures of.
 * **Ground truth for names.** For a non-local declaration, `print M.X.` in `easycrypt cli`
   (`-I proof -I proof/smart_counter`, after `require M.`) shows it with every name fully
   resolved.  This settled `C.init` in `Gconcl_list`, where both `SLCommon.C` and

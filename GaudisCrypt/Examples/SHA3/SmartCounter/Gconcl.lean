@@ -551,7 +551,7 @@ theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
 set_option maxHeartbeats 4000000 in
 /-- EC's `local equiv G3_G4 : G3(F.RO).distinguish ~ G4(F.RO).distinguish : ={glob D} ==>
 ={res}`. -/
-theorem G3_G4 : equiv[ G3(D, F.RO.asRO).distinguish ~ G4(D, F.RO.asRO).distinguish :
+theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
     ={glob D} ==> ={res} ] := by
   -- EC: proc;inline *;wp.
   equiv_proc; stmt_inline*; stmt_wp
@@ -718,11 +718,11 @@ theorem Real_Ideal (m : VariableAssignment) :
   -- EC: apply (eq_trans _ Pr[G3(F.RO ).distinguish() @ &m : res]).
   --     + byequiv (_: ={glob G3, F.RO.m} ==> _)=>//;symmetry;conseq (F.FullEager.RO_LRO_D G3 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
-  refine Eq.trans (b := Pr[ G3(D, F.RO.asRO).distinguish (()) @ &m : §res ]) ?_ ?_
+  refine Eq.trans (b := Pr[ G3(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
   · symm
     byequiv (F.FullEager.RO_LRO_D (G3 D) fun _ => BitWord.dunifin_ll)
   -- EC: apply (eq_trans _ Pr[G4(F.RO ).distinguish() @ &m : res]);1:by byequiv G3_G4.
-  refine Eq.trans (b := Pr[ G4(D, F.RO.asRO).distinguish (()) @ &m : §res ]) ?_ ?_
+  refine Eq.trans (b := Pr[ G4(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
   · byequiv (G3_G4 D)
   -- EC: apply (eq_trans _ Pr[G4(F.LRO).distinguish() @ &m : res]).
   --     + byequiv (F.FullEager.RO_LRO_D G4 _)=> //.

@@ -222,11 +222,6 @@ clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
   type «from» <- List Bool, type «to» <- Bool,
   op valid <- fun bs => decide (valid_toplevel bs), op dto <- dbool
 
-/-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
-noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk
-    { init := BIRO.IRO.init, f := BIRO.IRO.f }
-
 /-! ## The sponge construction -/
 
 module StdSponge using (P : DPRIMITIVE) {
@@ -1442,7 +1437,7 @@ EC's script; where EC passes the first assignments by `seq 0 1 … ; first auto`
 them, so the conditionals EC reaches by position (`rcondt{1} 3`, `rcondt{2} 4`, `rcondt{1} 7`)
 are first. -/
 theorem LowerFun_IRO_HybridIROLazy_f :
-    equiv[ LowerFun(IRO.asF).f (x) ~ LowerHybridIRO(HybridIROLazy).f (x) :
+    equiv[ LowerFun(IRO).f (x) ~ LowerHybridIRO(HybridIROLazy).f (x) :
       ={x} ∧ lazy_invar §IRO.mp{1} §HybridIROLazy.mp{2} ==>
       ={res} ∧ lazy_invar §IRO.mp{1} §HybridIROLazy.mp{2} ] := by
   -- EC: proc=> /=; inline HybridIROLazy.f.
@@ -3567,7 +3562,7 @@ Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res] =
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROLazy),
 BlockSim(HIRO.LowerHybridIRO(HIRO.HybridIROLazy)), Dist).main() @ &m : res]`. -/
 theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
-    Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ] =
+    Pr[ IdealIndif(IRO, RaiseSim(BlockSim), Dist).main () @ &m : §res ] =
       Pr[ Experiment(RaiseHybridIRO(HybridIRO.HybridIROLazy),
         BlockSim(LowerHybridIRO(HybridIRO.HybridIROLazy)), Dist).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc.
@@ -3721,19 +3716,15 @@ HIRO.eager_invar BlockSponge.BIRO.IRO.mp{2} HIRO.HybridIROEager.mp{1} ==>
 HIRO.eager_invar BlockSponge.BIRO.IRO.mp{2} HIRO.HybridIROEager.mp{1}]`. -/
 theorem RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
     equiv[ RaiseHybridIRO(HybridIRO.HybridIROEager).f (x) ~
-        RaiseFun(BlockSponge.BIRO.IRO.asF).f (x) :
+        RaiseFun(BlockSponge.BIRO.IRO).f (x) :
       ={x, glob BlockSim} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIRO.HybridIROEager.mp{1} ==>
       ={res, glob BlockSim} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIRO.HybridIROEager.mp{1} ] := by
   -- EC: proc=> /=.
   equiv_proc
-  --     (the one parameter `x` assigned to `bs`, `n` first; `BlockSponge.BIRO.IRO` as a
-  --     functionality opened, so that the callee is `IRO.f`)
+  --     (the one parameter `x` assigned to `bs`, `n` first)
   stmt_sp
-  simp only [BlockSponge.BIRO.IRO.asF,
-    SHA3.Indifferentiability.DFUNCTIONALITY.f.mk_simp,
-    SHA3.Indifferentiability.FUNCTIONALITY.f.mk_simp]
   -- EC: exists* n{1}; elim*=> n'.
   --     exists* (pad2blocks bs{2}); elim*=> xs2.
   equiv_exists* §n{1}, pad2blocks §bs{2}
@@ -3772,7 +3763,7 @@ Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main 
 theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
     Pr[ Experiment(RaiseHybridIRO(HybridIRO.HybridIROEager),
         BlockSim(LowerHybridIRO(HybridIRO.HybridIROEager)), Dist).main () @ &m : §res ] =
-      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, BlockSim, LowerDist(Dist)).main ()
+      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main ()
         @ &m : §res ] := by
   -- EC: byequiv=> //; proc.
   byequiv; equiv_proc
@@ -3817,8 +3808,8 @@ include BlockSim_init in
 Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res] =
 Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main () @ &m : res]`. -/
 theorem IdealIndif_IRO_BlockIRO (m : VariableAssignment) :
-    Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ] =
-      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, BlockSim, LowerDist(Dist)).main ()
+    Pr[ IdealIndif(IRO, RaiseSim(BlockSim), Dist).main () @ &m : §res ] =
+      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main ()
         @ &m : §res ] := by
   -- EC: by rewrite (Ideal_IRO_Experiment_HybridLazy &m) (Experiment_Hybrid_Lazy_Eager &m)
   --       (Experiment_HybridEager_Ideal_BlockIRO &m).
@@ -3834,9 +3825,9 @@ Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res]| =
 Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main() @ &m : res]|`. -/
 theorem conclu (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, Dist).main () @ &m : §res ] -
-        Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
+        Pr[ IdealIndif(IRO, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
       |Pr[ BlockSponge.RealIndif(BlockSponge.Sponge, Perm, LowerDist(Dist)).main () @ &m : §res ] -
-        Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, BlockSim, LowerDist(Dist)).main ()
+        Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main ()
           @ &m : §res ]| := by
   -- EC: by rewrite (RealIndif_Sponge_BlockSponge &m) (IdealIndif_IRO_BlockIRO &m).
   rw [RealIndif_Sponge_BlockSponge (R := R) Dist m,
@@ -3872,9 +3863,9 @@ theorem conclusion
     (BlockSim_init : Module.CallsNoOracle BlockSponge.PRIMITIVE.init BlockSim)
     (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, Dist).main () @ &m : §res ] -
-        Pr[ IdealIndif(IRO.asF, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
+        Pr[ IdealIndif(IRO, RaiseSim(BlockSim), Dist).main () @ &m : §res ]| =
       |Pr[ BlockSponge.RealIndif(BlockSponge.Sponge, Perm, LowerDist(Dist)).main () @ &m : §res ] -
-        Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, BlockSim, LowerDist(Dist)).main ()
+        Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main ()
           @ &m : §res ]| := by
   -- EC: by apply (conclu BlockSim Dist &m).
   exact conclu BlockSim Dist BlockSim_init m

@@ -24,13 +24,14 @@ open Lean Elab Command
 syntax (docComment)? "module_subtype " term:max " <: " term:max : command
 
 /-- The fields of the structure `n`, if it is one. -/
-private def getStructureFields? (env : Environment) (n : Name) : Option (Array Name) :=
+def ModuleSubtype.getStructureFields? (env : Environment) (n : Name) : Option (Array Name) :=
   if isStructure env n then some (getStructureFields env n) else none
 
 /-- The `moduletype` behind `n`: `n` itself, or what an abbreviation `n` stands for
 (`abbrev DPRIMITIVE := Indifferentiability.DPRIMITIVE state (List block) block`), unfolded until
 a `moduletype` (one with a `Structure`). -/
-private partial def resolveModuleType (env : Environment) (n : Name) (fuel : Nat := 8) : Name :=
+partial def ModuleSubtype.resolveModuleType (env : Environment) (n : Name) (fuel : Nat := 8) :
+    Name :=
   if isStructure env (n ++ `Structure) || fuel == 0 then n else
   match env.find? n with
   | some (.defnInfo d) =>
@@ -38,7 +39,7 @@ private partial def resolveModuleType (env : Environment) (n : Name) (fuel : Nat
       | Lean.Expr.lam _ _ b _ => body b
       | e => e
     match (body d.value).getAppFn.constName? with
-    | some n' => resolveModuleType env n' (fuel - 1)
+    | some n' => ModuleSubtype.resolveModuleType env n' (fuel - 1)
     | none => n
   | _ => n
 
@@ -49,7 +50,7 @@ private partial def headModuleType (t : Term) : CommandElabM Name := do
     | `($f:ident $_*) => liftTermElabM <| realizeGlobalConstNoOverloadWithInfo f
     | `($f:ident) => liftTermElabM <| realizeGlobalConstNoOverloadWithInfo f
     | _ => throwErrorAt t "module_subtype: expected a module type, a name applied to its parameters"
-  return resolveModuleType (← getEnv) n
+  return ModuleSubtype.resolveModuleType (← getEnv) n
 
 elab_rules : command
   | `($[$doc?]? module_subtype $S <: $T) => do
@@ -80,7 +81,7 @@ elab_rules : command
       return
     let env ← getEnv
     let C ← headModuleType T
-    let some fields := getStructureFields? env (C ++ `Structure)
+    let some fields := ModuleSubtype.getStructureFields? env (C ++ `Structure)
       | throwErrorAt T "module_subtype: `{C}` is not a `moduletype` (no `{C}.Structure`)"
     let some (.ctorInfo ctor) := env.find? (C ++ `Structure ++ `mk)
       | throwErrorAt T "module_subtype: no constructor `{C}.Structure.mk`"

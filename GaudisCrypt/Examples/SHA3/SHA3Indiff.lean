@@ -270,9 +270,10 @@ set_option ec.strict true
   equality set of pairs), so `equiv_sim_f` is EC's `last sim; smt(…)`.
 * GAP 6 (closed 2026-11-17): `LowerDist(D, F, P)` passes `P`, `BlockSponge`'s primitive, to the
   bit sponge's `D` (one module type in EC); `equiv_proc` opens its procedures as EC's `proc`.
-* GAP 1: inline by name: EC's paths over `Perm` (`BlockSponge.FC(BlockSponge.Sponge(Perm)).f`) do
-  not elaborate over the old declarations (`Perm` is not a `BlockSponge.DPRIMITIVE`; Gcol's GAP 2):
-  by index.
+* GAP 1 (closed 2026-12-05): the four `inline`s of `LowerDist_sponge`, `LowerDist_iro` are by
+  EC's paths (`BlockSponge.FC(BlockSponge.Sponge(Perm)).f`,
+  `BlockSponge.FC(BlockSponge.BIRO.IRO).f`): the declared subtyping reads `Perm` as a `BlockSponge.DPRIMITIVE`, and a concrete module is
+  taken at a module type it has the procedures of (`Syntax/ModuleApplicationSyntax.lean`).
 -/
 
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
@@ -360,9 +361,7 @@ theorem drestr_commute1 (m : VariableAssignment) :
   -- EC: proc=> /=.
   --     inline BlockSponge.FC(BlockSponge.Sponge(Perm)).f.
   · equiv_proc
-    --     (GAP 1: inline by index, the only call on the right: EC's path `BlockSponge.FC(…(Perm))`
-    --     does not elaborate over the old declarations, `Perm` is not a `BlockSponge.DPRIMITIVE`)
-    stmt_inline{2} 0
+    stmt_inline{2} (BlockSponge.FC(BlockSponge.Sponge(Perm)).f)
     -- EC: wp; sp.
     stmt_wp; stmt_sp
     -- EC: if=> //.
@@ -378,8 +377,7 @@ theorem drestr_commute1 (m : VariableAssignment) :
       · equiv_auto; auto_progress
         smt_close [size_pad2blocks]
       -- EC: inline RaiseFun(BlockSponge.Sponge(Perm)).f.
-      --     (GAP 1: by index)
-      stmt_inline{1} 0
+      stmt_inline{1} (RaiseFun(BlockSponge.Sponge(Perm)).f)
       -- EC: wp; sp.
       stmt_wp; stmt_sp
       -- EC: call (_ : ={glob Perm}); first sim.
@@ -396,9 +394,9 @@ theorem drestr_commute1 (m : VariableAssignment) :
 set_option maxHeartbeats 4000000 in
 /-- EC's `lemma drestr_commute2 &m`. -/
 theorem drestr_commute2 (m : VariableAssignment) :
-    Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, Gconcl_list.SimLast(Gconcl.S),
+    Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, Gconcl_list.SimLast(Gconcl.S),
         LowerDist(DRestr(Dist))).main () @ &m : §res ] =
-      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO.asF, Gconcl_list.SimLast(Gconcl.S),
+      Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, Gconcl_list.SimLast(Gconcl.S),
         BlockSponge.DRestr(LowerDist(Dist))).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc.
   byequiv; equiv_proc
@@ -427,8 +425,7 @@ theorem drestr_commute2 (m : VariableAssignment) :
   -- EC: proc=> /=.
   --     inline BlockSponge.FC(BlockSponge.BIRO.IRO).f.
   · equiv_proc
-    --     (GAP 1: by index)
-    stmt_inline{2} 0
+    stmt_inline{2} (BlockSponge.FC(BlockSponge.BIRO.IRO).f)
     -- EC: sp; wp.
     stmt_sp; stmt_wp
     -- EC: if=> //.
@@ -448,8 +445,7 @@ theorem drestr_commute2 (m : VariableAssignment) :
       · equiv_auto; auto_progress
         smt_close [size_pad2blocks]
       -- EC: inline RaiseFun(BlockSponge.BIRO.IRO).f.
-      --     (GAP 1: by index)
-      stmt_inline{1} 0
+      stmt_inline{1} (RaiseFun(BlockSponge.BIRO.IRO).f)
       -- EC: wp; sp.
       stmt_wp; stmt_sp
       -- EC: call (_ : ={BlockSponge.BIRO.IRO.mp}); first sim.
@@ -537,9 +533,9 @@ set_option maxHeartbeats 4000000 in
 set_option inline.defEqApply true in
 /-- EC's `local lemma replace_simulator &m`. -/
 theorem replace_simulator (m : VariableAssignment) :
-    Pr[ IdealIndif(IRO.asF, RaiseSim(Gconcl_list.SimLast(Gconcl.S)), DRestr(Dist)).main ()
+    Pr[ IdealIndif(IRO, RaiseSim(Gconcl_list.SimLast(Gconcl.S)), DRestr(Dist)).main ()
         @ &m : §res ] =
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(Dist)).main () @ &m : §res ] := by
+      Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ] := by
   -- EC: byequiv=>//=;proc;inline*;sp;wp.
   byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob IRO, glob DRestr, glob Gconcl_list.BIRO2.IRO}
@@ -552,7 +548,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_f _ _ _
-        IRO.asF
+        (IRO : DFUNCTIONALITY)
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto
@@ -562,7 +558,7 @@ theorem replace_simulator (m : VariableAssignment) :
     · stmt_wp
       --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
       equiv_call (@equiv_sim_fi _ _ _
-        IRO.asF
+        (IRO : DFUNCTIONALITY)
         ⟨by fp_finite, by fp_disjoint⟩)
       equiv_auto
     · equiv_auto
@@ -582,7 +578,7 @@ Pr[IdealIndif(IRO, Simulator, DRestr(Dist)).main() @ &m : res]| <=
 (limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r`. -/
 theorem security (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, DRestr(Dist)).main () @ &m : §res ] -
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
+      Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
   -- EC: rewrite -(replace_simulator &m).
@@ -657,7 +653,7 @@ theorem SHA3Indiff (m : VariableAssignment) :
     (∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
       islossless P.f → islossless P.fi → islossless F.f → islossless Dist(F, P).distinguish) →
     |Pr[ RealIndif(Sponge, Perm, DRestr(Dist)).main () @ &m : §res ] -
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
+      Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
   -- EC: move=>h;apply (security Dist h &m).

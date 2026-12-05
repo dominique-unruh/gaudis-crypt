@@ -1093,8 +1093,9 @@ module L (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     b <- call (Module.app (Indifferentiability.Indif)
-      (Module.pair BlockSponge.BIRO.IRO.asF (Module.pair (Module.app Simu (Module.pair FRO
-        (BlockSponge.BIRO.IRO.asF : BlockSponge.DFUNCTIONALITY))) (DRestr D)))) ();
+      (Module.pair (BlockSponge.BIRO.IRO : BlockSponge.FUNCTIONALITY) (Module.pair
+        (Module.app Simu (Module.pair FRO
+          (BlockSponge.BIRO.IRO : BlockSponge.DFUNCTIONALITY))) (DRestr D)))) ();
     return $b
   };
 }
@@ -1631,7 +1632,7 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   -- EC: proc;inline*;sp;wp.
   equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob S, glob C, glob F.RO});auto.
-  equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO.asRO})
+  equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO})
   on_goals 4 => ec_auto
   -- EC: + proc;sp;if;auto.
   · equiv_proc; stmt_sp; stmt_if
@@ -1747,13 +1748,13 @@ L2(D,F.RO).distinguish ~ SLCommon.IdealIndif(IF,S,A(D)).main : ={glob D} ==> ={g
 Deviations: after EC's `call (: I)` on two concrete procedures, `equiv_proc` (EC's form opens
 them).  EC's `smt(parse_valid parseK formatK)` are closed without the lemmas. -/
 theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
-    equiv[ L2(D, SLCommon.F.RO.asRO).distinguish ~ SLCommon.IdealIndif(IF, S, A(D)).main :
+    equiv[ L2(D, SLCommon.F.RO).distinguish ~ SLCommon.IdealIndif(IF, S, A(D)).main :
       ={glob D} ==> ={glob D, res} ] := by
   intro D _
   -- EC: proc;inline*;sp;wp.
   equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob F.RO, glob S, glob C});auto.
-  equiv_call (_ : ={glob SLCommon.F.RO.asRO, glob S, glob C})
+  equiv_call (_ : ={glob SLCommon.F.RO, glob S, glob C})
   on_goals 4 => ec_auto
   -- EC: + proc;auto;sp;if;auto.
   · equiv_proc; stmt_sp; stmt_if
@@ -1825,7 +1826,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
 `proc distinguish = SLCommon.IdealIndif(IF2(F,F2.RO), S, A(D)).main` (an alias; the old port's
 `L3` is a `def`). -/
 noncomputable abbrev L3 (D : DISTINGUISHER) (F : SLCommon.F.RO_T) : procmod () → Bool :=
-  SLCommon.IdealIndif (Module.app IF2 (Module.pair F F2.RO.asRO)) S (A D)
+  SLCommon.IdealIndif (Module.app IF2 (Module.pair F F2.RO)) S (A D)
 
 -- the oracles' three judgments; the functionality's is EC's 60 lines over both inlined loops
 set_option maxHeartbeats 8000000 in
@@ -1837,7 +1838,7 @@ calls are closed by hand with those lemmas and the old port's `inv_L_L3.dom_vali
 `set_valid`, `dom_invalid`, `get_invalid` (the invariant on a query with a valid, or an invalid,
 prefix); the hypotheses are taken by type. -/
 theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO}),
-    equiv[ L(D, SLCommon.F.RO.asRO).distinguish ~ L3(D, SLCommon.F.RO.asRO).distinguish :
+    equiv[ L(D, SLCommon.F.RO).distinguish ~ L3(D, SLCommon.F.RO).distinguish :
       ={glob D} ==> ={glob D, res} ] := by
   intro D _
   --     (EC's `parse_valid` for our `valid`, the decision of `valid_block`)
@@ -2242,8 +2243,8 @@ differently (noted at each use).  EC's `smt` calls with `parse_gt0`, `parseK`, `
 loop side goals EC repeats are the local macros `l3l4_round` and `l3l4_i_lt_n`. -/
 theorem equiv_L3_L4 :
     ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO, -BIRO.IRO, -BIRO2.IRO}),
-    equiv[ L3(D, SLCommon.F.RO.asRO).distinguish ~
-      L4(D, SLCommon.F.RO.asRO, F2.RO.asRO).distinguish : ={glob D} ==> ={glob D, res} ] := by
+    equiv[ L3(D, SLCommon.F.RO).distinguish ~
+      L4(D, SLCommon.F.RO, F2.RO).distinguish : ={glob D} ==> ={glob D, res} ] := by
   intro D _
   --     (EC's `parse_valid` for our `valid`, the decision of `valid_block`)
   have hparse : ∀ q : List block, valid q = true → parse q = (q, 1) := fun q h =>
@@ -2251,7 +2252,7 @@ theorem equiv_L3_L4 :
   -- EC: proc; inline*; auto; sp.
   equiv_proc; stmt_inline*; ec_auto; stmt_sp
   -- EC: call(: ={glob S, glob C, glob F.RO, glob F2.RO}); auto;first last.
-  equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO.asRO, glob F2.RO.asRO})
+  equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO, glob F2.RO})
   on_goals 4 => ec_auto
   rotate_left
   -- EC: + by proc; sim.
@@ -2631,7 +2632,7 @@ them).  What EC's `smt(parseK)`, `smt(parse_twice)` read off
 theorem equiv_L4_ideal :
     ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO, -BIRO.IRO, -BIRO2.IRO}),
     equiv[ L4(D, SLCommon.F.LRO, F2.LRO).distinguish ~
-      IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main : ={glob D} ==> ={glob D, res} ] := by
+      IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main : ={glob D} ==> ={glob D, res} ] := by
   intro D _
   --     (what EC's `smt(parseK)` reads off the invariant for a valid `p`: the entry `(p, n)` of
   --     the indexed oracle is the entry `format p (n + 1)` of the plain one)
@@ -2903,8 +2904,8 @@ module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
 -- its own (exception E5), and `L4`'s simulator is `S2`
 set_option linter.gaudisCrypt.using false in
 module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
-  proc distinguish = D(FC(FValid(DSqueeze2(F, F2.RO.asRO))),
-    PC(S2(DSqueeze2(F, F2.RO.asRO)))).distinguish;
+  proc distinguish = D(FC(FValid(DSqueeze2(F, F2.RO))),
+    PC(S2(DSqueeze2(F, F2.RO)))).distinguish;
 }
 
 -- EC's `local module D6 (D : DISTINGUISHER) (F2 : F2.RO) =
@@ -2931,7 +2932,7 @@ theorem equiv_ideal :
     ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -SLCommon.F.FRO.m, -F2.RO, -F2.FRO.m,
       -BIRO.IRO, -BIRO2.IRO}), ∀ m : VariableAssignment,
     Pr[ SLCommon.IdealIndif(IF, S, SLCommon.DRestr(A(D))).main () @ &m : §res ] =
-      Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] := by
+      Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] := by
   intro D _ m
   -- EC: have->:Pr[SLCommon.IdealIndif(IF, S, SLCommon.DRestr(A(D))).main() @ &m : res]
   --       = Pr[SLCommon.IdealIndif(IF, S, A(D)).main() @ &m : res].
@@ -2942,7 +2943,7 @@ theorem equiv_ideal :
   -- EC: have<-:Pr[L2(D,F.RO).distinguish() @ &m : res] =
   --       Pr[SLCommon.IdealIndif(IF,S,A(D)).main() @ &m : res].
   --     + by byequiv(ideal_equiv2 D).
-  have e2 : Pr[ L2(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
+  have e2 : Pr[ L2(D, SLCommon.F.RO).distinguish () @ &m : §res ] =
       Pr[ SLCommon.IdealIndif(IF, S, A(D)).main () @ &m : §res ] := by
     byequiv (ideal_equiv2 D)
   -- EC: have->:Pr[L2(D, F.RO).distinguish() @ &m : res] =
@@ -2951,7 +2952,7 @@ theorem equiv_ideal :
   --       call(F.FullEager.RO_LRO_D (D2(D)) _);auto.
   --       by move=> _; exact/dunifin_ll.
   --     (EC's `F` is `SLCommon.F` here; its `_`, `dout_ll`, which EC's `auto` closes: given)
-  have e3 : Pr[ L2(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
+  have e3 : Pr[ L2(D, SLCommon.F.RO).distinguish () @ &m : §res ] =
       Pr[ L2(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
@@ -2959,7 +2960,7 @@ theorem equiv_ideal :
   -- EC: have->:Pr[IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res] =
   --       Pr[L4(D,F.LRO,F2.LRO).distinguish() @ &m : res].
   --     + by rewrite eq_sym;byequiv(equiv_L4_ideal D)=>//=.
-  have e4 : Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] =
+  have e4 : Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
       Pr[ L4(D, SLCommon.F.LRO, F2.LRO).distinguish () @ &m : §res ] := by
     symm
     byequiv (equiv_L4_ideal D)
@@ -2973,10 +2974,10 @@ theorem equiv_ideal :
   --       byequiv=>//=;proc;sp;inline*;sp;wp.
   --       call(F2.FullEager.RO_LRO_D (D6(D)) _); auto.
   --       by move=> _; exact/dunifin_ll.
-  have e5 : Pr[ L4(D, SLCommon.F.RO.asRO, F2.RO.asRO).distinguish () @ &m : §res ] =
+  have e5 : Pr[ L4(D, SLCommon.F.RO, F2.RO).distinguish () @ &m : §res ] =
       Pr[ L4(D, SLCommon.F.LRO, F2.LRO).distinguish () @ &m : §res ] := by
-    have e5a : Pr[ L4(D, SLCommon.F.RO.asRO, F2.RO.asRO).distinguish () @ &m : §res ] =
-        Pr[ L4(D, SLCommon.F.LRO, F2.RO.asRO).distinguish () @ &m : §res ] := by
+    have e5a : Pr[ L4(D, SLCommon.F.RO, F2.RO).distinguish () @ &m : §res ] =
+        Pr[ L4(D, SLCommon.F.LRO, F2.RO).distinguish () @ &m : §res ] := by
       --     (EC's first `sp`: nothing to do here)
       byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
       equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5 D) fun _ => BitWord.dunifin_ll); ec_auto
@@ -2987,21 +2988,21 @@ theorem equiv_ideal :
   -- EC: have<-:Pr[L3(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L4(D, F.RO, F2.RO).distinguish() @ &m : res].
   --     + by byequiv(equiv_L3_L4 D)=>//=.
-  have e6 : Pr[ L3(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
-      Pr[ L4(D, SLCommon.F.RO.asRO, F2.RO.asRO).distinguish () @ &m : §res ] := by
+  have e6 : Pr[ L3(D, SLCommon.F.RO).distinguish () @ &m : §res ] =
+      Pr[ L4(D, SLCommon.F.RO, F2.RO).distinguish () @ &m : §res ] := by
     byequiv (equiv_L3_L4 D)
   -- EC: have<-:Pr[L(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L3(D, F.RO).distinguish() @ &m : res].
   --     + by byequiv(Ideal_equiv3 D).
-  have e7 : Pr[ L(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
-      Pr[ L3(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] := by
+  have e7 : Pr[ L(D, SLCommon.F.RO).distinguish () @ &m : §res ] =
+      Pr[ L3(D, SLCommon.F.RO).distinguish () @ &m : §res ] := by
     byequiv (Ideal_equiv3 D)
   -- EC: have->:Pr[L(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L(D,F.LRO).distinguish() @ &m : res].
   --     + byequiv=>//=;proc;sp;inline*;sp;wp.
   --       call(F.FullEager.RO_LRO_D (D3(D)) _); auto.
   --       by move=> _; exact/dunifin_ll.
-  have e8 : Pr[ L(D, SLCommon.F.RO.asRO).distinguish () @ &m : §res ] =
+  have e8 : Pr[ L(D, SLCommon.F.RO).distinguish () @ &m : §res ] =
       Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
@@ -4613,7 +4614,7 @@ Pr [ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res ] +
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem concl (m : VariableAssignment) :
     Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] ≤
-      Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] +
+      Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) /
           ((2 ^ c.toNat : ℤ) : ℝ) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
@@ -4783,7 +4784,7 @@ include D_lossless in
 /-- EC's `local lemma Ideal_lossless :
 islossless IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D))).main`. -/
 theorem Ideal_lossless :
-    islossless IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(Neg_D(D))).main := by
+    islossless IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D))).main := by
   -- EC: proc;inline*;auto;call(D_lossless (FC(BIRO.IRO)) (PC(SimLast(S, BIRO.IRO))) _ _ _);auto.
   phoare_proc; phoare_inline*; stmt_wp
   phoare_call (@D_lossless _ ?_ _ ?_ ?_ ?_ ?_)
@@ -4866,7 +4867,7 @@ games are modules with finitely many globals (`Neg_A_Pr_minus`'s `A <: Adv`) thr
 `fvP_DRestr'`.  `concl` is applied to `Neg_D(D)` with the region of `D` (`glob Neg_D(D)` is
 `glob D`). -/
 theorem neg_D_concl (m : VariableAssignment) :
-    Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] ≤
+    Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] ≤
       Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) /
           ((2 ^ c.toNat : ℤ) : ℝ) +
@@ -4876,8 +4877,8 @@ theorem neg_D_concl (m : VariableAssignment) :
   --       Pr[Neg_main(IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))).main() @ &m : res].
   --     + by byequiv=>//=;proc;inline*;auto;conseq(:_==> b0{1} = b2{2});progress;sim.
   --     (the left's `b0`, a `Bool`, is written with its type: `b0` is also the zero block)
-  have eI : Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] =
-      Pr[ Neg_main(IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(Neg_D(D)))).main () @ &m :
+  have eI : Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
+      Pr[ Neg_main(IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))).main () @ &m :
         §res ] := by
     byequiv; equiv_proc; stmt_inline*; ec_auto
     equiv_conseq (: _ ==> §(localVarLens "b0" Bool){1} = §b2{2})
@@ -4917,7 +4918,7 @@ Pr [ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res ]| <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Inefficient_Real_Ideal (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] -
-      Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ]| ≤
+      Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ]| ≤
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) /
           ((2 ^ c.toNat : ℤ) : ℝ) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
@@ -4950,8 +4951,8 @@ clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
 noncomputable abbrev L (D : DISTINGUISHER) (F : IRO2.RO_T) : procmod () → Bool :=
-  Module.app Experiment (Module.pair BIRO.IRO.asF (Module.pair
-    (Module.app Simu (Module.pair F (BIRO.IRO.asF : DFUNCTIONALITY)))
+  Module.app Experiment (Module.pair (BIRO.IRO : FUNCTIONALITY) (Module.pair
+    (Module.app Simu (Module.pair F (BIRO.IRO : DFUNCTIONALITY)))
     (DRestr D)))
 
 omit [Gconcl_list.Params] in
@@ -4978,8 +4979,8 @@ is sampled" directly.
 The invariant of the main loop carries what the loops do not write (GAP 15). -/
 theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m}), ∀ m : VariableAssignment,
-    Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] =
-      Pr[ L(D, IRO2.RO.asRO).distinguish () @ &m : §res ] := by
+    Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
+      Pr[ L(D, IRO2.RO).distinguish () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=>//=; proc; inline*; auto.
   byequiv; equiv_proc; stmt_inline*; ec_auto
@@ -5165,7 +5166,7 @@ The section's `D` with the local clone's variable in its restriction (fresh in E
 Deviations: GAPs 5, 14, 15, 16 of the file header. -/
 theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m}), ∀ m : VariableAssignment,
-    Pr[ IdealIndif(BIRO.IRO.asF, Simulator, DRestr(D)).main () @ &m : §res ] =
+    Pr[ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main () @ &m : §res ] =
       Pr[ L(D, IRO2.LRO).distinguish () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=>//=; proc; inline*; auto.
@@ -5263,14 +5264,14 @@ EC's `L` is an alias, and `RO_LRO_D` takes a module; the two probabilities are f
 first port's module `L D` (`LF`, exception E5). -/
 theorem Simplify_simulator : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m, -IRO2.FRO.m}), ∀ m : VariableAssignment,
-    Pr[ IdealIndif(BIRO.IRO.asF, Simulator, DRestr(D)).main () @ &m : §res ] =
-      Pr[ IdealIndif(BIRO.IRO.asF, SimLast(S), DRestr(D)).main () @ &m : §res ] := by
+    Pr[ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main () @ &m : §res ] =
+      Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] := by
   intro D _ m
   -- EC: rewrite (equal1 &m) (equal2 &m) eq_sym.
   rw [equal1 D m, equal2 D m, eq_comm]
   --     (the alias `L(D, F)` and the module `LF(D, F)`, exception E5)
-  have b1 : Pr[ L(D, IRO2.RO.asRO).distinguish () @ &m : §res ] =
-      Pr[ LF(D, IRO2.RO.asRO).distinguish (()) @ &m : §res ] := by
+  have b1 : Pr[ L(D, IRO2.RO).distinguish () @ &m : §res ] =
+      Pr[ LF(D, IRO2.RO).distinguish (()) @ &m : §res ] := by
     byequiv; equiv_proc; stmt_inline*; sim
   have b2 : Pr[ L(D, IRO2.LRO).distinguish () @ &m : §res ] =
       Pr[ LF(D, IRO2.LRO).distinguish (()) @ &m : §res ] := by
@@ -5307,7 +5308,7 @@ Pr [ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main() @ &m : res ]| <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Real_Ideal (m : VariableAssignment) :
     |Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] -
-      Pr[ IdealIndif(BIRO.IRO.asF, Simulator, DRestr(D)).main () @ &m : §res ]| ≤
+      Pr[ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main () @ &m : §res ]| ≤
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) /
           ((2 ^ c.toNat : ℤ) : ℝ) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +

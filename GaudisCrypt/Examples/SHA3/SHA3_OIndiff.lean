@@ -368,7 +368,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     (∀ (F <: ODFUNCTIONALITY), ∀ (P <: ODPRIMITIVE),
       islossless P.f → islossless P.fi → islossless F.f → islossless Dist(F, P).distinguish) →
     |Pr[ OGReal(CSome(Sponge), PSome(Perm), ODRestr(Dist)).main () @ &m : §res ] -
-      Pr[ OGIdeal(FSome(IRO.asF), OSimulator, ODRestr(Dist)).main () @ &m : §res ]| ≤
+      Pr[ OGIdeal(FSome(IRO), OSimulator, ODRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
   -- EC: move=>h.
@@ -455,8 +455,8 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     ec_auto
   -- EC: have->: Pr[OGIdeal(FSome(IRO), OSimulator, ODRestr(Dist)).main() @ &m : res] =
   --       Pr[IdealIndif(IRO, Simulator, DRestr(OD(Dist))).main() @ &m : res].
-  have h2 : Pr[ OGIdeal(FSome(IRO.asF), OSimulator, ODRestr(Dist)).main () @ &m : §res ] =
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(OD(Dist))).main () @ &m : §res ] := by
+  have h2 : Pr[ OGIdeal(FSome(IRO), OSimulator, ODRestr(Dist)).main () @ &m : §res ] =
+      Pr[ IdealIndif(IRO, Simulator, DRestr(OD(Dist))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc; inline*; sim 7 8; sp.
     --     (EC's `sim 7 8` is the two sides' last assignments, `wp`; the initializations stay
     --     before the call, for the last `auto`)

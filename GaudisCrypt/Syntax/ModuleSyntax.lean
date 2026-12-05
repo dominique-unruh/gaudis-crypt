@@ -630,6 +630,27 @@ def moduleCombinators : Array Lean.Name :=
     ``Module.fst, ``Module.fst', ``Module.snd, ``Module.snd',
     ``Module.moduleTypeRep, ``ModuleExpression.toModule]
 
+/-- A module's expression is normal. -/
+theorem Module.normal_expression {T} (m : Module T) : m.expression.Normal := m.normal.normal
+
+/-- A tuple is normal when its components are (an equivalence, so that `simp` proves the
+normality of a nested tuple in one side goal, whatever its depth). -/
+theorem ModuleExpression.normal_pair_iff {a b : ModuleExpression} :
+    (ModuleExpression.pair a b).Normal ↔ a.Normal ∧ b.Normal :=
+  ⟨fun h => by
+    cases h with
+    | neutral hn => cases hn
+    | pair ha hb => exact ⟨ha, hb⟩,
+   fun ⟨ha, hb⟩ => .pair ha hb⟩
+
+/-- A record of closed modules built in place (`T.mk { f := M.f, g := M.g }`, EC's subtyping of a
+concrete module) unfolds to the `.reduce` of the tuple of their expressions, which is its own
+normal form: with these, `simp` drops that `.reduce` (the tuple's components are modules'
+expressions, normal), so that a substitution around it reaches the components and passes. -/
+def closedRecord : Array Lean.Name :=
+  #[``ModuleExpression.reduce_of_normal, ``ModuleExpression.normal_pair_iff,
+    ``Module.normal_expression, ``and_self, ``and_true]
+
 /-- The opening step `moduleApply` and `procApply` share: unfold the declaration `x`, then the
 `Module` combinators, then strip the `.reduce`s that exposes. -/
 def moduleUnfoldStep (x : Lean.Name) : Array Lean.Name :=
@@ -1198,7 +1219,10 @@ def moduleCallee : TacticM Unit := do
         -- (`A(F(P.mk …), …)`): unfold the `Module` combinators there too, `X.mk` (reducible) being
         -- a nest of `Module.pair'`s
         ++ moduleCombinators
-        ++ reduceStripComposite)
+        ++ reduceStripComposite
+        -- a callee with a record of closed modules as an argument (`Indif(IRO, …)` with `IRO`
+        -- at a module type of fewer procedures), under the substitution of the parameters
+        ++ closedRecord)
       (extraSets := #[← moduleAccessorTheorems])
     -- what is left differs only by `reduce`s at inner positions (under an application, inside a
     -- tuple): compare the two sides component by component
@@ -1251,7 +1275,12 @@ def procApply (x : Name) : TacticM Unit := do
   repeatTac <| reduceSimp <|> simpOnlyConsts
     (#[``Module.substituteSimultaneously_expression, ``Module.rename_expression,
        ``Module.reduce_expression, ``Module.proc, ``Module.toModule_expression,
-       ``ModuleExpression.reduce_proc] ++ reduceStripComposite)
+       ``ModuleExpression.reduce_proc] ++ reduceStripComposite
+       -- a record of closed modules among a callee's arguments (EC's subtyping of a concrete
+       -- module, `A(M, P)` with `M` at a module type of fewer procedures): its tuple is normal
+       -- and closed, so the parameters' substitution passes — here, while the components are
+       -- still modules' expressions (`moduleCallee` unfolds the accessors in them)
+       ++ closedRecord ++ #[``ModuleExpression.substituteSimultaneously])
   evalTactic (← `(tactic|
     refine $(mkIdent ``Module.reduce_app_procWithHoles) _ _ _ ?_))
   -- the instantiation in the goal is a written-out tuple, so `toModuleExpr` computes: the
@@ -1291,7 +1320,12 @@ def aliasApply (x : Name) : TacticM Unit := do
   repeatTac <| reduceSimp <|> simpOnlyConsts
     (#[``Module.substituteSimultaneously_expression, ``Module.rename_expression,
        ``Module.reduce_expression, ``Module.proc, ``Module.toModule_expression,
-       ``ModuleExpression.reduce_proc] ++ reduceStripComposite)
+       ``ModuleExpression.reduce_proc] ++ reduceStripComposite
+       -- a record of closed modules among a callee's arguments (EC's subtyping of a concrete
+       -- module, `A(M, P)` with `M` at a module type of fewer procedures): its tuple is normal
+       -- and closed, so the parameters' substitution passes — here, while the components are
+       -- still modules' expressions (`moduleCallee` unfolds the accessors in them)
+       ++ closedRecord ++ #[``ModuleExpression.substituteSimultaneously])
   unless (← getGoals).isEmpty do
     try moduleCallee catch ex =>
       -- the usual cause: a Lean definition building a module (`def V (F) := T.mk …`) on the way
@@ -1305,6 +1339,15 @@ end GaudisCrypt
 namespace GaudisCrypt.ModuleDecl
 
 open Lean Elab Command Meta Term
+
+/-- Elaborate a theorem the `module` command generates, without Lean's check for section variables
+the theorem includes and does not use (`linter.unusedSectionVars`).  Its warning is nothing the
+user can act on (the statement and the proof are the command's), and the check is slow here: it
+searches the proof for each unused variable as a tree, without the sharing of the term, and a
+proof by `procApply`/`aliasApply` is a tower of `simp` steps over the same callee — seconds per
+lemma, and close to an hour per lemma for `Gconcl_list`'s `D2` … `D6` (2026-12-05). -/
+def elabGenerated (cmd : TSyntax `command) : CommandElabM Unit := do
+  elabCommand (← `(command| set_option linter.unusedSectionVars false in $cmd))
 
 /-! ### Keeping the generated `@[simp]` lemmas findable
 
@@ -1509,7 +1552,10 @@ partial def toModuleExpr (params : List (FVarId × Nat)) (e : Lean.Expr) : TermE
     -- `.expression` as an explicit application: field notation would look the field up under the
     -- head of the type, which for a module type synonym (`TestModule`, `Module.Arr …`) is not
     -- `Module`
-    return Syntax.mkCApp ``GaudisCrypt.Module.expression #[← PrettyPrinter.delab e]
+    -- (no field notation: an accessor on a concrete module, `T.f M`, would print as `M.f`, which
+    -- reads back as the module's own procedure `M.f`, another term)
+    let stx ← withOptions (fun o => o.setBool `pp.fieldNotation false) <| PrettyPrinter.delab e
+    return Syntax.mkCApp ``GaudisCrypt.Module.expression #[stx]
   if let .fvar id := e then
     if let some (_, i) := params.find? (·.1 == id) then
       return paramPlaceholder i
@@ -1685,7 +1731,7 @@ def elabProcedure (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   -- deliberately *not* `@[simp]`, unlike the other `apply_simp` lemmas: its right-hand side is the
   -- procedure's whole body written out, so letting it fire on its own turns any goal that mentions
   -- an instantiated procedure into that body.  Inlining a procedure is a step to ask for by name.
-  elabCommand (← `(command| theorem $instThmId:ident $bs* :
+  elabGenerated (← `(command| theorem $instThmId:ident $bs* :
     ($argsId : GaudisCrypt.HoleSigs.Instantiation $hCtx) →
       $instLhs = $instTerm :=
     fun $argsId => rfl))
@@ -1764,7 +1810,7 @@ def elabProcApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × T
   let modRef ← P.ref modId
   let thmId := mkIdent (modId.getId ++ `apply_simp)
   if r.callees.isEmpty then
-    elabCommand (← `(command| @[simp] theorem $thmId:ident $bs* :
+    elabGenerated (← `(command| @[simp] theorem $thmId:ident $bs* :
       $modRef = GaudisCrypt.Module.proc $(r.declRef) := rfl))
     return thmId
   -- the instantiation as a tuple, in declaration order — which is index order, `HoleIndex.zero`
@@ -1782,7 +1828,7 @@ def elabProcApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × T
     let (x, ty) := paramBs[r.usedPos[r.usedPos.size - 1 - i]!]!
     stmt ← `(($x : $ty) → $stmt)
   let ids := r.usedPos.map (paramBs[·]!.1)
-  elabCommand (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
+  elabGenerated (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
     intro $ids*
     run_tac _root_.GaudisCrypt.procApply $(quote modId.getId)))
   return thmId
@@ -1854,7 +1900,7 @@ def elabAlias (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)) (f
     elabCommand (← `(command| attribute [gaudiProcParamNames $pns,*] $modId:ident))
   let modRef ← P.ref modId
   if usedPos.isEmpty then
-    elabCommand (← `(command| @[simp] theorem $thmId:ident $bs* :
+    elabGenerated (← `(command| @[simp] theorem $thmId:ident $bs* :
       $modRef = ($c : GaudisCrypt.Module.Proc $sig) := rfl))
   else
     let mut lhs : Term := modRef
@@ -1865,7 +1911,7 @@ def elabAlias (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)) (f
       let (x, ty) := paramBs[usedPos[usedPos.size - 1 - i]!]!
       stmt ← `(($x : $ty) → $stmt)
     let ids := usedPos.map (paramBs[·]!.1)
-    elabCommand (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
+    elabGenerated (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
       intro $ids*
       run_tac _root_.GaudisCrypt.aliasApply $(quote modId.getId)))
   return some { fn, declId := modId, declRef := modRef, usedPos, calleeExprs := #[],
@@ -1995,7 +2041,7 @@ def elabApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
       stmt ← `(($x : $ty) → $stmt)
   let ids := if n == 0 then #[tId] else paramBs.map (·.1)
   let thmId := mkIdent (nm.getId ++ `apply_simp)
-  elabCommand (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
+  elabGenerated (← `(command| @[simp] theorem $thmId:ident $bs* : $stmt := by
     intro $ids*
     run_tac _root_.GaudisCrypt.moduleApply $(quote nm.getId)))
   return thmId

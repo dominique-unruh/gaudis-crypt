@@ -109,6 +109,165 @@ module UseFlip using (F : Flip) {
 #roundtrip UseFlip(FairCoin).main
 #roundtrip UseFlip(Swap(FairCoin)).main
 
+-- EC's subtyping of a concrete module: a module with more procedures than the module type
+-- (EC's `module IRO : IRO` with its own `fill_in`), named where the module type is expected,
+-- is the record of its procedures of the module type's names, and prints as the module
+module Rich {
+  proc helper () : Bool {
+    return true
+  };
+  proc flip () : Bool {
+    var b : Bool;
+    b <- call Rich.helper ();
+    return $b
+  };
+}
+
+#roundtrip UseFlip(Rich).main
+
+/-- info: UseFlip(Rich).main : procmod () → Bool -/
+#guard_msgs in
+#check UseFlip(Rich).main
+
+example : UseFlip(Rich).main = Module.app UseFlip (Flip.mk { flip := Rich.flip }) := rfl
+
+-- the same in a Lean term, by a type ascription
+example : UseFlip(Rich).main = Module.app UseFlip (Rich : Flip) := rfl
+
+/-- info: (Rich : Flip) : Flip -/
+#guard_msgs in
+#check (Rich : Flip)
+
+-- (an ascription that goes through as it stands, or by a declared coercion, is Lean's own)
+example : (FairCoin : Flip) = Flip.mk { flip := Coin.flip FairCoin } := rfl
+
+-- the same for a Lean parameter of the head (EC's module alias as a definition)
+noncomputable def UseFlip' (F : Flip) : procmod () → Bool := Module.app UseFlip F
+
+example : UseFlip'(Rich).main = UseFlip(Rich).main := rfl
+
+/-- info: UseFlip' (Rich : Flip) : procmod () → Bool -/
+#guard_msgs in
+#check UseFlip'(Rich).main
+
+-- (the parameter's module type may depend on an instance of the context, as a clone's on its
+-- `[Params]`)
+class Cfg where
+  n : Nat
+
+abbrev FlipC [Cfg] := Flip
+
+noncomputable def UseFlipC [Cfg] (F : FlipC) : procmod () → Bool := Module.app UseFlip F
+
+example [Cfg] : UseFlipC(Rich).main = UseFlip(Rich).main := rfl
+
+-- in the body of a module with parameters: the record of closed modules (here of three
+-- procedures) is under the parameters' substitution, which passes through it
+moduletype Flip3 {
+  proc flip () -> Bool;
+  proc again () -> Bool;
+  proc more () -> Bool;
+}
+
+module Rich3 {
+  proc helper () : Bool {
+    return true
+  };
+  proc flip () : Bool {
+    return true
+  };
+  proc again () : Bool {
+    return false
+  };
+  proc more () : Bool {
+    return false
+  };
+}
+
+module UseFlip3 using (F : Flip3, C : Coin) {
+  proc main () : Bool {
+    var b : Bool, c : Bool;
+    b <- call F.again ();
+    c <- call C.flip ();
+    return $b
+  };
+}
+
+module Outer using (C : Coin) {
+  proc main () : Bool {
+    var b : Bool;
+    b <- call UseFlip3(Rich3, C).main ();
+    return $b
+  };
+  proc again = UseFlip3(Rich3, C).main;
+}
+
+#roundtrip Outer(FairCoin).main
+
+-- a concrete module given at a smaller module type by a declared coercion, in the body of a
+-- module with parameters: the record's fields are the accessors on the module (`Coin3.flip M3`),
+-- and are read back as that (not as the module's own procedure `M3.flip`, which field notation
+-- would print them as)
+moduletype Coin3 {
+  proc flip () -> Bool;
+  proc neg (n : Int) -> Int;
+  proc extra () -> Bool;
+}
+
+module M3 : Coin3 {
+  proc flip () : Bool {
+    return true
+  };
+  proc neg (n : Int) : Int {
+    return - $n
+  };
+  proc extra () : Bool {
+    return false
+  };
+}
+
+noncomputable instance : Coe Coin3 Coin :=
+  ⟨fun s => Coin.mk { flip := Coin3.flip s, neg := Coin3.neg s }⟩
+
+module TwoCoins using (F : Coin, C : Coin) {
+  proc main () : Bool {
+    var b : Bool, c : Bool;
+    b <- call F.flip ();
+    c <- call C.flip ();
+    return $b
+  };
+}
+
+module Outer3 using (C : Coin) {
+  proc main () : Bool {
+    var b : Bool;
+    b <- call TwoCoins(M3, C).main ();
+    return $b
+  };
+  proc again = TwoCoins(M3, C).main;
+}
+
+-- a module without a procedure of the module type: no view, the usual error
+module Poor {
+  proc helper () : Bool {
+    return true
+  };
+  proc other () : Bool {
+    return false
+  };
+}
+
+/--
+error: Type mismatch
+  Poor
+has type
+  procmod () → Bool ×ₘ procmod () → Bool
+but is expected to have type
+  Flip
+-/
+#guard_msgs in
+noncomputable example := UseFlip(Poor).main
+
 -- EC's `module M : T` with a procedure `T` does not list: `M` is `T`'s record, `M.extra` a
 -- procedure of its own
 module Loaded : Coin {

@@ -642,7 +642,7 @@ limit){2} /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2} ==>
 Cntr.c{2} = c + ((size m + 1) %/ Common.r + 1) + max ((size_out + Common.r - 1) %/ Common.r - 1) 0`.
 (EC's `c` is `c'`.) -/
 theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
-    equiv[ FInit(RO).get (x) ~ FInit(DFSetSize(FC(IRO.asF))).get (x) :
+    equiv[ FInit(RO).get (x) ~ FInit(DFSetSize(FC(IRO))).get (x) :
       ={x} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ §x{2} = m ∧ §Cntr.c{2} = c' ∧
         §Cntr.c{2} + ((size §x{2} + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0 ≤
           GaudisCrypt.SHA3.SHA3Indiff.limit ==>
@@ -1015,7 +1015,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   -- EC: have->//:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), DPre(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(DPre(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), DPre(A)).main () @ &m : §res ] =
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(DSetSize(DPre(A)))).main () @ &m : §res ] := by
+      Pr[ IdealIndif(IRO, Simulator, DRestr(DSetSize(DPre(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv (_ : §allGlobals{1} = §allGlobals{2} ∧ §DPre.h{1} = ha ==> ={res})
     case judgment =>
@@ -1340,7 +1340,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   -- EC: have->:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), D2Pre(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(D2Pre(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), D2Pre(A)).main () @ &m : §res ] =
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(DSetSize(D2Pre(A)))).main () @ &m : §res ] := by
+      Pr[ IdealIndif(IRO, Simulator, DRestr(DSetSize(D2Pre(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
     --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
@@ -1715,7 +1715,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   -- EC: have->:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), DColl(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(DColl(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), DColl(A)).main () @ &m : §res ] =
-      Pr[ IdealIndif(IRO.asF, Simulator, DRestr(DSetSize(DColl(A)))).main () @ &m : §res ] := by
+      Pr[ IdealIndif(IRO, Simulator, DRestr(DSetSize(DColl(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
     --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)

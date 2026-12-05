@@ -940,8 +940,8 @@ ExtendSample(FSome(BIRO.IRO)).f ~ ExtendOutputSize(FSetSize(FSome(BIRO.IRO))).f 
 ={arg} /\ eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2} ==>
 ={res} /\ eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2}`. -/
 theorem eq_extend :
-    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~
-        ExtendOutputSize(FSetSize(FSome(IRO.asF))).f (x) :
+    equiv[ ExtendSample(FSome(IRO)).f (x) ~
+        ExtendOutputSize(FSetSize(FSome(IRO))).f (x) :
       ={x} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ==>
       ={res} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ] := by
   -- EC: proc; inline*; auto; sp.
@@ -1179,7 +1179,7 @@ set_option maxHeartbeats 4000000 in
 ExtendSample(FSome(BIRO.IRO)).f ~ FSome(Fill_In(RO)).f :
 ={arg} /\ BIRO.IRO.mp{1} = RO.m{2} ==> ={res} /\ BIRO.IRO.mp{1} = RO.m{2}`. -/
 theorem eq_eager_ideal2 :
-    equiv[ ExtendSample(FSome(IRO.asF)).f (x) ~ FSome(Fill_In(Eager.RO)).f (x) :
+    equiv[ ExtendSample(FSome(IRO)).f (x) ~ FSome(Fill_In(Eager.RO)).f (x) :
       ={x} ∧ §IRO.mp{1} = §Eager.RO.m{2} ==> ={res} ∧ §IRO.mp{1} = §Eager.RO.m{2} ] := by
   -- EC: proc; inline*; sp.
   equiv_proc; stmt_inline*; stmt_sp
@@ -1441,15 +1441,15 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
 /-- EC's `local lemma eager_ideal &m`. -/
 theorem eager_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
-    Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+    Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] := by
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(FSome(BIRO.IRO), OSimulator(FSome(BIRO.IRO)),
   --         ODRestr(Dist_of_P1Adv(A))).main() @ &m : res] =
   --       Pr[Game(LRO).distinguish() @ &m : res].
-  have h1 : Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+  have h1 : Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.LRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -1526,7 +1526,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
   --         ODRestr(Dist_of_P1Adv(A))).main() @ &m : res] =
   --       Pr[Game(RO).distinguish() @ &m : res].
-  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -1607,7 +1607,7 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: EC's three `have`s and its last `byequiv`
 /-- EC's `local lemma rw_ideal_2 &m`. -/
 theorem rw_ideal_2 (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.Preimage(SORO_P1(A), RFList).main () @ &m : §res ] := by
   -- EC: have->:Pr[SORO.Preimage(SORO_P1(A), RFList).main() @ &m : res] =
@@ -1702,10 +1702,10 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendOutputSize(FSetSize(FSome(BIRO.IRO)))),
   --         ODRestr(Dist_of_P1Adv(A))).main() @ &m : res].
-  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] =
-      Pr[ OIndif(ExtendSample(FSome(IRO.asF)),
-        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO.asF)))),
+      Pr[ OIndif(ExtendSample(FSome(IRO)),
+        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO)))),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc; inline*; sp.
     byequiv; equiv_proc
@@ -2044,7 +2044,7 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles
 /-- EC's `local lemma rw_ideal &m`. -/
 theorem rw_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.Preimage(SORO_P1(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
@@ -2201,7 +2201,7 @@ theorem rw_ideal (m : VariableAssignment) :
 
 /-- EC's `local lemma leq_ideal &m`. -/
 theorem leq_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
       ((sigma + 1 : ℤ) : ℝ) / (2 : ℝ) ^ size_out := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal &m)).
@@ -2419,8 +2419,8 @@ DFSetSize(OFC(ExtendSample(FSome(BIRO.IRO)))).f ~ DFSetSize(OFC(ExtendSample(FSo
 ={glob OFC, arg} /\ eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2} ==>
 ={glob OFC, res} /\ eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2}`. -/
 theorem toto :
-    equiv[ DFSetSize(OFC(ExtendSample(FSome(IRO.asF)))).f (x) ~
-        DFSetSize(OFC(ExtendSample(FSome(IRO.asF)))).f (x) :
+    equiv[ DFSetSize(OFC(ExtendSample(FSome(IRO)))).f (x) ~
+        DFSetSize(OFC(ExtendSample(FSome(IRO)))).f (x) :
       ={Counter.c, x} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ==>
       ={Counter.c, res} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ] := by
   -- EC: proc; inline*; sp; if; auto; sp; if; auto; sp;
@@ -2486,7 +2486,7 @@ if (increase_counter c mess size_out <= sigma) then
 Counter.c{1} = increase_counter c mess size_out /\ inv BIRO.IRO.mp{1} RFList.m{2})
 else (res{1} = None)`. -/
 theorem titi (mess : List Bool) (c : ℤ) :
-    equiv[ DFSetSize(OFC(ExtendSample(FSome(IRO.asF)))).f (x) ~ SORO.Bounder(RFWhile).get (x) :
+    equiv[ DFSetSize(OFC(ExtendSample(FSome(IRO)))).f (x) ~ SORO.Bounder(RFWhile).get (x) :
       ={x} ∧ §x{1} = mess ∧ §Counter.c{1} = c ∧ §SORO.Bounder.bounder{2} ≤ §Counter.c{1} ∧
         inv §IRO.mp{1} §RFList.m{2} ==>
       if SHA3_OIndiff.increase_counter c mess size_out ≤ sigma then
@@ -2646,15 +2646,15 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
 /-- EC's `local lemma eager_ideal &m`. -/
 theorem eager_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
-    Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+    Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] := by
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(FSome(BIRO.IRO), OSimulator(FSome(BIRO.IRO)),
   --         ODRestr(Dist_of_P2Adv(A))).main() @ &m : res] =
   --       Pr[Game(LRO).distinguish() @ &m : res].
-  have h1 : Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+  have h1 : Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.LRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -2743,7 +2743,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
   --         ODRestr(Dist_of_P2Adv(A))).main() @ &m : res] =
   --       Pr[Game(RO).distinguish() @ &m : res].
-  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -2839,7 +2839,7 @@ set_option maxHeartbeats 40000000 in
 /-- EC's `local lemma rw_ideal_2 &m (mess : bool list)`. -/
 theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.SecondPreimage(SORO_P2(A), RFList).main (mess) @ &m : §res ] := by
   -- EC: move=> Heq.
@@ -2940,10 +2940,10 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendOutputSize(FSetSize(FSome(BIRO.IRO)))),
   --         ODRestr(Dist_of_P2Adv(A))).main() @ &m : res].
-  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] =
-      Pr[ OIndif(ExtendSample(FSome(IRO.asF)),
-        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO.asF)))),
+      Pr[ OIndif(ExtendSample(FSome(IRO)),
+        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO)))),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{1} 1; inline{2} 1; sp.  (six times; the last with `auto=> />`)
@@ -3035,8 +3035,8 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
   rw [h3]; clear h3
   -- EC: byequiv=> //=; proc.
   --     (the fact `Heq` about `&m` is in the precondition; the right game's parameter is named)
-  byequiv (?last : equiv[ OIndif(ExtendSample(FSome(IRO.asF)),
-      OSimulator(ExtendOutputSize(FSetSize(FSome(IRO.asF)))),
+  byequiv (?last : equiv[ OIndif(ExtendSample(FSome(IRO)),
+      OSimulator(ExtendOutputSize(FSetSize(FSome(IRO)))),
       ODRestr(Dist_of_P2Adv(A))).main () ~ SORO.SecondPreimage(SORO_P2(A), RFWhile).main (m1) :
     §allGlobals{1} = §allGlobals{2} ∧ §Dist_of_P2Adv.m{1} = mess ∧ §m1{2} = mess ==>
     (§res{1} → §res{2}) ])
@@ -3300,7 +3300,7 @@ set_option maxHeartbeats 40000000 in
 /-- EC's `local lemma rw_ideal &m (mess : bool list)`. -/
 theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.SecondPreimage(SORO_P2(A), SORO.RF(SORO.RO.RO)).main (mess) @ &m : §res ] := by
   -- EC: move=> Heq.
@@ -3470,7 +3470,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
 /-- EC's `local lemma leq_ideal &m mess`. -/
 theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
       ((sigma + 1 : ℤ) : ℝ) / (2 : ℝ) ^ size_out := by
   -- EC: move=> Heq.
@@ -3820,15 +3820,15 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
 /-- EC's `local lemma eager_ideal &m`. -/
 theorem eager_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
-    Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+    Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] := by
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(FSome(BIRO.IRO), OSimulator(FSome(BIRO.IRO)),
   --         ODRestr(Dist_of_CollAdv(A))).main() @ &m : res] =
   --       Pr[Game(LRO).distinguish() @ &m : res].
-  have h1 : Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+  have h1 : Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.LRO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -3917,7 +3917,7 @@ theorem eager_ideal (m : VariableAssignment) :
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
   --         ODRestr(Dist_of_CollAdv(A))).main() @ &m : res] =
   --       Pr[Game(RO).distinguish() @ &m : res].
-  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h2 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
       Pr[ Game(A, Eager.RO).distinguish () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
@@ -4011,7 +4011,7 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: EC's three `have`s and its last `byequiv`
 /-- EC's `local lemma rw_ideal_2 &m`. -/
 theorem rw_ideal_2 (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.Collision(SORO_Coll(A), RFList).main () @ &m : §res ] := by
   -- EC: have->:Pr[SORO.Collision(SORO_Coll(A), RFList).main() @ &m : res] =
@@ -4108,10 +4108,10 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendOutputSize(FSetSize(FSome(BIRO.IRO)))),
   --         ODRestr(Dist_of_CollAdv(A))).main() @ &m : res].
-  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO.asF)), OSimulator(ExtendSample(FSome(IRO.asF))),
+  have h3 : Pr[ OIndif(ExtendSample(FSome(IRO)), OSimulator(ExtendSample(FSome(IRO))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] =
-      Pr[ OIndif(ExtendSample(FSome(IRO.asF)),
-        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO.asF)))),
+      Pr[ OIndif(ExtendSample(FSome(IRO)),
+        OSimulator(ExtendOutputSize(FSetSize(FSome(IRO)))),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] := by
     -- EC: + byequiv=> //=; proc.
     --       inline{1} 1; inline{2} 1; sp.  (six times; the last with `auto=> />`)
@@ -4455,7 +4455,7 @@ set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles and the two queries
 /-- EC's `local lemma rw_ideal &m`. -/
 theorem rw_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
     Pr[ SORO.Collision(SORO_Coll(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
@@ -4622,7 +4622,7 @@ theorem rw_ideal (m : VariableAssignment) :
 
 /-- EC's `local lemma leq_ideal &m`. -/
 theorem leq_ideal (m : VariableAssignment) :
-    Pr[ OIndif(FSome(IRO.asF), OSimulator(FSome(IRO.asF)),
+    Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
       ((sigma * (sigma - 1) + 2 : ℤ) : ℝ) / 2 / (2 : ℝ) ^ size_out := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal &m)).

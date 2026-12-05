@@ -46,11 +46,6 @@ clone GaudisCrypt.SHA3.Pilot.IRO as BIRO with
   type «from» <- List block, type «to» <- block,
   op valid <- fun p => decide (valid_block p), op dto <- bdistr
 
-/-- `BIRO.IRO` as the functionality it is used as (its procedures `init` and `f`). -/
-noncomputable def BIRO.IRO.asF : FUNCTIONALITY :=
-  Indifferentiability.FUNCTIONALITY.mk
-    { init := BIRO.IRO.init, f := BIRO.IRO.f }
-
 /-! ## Validity and parsing/formatting of functionality queries -/
 
 def format (p : List block) (n : ℤ) : List block := p ++ nseq (n - 1) b0

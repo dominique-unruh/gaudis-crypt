@@ -110,6 +110,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `module M (A : T, F : U) : V = { … }` | `module M using (A : T, F : U) : V { … }` | Procedures: `proc f (x : a) : b { var y : c; …; return e };` Reads are `$x`, writes `x <- e`, samplings `x <$ d`, calls `x <- call F.f ($a)`; booleans of props via `decide`; `open Classical in` before the module if needed. |
 | EC's `witness` | `default` | |
 | subtyping `RO <: RF` (passing an `RF` where an `Oracle` is expected) | `module_subtype RF <: Oracle` | Same-field module types: identity coercion. Module-type abbreviations are seen through. |
+| a concrete module with more procedures than the module type it is given at (`module IRO : IRO` with its own `fill_in`, in `IdealIndif(IRO, S, D)`; `Iter(ReSample)`) | the module's name, as in EC: `IdealIndif(IRO, S, D)`; in a Lean term `(IRO : FUNCTIONALITY)` | No view to declare (`Syntax/ModuleApplicationSyntax.lean`, `structuralView?`): the argument is the record of the module's procedures of the module type's names, and prints as the module.  Needs the argument to be a name and every procedure `M.f` to exist. |
 | `module CF(D) = Indif(SqueezelessSponge(PF), PF, D)` (alias) | `noncomputable abbrev CF (D : T) := Module.app Indif (Module.pair …)` | Prefer an alias over a `def` (a `def` needs `unfold` in proofs). |
 | `section S. declare module A <: T {-M₁, -M₂}.` | `section S` … `declare module A <: T {-M₁, -M₂}` … `end S` (`Logic/DeclareModule.lean`; needs the enclosing `section`, as do `declare axiom`s) | Variable + instance-implicit `[Module.Declared A S]`; `S` read off the `global_var`s of `M₁`'s code / `glob` of declared modules. Representability is derived. |
 | `declare axiom D_ll : …` | `variable (D_ll : ∀ (F <: T {-D}), …, islossless D(F, P).distinguish)` + `include D_ll in` on the lemmas using it | `∀ (F <: T {-X}), P` and `∃ (S <: T {-X}), P` are `Logic/ECModuleBinders.lean`. |
@@ -221,8 +222,7 @@ enclosing namespace, for the files that open it (Lean's `export`): `Handle`'s `F
   clone's name in what `auto` leaves (`BIRO.valid`); `simp` reads them as their values.
 * EC's `F.RO` passed as a module of type `RO` (`EROExper(ERO.RO, D)`) is written `ERO.RO`: the
   coercion builds the view `RO.asRO` that `RO_LRO_D` is stated on, and `equiv_call
-  (ERO.FullEager.RO_LRO_D D …)` takes the lemma to the goal's spelling.  (The SmartCounter files
-  still write `F.RO.asRO`; not needed any more.)
+  (ERO.FullEager.RO_LRO_D D …)` takes the lemma to the goal's spelling.
 * `equiv_call (_ : ={…})` on two calls of one concrete procedure leaves no goal about the
   callees, however the two sides spell it: EC's `call (_ : ={glob Perm}); first sim` is the
   one line, without a `· equiv_proc; sim`.
@@ -1452,7 +1452,7 @@ Document each in the docstring when it applies.
   - EC's `call (: I)` on two *different* concrete procedures (`S(IF').f ~ S(Valid2).f`):
     `equiv_call (_ : ={arg, x…} ∧ I ==> ={res, x…} ∧ I)` with the invariant's variables, then
     `equiv_proc` (EC's form opens the callees).  On a declared callee with only `glob`s,
-    `equiv_call (_ : ={glob S, glob C, glob F.RO.asRO})` gives EC's goals.
+    `equiv_call (_ : ={glob S, glob C, glob F.RO})` gives EC's goals.
   - After `ec_progress` the values have their names and the hypotheses none: a hand step takes a
     hypothesis by type, `‹inv_L_L3 _ _ _›`, `‹valid _ = true›`, `‹¬ FMap.dom m₁ _›` (name the
     value in the pattern when two hypotheses have the same shape).

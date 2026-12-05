@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.ModuleSyntax
+import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Syntax.CloneRegistry
 import GaudisCrypt.Syntax.TheoryRegistry
 
@@ -16,7 +17,11 @@ where `M(A₁, …, Aₙ)` is `Module.app M (Module.pair A₁ (… Aₙ))` and `
   type): `.f` must be the name of that procedure, `M.f`.
 
 The arguments are module paths again: a name (`RO`), an application (`Bounder(RO)`), or any Lean
-term in parentheses (`(RO.asRF sampleto m)`).  The head `M` is a name.  A module that takes Lean
+term in parentheses (`(RO.asRF sampleto m)`).  An argument is taken at the module type of the
+parameter it fills, by EC's subtyping: as it stands, by a declared coercion (`module_subtype`),
+or, for the name of a `module` with more procedures than the module type (EC's `module IRO : IRO`
+with its own `fill_in`, given as a functionality), as the record of its procedures of those
+names (`structuralView?`).  The head `M` is a name.  A module that takes Lean
 parameters before its module parameters (`module D1 (A : Adv) using (F : RO_T)`, so that `D1 A`
 is a module of its own, EC's partial application `D1(A)`) takes them first: `D1(A, F)` is
 `Module.app (D1 A) F`, its first arguments the head's explicit Lean parameters.
@@ -47,12 +52,13 @@ syntax:max (name := ecProcPath) atomic(ident noWs "(" ec_mod,+ ")" noWs "." noWs
 
 namespace ModuleApplication
 
-/-- The number of explicit Lean parameters of the constant `m` (none for a local): the leading
-arguments of a path `m(…)` that are not module arguments. -/
-def leanArity (m : Ident) : Elab.TermElabM Nat := do
+/-- The explicit Lean parameters of the constant `m` (none for a local), the leading arguments of
+a path `m(…)` that are not module arguments: the type of each, where it does not depend on
+another parameter. -/
+def leanParams (m : Ident) : Elab.TermElabM (Array (Option Lean.Expr)) := do
   let lctx ← getLCtx
-  if lctx.findFromUserName? m.getId |>.isSome then return 0
-  let some (c, _) := (← resolveGlobalName m.getId).find? (·.2.isEmpty) | return 0
+  if lctx.findFromUserName? m.getId |>.isSome then return #[]
+  let some (c, _) := (← resolveGlobalName m.getId).find? (·.2.isEmpty) | return #[]
   -- inside a cloneable theory (`Syntax/Theory.lean`), the parameters named like the section's
   -- variables are applied implicitly: not written in the path
   let env ← getEnv
@@ -65,10 +71,76 @@ def leanArity (m : Ident) : Elab.TermElabM Nat := do
     | some names => names.contains x
     | none => secVars.contains x
   let implicitlyApplied (x : Name) := filled x && (lctx.findFromUserName? x).isSome
-  Meta.forallTelescope (← getConstInfo c).type fun xs _ =>
-    xs.foldlM (fun n x => do
-      let d ← x.fvarId!.getDecl
-      return if d.binderInfo.isExplicit && !implicitlyApplied d.userName then n + 1 else n) 0
+  -- the binders' names, then their types with the instances of the context filled in (a
+  -- clone's `[Params]`, which the module types depend on)
+  let names := binderNames (← getConstInfo c).type
+  let st ← saveState
+  try
+    let cTy ← Meta.inferType (← Meta.mkConstWithFreshMVarLevels c)
+    let (xs, bis, _) ← Meta.forallMetaTelescope cTy
+    for x in xs, bi in bis do
+      if bi.isInstImplicit then
+        try x.mvarId!.assign (← Meta.synthInstance (← Meta.inferType x)) catch _ => pure ()
+    let mut out := #[]
+    for x in xs, bi in bis, n in names do
+      if bi.isExplicit && !implicitlyApplied n then
+        let t ← instantiateMVars (← Meta.inferType x)
+        out := out.push (if t.hasMVar then none else some t)
+    return out
+  finally st.restore
+where
+  binderNames : Lean.Expr → Array Name
+    | .forallE n _ b _ => #[n] ++ binderNames b
+    | _ => #[]
+
+/-- The number of explicit Lean parameters of the constant `m` (none for a local): the leading
+arguments of a path `m(…)` that are not module arguments. -/
+def leanArity (m : Ident) : Elab.TermElabM Nat := return (← leanParams m).size
+
+/-- EC's subtyping of a concrete module: the name `a` of a `module` whose own type is not the
+module type `t` (and has no declared coercion to it), but which has a procedure `a.f` for every
+procedure `f` of `t`, is taken as the record of those procedures, `T.mk { f := a.f, … }`.  It
+prints back as `a` (`delabPairArgs`).  `none` where the argument goes through as it stands. -/
+def structuralView? (a : Term) (t : Lean.Expr) : Elab.TermElabM (Option Term) := do
+  unless a.raw.isIdent do return none
+  let x := a.raw.getId
+  if ((← getLCtx).findFromUserName? x).isSome then return none
+  let env ← getEnv
+  let some C0 := (← Meta.whnfR t).getAppFn.constName? | return none
+  let C := ModuleSubtype.resolveModuleType env (cloneBase env C0)
+  let some fields := ModuleSubtype.getStructureFields? env (C ++ `Structure) | return none
+  let some (.ctorInfo ctor) := env.find? (C ++ `Structure ++ `mk) | return none
+  let some mkInfo := env.find? (C ++ `mk) | return none
+  -- every procedure of the module type is one of the module's
+  for f in fields do
+    unless (← resolveGlobalName (x ++ f)).any (·.2.isEmpty) do return none
+  -- as it stands, or by a declared coercion: nothing to do
+  let tStx ← Elab.Term.exprToSyntax t
+  let s ← saveState
+  let ok ← try
+      let e ← Elab.Term.withoutErrToSorry <| Elab.Term.withSynthesize <|
+        Elab.Term.elabTerm (← `((($a :) : $tStx))) none
+      pure !e.hasSyntheticSorry
+    catch _ => pure false
+  s.restore
+  if ok then return none
+  let mkArity ← Meta.forallTelescope mkInfo.type fun xs _ => pure xs.size
+  let hole ← `(_)
+  let vals : Array Term := fields.map fun f => (mkIdentFrom a (x ++ f) : Term)
+  let record ← `(@$(mkCIdent (C ++ `Structure ++ `mk))
+    $(Array.replicate ctor.numParams hole)* $vals*)
+  let body ← `(@$(mkCIdent (C ++ `mk)) $(Array.replicate (mkArity - 1) hole)* $record)
+  return some (← `(($body : $tStx)))
+
+/-- The leading arguments `args` of a path `m(…)`, those for `m`'s Lean parameters (a module with
+Lean parameters, `IdealIndif(F, S, D)` for a definition `IdealIndif F S D`): each as it is, or as
+its view at the parameter's module type (`structuralView?`). -/
+def leanArgTerms (m : Ident) (args : Array Term) : Elab.TermElabM (Array Term) := do
+  let tys ← leanParams m
+  args.mapIdxM fun i a => do
+    match tys[i]? with
+    | some (some t) => return (← structuralView? a t).getD a
+    | _ => return a
 
 /-- The Lean term of a module path. -/
 partial def ecModTerm : TSyntax `ec_mod → Elab.TermElabM Term
@@ -78,13 +150,17 @@ partial def ecModTerm : TSyntax `ec_mod → Elab.TermElabM Term
     let args ← args.getElems.mapM ecModTerm
     -- the head's own Lean parameters first (`D1(A, F)` is `Module.app (D1 A) F`)
     let k ← leanArity m
-    let head ← if k == 0 then pure (m : Term) else `($m $(args.extract 0 k)*)
+    let head ← if k == 0 then pure (m : Term)
+      else `($m $(← leanArgTerms m (args.extract 0 k))*)
     if args.size ≤ k then return head
     let margs := args.extract k args.size
     -- each argument at its component of the head's parameter type, when that is known
     let comps ← componentTypes head margs.size
     let margs ← match comps with
-      | some tys => (margs.zip tys).mapM fun (a, t) => do `((($a :) : $(← Elab.Term.exprToSyntax t)))
+      | some tys => (margs.zip tys).mapM fun (a, t) => do
+        match ← structuralView? a t with
+        | some v => pure v
+        | none => `((($a :) : $(← Elab.Term.exprToSyntax t)))
       | none => pure margs
     Elab.liftMacroM <| appTerm head margs
   | _ => Elab.throwUnsupportedSyntax
@@ -179,6 +255,29 @@ def isAccessor (env : Environment) (c : Name) : Bool :=
 
 end ModuleApplication
 
+open Elab Term ModuleApplication in
+/-- EC's subtyping of a concrete module in a Lean term: `(M : T)` for the name `M` of a `module`
+and a module type `T` it has the procedures of is the record `structuralView?` builds, where the
+ascription does not go through as it stands or by a declared coercion.  (Any other ascription is
+left to Lean's elaborator.) -/
+@[term_elab Lean.Parser.Term.typeAscription] def elabModuleView : TermElab := fun stx _ => do
+  match stx with
+  | `(($x:ident : $T)) =>
+    -- the cheap tests first: a global name, at a `moduletype`
+    if ((← getLCtx).findFromUserName? x.getId).isSome then throwUnsupportedSyntax
+    let h? : Option Name := match T with
+      | `($f:ident $_*) => some f.getId
+      | `($f:ident) => some f.getId
+      | _ => none
+    let some h := h? | throwUnsupportedSyntax
+    let some (c, _) := (← resolveGlobalName h).find? (·.2.isEmpty) | throwUnsupportedSyntax
+    let env ← getEnv
+    let C := ModuleSubtype.resolveModuleType env (cloneBase env c)
+    unless isStructure env (C ++ `Structure) do throwUnsupportedSyntax
+    let some v ← structuralView? x (← elabType T) | throwUnsupportedSyntax
+    elabTerm v none
+  | _ => throwUnsupportedSyntax
+
 open Elab Term Meta ModuleApplication in
 /-- The procedure module `xf` of a `module` without a module type, applied to the arguments of
 a path `M(a₁, …, aₙ).f`: `xf`'s Lean parameters first (the leading arguments), then the module
@@ -189,7 +288,7 @@ def ModuleApplication.applyProc (xf : Ident) (args : Array (TSyntax `ec_mod))
     TermElabM (Option Lean.Expr) := do
   let k ← leanArity xf
   unless k ≤ args.size do return none
-  let leanArgs ← (args.extract 0 k).mapM ecModTerm
+  let leanArgs ← leanArgTerms xf (← (args.extract 0 k).mapM ecModTerm)
   let some margs := pick (args.extract k args.size) | return none
   let head : Lean.Term ← if k == 0 then pure ⟨xf.raw⟩ else `($xf $leanArgs*)
   let margs ← margs.mapM ecModTerm
@@ -290,6 +389,35 @@ def subRecordField? (e : Lean.Expr) : MetaM (Option Nat) := do
     unless isAccessor env c && f.getAppArgs.back? == some X do return none
   return some ci.numParams
 
+/-- `T.mk (T.Structure.mk (M.f₁ as) … (M.fₙ as))`, a `moduletype`'s record whose field `fᵢ` is
+the procedure `M.fᵢ` of one `module` `M` (what EC's subtyping of a concrete module builds,
+`ModuleApplication.ecModTerm.structuralView?`): the module, `M as`. -/
+def ownRecord? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let env ← getEnv
+  let some ctorFn := e.getAppFn.constName? | return none
+  unless ctorFn.getString! == "mk" && env.contains (ctorFn.getPrefix ++ `mk_destruct) do
+    return none
+  unless e.getAppNumArgs ≥ 1 do return none
+  let s := e.appArg!
+  let some ctor := s.getAppFn.constName? | return none
+  let some (.ctorInfo ci) := env.find? ctor | return none
+  let args := s.getAppArgs
+  unless args.size == ci.numParams + ci.numFields && ci.numFields ≥ 1 do return none
+  let names := getStructureFields env ci.induct
+  unless names.size == ci.numFields do return none
+  let fields := args.extract ci.numParams args.size
+  let .const c0 us := (fields[0]!).getAppFn | return none
+  let M := c0.getPrefix
+  let as := (fields[0]!).getAppArgs
+  let some mInfo := env.find? M | return none
+  unless mInfo.levelParams.length == us.length do return none
+  for f in fields, n in names do
+    unless f.getAppFn.isConstOf (M ++ n) && f.getAppArgs == as do return none
+  let m := mkAppN (.const M us) as
+  -- (a module, not a namespace's constant of another kind)
+  unless (← try (fun _ => true) <$> inferType m catch _ => pure false) do return none
+  return some m
+
 /-- The arguments of a module application: a right-nested `Module.pair` chain split into its
 components, each printed as a module path. -/
 partial def delabPairArgs : DelabM (Array (TSyntax `ec_mod)) := do
@@ -307,6 +435,10 @@ where
     -- coercion
     if let some i ← subRecordField? (← getExpr) then
       return ← withAppArg <| withNaryArg i <| withAppArg delabEcMod
+    -- EC's subtyping of a concrete module: the record of a module's procedures of the module
+    -- type's names (`structuralView?`) prints as the module
+    if let some m ← ownRecord? (← getExpr) then
+      if let `($x:ident) ← SubExpr.descend m 0 delab then return ← `(ec_mod| $x:ident)
     let t ← delab
     if let `($x:ident) := t then return ← `(ec_mod| $x:ident)
     `(ec_mod| ($t))
@@ -330,6 +462,20 @@ where
       return some (m, leanArgs ++ args)
     | _ => return none
 
+/-- The record of a `module`'s own procedures at a module type (EC's subtyping of a concrete
+module, `ModuleApplication.structuralView?`), in a Lean term: the ascription `(M : T)` it is read
+from.  (As the argument of a path it prints as `M`, `delabPairArgs`.) -/
+@[delab app]
+def delabOwnRecord : Delab := do
+  guardSurfaceSyntax
+  let e ← getExpr
+  let some c := e.getAppFn.constName? | failure
+  guard (c.getString! == "mk")
+  let some m ← ownRecord? e | failure
+  let `($x:ident) ← SubExpr.descend m 0 delab | failure
+  let T ← withType delab
+  `(($x : $T))
+
 /-- `C.f (Module.app M A)` for a `moduletype` accessor `C.f`: `M(A).f`. -/
 @[delab app]
 def delabAccessorPath : Delab := do
@@ -350,6 +496,7 @@ def delabCloneAccessor : Delab := do
   let some c := e.getAppFn.constName? | failure
   guard (isAccessor (← getEnv) c && e.getAppNumArgs ≥ 1)
   let some t := (← instantiateMVars (← inferType e.appArg!)).getAppFn.constName? | failure
+  guard (← getPPOption getPPFieldNotation)
   guard (t != c.getPrefix && cloneBase (← getEnv) t == c.getPrefix)
   let `($x:ident) ← withAppArg delab | failure
   return mkIdent (x.getId ++ Name.mkSimple c.getString!)
