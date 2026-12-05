@@ -14,7 +14,7 @@ import GaudisCrypt.Logic.ECWhileHoare
 — EC-fidelity port
 
 EC's judgments in EC's scripts, over the old port's declarations
-(section `FirstPort` below), as `SmartCounter/Gconcl.lean`.  The plain lemmas (`leq_add_nin`, …)
+as `SmartCounter/Gconcl.lean`.  The plain lemmas (`leq_add_nin`, …)
 are the old port's.
 
 Translation:
@@ -22,13 +22,11 @@ Translation:
   equiv[ … ]`.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11).
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `op valid = valid_block` (as a test) and the axioms on `parse` and `format` are the parameter
@@ -1084,12 +1082,12 @@ module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
   };
 }
 
--- EC's local `L(F : IRO2.RO)`: `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main`,
--- for the section's `D` (a Lean parameter, so that `L D` is an `IRO2.RO_Distinguisher`, for
--- `RO_LRO_D`); its `distinguish` calls the game's `main` (exception E5) and takes EasyCrypt's
--- `d_in_t = unit`
+-- EC's local `L(F : IRO2.RO)` as a module with a procedure of its own (`LF`; EC's `L`, an alias
+-- of the game's `main`, is the abbreviation `L` below): its `distinguish` calls the game's
+-- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
+-- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
 set_option linter.gaudisCrypt.using false in
-module L (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
+module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     b <- call (Module.app (Indifferentiability.Indif)
@@ -1103,8 +1101,6 @@ module L (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
 end Simplify_Simulator
 
 end GaudisCrypt.SHA3.Gconcl_list
-
-end FirstPort
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
@@ -1181,10 +1177,10 @@ From `Ideal_equiv_valid` on, the proofs are written on the strict tactics (`ec_a
 on the older ones.
 -/
 
-namespace GaudisCrypt.SHA3.Pilot.Gconcl_list
+namespace GaudisCrypt.SHA3.Gconcl_list
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.BlockSponge GaudisCrypt.SHA3.Gconcl_list
+open GaudisCrypt.SHA3.BlockSponge
 open GaudisCrypt.SHA3.Gconcl (IF S)
 
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
@@ -4939,14 +4935,7 @@ end Real_Ideal_Abs
 
 namespace Simplify_Simulator
 
-open GaudisCrypt.SHA3.Gconcl_list.Simplify_Simulator (Simu)
-
-/-! EC's `local clone import PROM.FullRO as IRO2 with type in_t <- block list * int,
-type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`. -/
-
-clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
-  type in_t <- List block × ℤ, type out_t <- block, op dout <- fun _ => bdistr,
-  type d_in_t <- Unit, type d_out_t <- Bool
+-- (EC's `local clone import PROM.FullRO as IRO2 with …` and `Simu` are declared above)
 
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
@@ -5250,10 +5239,6 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     · intro σ₁; ec_auto
     ec_auto; ec_close
 
-/-- The first port's `L D`: a module whose one procedure calls the game (exception E5), which
-is the `RO_Distinguisher` that `RO_LRO_D` takes. -/
-noncomputable abbrev LF (D : DISTINGUISHER) := GaudisCrypt.SHA3.Gconcl_list.Simplify_Simulator.L D
-
 set_option maxHeartbeats 4000000 in
 -- `RO_LRO_D`'s side conditions on the game's modules (`ec_module`, `fp_disjoint`)
 /-- EC's `lemma Simplify_simulator &m : Pr [ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main() @
@@ -5320,4 +5305,4 @@ theorem Real_Ideal (m : VariableAssignment) :
 
 end Real_Ideal
 
-end GaudisCrypt.SHA3.Pilot.Gconcl_list
+end GaudisCrypt.SHA3.Gconcl_list

@@ -9,6 +9,7 @@ import GaudisCrypt.Logic.ECSeq
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECProcInv
+import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.PrTactics
@@ -141,6 +142,22 @@ theorem E_RO_LRO : ∀ (D <: T.RO_Distinguisher {-T.RO.m, -T.FRO.m}), ∀ m : Va
   byequiv; equiv_proc
   equiv_call (T.FullEager.RO_LRO_D D fun _ => dbool_ll)
   ec_auto
+
+/-! ### `equiv_conseq H` on an oracle of a declared module
+
+A declared module handed `T.RO` asks about its oracles as the module type's accessors on the
+coerced module (`T.RO_T.get ↑T.RO`); a lemma names the procedure (`T.RO.get`), as EC's goal
+does.  `equiv_conseq H` reads the accessor off. -/
+
+theorem RO_get_eq :
+    equiv[ T.RO.get (x) ~ T.RO.get (x) : ={x, T.RO.m} ==> ={res, T.RO.m} ] := by
+  equiv_proc; sim
+
+example : equiv[ (T.RO_T.get (T.RO : T.RO_T)) ~ (T.RO_T.get (T.RO : T.RO_T)) :
+    ={arg, T.RO.m} ==> ={res, T.RO.m} ] := by
+  equiv_conseq RO_get_eq
+  -- (the conditions: the accessor's one parameter is the procedure's `x`)
+  all_goals exact fun _ _ _ _ h => h
 
 /-! ### An exported clone's module: its procedures by field notation
 

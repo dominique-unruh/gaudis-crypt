@@ -6,7 +6,7 @@ import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 EC-fidelity port
 
 `SHA3OIndiff`, the one lemma of `SHA3_OIndiff.ec`, in EC's script, over the first port's
-declarations of the file's modules (section `FirstPort` below: `FSome`, `PSome`, `Poget`,
+declarations of the file's modules (below: `FSome`, `PSome`, `Poget`,
 `CSome`, `OSimulator`, `Counter`, `OFC`, `OPC`, `ODRestr`, `DFSome`, `DPSome`, `OD`), as
 `SHA3Indiff.lean` over the first port's.
 
@@ -32,13 +32,11 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   the hypothesis on `Dist` is applied at those records (as GAP 6 of `SHA3Indiff.lean`).
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11).
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `clone import OptionIndifferentiability as OIndif with type p <- state, type f_out <- bool list,
@@ -300,21 +298,17 @@ end
 
 end GaudisCrypt.SHA3.SHA3_OIndiff
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
 -- the clone `OIndif` contains the module `OIndif` (`OIndif.OIndif`); kept (exception E1)
 set_option linter.dupNamespace false
 
-namespace GaudisCrypt.SHA3.Pilot.SHA3_OIndiff
+namespace GaudisCrypt.SHA3.SHA3_OIndiff
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
 open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr limit)
-open GaudisCrypt.SHA3.SHA3_OIndiff (FSome PSome Poget CSome OSimulator Counter OFC OPC ODRestr
-  DFSome DPSome OD)
 open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
 
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
@@ -339,10 +333,10 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
   -Simulator, -Gconcl_list.SimLast, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
   -Gconcl_list.Simulator, -OSimulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -541,7 +535,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     ec_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine @Pilot.SHA3Indiff.security _ _ _ (OD Dist) ⟨by fp_finite, by fp_disjoint⟩
+  refine @SHA3Indiff.security _ _ _ (OD Dist) ⟨by fp_finite, by fp_disjoint⟩
     (R ⊔ Counter.c.footprint) inferInstance
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
@@ -581,4 +575,4 @@ theorem SHA3OIndiff (m : VariableAssignment) :
 
 end
 
-end GaudisCrypt.SHA3.Pilot.SHA3_OIndiff
+end GaudisCrypt.SHA3.SHA3_OIndiff

@@ -127,13 +127,11 @@ Translation:
   it as a Lean parameter (`Dist_of_P1Adv A`, `SORO_P1 A`).
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11).
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * The file-level abstract type `f_out`, operators `size_out`, `dout`, `to_list`, `of_list` and the
@@ -223,16 +221,6 @@ theorem doutE1 (x : f_out) : (dout.1 {x}).toReal = ((2 : ℝ) ^ size_out)⁻¹ :
     ENNReal.toReal_inv]
   have hl : ((Params.to_list x).length : ℤ) = size_out := hlen
   rw [← zpow_natCast, hl, ENNReal.toReal_ofNat, inv_zpow]
-
-/-! ## `clone import SecureHash as SH with type from <- bool list, type to <- f_out,
-type block <- state, op sampleto <- dout, op bound <- sigma, op increase_counter <- …` -/
-
-namespace SH
--- (the clone `SH` itself is made below, in the port's part: its `OIndif` here, for the first
--- port's declarations; the module types are the same, being the theory's at the same types)
-clone GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
-  type p <- state, type f_in <- List Bool, type f_out <- f_out
-end SH
 
 /-- `FSome` has no globals.  Not an EC lemma. -/
 @[fp_bound] theorem fvP_FSome : FVP.fvP FSome ≤ ⊥ := by
@@ -404,8 +392,6 @@ theorem OGReal_eq (D : ODISTINGUISHER) :
 
 end GaudisCrypt.SHA3.SHA3OSecurity
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -414,7 +400,7 @@ set_option linter.dupNamespace false
 -- the `module` command's lemmas do not use every parameter class
 set_option linter.unusedSectionVars false
 
-namespace GaudisCrypt.SHA3.Pilot.SHA3OSecurity
+namespace GaudisCrypt.SHA3.SHA3OSecurity
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
@@ -422,8 +408,6 @@ open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr)
 open GaudisCrypt.SHA3.SHA3_OIndiff (FSome PSome Poget CSome OSimulator Counter OFC OPC ODRestr
   DFSome DPSome OD)
 open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
-open GaudisCrypt.SHA3.SHA3OSecurity (size_out size_out_gt0 sigma f_out dout to_list of_list
-  doutE1)
 
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
   [GaudisCrypt.SHA3.SHA3OSecurity.Params]
@@ -526,12 +510,7 @@ noncomputable instance : Coe SH.OIndif.OFUNCTIONALITY SORO.Oracle :=
 /-! ## `clone import Program as PBool`, `clone import FullRO as Eager` (EC l. 177–188)
 
 The clone `PBool` of `Program`, and the clone `Eager` of `PROM.FullRO` at
-`bool list * int`, `bool`. -/
-
-namespace Eager
-export GaudisCrypt.SHA3.SHA3OSecurity.Eager (RO.m FRO.m RO_T RO_Distinguisher RO LRO
-  FullEager.RO_LRO_D)
-end Eager
+`bool list * int`, `bool`, are made above. -/
 
 /-! ## Section `Preimage` (EC l. 190–916) -/
 
@@ -1426,10 +1405,10 @@ declare module A <: SH.AdvPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO
   -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO.RO, -SORO.RO.FRO,
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m, -SORO.Preimage.Preimage2,
   -Gconcl_list.SimLast, -OSimulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -2311,7 +2290,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_P1Adv(A)) &m _.
-  have h := @Pilot.SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P1Adv A)
+  have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P1Adv A)
     ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
   · -- EC: by have/#:=leq_ideal &m.
@@ -2631,10 +2610,10 @@ declare module A <: SH.AdvSecondPreimage {-Perm, -Counter, -SH.Bounder, -SLCommo
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m, -Dist_of_P2Adv.m,
   -SORO.SecondPreimage.SecondPreimage2, -SORO.SecondPreimage.D1,
   -Gconcl_list.SimLast, -OSimulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -3649,7 +3628,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       -- EC: rewrite (rw_real &m mess Heq).
       rw [rw_real A m' _ Heq.symm]
       -- EC: have := SHA3OIndiff (Dist_of_P2Adv(A)) &m _.
-      have h := @Pilot.SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P2Adv A)
+      have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P2Adv A)
         ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint))
         inferInstance ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m' ?_
       · -- EC: by have/#:=leq_ideal &m.
@@ -3805,10 +3784,10 @@ declare module A <: SH.AdvCollision {-Perm, -Counter, -SH.Bounder, -SLCommon.F.R
   -Gconcl_list.Simulator, -Simulator, -Cntr, -SORO.Bounder, -SORO.RO.RO, -SORO.RO.FRO,
   -Eager.RO.m, -Eager.FRO.m, -Log.m, -RFList.m,
   -Gconcl_list.SimLast, -OSimulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -4752,7 +4731,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_CollAdv(A)) &m _.
-  have h := @Pilot.SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_CollAdv A)
+  have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_CollAdv A)
     ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
   · -- EC: by have/#:=leq_ideal &m.
@@ -4782,4 +4761,4 @@ end
 
 end Collision
 
-end GaudisCrypt.SHA3.Pilot.SHA3OSecurity
+end GaudisCrypt.SHA3.SHA3OSecurity

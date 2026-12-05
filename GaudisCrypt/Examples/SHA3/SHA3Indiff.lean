@@ -10,7 +10,7 @@ import GaudisCrypt.Logic.ConcreteFootprint
 # Indifferentiability of the sponge (EasyCrypt `proof/SHA3Indiff.ec`) — EC-fidelity port, complete
 
 The lemmas of `SHA3Indiff.ec` in EC's scripts, over the old port's declarations of `Simulator`,
-`Cntr`, `FC`, `PC`, `DRestr` (section `FirstPort` below), as `SmartCounter/Gconcl.lean` over the
+`Cntr`, `FC`, `PC`, `DRestr`, as `SmartCounter/Gconcl.lean` over the
 old `Gconcl`.
 
 Translation:
@@ -22,13 +22,11 @@ Translation:
   `DRestr(Dist)` and `LowerDist(Dist)`, and `Dist_lossless` restricts its oracles against `R`.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11).
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `require import Common Sponge. import BIRO.` is the `open` below: unqualified names are
@@ -250,8 +248,6 @@ end
 
 end GaudisCrypt.SHA3.SHA3Indiff
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -280,13 +276,10 @@ set_option ec.strict true
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
 set_option linter.dupNamespace false
 
-namespace GaudisCrypt.SHA3.Pilot.SHA3Indiff
+namespace GaudisCrypt.SHA3.SHA3Indiff
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
-open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr limit)
-
-export GaudisCrypt.SHA3.Sponge (PRIMITIVE)
 
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
@@ -322,10 +315,10 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
   -Gconcl_list.Simulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -592,11 +585,11 @@ theorem security (m : VariableAssignment) :
   --     (the bound as `Gconcl_list.Real_Ideal` states it: the first port's `bound_eq`)
   refine le_of_le_of_eq ?_ GaudisCrypt.SHA3.SHA3Indiff.bound_eq
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
-  rw [@Pilot.Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_finite, by fp_disjoint⟩ _
+  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_finite, by fp_disjoint⟩ _
     instECGlobSimLast ⟨by fp_finite, by fp_disjoint⟩ (DRestr Dist) ⟨by fp_finite, by fp_disjoint⟩
     GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
-  have h := @Pilot.Gconcl_list.Real_Ideal _ _ _ (LowerDist Dist) ⟨by fp_finite, by fp_disjoint⟩ R
+  have h := @Gconcl_list.Real_Ideal _ _ _ (LowerDist Dist) ⟨by fp_finite, by fp_disjoint⟩ R
     inferInstance inferInstance ?_ m
   -- EC: + move=>F P hp hpi hf'//=.
   --       have hf:islossless RaiseFun(F).f.
@@ -615,7 +608,7 @@ theorem security (m : VariableAssignment) :
   -- EC: rewrite(drestr_commute1 &m) (drestr_commute2 &m).
   rw [drestr_commute1 Dist m, drestr_commute2 Dist m]
   -- EC: have->:=Gconcl_list.Simplify_simulator (LowerDist(Dist)) _ &m.
-  rw [@Pilot.Gconcl_list.Simplify_Simulator.Simplify_simulator _ _ _ (LowerDist Dist)
+  rw [@Gconcl_list.Simplify_Simulator.Simplify_simulator _ _ _ (LowerDist Dist)
     ⟨by fp_finite, by fp_disjoint⟩ m] at h
   -- EC: smt().
   exact h
@@ -628,10 +621,10 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
   -Gconcl_list.Simulator,
-  -Pilot.Sponge.HybridIRO.HybridIROLazy.mp, -Pilot.Sponge.HybridIRO.HybridIROEager.mp,
-  -Pilot.Sponge.HybridIRO.ERO.RO.m, -Pilot.Sponge.HybridIRO.ERO.FRO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Pilot.Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
+  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
+  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
   -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
   -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
@@ -663,4 +656,4 @@ theorem SHA3Indiff (m : VariableAssignment) :
 
 end
 
-end GaudisCrypt.SHA3.Pilot.SHA3Indiff
+end GaudisCrypt.SHA3.SHA3Indiff

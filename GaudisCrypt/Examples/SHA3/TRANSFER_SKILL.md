@@ -40,12 +40,13 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 2. **Port bottom-up** along the import graph.  (History of the SHA-3 files: they were first
    ported in an older style; the fidelity port of each lived in `Examples/SHA3/Pilot/` next to
    the old file, and dependents moved to it one by one.  On 2026-11-15 the first port's proofs
-   were removed and the pilots promoted to `Examples/SHA3/`.  What a file still uses of the first
-   port — modules, definitions, plain lemmas — is its section `FirstPort`; "the first port's" /
-   "the old port's" in a comment refers to it.  A new port has no such section.)
+   were removed and the pilots promoted to `Examples/SHA3/`; on 2026-12-05 the two namespaces of
+   each file became one (`GaudisCrypt.SHA3.<EcName>`).  What a file still has of the first port —
+   modules, definitions, plain lemmas — is its first block, "Declarations", before the proofs;
+   "the first port's" / "the old port's" in a comment refers to it.  A new port declares each
+   module at its place among the lemmas, as EC does.)
 3. **File setup**: `<EcName>.lean` in the development's directory (SHA-3: `Examples/SHA3/`,
-   `SmartCounter/` for `proof/smart_counter/`), `namespace GaudisCrypt.SHA3.Pilot.<EcName>` (the
-   SHA-3 namespaces kept their `Pilot` in the promotion), module
+   `SmartCounter/` for `proof/smart_counter/`), `namespace GaudisCrypt.SHA3.<EcName>`, module
    docstring with a "Translation" list (see `SecureRO.lean`).  **Imports**: every EC tactic
    lives in its own module and there is no barrel for them — a missing import shows up as a
    *parse error* at the tactic.  Copy the import block of the closest pilot and add as needed:
@@ -119,7 +120,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `local` (clones, lemmas) | nothing — names stay visible | |
 | `lemma l &m (h : to) : Pr[ … ]` | `theorem l (m : VariableAssignment) (h : «to») : Pr[ … ]` | `&m` is an explicit memory argument. |
 | `equiv l : M.f ~ N.g : P ==> Q` | `theorem l : equiv[ M.f ~ N.g : P ==> Q ]` | |
-| EC lemma names | **verbatim** (E1), incl. `lemma1'`, `Real_GReal'` | A theorem of the current namespace shadows an opened one of the same name: to reach the opened one, qualify it (in `Pilot.Handle`, `SHA3.Handle.eq_fi` is the *old* port's lemma, the bare `eq_fi` the pilot's). |
+| EC lemma names | **verbatim** (E1), incl. `lemma1'`, `Real_GReal'` | A theorem of the current namespace shadows an opened one of the same name, as an EC theory's lemma shadows an imported one: to reach the opened one, qualify it where EC does (`Gext` has its own `size_ge0`, of a map; EC's `smt(List.size_ge0 …)` there is `smt_close [EC.size_ge0, …]`). |
 | `state` (clashes with a root `state`) | `abbrev state := GaudisCrypt.SHA3.SLCommon.state` | |
 | `open … hiding X` | same | Needed when EC's names clash with ours (`PRIMITIVE`). |
 
@@ -689,12 +690,14 @@ Document each in the docstring when it applies.
   (`equiv[ M(P).f (x) ~ N(P).f (x) : ={glob P, x} ==> … ]`); an abstract `P` that is called
   needs a declaration even with no restriction: `∀ (P <: DPRIMITIVE {})`.
 * **A module with more procedures than its module type** (`HybridIROLazy : HYBRID_IRO` with
-  `fill_in`): declare the type's procedures as the module type's accessors of the module
-  (`abbrev HybridIROLazy.f := HYBRID_IRO.f HybridIROLazy`), not as the module's own procedure.
-  A call of an oracle `HI.f` names it in that form, so EC's `inline HybridIROLazy.f` and
-  `conseq L` after an abstract call fit as written; `equiv_proc` opens it.  After `equiv_conseq L`
+  `fill_in`): declare it as a `module` without the type; its name where a `HYBRID_IRO` is expected
+  is read at that type (EC's subtyping, `HybridIROExper(HybridIROLazy, D)`), and its procedures
+  are its own (`HybridIROLazy.f`), in lemmas too.  A call of an oracle `HI.f` after an abstract
+  call names the procedure as the module type's accessor on that record; `equiv_proc`, `inline`
+  and `equiv_conseq L` (with `L` about `HybridIROLazy.f`) read it off.  After `equiv_conseq L`
   come its two implications when the conditions are not literally `L`'s (`Sponge.lean`,
-  `conseq_side`).
+  `conseq_side`).  (Until 2026-12-05 the type's procedures were declared as accessors of a view,
+  `abbrev HybridIROLazy.f := HYBRID_IRO.f HybridIROLazy.asHI`.)
 * **`phoare … = 1` with code behind a loop** (EC: `…; auto; while (true) (n - i); auto`).
   `phoare_auto` passes the trailing assignments and samplings; a sampling leaves
   `d.expected fun _ => 1` as the postcondition, and `phoare_while` wants `1`:
@@ -756,7 +759,7 @@ Document each in the docstring when it applies.
   take_oversize _ _ (le_of_eq (Params.spec_dout r))`) and rewrite with `ht`.
 * **`Sample.sample` / `LoopSnoc.sample` of EC's theory `Program`**: not modules here.  A
   `transitivity` through them is one `equiv_trans{1}` through the first port's
-  `Prog.LoopSnoc.sample` call, first leg `Pilot.SHA3Security.Preimage.dout_LoopSnoc` (E12).
+  `Prog.LoopSnoc.sample` call, first leg `SHA3Security.Preimage.dout_LoopSnoc` (E12).
 * **A theory's lemma applied to concrete modules** (`SHA3Security.ec`:
   `rewrite (preimage_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m ha init_ha)`,
   `exists (SimSetSize(Simulator))`): give each concrete module its globals once, at the module
@@ -1045,10 +1048,9 @@ Document each in the docstring when it applies.
   finds no body; `module_norm` first is no longer needed).  `inline*` then also inlines what is
   behind a view (`Perm.f` behind `PRIMITIVE.view`), as EC's `inline*` does: where a proof keeps
   such a call to `call` a losslessness lemma on it, inline one call site (`phoare_inline 0`).
-* **Both namespaces in one file**: in `namespace GaudisCrypt.SHA3.Pilot.Z`, `Y.name` is
-  `GaudisCrypt.SHA3.Pilot.Y.name` when that exists, whatever is opened; the first port's is
-  `SHA3.Y.name`.  A `simp only [Y.T.f.mk_simp]` that silently becomes the other clone's lemma
-  shows up as "no concrete procedure body" at the next `proc`.
+* **One namespace per file** (since 2026-12-05; the port's `Pilot` namespaces are gone): a clone
+  is made once per file.  A `simp only [Y.T.f.mk_simp]` that silently becomes another clone's
+  lemma shows up as "no concrete procedure body" at the next `proc`.
 * **A theory's module variables kept in one namespace, used from another**:
   `export A.B (X.m Y.m)` inside `namespace C` makes `C.X.m` the same variable, so restriction
   lists written `-C.X.m` in other files keep reading.
@@ -1387,7 +1389,7 @@ Document each in the docstring when it applies.
   already declares it, and use (open) that one.
 * **Local modules of other files** (EC's `local module`, `local clone`): fresh for `D` in EC; when
   a section uses a lemma whose `declare module D` names them, its own `declare module D` names
-  them too (`-Pilot.Gcol.Gcol.sample_c`, `-Pilot.ConcreteF.Switching.DBounder`, …).  Large
+  them too (`-Gcol.Gcol.sample_c`, `-ConcreteF.Switching.DBounder`, …).  Large
   restrictions need `set_option synthInstance.maxHeartbeats 400000` (`Module.Declared.weaken`).
 * **EC's `byequiv … => //#` up to bad**: `Pr[ p₁ : E₁ ] ≤ Pr[ p₂ : E₂ ] + Pr[ p₂ : bad ]` is
   `byequiv H` directly (the side goal `E₁ → E₂ ∨ bad` from `H`'s post).

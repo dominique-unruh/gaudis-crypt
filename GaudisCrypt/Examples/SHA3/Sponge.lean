@@ -50,7 +50,7 @@ port's);
 described below; and the final section with `conclusion` (EC l. 1913–2163).
 
 Translation:
-* the modules are the first port's (section `FirstPort` below); a procedure takes its
+* the modules are the first port's; a procedure takes its
   parameters as one tuple there, so a statement names them at the triple
   (`StdSponge(P).f (x) ~ …`, `HybridIROLazy.f (xs, n) ~ …`);
 * the theory `HybridIRO` is a namespace; its module variables `HybridIROLazy.mp`,
@@ -152,7 +152,7 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 
 A procedure-level equivalence with two-sided loops, EC's `inline M.f`, `seq n m : P`, `rcondt{i}`,
 `case`, `call (_ : ={glob Perm})` on a concrete module and `auto`, over the old port's
-declarations (section `FirstPort` below).  It drove `stmt_inline (M.f)`
+declarations.  It drove `stmt_inline (M.f)`
 (`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `equiv_auto`,
 `equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `hoare_auto`/`equiv_auto`.
 
@@ -165,13 +165,11 @@ Deviations, all from the old declarations or the closers:
 * EC's `smt`/`progress`/`rewrite` closers: `simp_all` with the `blocks2bits` lemmas.
 -/
 
-section FirstPort
-
 /-!
-## Declarations of the first port
+## Declarations
 
-Definitions and plain lemmas of the first port of this file (2026-10/11) that the proofs below
-use; its program-logic proofs are gone.
+The modules, module variables and plain lemmas of this file, before its proofs (in EC each
+stands at its place among the lemmas).  They are the first port's (2026-10/11).
 
 The first port's translation notes (some mention declarations that went with its proofs):
 * `clone include Indifferentiability with type p <- block * capacity, type f_in <- bool list *
@@ -366,7 +364,8 @@ module HybridIROExper using (HI : HYBRID_IRO, D : HYBRID_IRO_DIST) {
 global_var HybridIROLazy.mp : FMap (List block × ℤ) Bool
 
 -- Lazy implementation of hybrid IROs (EC: `module HybridIROLazy : HYBRID_IRO`; it has more
--- procedures than `HYBRID_IRO`, so no type annotation: `HybridIROLazy.asHI` is its view)
+-- procedures than `HYBRID_IRO`, so no type annotation: where a `HYBRID_IRO` is expected, its
+-- name is read at that type, as EC's subtyping)
 module HybridIROLazy {
   proc init () : Unit {
     HybridIROLazy.mp <- (FMap.empty : FMap (List block × ℤ) Bool);
@@ -394,10 +393,6 @@ module HybridIROLazy {
     return $bs
   };
 }
-
-/-- `HybridIROLazy` at its type `HYBRID_IRO`. -/
-noncomputable def HybridIROLazy.asHI : HYBRID_IRO :=
-  HYBRID_IRO.mk { init := HybridIROLazy.init, f := HybridIROLazy.f }
 
 /-- EC's `HybridIROEager.mp`. -/
 global_var HybridIROEager.mp : FMap (List block × ℤ) Bool
@@ -437,10 +432,6 @@ module HybridIROEager {
     return $bs
   };
 }
-
-/-- `HybridIROEager` at its type `HYBRID_IRO`. -/
-noncomputable def HybridIROEager.asHI : HYBRID_IRO :=
-  HYBRID_IRO.mk { init := HybridIROEager.init, f := HybridIROEager.f }
 
 /-! ### Lazy = eager: EasyCrypt's section with `declare module D <: HYBRID_IRO_DIST
 {-HybridIROEager, -HybridIROLazy}`
@@ -968,45 +959,13 @@ module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
 local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
 
 omit [BlockSponge.Params] in
-/-- `LowerHybridIRO` has no globals of its own. -/
-theorem fvP_LowerHybridIRO : FVP.fvP HybridIRO.LowerHybridIRO = ⊥ := by
-  refine le_antisymm ?_ bot_le
-  show E HybridIRO.LowerHybridIRO.expression ≤ ⊥
-  unfold HybridIRO.LowerHybridIRO
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  unfold HybridIRO.LowerHybridIRO.f
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_snd, evalMexpr_var,
-    evalMexpr_unit, sup_bot_eq]
-  exact (evalMexpr_procWithHoles_le _).trans
-    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
+/-- `RaiseHybridIRO` has no variables. -/
+@[fp_bound] theorem fvP_RaiseHybridIRO : FVP.fvP HybridIRO.RaiseHybridIRO ≤ ⊥ := by
+  fp_module
 
-omit [BlockSponge.Params] in
-/-- `RaiseHybridIRO` has no globals of its own. -/
-theorem fvP_RaiseHybridIRO : FVP.fvP HybridIRO.RaiseHybridIRO = ⊥ := by
-  refine le_antisymm ?_ bot_le
-  show E HybridIRO.RaiseHybridIRO.expression ≤ ⊥
-  unfold HybridIRO.RaiseHybridIRO
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs]
-  refine sup_le ?_ ?_
-  · unfold HybridIRO.RaiseHybridIRO.init
-    show E (ModuleExpression.app _ _) ≤ ⊥
-    simp only [evalMexpr_app, evalMexpr_var, sup_bot_eq]
-    refine (evalMexpr_toModule_le _ _).trans ?_
-    simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_var,
-      evalMexpr_unit, sup_bot_eq]
-    exact (evalMexpr_procWithHoles_le _).trans
-      (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
-  · unfold HybridIRO.RaiseHybridIRO.f
-    show E (ModuleExpression.app _ _) ≤ ⊥
-    simp only [evalMexpr_app, evalMexpr_var, sup_bot_eq]
-    refine (evalMexpr_toModule_le _ _).trans ?_
-    simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_snd, evalMexpr_var,
-      evalMexpr_unit, sup_bot_eq]
-    exact (evalMexpr_procWithHoles_le _).trans
-      (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
+/-- `LowerHybridIRO` has no variables. -/
+@[fp_bound] theorem fvP_LowerHybridIRO : FVP.fvP HybridIRO.LowerHybridIRO ≤ ⊥ := by
+  fp_module
 
 /-- `HybridIRODist` touches what `BlockSim` and `Dist` do. -/
 theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER) :
@@ -1017,8 +976,8 @@ theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGU
   simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
   unfold HybridIRODist.distinguish
   refine (evalMexpr_toModule_le _ _).trans ?_
-  have hL : E HybridIRO.LowerHybridIRO.expression = ⊥ := fvP_LowerHybridIRO
-  have hR : E HybridIRO.RaiseHybridIRO.expression = ⊥ := fvP_RaiseHybridIRO
+  have hL : E HybridIRO.LowerHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_LowerHybridIRO
+  have hR : E HybridIRO.RaiseHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_RaiseHybridIRO
   simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_snd,
     evalMexpr_var, evalMexpr_unit, sup_bot_eq, hL, hR]
   refine sup_le ((evalMexpr_procWithHoles_le _).trans
@@ -1029,14 +988,12 @@ end Main
 
 end GaudisCrypt.SHA3.Sponge
 
-end FirstPort
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Pilot.Sponge
+namespace GaudisCrypt.SHA3.Sponge
 
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
+open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.Sponge.BIRO
 
 variable [SLCommon.Params] [BlockSponge.Params]
@@ -1137,37 +1094,8 @@ theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
 
 namespace HybridIRO
 
-open GaudisCrypt.SHA3.Sponge.HybridIRO (HYBRID_IRO HYBRID_IRO_DIST HybridIROExper HIRO EROExper
-  RODist)
-
-export GaudisCrypt.SHA3.Sponge.HybridIRO (HybridIROLazy.mp HybridIROEager.mp)
-
-/-- EC's `HybridIROLazy`, at its type `HYBRID_IRO`. -/
-noncomputable abbrev HybridIROLazy : HYBRID_IRO :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROLazy.asHI
--- (`init` and `f` as the module type's procedures of `HybridIROLazy`: the form in which a call
--- of an oracle `HI.f` names them)
-noncomputable abbrev HybridIROLazy.init := HYBRID_IRO.init HybridIROLazy
-noncomputable abbrev HybridIROLazy.f := HYBRID_IRO.f HybridIROLazy
-noncomputable abbrev HybridIROLazy.fill_in :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROLazy.fill_in
-
-/-- EC's `HybridIROEager`, at its type `HYBRID_IRO`. -/
-noncomputable abbrev HybridIROEager : HYBRID_IRO :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEager.asHI
-noncomputable abbrev HybridIROEager.init := HYBRID_IRO.init HybridIROEager
-noncomputable abbrev HybridIROEager.f := HYBRID_IRO.f HybridIROEager
-noncomputable abbrev HybridIROEager.fill_in :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEager.fill_in
-
-/-! EC's `local clone import PROM.FullRO as ERO with type in_t <- block list * int,
-type out_t <- bool, op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool`: the clone
-`ERO` of the section `FirstPort`. -/
-
-namespace ERO
-export GaudisCrypt.SHA3.Sponge.HybridIRO.ERO (dout RO_T RO_Distinguisher RO.m FRO.m RO LRO
-  FullEager.RO_LRO_D)
-end ERO
+-- (EC's `HybridIROLazy`, `HybridIROEager` and the local clone `ERO` of `PROM.FullRO` are
+-- declared above)
 
 set_option hygiene false in
 section
@@ -1626,14 +1554,7 @@ open GaudisCrypt.SHA3.Sponge.HybridIRO (eager_invar block_bits_all_in_dom block_
 
 /-! ### `HybridIROEagerTrans` (EC l. 904–1186)
 
-The module is declared in the section `FirstPort`. -/
-
-noncomputable abbrev HybridIROEagerTrans.next_block :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEagerTrans.next_block
-noncomputable abbrev HybridIROEagerTrans.next_block_split :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEagerTrans.next_block_split
-noncomputable abbrev HybridIROEagerTrans.loop :=
-  GaudisCrypt.SHA3.Sponge.HybridIRO.HybridIROEagerTrans.loop
+The module is declared above. -/
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: two cases, three loops with their invariants
@@ -3329,8 +3250,7 @@ theorem HybridIROEager_BlockIRO_f :
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
       §res{1} = blocks2bits §res{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ] := by
-    --     (`exists*` on a procedure judgment reads the declared parameter names: `xs` is `x`)
-    equiv_exists* §n{1}, §x{1}
+    equiv_exists* §n{1}, §xs{1}
     intro (n1 : ℤ) (xs' : List block)
     --     (`post` needs the precondition, as EC states it: `equiv_conseq_pre`)
     equiv_conseq_pre (HybridIROEager_f_BlockIRO_f n1 xs')
@@ -3470,17 +3390,6 @@ omit [SLCommon.Params] [BlockSponge.Params] in
 /-- `IRO.f` touches `IRO.mp`. -/
 @[fp_bound] theorem fvP_IRO_f : FVP.fvP IRO.f ≤ IRO.mp.footprint := by
   fp_module IRO.mp
-
-omit [BlockSponge.Params] in
-/-- `RaiseHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_RaiseHybridIRO :
-    FVP.fvP GaudisCrypt.SHA3.Sponge.HybridIRO.RaiseHybridIRO ≤ ⊥ := by
-  fp_module
-
-/-- `LowerHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_LowerHybridIRO :
-    FVP.fvP GaudisCrypt.SHA3.Sponge.HybridIRO.LowerHybridIRO ≤ ⊥ := by
-  fp_module
 
 /-! ## The main result (EC l. 1913–2146)
 
@@ -3872,4 +3781,4 @@ theorem conclusion
 
 end
 
-end GaudisCrypt.SHA3.Pilot.Sponge
+end GaudisCrypt.SHA3.Sponge

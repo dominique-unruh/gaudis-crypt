@@ -289,6 +289,35 @@ elab "equiv_exists" "*" ts:term,+ : tactic => do
   let (_, g) ← (← getMainGoal).revert vs (preserveOrder := true)
   replaceMainGoal [g]
 
+open Lean Meta Elab Tactic GaudisCrypt in
+/-- The goal `prhlProc A p₁ p₂ B` with its procedures as the judgment `H` spells them, where they
+are the same procedures in another spelling (`CalleeNorm.eqProof?`); where `H`'s procedures are
+not determined, the goal's accessors on records read off (`ECProc.accessorNorm`). -/
+def GaudisCrypt.ECConseq.respell (g : MVarId) (H : Term) : TacticM MVarId := g.withContext do
+  let s ← saveState
+  let hty? ← try
+      let hJ ← Term.elabTerm H none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      let (_, _, hty) ← forallMetaTelescope (← instantiateMVars (← inferType hJ))
+      pure (some (← instantiateMVars (← whnfR hty)).cleanupAnnotations)
+    catch _ => pure none
+  s.restore
+  let modOf? (p : Lean.Expr) : Option Lean.Expr :=
+    if p.isAppOfArity ``Module.Proc.procedure 2 && !p.hasExprMVar then some p.appArg! else none
+  let mut g := g
+  let mut changed := false
+  if let some hty := hty? then
+    if hty.isAppOfArity ``prhlProc 6 then
+      for i in [3, 4] do
+        let ty := (← instantiateMVars (← g.getType)).cleanupAnnotations
+        let (some M, some M') := (modOf? (ty.getArg! i), modOf? (hty.getArg! i)) | continue
+        if ← withReducible (isDefEq M M') then continue
+        let some h ← CalleeNorm.eqProof? M M' | continue
+        g ← CalleeNorm.rewriteModule g h
+        changed := true
+  if changed then return g
+  ECProc.accessorNorm g
+
 open Lean Meta Elab Tactic GaudisCrypt GaudisCrypt.ECConseq in
 /-- **EC's `conseq H`** on a relational judgment: the judgment `H` (about the same statements or
 procedures) for the goal's; goals `pre` (the goal's precondition implies `H`'s) and `post`
@@ -297,7 +326,19 @@ conditions the same up to equal arguments: as EC's `conseq H` closes them), else
 elab "equiv_conseq " H:term:max : tactic => withMainContext do
   let ty ← instantiateMVars (← getMainTarget)
   if ty.isAppOfArity ``prhlProc 6 then
-    refineTagged (← `(prhlProc_conseq $H ?pre ?post)) [`pre, `post]
+    let s ← saveState
+    try refineTagged (← `(prhlProc_conseq $H ?pre ?post)) [`pre, `post]
+    catch e =>
+      -- the goal's procedures spelled otherwise than `H`'s: a module type's accessor on a
+      -- record or on a coerced module (an oracle of a declared module that was handed a
+      -- concrete one, `(M : T).f`), where `H` names the procedure `M.f`, as EC's goal does.
+      -- The goal is taken to `H`'s spelling (`CalleeNorm`), else its accessors are read off.
+      s.restore
+      let g ← getMainGoal
+      let g' ← try respell g H catch _ => throw e
+      replaceMainGoal [g']
+      try refineTagged (← `(prhlProc_conseq $H ?pre ?post)) [`pre, `post]
+      catch _ => s.restore; throw e
   else if ty.isAppOfArity ``prhlStmt 4 then
     refineTagged (← `(prhlStmt_conseq $H ?pre ?post)) [`pre, `post]
   else throwError "equiv_conseq: not a relational judgment"
