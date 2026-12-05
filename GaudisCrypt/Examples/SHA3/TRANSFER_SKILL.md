@@ -33,8 +33,8 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 
 ## 1. Workflow per file
 
-1. **Read EC's file.**  The sources are not in the repo: clone `formosa-crypto/sha3` (directory
-   `proof/`, `proof/smart_counter/`) into the session scratchpad — earlier sessions' copies are
+1. **Read EC's file.**  The sources are not in the repo: clone `https://gitlab.com/easycrypt/sha3`
+   (commit `4315ef7`; directory `proof/`, `proof/smart_counter/`) into the session scratchpad — earlier sessions' copies are
    gone.  Note its clones, module variables, `declare module`s, `local` modules, `declare
    axiom`s, and which E-exceptions (`notes/SHA3/Exceptions.md`) it will hit.
 2. **Port bottom-up** along the import graph.  (History of the SHA-3 files: they were first
@@ -291,7 +291,7 @@ the `while` row.
 | `proc` | `equiv_proc` / `hoare_proc` / `phoare_proc` (to the body, params as locals; EC's counts) |
 | `inline*` | `stmt_inline*` (`hoare_inline*`, `phoare_inline*`) |
 | `inline*` of calls with several parameters, before a position (`swap n k`, `seq n m`) | `stmt_inline*` then `stmt_split_params` (`Logic/ECInlineParams.lean`, 2026-11-15): our inliner writes the parameters as one tuple assignment, EC as one assignment each; the tactic splits them (the tuple assignments after a `reset_vars`), so EC's positions and its swaps between two parameters apply.  A gap of the inliner: the line goes when `inline` does it |
-| `inline{i} M.f` / `inline M₁ M₂` / `inline{i}*` | `stmt_inline{i} (M.f)` / `stmt_inline (M₁) (M₂)` / `stmt_inline*{i}` (parens needed: `stmt_inline n` inlines call site `n`) |
+| `inline{i} M.f` / `inline M₁ M₂` / `inline{i}*` | `stmt_inline{i} (M.f)` / `stmt_inline (M₁) (M₂)` / `stmt_inline*{i}` (parens needed: `stmt_inline n` inlines call site `n`).  As in EC, a list is inlined until no call of any of its procedures is left (also a call that inlining another one brings in), and a listed procedure that has no call is passed over; only a list with no call at all is an error (EC accepts that too: checked with `~/easycrypt-transfer-probes/inline_missing.ec`).  Write EC's list, not `repeat stmt_inline{i} 0` |
 | `sp` / `sp n m` | `stmt_sp` / `stmt_sp n m` (EC positions) |
 | `wp` / `wp n m` | `stmt_wp` / `stmt_wp n m` (EC positions; `-k` from the end). One-number `stmt_wp k` is *ours*: the last `k` statements |
 | `auto` | `equiv_auto` / `hoare_auto` / `phoare_auto` |
@@ -778,9 +778,12 @@ Document each in the docstring when it applies.
 * **`byequiv` where the proof needs a fact about `&m`** (EC's inferred precondition knows the
   memory): `byequiv (_ : §allGlobals{1} = §allGlobals{2} ∧ §DPre.h{1} = ha ==> ={res})`; the
   side goals are closed from the hypotheses.
-* **EC's list of procedures to `inline` in front of an adversary's call** (paths over the first
-  port's views do not elaborate): `repeat stmt_inline{1} 0; repeat stmt_inline{2} 0`, which
-  inline call site by call site and stop at the abstract call; then EC's `sp`, `wp`.
+* **EC's list of procedures to `inline` in front of an adversary's call**: EC's list, as
+  `stmt_inline (M₁) … (Mₙ)` with EC's paths (`SHA3Security`; until 2026-12-05 `repeat
+  stmt_inline{i} 0`, by call site).  A procedure that EC's wrapper calls and ours is (a
+  `Module.comp`, an alias) has no call of its own: the list passes over it.  What EC leaves to a
+  later `seq n m` and `inline*` (a call of `Bounder(…).init` in front of the adversary's) stays
+  there too: EC's numbers then fit.
 * **`exists* x{1}; elim* => m c1 c2 b1 b2` after `sp`** (EC names `sp`'s old values): name what
   the next step needs, `equiv_exists* §x{1}, §Cntr.c{2}; intro m c1`.
 * **`conseq (: _ ==> Q)` in front of an abstract call** does not keep a global that the callee

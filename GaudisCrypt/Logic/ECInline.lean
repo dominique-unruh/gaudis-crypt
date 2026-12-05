@@ -8,7 +8,8 @@ import GaudisCrypt.Logic.Inline
 
 Every call of the procedure `M.f` (a procedure module, or a procedure) in the statement, on every
 side (or on side `i`), is inlined, in the order of the call sites (`stmt_inline n` inlines call
-site `n`).  A callee is the procedure when the two agree at reducible transparency: the path is
+site `n`).  With several procedures, `stmt_inline (M₁) … (Mₙ)` (EC's `inline M₁ … Mₙ`), the calls
+of all of them, until none is left.  A callee is the procedure when the two agree at reducible transparency: the path is
 the callee as the module command reads it back.
 -/
 
@@ -66,27 +67,37 @@ partial def inlineByName (p : Expr) (g : MVarId) (side? : Option Nat) (fuel : Na
   inlineByName p (← judgmentInline k g side?) side? (fuel - 1)
 
 /-- `stmt_inline (M)`, `stmt_inline{i} (M)`, and EC's `inline M₁ … Mₙ` as
-`stmt_inline (M₁) … (Mₙ)` (each in turn): see the module docstring. -/
+`stmt_inline (M₁) … (Mₙ)`: see the module docstring.  As EC's, a list is inlined until no call
+of any of its procedures is left (a call that the inlining of another brings in too), and a
+procedure of the list that has no call is passed over.  (EC accepts an `inline` that finds no
+call at all; here that is an error: a path that names no callee is a misspelt one.) -/
 elab "stmt_inline" s:(Judgment.judgmentSide)? Ms:(ppSpace "(" term ")")+ : tactic =>
     withMainContext do
   let g₀ ← getMainGoal
   let side? := Judgment.sideOf? s
-  let mut g := g₀
-  for M in Ms do
+  let ps ← Ms.mapM fun M => g₀.withContext do
     let M : Term := ⟨M.raw[1]⟩
-    let Me ← g.withContext do
-      let Me ← Term.elabTerm M none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      instantiateMVars Me
+    let Me ← Term.elabTerm M none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let Me ← instantiateMVars Me
     -- a procedure module stands for its procedure
-    let p ← g.withContext do try mkAppM ``Module.Proc.procedure #[Me] catch _ => pure Me
-    let (ds, _) ← Judgment.descsOf g side?
-    let before := g
-    if ds.size == 1 then
-      g ← inlineByName p g side?
-    else
-      for d in ds do g ← inlineByName p g (some d.side)
-    if g == before then throwError "stmt_inline: no call of{indentExpr p}"
+    try mkAppM ``Module.Proc.procedure #[Me] catch _ => pure Me
+  let mut g := g₀
+  let mut progress := true
+  let mut fuel := 64
+  while progress && fuel > 0 do
+    progress := false
+    fuel := fuel - 1
+    for p in ps do
+      let (ds, _) ← Judgment.descsOf g side?
+      let before := g
+      if ds.size == 1 then
+        g ← inlineByName p g side?
+      else
+        for d in ds do g ← inlineByName p g (some d.side)
+      if g != before then progress := true
+  if g == g₀ then
+    throwError "stmt_inline: no call of{indentD (MessageData.joinSep (ps.toList.map (m!"{·}")) "\n")}"
   replaceMainGoal [g]
 
 end Flatten

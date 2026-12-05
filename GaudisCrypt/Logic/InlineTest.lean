@@ -723,7 +723,7 @@ error: nothing to flatten: the call is not flattenable: its callee is not spelle
     return §n
   })
 
-/-- EC's `inline N.f N.h`: every call of each, in turn. -/
+/-- EC's `inline N.f N.h`: every call of each. -/
 example : hoare[ True ==> §y = 13 ] {
       var y : ℕ, z : ℕ;
       y <- call (N.f).procedure ((3 : ℕ));
@@ -732,5 +732,37 @@ example : hoare[ True ==> §y = 13 ] {
     } := by
   stmt_inline (N.f) (N.h)
   hoare_auto
+
+/-! EC's `inline M₁ … Mₙ` inlines until no call of the listed procedures is left: a call that the
+inlining of a later one brings in is inlined too (`W.g`'s call of `N.h`, with `N.h` listed
+first), and a listed procedure without a call is passed over (`N.f`).  A list none of whose
+procedures is called is an error. -/
+
+module W {
+  proc g () : Nat {
+    var z : Nat;
+    z <- call N.h ();
+    return §z + 1;
+  };
+}
+
+example : hoare[ True ==> §y = 8 ] {
+      var y : ℕ;
+      y <- call (W.g).procedure ();
+    } := by
+  stmt_inline (N.h) (N.f) (W.g)
+  hoare_auto
+
+/--
+error: stmt_inline: no call of
+  N.h.procedure
+  N.f.procedure
+-/
+#guard_msgs in
+example : hoare[ True ==> §y = 8 ] {
+      var y : ℕ;
+      y <- call (W.g).procedure ();
+    } := by
+  stmt_inline (N.h) (N.f)
 
 end GaudisCrypt.InlineTest

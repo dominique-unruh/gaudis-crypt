@@ -48,11 +48,12 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 1 (closed 2026-11-17): `inline*` opens `Perm.f` behind the first port's views.
 * GAP 2 (closed 2026-11-21): the closers split `={sa, sc}` at `x <- (sa, sc)` into components and
   did not put the pair's equation back; `ec_prep` does now (`pair_ext_hyps`).
-* GAP 3: EC's path `inline FC(Sponge(Perm)).f` does not elaborate over the first port's views:
-  by index.  (`FInit(F).get` is `F.f`, EC's alias, since 2026-11-20; before, a call inlined
-  first, exception E5.)  EC's
-  lists of procedures to inline in front of an adversary's call are `repeat stmt_inline{i} 0`
-  (the calls before the abstract one, by call site).
+* GAP 3 (closed 2026-12-05): EC's `inline`s are by EC's paths and lists
+  (`inline FC(Sponge(Perm)).f`, `inline Perm.init CSetSize(Sponge, Perm).init …`): the paths
+  elaborate (a concrete module at a module type it has the procedures of), and a list is inlined
+  as EC's, until no call of its procedures is left, passing over those without a call
+  (`Logic/ECInline.lean`).  Where EC splits a list by `sp`s and `sim n m`s in between, the lists
+  follow one another here.  (`FInit(F).get` is `F.f`, EC's alias, since 2026-11-20.)
 * GAP 4 (closed 2026-11-21): the exit goal of a one-sided `while` did not frame a variable that
   only the invariant reads (a conjunct was added to EC's invariant); its frame now has it.
 * GAP 6: the clone's games apply `CSetSize(Sponge)`, `SimSetSize(Simulator)` at the clone's
@@ -549,9 +550,8 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
       ={res, Perm.m, Perm.mi} ∧ invm §Perm.m{1} §Perm.mi{1} ∧
         §Cntr.c{2} = c' + ((size m + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0 ] := by
   -- EC: proc; inline FC(Sponge(Perm)).f; sp.
-  --     (GAP 3: `FC(…).f` by index)
   equiv_proc
-  stmt_inline{2} 0
+  stmt_inline (FC(Sponge(Perm)).f)
   stmt_sp
   -- EC: rcondt{2} 1; auto; sp.
   stmt_rcondt{2} 1
@@ -946,20 +946,25 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
       -- EC: inline DPre(A, CSetSize(Sponge, Perm), Perm).distinguish.
       --     inline SRO.Preimage(A, FInit(CSetSize(Sponge, Perm))).main.
-      --     (GAP 3: the paths do not elaborate over the first port's views: by call site)
-      stmt_inline{1} 2; stmt_inline{1} 2
+      stmt_inline (DPre(A, CSetSize(Sponge, Perm), Perm).distinguish)
+      stmt_inline (SRO.Preimage(A, FInit(CSetSize(Sponge, Perm))).main)
       -- EC: inline DRestr(DSetSize(DPre(A)), Sponge(Perm), Perm).distinguish
       --       DSetSize(DPre(A), FC(Sponge(Perm)), PC(Perm)).distinguish
       --       SRO.Preimage(A, FInit(DFSetSize(FC(Sponge(Perm))))).main.
-      stmt_inline{2} 2; stmt_inline{2} 3; stmt_inline{2} 3; stmt_inline{2} 3
+      stmt_inline (DRestr(DSetSize(DPre(A)), Sponge(Perm), Perm).distinguish)
+        (DSetSize(DPre(A), FC(Sponge(Perm)), PC(Perm)).distinguish)
+        (SRO.Preimage(A, FInit(DFSetSize(FC(Sponge(Perm))))).main)
       -- EC: inline Perm.init CSetSize(Sponge, Perm).init Sponge(Perm).init
       --       FC(Sponge(Perm)).init SRO.Counter.init Cntr.init
       --       SRO.Bounder(FInit(CSetSize(Sponge, Perm))).init
       --       SRO.Bounder(FInit(DFSetSize(FC(Sponge(Perm))))).init
       --       FInit(CSetSize(Sponge, Perm)).init
       --       FInit(DFSetSize(FC(Sponge(Perm)))).init; sp.
-      repeat stmt_inline{1} 0
-      repeat stmt_inline{2} 0
+      stmt_inline (Perm.init) (CSetSize(Sponge, Perm).init) (Sponge(Perm).init)
+        (FC(Sponge(Perm)).init) (SRO.Counter.init) (Cntr.init)
+        (SRO.Bounder(FInit(CSetSize(Sponge, Perm))).init)
+        (SRO.Bounder(FInit(DFSetSize(FC(Sponge(Perm))))).init)
+        (FInit(CSetSize(Sponge, Perm)).init) (FInit(DFSetSize(FC(Sponge(Perm)))).init)
       stmt_sp
       -- EC: wp; sp; sim 2 2.
       stmt_wp
@@ -1017,8 +1022,29 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       equiv_proc
       --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
       rw [SimSetSize_init_eq]
-      repeat stmt_inline{1} 0
-      repeat stmt_inline{2} 0
+      -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
+      --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
+      stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)
+        (IRO.init) (Gconcl_list.BIRO2.IRO.init)
+      -- EC: inline DPre(A, RO, Simulator(FGetSize(RO))).distinguish.
+      --     inline DRestr(DSetSize(DPre(A)), BIRO.IRO, Simulator(BIRO.IRO)).distinguish
+      --       DSetSize(DPre(A), FC(BIRO.IRO), PC(Simulator(BIRO.IRO))).distinguish; wp; sim 1 2.
+      stmt_inline (DPre(A, RO, Simulator(FGetSize(RO))).distinguish)
+      stmt_inline (DRestr(DSetSize(DPre(A)), IRO, Simulator(IRO)).distinguish)
+        (DSetSize(DPre(A), FC(IRO), PC(Simulator(IRO))).distinguish)
+      -- EC: inline SRO.Bounder(FInit(DFSetSize(FC(BIRO.IRO)))).init
+      --       SRO.Bounder(FInit(RO)).init SRO.Counter.init FInit(RO).init
+      --       FInit(DFSetSize(FC(BIRO.IRO))).init Cntr.init; sp.
+      --     inline SRO.Preimage(A, FInit(RO)).main
+      --       SRO.Preimage(A, FInit(DFSetSize(FC(BIRO.IRO)))).main.
+      --     inline SRO.Counter.init SRO.Bounder(FInit(RO)).init
+      --       SRO.Bounder(FInit(DFSetSize(FC(BIRO.IRO)))).init
+      --       FInit(RO).init FInit(DFSetSize(FC(BIRO.IRO))).init ; sp; sim 2 2.
+      --     (one list: the first of these has no call before the second's games are opened)
+      stmt_inline (SRO.Bounder(FInit(DFSetSize(FC(IRO)))).init)
+        (SRO.Bounder(FInit(RO)).init) (SRO.Counter.init) (FInit(RO).init)
+        (FInit(DFSetSize(FC(IRO))).init) (Cntr.init)
+        (SRO.Preimage(A, FInit(RO)).main) (SRO.Preimage(A, FInit(DFSetSize(FC(IRO)))).main)
       stmt_sp; stmt_wp
       -- EC: seq 1 1 : (={m, glob SRO.Counter, glob DPre, hash}
       --       /\ ={c}(SRO.Counter,Cntr) /\ DPre.h{1} = hash{1}
@@ -1173,8 +1199,28 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     byequiv; equiv_proc
     --     (GAP 6: `CSetSize(Sponge)` applied to `Perm` at the clone's module types)
     erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
-    repeat stmt_inline{1} 0
-    repeat stmt_inline{2} 0
+    -- EC: inline Perm.init CSetSize(Sponge, Perm).init Sponge(Perm).init
+    --       FC(Sponge(Perm)).init; sp.
+    stmt_inline (Perm.init) (CSetSize(Sponge, Perm).init) (Sponge(Perm).init)
+      (FC(Sponge(Perm)).init)
+    -- EC: inline D2Pre(A, CSetSize(Sponge, Perm), Perm).distinguish.
+    --     inline DRestr(DSetSize(D2Pre(A)), Sponge(Perm), Perm).distinguish
+    --       DSetSize(D2Pre(A), FC(Sponge(Perm)), PC(Perm)).distinguish Cntr.init.
+    stmt_inline (D2Pre(A, CSetSize(Sponge, Perm), Perm).distinguish)
+    stmt_inline (DRestr(DSetSize(D2Pre(A)), Sponge(Perm), Perm).distinguish)
+      (DSetSize(D2Pre(A), FC(Sponge(Perm)), PC(Perm)).distinguish) (Cntr.init)
+    -- EC: inline SRO.SecondPreimage(A, FInit(CSetSize(Sponge, Perm))).main
+    --       SRO.SecondPreimage(A, FInit(DFSetSize(FC(Sponge(Perm))))).main.
+    --     inline SRO.Bounder(FInit(CSetSize(Sponge, Perm))).init
+    --       SRO.Bounder(FInit(DFSetSize(FC(Sponge(Perm))))).init
+    --       SRO.Counter.init FInit(DFSetSize(FC(Sponge(Perm)))).init
+    --       FInit(CSetSize(Sponge, Perm)).init.
+    stmt_inline (SRO.SecondPreimage(A, FInit(CSetSize(Sponge, Perm))).main)
+      (SRO.SecondPreimage(A, FInit(DFSetSize(FC(Sponge(Perm))))).main)
+    stmt_inline (SRO.Bounder(FInit(CSetSize(Sponge, Perm))).init)
+      (SRO.Bounder(FInit(DFSetSize(FC(Sponge(Perm))))).init)
+      (SRO.Counter.init) (FInit(DFSetSize(FC(Sponge(Perm)))).init)
+      (FInit(CSetSize(Sponge, Perm)).init)
     stmt_sp; stmt_wp
     -- EC: seq 1 1 : (={m1, m2, glob SRO.Counter, glob Perm}
     --       /\ invm Perm.m{1} Perm.mi{1}
@@ -1340,8 +1386,31 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     byequiv; equiv_proc
     --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
     rw [SimSetSize_init_eq]
-    repeat stmt_inline{1} 0
-    repeat stmt_inline{2} 0
+    -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
+    --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
+    stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)
+      (IRO.init) (Gconcl_list.BIRO2.IRO.init)
+    -- EC: inline D2Pre(A, RO, Simulator(FGetSize(RO))).distinguish.
+    --     inline DRestr(DSetSize(D2Pre(A)), BIRO.IRO, Simulator(BIRO.IRO)).distinguish
+    --       DSetSize(D2Pre(A), FC(BIRO.IRO), PC(Simulator(BIRO.IRO))).distinguish; wp; sim 1 2.
+    stmt_inline (D2Pre(A, RO, Simulator(FGetSize(RO))).distinguish)
+    stmt_inline (DRestr(DSetSize(D2Pre(A)), IRO, Simulator(IRO)).distinguish)
+      (DSetSize(D2Pre(A), FC(IRO), PC(Simulator(IRO))).distinguish)
+    -- EC: inline SRO.Bounder(FInit(DFSetSize(FC(BIRO.IRO)))).init
+    --       SRO.Bounder(FInit(RO)).init SRO.Counter.init FInit(RO).init
+    --       FInit(DFSetSize(FC(BIRO.IRO))).init Cntr.init; sp.
+    --     inline SRO.SecondPreimage(A, FInit(RO)).main
+    --       SRO.SecondPreimage(A, FInit(DFSetSize(FC(BIRO.IRO)))).main.
+    --     inline SRO.Bounder(FInit(RO)).init
+    --       SRO.Bounder(FInit(DFSetSize(FC(BIRO.IRO)))).init SRO.Counter.init
+    --       FInit(RO).init FInit(DFSetSize(FC(BIRO.IRO))).init.
+    --     sp; sim 2 2.
+    --     (one list: the first of these has no call before the second's games are opened)
+    stmt_inline (SRO.Bounder(FInit(DFSetSize(FC(IRO)))).init)
+      (SRO.Bounder(FInit(RO)).init) (SRO.Counter.init) (FInit(RO).init)
+      (FInit(DFSetSize(FC(IRO))).init) (Cntr.init)
+      (SRO.SecondPreimage(A, FInit(RO)).main)
+      (SRO.SecondPreimage(A, FInit(DFSetSize(FC(IRO)))).main)
     stmt_sp; stmt_wp
     -- EC: seq 1 1 : (={m1, m2, glob SRO.Counter}
     --       /\ ={c}(SRO.Counter,Cntr)
@@ -1547,14 +1616,21 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     byequiv; equiv_proc
     --     (GAP 6: `CSetSize(Sponge)` applied to `Perm` at the clone's module types)
     erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
-    repeat stmt_inline{1} 0
-    repeat stmt_inline{2} 0
+    -- EC: inline Perm.init CSetSize(Sponge, Perm).init Sponge(Perm).init
+    --       FC(Sponge(Perm)).init; sp.
+    stmt_inline (Perm.init) (CSetSize(Sponge, Perm).init) (Sponge(Perm).init)
+      (FC(Sponge(Perm)).init)
+    -- EC: inline DColl(A, CSetSize(Sponge, Perm), Perm).distinguish.
+    --     inline DRestr(DSetSize(DColl(A)), Sponge(Perm), Perm).distinguish
+    --       DSetSize(DColl(A), FC(Sponge(Perm)), PC(Perm)).distinguish Cntr.init; wp; sp; sim 3 3.
+    stmt_inline (DColl(A, CSetSize(Sponge, Perm), Perm).distinguish)
+    stmt_inline (DRestr(DSetSize(DColl(A)), Sponge(Perm), Perm).distinguish)
+      (DSetSize(DColl(A), FC(Sponge(Perm)), PC(Perm)).distinguish) (Cntr.init)
     stmt_sp; stmt_wp
     -- EC: seq 2 2 : (={m1, m2, glob SRO.Counter, glob Perm}
     --       /\ invm Perm.m{1} Perm.mi{1}
     --       /\ ={c}(SRO.Counter,Cntr)); last first.
-    --     (EC's `(m1, m2) <@ A.guess()` is two statements, here one)
-    equiv_seq 1 1 : (={m1, m2, SRO.Counter.c, Perm.m, Perm.mi} ∧ invm §Perm.m{1} §Perm.mi{1} ∧
+    equiv_seq 2 2 : (={m1, m2, SRO.Counter.c, Perm.m, Perm.mi} ∧ invm §Perm.m{1} §Perm.mi{1} ∧
       §SRO.Counter.c{1} = §Cntr.c{2})
     swap
     -- EC: - if; auto; sp.
@@ -1706,7 +1782,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       · ec_auto
     -- EC: inline*; auto; progress.
     --     by rewrite /invm=> x y; rewrite 2!emptyE.
-    ec_auto; ec_progress
+    stmt_inline*; ec_auto; ec_progress
   -- EC: have->:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), DColl(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(DColl(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), DColl(A)).main () @ &m : §res ] =
@@ -1715,8 +1791,22 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     byequiv; equiv_proc
     --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
     rw [SimSetSize_init_eq]
-    repeat stmt_inline{1} 0
-    repeat stmt_inline{2} 0
+    -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
+    --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
+    stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)
+      (IRO.init) (Gconcl_list.BIRO2.IRO.init)
+    -- EC: inline DColl(A, RO, Simulator(FGetSize(RO))).distinguish.
+    --     inline DRestr(DSetSize(DColl(A)), BIRO.IRO, Simulator(BIRO.IRO)).distinguish
+    --       DSetSize(DColl(A), FC(BIRO.IRO), PC(Simulator(BIRO.IRO))).distinguish; wp; sim 3 4.
+    stmt_inline (DColl(A, RO, Simulator(FGetSize(RO))).distinguish)
+    stmt_inline (DRestr(DSetSize(DColl(A)), IRO, Simulator(IRO)).distinguish)
+      (DSetSize(DColl(A), FC(IRO), PC(Simulator(IRO))).distinguish)
+    -- EC: inline SRO.Bounder(FInit(DFSetSize(FC(BIRO.IRO)))).init
+    --       SRO.Bounder(FInit(RO)).init SRO.Counter.init FInit(RO).init
+    --       FInit(DFSetSize(FC(BIRO.IRO))).init Cntr.init; sp.
+    stmt_inline (SRO.Bounder(FInit(DFSetSize(FC(IRO)))).init)
+      (SRO.Bounder(FInit(RO)).init) (SRO.Counter.init) (FInit(RO).init)
+      (FInit(DFSetSize(FC(IRO))).init) (Cntr.init)
     stmt_sp; stmt_wp
     -- EC: seq 1 1 : (={m1, m2, glob SRO.Counter}
     --       /\ ={c}(SRO.Counter,Cntr)
