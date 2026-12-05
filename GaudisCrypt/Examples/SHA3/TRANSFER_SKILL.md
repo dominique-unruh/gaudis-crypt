@@ -1493,9 +1493,10 @@ Document each in the docstring when it applies.
     runs before the lemma's arguments are known: write the arguments.
   - A shared preamble for all the leaves (`all_goals have …`) ends with its `simp only … at *`:
     the goals it closes (`x = x`) then need no bullet.
-  - Two states equal by components after `sp` (GAP 8): `have hx : x₁ = x₂ := Prod.ext (by simp
-    only [*]) (by simp only [*])`, before any `subst` that makes the two sets of hypotheses
-    indistinguishable.
+  - Two states equal by components after `sp` (`x₁.1 = e`, `x₂.1 = e`, `x₁.2 = f`, `x₂.2 = f`;
+    was GAP 8): `ec_prep` (so `ec_progress`) makes them one variable since 2026-12-05, also where
+    the components agree only after another pair is put together; the left copy's name is gone
+    (`x2₁` is `x1₂`), and goals that were `rfl` are closed.  No `have hx : x₁ = x₂ := Prod.ext …`.
 
 ## 9. Checklist before calling a lemma done
 

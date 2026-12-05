@@ -217,30 +217,67 @@ elab "mem_eq_reads" : tactic => withMainContext do
 open Lean Elab Tactic Meta in
 /-- **Pairs put back together**: for hypotheses `a.1 = b.1` and `a.2 = b.2` (`a`, `b` variables
 of a product type, what taking `={sa, sc}` apart at `x <- (sa, sc)` leaves), the hypothesis
-`a = b` (`Prod.ext`), which `subst_vars` then uses (EC's `auto` sees the pair). -/
+`a = b` (`Prod.ext`), which `subst_vars` then uses (EC's `auto` sees the pair).  Likewise where
+a component of both is known as the same value (`a.1 = e`, `b.1 = e`: `x <- (sa, sc)` on both
+sides, after `sa`, `sc` were taken to one value). -/
 elab "pair_ext_hyps" : tactic => withMainContext do
-  let comp? (t : Lean.Expr) (fst : Bool) : Option (Lean.Expr × Lean.Expr) := do
-    let some (_, l, r) := t.eq? | none
-    let n := if fst then ``Prod.fst else ``Prod.snd
-    guard (l.isAppOfArity n 3 && r.isAppOfArity n 3)
-    let (a, b) := (l.appArg!, r.appArg!)
-    guard (a.isFVar && b.isFVar && a != b)
-    return (a, b)
-  let mut fsts : Array (Lean.Expr × Lean.Expr × Lean.Expr) := #[]
-  let mut snds : Array (Lean.Expr × Lean.Expr × Lean.Expr) := #[]
+  -- the equations of the context about a component of a variable
+  let isComp (e : Lean.Expr) : Bool :=
+    (e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3) && e.appArg!.isFVar
+  let mut eqs : Array (Lean.Expr × Lean.Expr × Lean.Expr) := #[]
+  let mut vars : Array Lean.Expr := #[]
   for d in ← getLCtx do
     if d.isImplementationDetail then continue
-    let t ← instantiateMVars d.type
-    if let some (a, b) := comp? t true then fsts := fsts.push (a, b, d.toExpr)
-    if let some (a, b) := comp? t false then snds := snds.push (a, b, d.toExpr)
+    let some (_, l, r) := (← instantiateMVars d.type).eq? | continue
+    unless isComp l || isComp r do continue
+    eqs := eqs.push (l, r, d.toExpr)
+    for s in [l, r] do
+      if isComp s && !vars.contains s.appArg! then vars := vars.push s.appArg!
+  -- a proof of `a.k = b.k` from them (`k` the first or the second component): an equation
+  -- between the two, or one of each to the same value.  The components are recognised by their
+  -- variable, not by the term: the two may spell the product's types differently.
+  let compOf? (e : Lean.Expr) (fst : Bool) : Option Lean.Expr :=
+    if e.isAppOfArity (if fst then ``Prod.fst else ``Prod.snd) 3 && e.appArg!.isFVar then
+      some e.appArg! else none
+  let sides (a : Lean.Expr) (fst : Bool) : MetaM (Array (Lean.Expr × Lean.Expr)) := do
+    let mut out := #[]
+    for (l, r, h) in eqs do
+      if compOf? l fst == some a then out := out.push (r, h)
+      else if compOf? r fst == some a then out := out.push (l, ← mkEqSymm h)
+    return out
+  let proveEq (a b : Lean.Expr) (fst : Bool) : MetaM (Option Lean.Expr) := do
+    let xs ← sides a fst
+    if let some (_, h) := xs.find? (compOf? ·.1 fst == some b) then return some h
+    let ys ← sides b fst
+    for (e, h) in xs do
+      for (e', h') in ys do
+        if e == e' || (← withReducible (isDefEq e e')) then
+          return some (← mkEqTrans h (← mkEqSymm h'))
+    return none
+  -- (not for two variables whose equation is there already: one that `subst_vars` leaves)
+  let mut known : Array (Lean.Expr × Lean.Expr) := #[]
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    let some (_, l, r) := (← instantiateMVars d.type).eq? | continue
+    if l.isFVar && r.isFVar then known := known.push (l, r)
   let mut added := false
-  for (a, b, h₁) in fsts do
-    let some (_, _, h₂) := snds.find? fun (a', b', _) => a' == a && b' == b | continue
-    let pf ← mkAppM ``Prod.ext #[h₁, h₂]
-    let g ← getMainGoal
-    let (_, g') ← (← g.assert `hpair (← inferType pf) pf).intro1
-    replaceMainGoal [g']
-    added := true
+  let mut done : Array Lean.Expr := #[]
+  for a in vars, i in [0:vars.size] do
+    if done.contains a then continue
+    for b in vars[i+1:] do
+      if done.contains b || known.contains (a, b) || known.contains (b, a) then continue
+      let s ← saveState
+      let pf? ← try
+          let some h₁ ← proveEq a b true | pure none
+          let some h₂ ← proveEq a b false | pure none
+          pure (some (← mkAppM ``Prod.ext #[h₁, h₂]))
+        catch _ => s.restore; pure none
+      let some pf := pf? | continue
+      let g ← getMainGoal
+      let (_, g') ← (← g.assert `hpair (← inferType pf) pf).intro1
+      replaceMainGoal [g']
+      added := true
+      done := done.push b
   unless added do throwError "pair_ext_hyps: no pair's components"
 
 /-- **The preparation of a goal about values**: see the module docstring. -/
@@ -269,8 +306,9 @@ macro "ec_prep" : tactic => `(tactic| (
   all_goals try casesm* _ ∧ _
   all_goals try subst_named
   all_goals try subst_vars
-  -- the pairs taken apart, put back together (`x <- (sa, sc)` against `={sa, sc}`)
-  all_goals try (pair_ext_hyps; subst_vars)))
+  -- the pairs taken apart, put back together (`x <- (sa, sc)` against `={sa, sc}`); again
+  -- after one is: two pairs can have the same components only then
+  all_goals repeat (pair_ext_hyps; subst_vars)))
 
 open Lean Elab Tactic Meta in
 /-- **The memories' equation read off** (EC's `auto` after `sp` through a game's initializations):

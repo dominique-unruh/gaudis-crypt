@@ -1994,7 +1994,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       ec_auto; ec_progress
       · have hk : to_list (oget (of_list r₁)) = r₁ :=
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
-        rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
+        rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
         rfl
       · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
@@ -2157,11 +2157,10 @@ theorem rw_ideal (m : VariableAssignment) :
           equiv_rnd (fun l => oget (of_list l))
           ec_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
-          · rw [‹xk₂.1 = xk₁.1›, FMap.get_set_sameE]; rfl
+          · rw [FMap.get_set_sameE]; rfl
         · ec_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
-            rw [‹xk₂.1 = xk₁.1›] at hd ⊢
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
       · ec_auto
@@ -3246,7 +3245,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
         ec_auto; ec_progress
         · have hk : to_list (oget (of_list r₁)) = r₁ :=
             GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
-          rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
+          rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
           rfl
         · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
             (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
@@ -3422,11 +3421,10 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
           equiv_rnd (fun l => oget (of_list l))
           ec_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
-          · rw [‹xk₂.1 = xk₁.1›, FMap.get_set_sameE]; rfl
+          · rw [FMap.get_set_sameE]; rfl
         · ec_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
-            rw [‹xk₂.1 = xk₁.1›] at hd ⊢
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
       · ec_auto
@@ -4402,7 +4400,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       ec_auto; ec_progress
       · have hk : to_list (oget (of_list r₁)) = r₁ :=
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
-        rw [hk, ‹xk₂.2 = size_out›, ‹xk₁.2 = size_out›, List.append_nil]
+        rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
         rfl
       · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
@@ -4575,11 +4573,10 @@ theorem rw_ideal (m : VariableAssignment) :
           equiv_rnd (fun l => oget (of_list l))
           ec_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
-          · rw [‹xk₂.1 = xk₁.1›, FMap.get_set_sameE]; rfl
+          · rw [FMap.get_set_sameE]; rfl
         · ec_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
-            rw [‹xk₂.1 = xk₁.1›] at hd ⊢
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
       · ec_auto

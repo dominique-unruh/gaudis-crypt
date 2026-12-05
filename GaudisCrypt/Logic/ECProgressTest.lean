@@ -313,6 +313,19 @@ example (f : ℕ → ℕ) (R : ℕ → Prop) : hoare[ §x = f §x ==> R §x ] { 
 example (R : ℤ × ℤ → Prop) (a b : ℤ × ℤ) (h₁ : a.1 = b.1) (h₂ : a.2 = b.2) (h : R a) : R b := by
   ec_close
 
+-- two pairs whose components are known as the same values (`x <- (sa, sc)` on both sides, after
+-- `sa`, `sc` were taken to one value): one pair
+example (R : ℤ × ℤ → Prop) (a b : ℤ × ℤ) (u v : ℤ) (h₁ : a.1 = u + 1) (h₂ : a.2 = v)
+    (h₁' : b.1 = u + 1) (h₂' : b.2 = v) (h : R a) : R b := by
+  ec_close
+
+-- … also where they are the same values only once another pair is put together (`p`, `q`)
+example (R : ℤ × ℤ → Prop) (a b p q : ℤ × ℤ) (hp₁ : p.1 = q.1) (hp₂ : p.2 = q.2)
+    (h₁ : a.1 = p.1 + 1) (h₂ : a.2 = p.2) (h₁' : b.1 = q.1 + 1) (h₂' : b.2 = q.2) (h : R a) :
+    R b := by
+  ec_prep
+  assumption
+
 global_var pCount : ℤ
 global_var pFlag : Bool
 

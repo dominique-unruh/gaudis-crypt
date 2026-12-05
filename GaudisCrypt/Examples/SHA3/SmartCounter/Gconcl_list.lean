@@ -1137,10 +1137,11 @@ set_option ec.strict true
   `equiv_L3_L4`'s three loops are now EC's `while I` (`hoare_while`, with EC's frame) and its
   `smt` lists.
 
-* GAP 8: after `sp` over `sa, sc <- (sa +^ b, sc); x <- (sa, sc)` on both sides, the two `x` are
-  known equal by their components only (`x{1}.1 = …`, `x{2}.1 = …`), and the closer does not put
-  them together: the guard `x{1} \in Perm.m <=> x{2} \in Perm.m` and the goals after it start
-  with `have hx : x₁ = x₂ := Prod.ext …`.
+* GAP 8 (closed 2026-12-05 for two-sided goals): after `sp` over `sa, sc <- (sa +^ b, sc);
+  x <- (sa, sc)` on both sides, the two `x` are known equal by their components only; the
+  closers' preparation puts them together now (`pair_ext_hyps`, also through an earlier pair).
+  Left: the one-sided guards (`Sponge`'s loop against the functionality's), where the state is
+  compared with a value read from a map: `rw` with the two component facts.
 * GAP 9 (closed 2026-11-23): the closer left the guard of a split loop, `(a && b) = true` or
   `= false` (also `decide p = !false`), as it was; `ec_progress` now takes it apart for `omega`
   where that closes the goal.  (After `auto_prep` the guard is still decoded by hand, which
@@ -3436,19 +3437,13 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
             SLCommon.Prefix.take_take, min_self] at hm
           exact ⟨b3, c3, hb, hm⟩
       -- EC: sp;if;auto;progress.
-      --     (GAP 8: the guard, the same state on both sides: its components are known equal,
-      --     the closer does not put them together)
+      --     (the guard: the same state on both sides)
       stmt_sp; stmt_if
-      · ec_prep
-        have hx : x2₁ = x1₂ := Prod.ext (by simp only [*]) (by simp only [*])
-        simp [hx]
+      · ec_prep; simp
       all_goals ec_auto
       all_goals ec_progress
-      --     (the facts of the invariant, by their statements; the permutation's argument is the
-      --     same state on both sides, GAP 8)
+      --     (the facts of the invariant, by their statements)
       all_goals
-        have hx : x2₁ = x1₂ := Prod.ext (by simp only [*]) (by simp only [*])
-        subst hx
         have hinv : INV_Real count c₂ m₂ mi₂ pref := by assumption
         have hall : SLCommon.Prefix.all_prefixes prefixes₂ := by assumption
         have hpl : ∀ l, FMap.dom pref l → pref.get l = prefixes₂.get l := by assumption
@@ -3461,16 +3456,14 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
         have hnd : ¬ FMap.dom prefixes₂ (take (i0₂ + 1) bl₂) := by assumption
         have hi0 : 0 ≤ i0₂ := by assumption
         obtain ⟨sa, sc, hget, hx3⟩ : ∃ sa sc, prefixes₂.get (take i0₂ bl₂) = some (sa, sc) ∧
-            x2₁ = (sa +^ nth default bl₂ i0₂, sc) :=
-          ⟨_, _, ‹prefixes₂.get (take i0₂ bl₂) = some _›, Prod.ext ‹x2₁.1 = _› ‹x2₁.2 = _›⟩
+            x1₂ = (sa +^ nth default bl₂ i0₂, sc) :=
+          ⟨_, _, ‹prefixes₂.get (take i0₂ bl₂) = some _›, Prod.ext ‹x1₂.1 = _› ‹x1₂.2 = _›⟩
         have hdi : FMap.dom prefixes₂ (take i0₂ bl₂) := (FMap.domE _ _).mpr (by rw [hget]; simp)
       --     - smt().
       --     - smt().
-      · rfl
-      · rfl
       --     - smt(get_setE domE).
       --     - rewrite INV_Real_addm_mi//=;smt(supp_dexcepted).
-      · exact INV_Real_addm_mi _ _ _ _ _ _ _ hinv ‹¬ FMap.dom m₂ x2₁›
+      · exact INV_Real_addm_mi _ _ _ _ _ _ _ hinv ‹¬ FMap.dom m₂ x1₂›
           (not_of_mem_support_dexcepted ‹_›)
       --     - smt(mem_set).
       · exact absorb_dom hdom hi0 _ _ ‹_›
@@ -3508,9 +3501,6 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --     - smt(get_setE domE).
       --     - smt().
       --     - smt(get_setE domE).
-      · rfl
-      · rfl
-      · rfl
       --     - smt(mem_set).
       · exact absorb_dom hdom hi0 _ _ ‹_›
       --     - smt(get_setE domE).
@@ -3692,28 +3682,24 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
           rw [sub_add_cancel, take_size] at h ⊢
           exact ⟨_, FMap.get_some _ _ h⟩
       -- EC: sp;if;auto;progress.
-      --     (GAP 8: the guard, the same state on both sides)
+      --     (the guard: the same state on both sides)
       stmt_sp; stmt_if
-      · ec_prep
-        have hx : x4₁ = x2₂ := Prod.ext (by simp only [*]) (by simp only [*])
-        simp [hx]
+      · ec_prep; simp
       all_goals ec_auto
       all_goals ec_progress
       --     (EC's `rewrite nth_last take_size last_cat last_nseq addr0`, once for all the goals:
       --     the last block of `format p (i + 1)` is `b0`, and the permutation's argument the
-      --     state recorded for `format p i`, the same on both sides, GAP 8)
+      --     state recorded for `format p i`)
       all_goals
-        have hx : x4₁ = x2₂ := Prod.ext (by simp only [*]) (by simp only [*])
         have hi : 1 ≤ i₂ := by assumption
         have hinv : INV_Real (SLCommon_C_c₁ + 1) (c₂ + size p₂ + i₂) m₂ mi₂ prefixes₂ := by
           obtain ⟨h, hm, hi'⟩ := ‹INV_Real _ _ _ _ _›
           exact ⟨by omega, hm, hi'⟩
         obtain ⟨sa0, sc0, hget, hx4⟩ : ∃ sa0 sc0, prefixes₂.get (format p₂ i₂) = some (sa0, sc0) ∧
-            x4₁ = (sa0, sc0) :=
+            x2₂ = (sa0, sc0) :=
           ⟨_, _, ‹prefixes₂.get (format p₂ i₂) = some _›,
-            Prod.ext (by rw [‹x4₁.1 = _›, nth_last, format, last_cat,
-              last_nseq _ (i₂ + 1 - 1) b0 (by omega), xorw_b0]) ‹x4₁.2 = _›⟩
-        subst hx
+            Prod.ext (by rw [‹x2₂.1 = _›, nth_last, format, last_cat,
+              last_nseq _ (i₂ + 1 - 1) b0 (by omega), xorw_b0]) ‹x2₂.2 = _›⟩
         subst hx4
         have hget' : prefixes₂.get (format p₂ (i₂ + 1 - 1)) = some (sa0, sc0) := by
           rw [add_sub_cancel_right]
