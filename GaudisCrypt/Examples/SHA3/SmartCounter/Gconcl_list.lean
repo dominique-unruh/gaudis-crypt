@@ -4854,7 +4854,8 @@ theorem neg_D_concl (m : VariableAssignment) :
   rw [eI]
   -- EC: have h2 := Neg_A_Pr_minus (IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))) &m
   --       Ideal_lossless.
-  have h2 := @Neg_A_Pr_minus _ ⟨by fp_finite, by fp_disjoint⟩ m (Ideal_lossless D D_lossless)
+  have h2 := Neg_A_Pr_minus(IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))) m
+    (Ideal_lossless D D_lossless)
   -- EC: have->:Pr [ RealIndif(Sponge,P,DRestr(D)).main() @ &m : res ] =
   --       Pr [ Neg_main(RealIndif(Sponge,P,DRestr(Neg_D(D)))).main() @ &m : res ].
   --     + by byequiv=>//=;proc;inline*;auto;conseq(:_==> b0{1} = b2{2});progress;sim.
@@ -4866,7 +4867,8 @@ theorem neg_D_concl (m : VariableAssignment) :
     sim
   rw [eR]
   -- EC: have h1 := Neg_A_Pr_minus (RealIndif(Sponge,P,DRestr(Neg_D(D)))) &m Real_lossless.
-  have h1 := @Neg_A_Pr_minus _ ⟨by fp_finite, by fp_disjoint⟩ m (Real_lossless D D_lossless)
+  have h1 := Neg_A_Pr_minus(RealIndif(Sponge, P, DRestr(Neg_D(D)))) m
+    (Real_lossless D D_lossless)
   -- EC: have/#:=concl (Neg_D(D)) _ &m;progress.
   --     by proc;call(D_lossless F0 P0 H H0 H1);auto.
   have hc := @concl _ _ _ (Neg_D D) ⟨by fp_finite, by fp_disjoint⟩ _ _ _

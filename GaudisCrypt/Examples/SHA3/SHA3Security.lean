@@ -1966,8 +1966,7 @@ theorem SHA3_coll_resistant (m : VariableAssignment) :
         ((4 * GaudisCrypt.SHA3.SHA3Indiff.limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
       ((sigma * (sigma - 1) + 2 : ℤ) : ℝ) / 2 / (2 : ℝ) ^ size_out := by
   -- EC: apply (Sponge_coll_resistant (AdvCollisionSHA3(A)) _ &m).
-  refine @Collision.Sponge_coll_resistant _ _ _ _ (AdvCollisionSHA3 A)
-    ⟨by fp_finite, by fp_disjoint⟩ R inferInstance inferInstance ?_ m
+  refine Collision.Sponge_coll_resistant(AdvCollisionSHA3(A), R) ?_ m
   -- EC: by move=> F F_ll; proc; inline*; call(A_ll (X(F)) _); auto; proc; call F_ll; auto.
   intro F _ F_ll
   phoare_proc
