@@ -56,10 +56,9 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   follow one another here.  (`FInit(F).get` is `F.f`, EC's alias, since 2026-11-20.)
 * GAP 4 (closed 2026-11-21): the exit goal of a one-sided `while` did not frame a variable that
   only the invariant reads (a conjunct was added to EC's invariant); its frame now has it.
-* GAP 6: the clone's games apply `CSetSize(Sponge)`, `SimSetSize(Simulator)` at the clone's
-  module types, where `inline` and the lemmas stated at the sponge's types do not see them:
-  rewritten right after `proc` by `CSetSize_Sponge_Perm_init`, `CSetSize_Sponge_Perm_f`,
-  `SimSetSize_init_eq` (they hold by `rfl`).
+* GAP 6 (closed 2026-12-05): the clone's games apply `CSetSize(Sponge)`, `SimSetSize(Simulator)`
+  at the clone's module types; `inline` and the lemmas stated at the sponge's types see them
+  there (the rewrites after `proc` and their three lemmas went).
 * GAP 7 (closed 2026-11-21): after `sp` through a game's initializations, `DPre.h` and `glob A`
   are equal in the two memories by the memories' equation, which was taken out by hand;
   `ec_progress` reads it off now (`mem_eq_read`).
@@ -371,8 +370,7 @@ module DFSetSize using (F : DFUNCTIONALITY) : Indiff0.DFUNCTIONALITY {
 
 EC reads a concrete module's globals off its code, and a module of a sponge module type is one
 of the clone's.  Here the bounds are stated (`@[fp_bound]`, `Module.GlobBound` at the clone's
-module types: what the clone's lemmas ask), and the modules that the clone's games apply at its
-types are the file's by equations that hold by definition (GAP 6). -/
+module types: what the clone's lemmas ask). -/
 
 -- EC's `module (DSetSize (D : Indiff0.DISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY)
 -- (P : DPRIMITIVE) = D(DFSetSize(F),P)`, with `D` a Lean parameter
@@ -499,31 +497,6 @@ instance : @Module.GlobBound Indiff0.SIMULATOR _ (SimSetSize Simulator)
     (Simulator.m.footprint ⊔ Simulator.mi.footprint ⊔ Simulator.paths.footprint ⊔
       Gconcl_list.BIRO2.IRO.mp.footprint) :=
   ⟨fvP_SimSetSize_Simulator, by fp_finite⟩
-
-/-- `SimSetSize(Simulator, F).init` is `Simulator.init`: the simulator is the first port's
-module, which `proc` does not open behind the clone's accessor (GAP 6). -/
-theorem SimSetSize_init_eq (F : Indiff0.FUNCTIONALITY) :
-    SimSetSize(Simulator, F).init = Simulator.init := by
-  unfold SimSetSize
-  rw [Module.app_comp]
-  erw [Simulator.apply_simp]
-  simp only [Indifferentiability.PRIMITIVE.init.mk_simp]
-
-/-- `CSetSize(Sponge)` applied to `Perm` at the clone's module types (in `Indiff0.GReal`) is
-`CSetSize(Sponge, Perm)` at the sponge's, by definition: `init`. -/
-theorem CSetSize_Sponge_Perm_init (C : Indiff0.CONSTRUCTION) (P : Indiff0.PRIMITIVE)
-    (hC : C = CSetSize Sponge) (hP : P = Perm) :
-    «C»(P).init = CSetSize(Sponge, Perm).init := by
-  subst hC hP
-  rfl
-
-/-- As `CSetSize_Sponge_Perm_init`: `f`. -/
-theorem CSetSize_Sponge_Perm_f (C : Indiff0.CONSTRUCTION) (P : Indiff0.PRIMITIVE)
-    (hC : C = CSetSize Sponge) (hP : P = Perm) :
-    «C»(P).f = CSetSize(Sponge, Perm).f := by
-  subst hC hP
-  rfl
-
 
 /-! ## Section `Preimage` (EC l. 125–475) -/
 
@@ -932,7 +905,6 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    rw [SimSetSize_init_eq]
     phoare_proc; phoare_inline*; phoare_auto
   -- EC: have->//:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, DPre(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(DPre(A)))).main() @ &m : res].
@@ -942,8 +914,6 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
     byequiv (_ : §allGlobals{1} = §allGlobals{2} ∧ §DPre.h{1} = ha ==> ={res})
     case judgment =>
       equiv_proc
-      --     (GAP 6: `CSetSize(Sponge)` applied to `Perm` at the clone's module types)
-      erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
       -- EC: inline DPre(A, CSetSize(Sponge, Perm), Perm).distinguish.
       --     inline SRO.Preimage(A, FInit(CSetSize(Sponge, Perm))).main.
       stmt_inline (DPre(A, CSetSize(Sponge, Perm), Perm).distinguish)
@@ -1020,8 +990,6 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
     byequiv (_ : §allGlobals{1} = §allGlobals{2} ∧ §DPre.h{1} = ha ==> ={res})
     case judgment =>
       equiv_proc
-      --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
-      rw [SimSetSize_init_eq]
       -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
       --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
       stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)
@@ -1189,7 +1157,6 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    rw [SimSetSize_init_eq]
     phoare_proc; phoare_inline*; phoare_auto
   -- EC: have->:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, D2Pre(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(D2Pre(A)))).main() @ &m : res].
@@ -1197,8 +1164,6 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       Pr[ RealIndif(Sponge, Perm, DRestr(DSetSize(D2Pre(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
-    --     (GAP 6: `CSetSize(Sponge)` applied to `Perm` at the clone's module types)
-    erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
     -- EC: inline Perm.init CSetSize(Sponge, Perm).init Sponge(Perm).init
     --       FC(Sponge(Perm)).init; sp.
     stmt_inline (Perm.init) (CSetSize(Sponge, Perm).init) (Sponge(Perm).init)
@@ -1384,8 +1349,6 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       Pr[ IdealIndif(IRO, Simulator, DRestr(DSetSize(D2Pre(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
-    --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
-    rw [SimSetSize_init_eq]
     -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
     --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
     stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)
@@ -1606,7 +1569,6 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    rw [SimSetSize_init_eq]
     phoare_proc; phoare_inline*; phoare_auto
   -- EC: have->:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, DColl(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(DColl(A)))).main() @ &m : res].
@@ -1614,8 +1576,6 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       Pr[ RealIndif(Sponge, Perm, DRestr(DSetSize(DColl(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
-    --     (GAP 6: `CSetSize(Sponge)` applied to `Perm` at the clone's module types)
-    erw [CSetSize_Sponge_Perm_init _ _ rfl rfl, CSetSize_Sponge_Perm_f _ _ rfl rfl]
     -- EC: inline Perm.init CSetSize(Sponge, Perm).init Sponge(Perm).init
     --       FC(Sponge(Perm)).init; sp.
     stmt_inline (Perm.init) (CSetSize(Sponge, Perm).init) (Sponge(Perm).init)
@@ -1789,8 +1749,6 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       Pr[ IdealIndif(IRO, Simulator, DRestr(DSetSize(DColl(A)))).main () @ &m : §res ] := by
     -- EC: byequiv=>//=; proc.
     byequiv; equiv_proc
-    --     (GAP 6: `SimSetSize(Simulator, RO).init` is `Simulator.init`)
-    rw [SimSetSize_init_eq]
     -- EC: inline Simulator(FGetSize(RO)).init RO.init Simulator(BIRO.IRO).init
     --       BIRO.IRO.init Gconcl_list.BIRO2.IRO.init; sp.
     stmt_inline (Simulator(FGetSize(RO)).init) (RO.init) (Simulator(IRO).init)

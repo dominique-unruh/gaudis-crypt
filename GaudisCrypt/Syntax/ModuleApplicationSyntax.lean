@@ -327,7 +327,8 @@ elab_rules : term
     -- `X.Y` is a module of its own, declared with those of `X`'s parameters that it uses, under
     -- their names; the path is `X.Y`'s, with those arguments
     if let y :: rest@(_ :: _) := f.getId.components then
-      if let some x ← (try some <$> realizeGlobalConstNoOverloadWithInfo m catch _ => pure none) then
+      let x? ← try some <$> realizeGlobalConstNoOverloadWithInfo m catch _ => pure none
+      if let some x := x? then
         let env ← getEnv
         let xy := x ++ y
         if env.contains xy && !isModuleProc env xy && !isAccessor env xy then

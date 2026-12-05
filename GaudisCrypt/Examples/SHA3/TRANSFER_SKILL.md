@@ -778,11 +778,11 @@ Document each in the docstring when it applies.
   `refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩`.  (`synthInstance.maxHeartbeats 400000`,
   `synthInstance.maxSize 1024` on the lemma.)
 * **A clone's game over modules of another module type** (`Indiff0.GReal(CSetSize(Sponge), Perm,
-  D)`, the modules declared at the sponge's types): the game applies them at the clone's types,
-  where `inline` and call lemmas stated at the sponge's types do not see them.  State once that
-  the two are equal, by `rfl` (`theorem M_init (C : Indiff0.CONSTRUCTION) (P : Indiff0.PRIMITIVE)
-  (hC : C = CSetSize Sponge) (hP : P = Perm) : «C»(P).init = CSetSize(Sponge, Perm).init := by
-  subst hC hP; rfl`), and rewrite right after `proc`: `erw [M_init _ _ rfl rfl, M_f _ _ rfl rfl]`.
+  D)`, the modules declared at the sponge's types): the game applies them at the clone's types;
+  `inline` by EC's paths and the call lemmas stated at the sponge's types see them there, nothing
+  is rewritten.  (Until 2026-12-05 equations `«C»(P).init = CSetSize(Sponge, Perm).init` were
+  stated by `rfl` and rewritten right after `proc`: no longer needed, re-measured with the
+  rewrites deleted.)
 * **`byequiv` where the proof needs a fact about `&m`** (EC's inferred precondition knows the
   memory): `byequiv (_ : §allGlobals{1} = §allGlobals{2} ∧ §DPre.h{1} = ha ==> ={res})`; the
   side goals are closed from the hypotheses.
