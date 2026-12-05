@@ -716,9 +716,11 @@ Document each in the docstring when it applies.
   docstring may contain a blank line, and block comments nest, so a block pasted inside one
   disappears without an error.
 * **`transitivity N (P₁ ==> Q₁) (P₂ ==> Q₂)` on procedures** (`Sponge.lean`,
-  `HybridIROEagerTrans_BlockSpongeTrans_next_block`): no tactic yet, the rule is
-  `prhlProc_trans_ec` (`Logic/ECTrans.lean`).  State the judgment EC proves in place as its own
-  lemma, then `refine prhlProc_trans_ec ?_ ?_ h₁ h₂`.  The two side goals are over the parameter
+  `HybridIROEagerTrans_BlockSpongeTrans_next_block`, `HybridIROEager_BlockIRO_f`):
+  `equiv_trans (N) (P₁ ==> Q₁) (P₂ ==> Q₂)`, the conditions with the procedures' declared
+  parameter names; then EC's goals in EC's order, the two side conditions and the two judgments
+  (not `refine prhlProc_trans_ec ?_ ?_ h₁ h₂` with the judgments stated first, as until
+  2026-12-05).  The two side goals are over the parameter
   tuples: `rintro ⟨xs, i, m, bs⟩ g₁ ⟨x, i', bs'⟩ g₂ ⟨…⟩`, restate each hypothesis in reduced form
   (`replace hi : i = i2 * r := hi`), give EC's `exists` witness as the tuple and the globals.
 * **A first-port fact about a `module`-declared procedure** is stated with `X.f.procedure`; the

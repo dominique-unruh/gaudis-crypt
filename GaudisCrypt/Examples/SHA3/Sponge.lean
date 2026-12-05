@@ -25,6 +25,7 @@ import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ModuleFootprint
 import GaudisCrypt.Syntax.PrSyntax
 import GaudisCrypt.Logic.ECTrans
+import GaudisCrypt.Logic.ECTransProc
 import GaudisCrypt.Logic.ECElim
 import GaudisCrypt.Logic.ECConseqHoare
 import GaudisCrypt.Logic.ECProcInv
@@ -78,9 +79,9 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 7 (closed 2026-11-21): the exit goal of a one-sided loop framed what the postcondition
   reads, not what the invariant reads (`xs{1}` in `next_block_split_BlockSpongeTrans`, added to
   EC's `conseq` there); its frame now has both.
-* GAP 8: `transitivity N (P₁ ==> Q₁) (P₂ ==> Q₂)` on procedures is the rule `prhlProc_trans_ec`,
-  not a tactic: the second judgment is its own lemma, and the side conditions are over the
-  parameter tuples (hypotheses restated by `replace` before use).
+* GAP 8 (closed 2026-12-05): `transitivity N (P₁ ==> Q₁) (P₂ ==> Q₂)` on procedures is
+  `equiv_trans (N) (P₁ ==> Q₁) (P₂ ==> Q₂)` (`Logic/ECTransProc.lean`), goals in EC's order.  Its
+  side conditions are over the parameter tuples (hypotheses restated by `replace` before use).
 * GAP 9 (closed 2026-11-18): `BlockGen_loop_direct` is EC's `bypr` proof, no longer the first
   port's restated by a rewrite.
 * GAP 10: after a loop, the guard's read of a local and the invariant's read of it can be
@@ -2201,10 +2202,10 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
 
 /-- EC's `lemma HybridIROEagerTrans_BlockSpongeTrans_next_block (i2 : int)` (EC l. 1307).
 
-EC: `transitivity HybridIROEagerTrans.next_block_split (…) (…)=> //.`, the rule
-`prhlProc_trans_ec` here (GAP 8): its two side conditions (EC's `exists HybridIROEager.mp{1}
-(x{2}, i{1}, m{1}, blocks2bits bs{2})`, and the postconditions composed), then
-`HybridIROEagerTrans_next_block_split` and `next_block_split_BlockSpongeTrans`. -/
+EC: `transitivity HybridIROEagerTrans.next_block_split (…) (…)=> //.`: its two side conditions
+(EC's `exists HybridIROEager.mp{1} (x{2}, i{1}, m{1}, blocks2bits bs{2})`, and the postconditions
+composed, which EC's `//` closes), then `HybridIROEagerTrans_next_block_split` and the second
+judgment, the lemma `next_block_split_BlockSpongeTrans` here (EC proves it in place). -/
 theorem HybridIROEagerTrans_BlockSpongeTrans_next_block (i2 : ℤ) :
     equiv[ HybridIROEagerTrans.next_block (xs, i, m, bs) ~
       BlockSpongeTrans.next_block (x, i, bs) :
@@ -2214,8 +2215,17 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_next_block (i2 : ℤ) :
       (§res{1}).1 = blocks2bits (§res{2}).1 ∧ (§res{1}).2 = (§res{2}).2 * r ∧
         (§res{2}).2 = i2 + 1 ∧ size (§res{2}).1 = i2 + 1 ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ] := by
-  refine prhlProc_trans_ec ?_ ?_ HybridIROEagerTrans_next_block_split
-    (next_block_split_BlockSpongeTrans i2)
+  -- EC: transitivity HybridIROEagerTrans.next_block_split (…) (…)=> //.
+  equiv_trans (HybridIROEagerTrans.next_block_split)
+    (={i, m, xs, bs, HybridIROEager.mp} ∧ §m{1} = §i{1} + r ∧ size §bs{1} = §i{1} ∧
+        block_bits_dom_all_in_or_out §xs{1} §i{1} §HybridIROEager.mp{1} ==>
+      ={res, HybridIROEager.mp})
+    (i2 = §i{2} ∧ 0 ≤ §i{2} ∧ §xs{1} = §x{2} ∧ §i{1} = §i{2} * r ∧ §m{1} - §i{1} = r ∧
+        size §bs{2} = i2 ∧ §bs{1} = blocks2bits §bs{2} ∧
+        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
+      (§res{1}).1 = blocks2bits (§res{2}).1 ∧ (§res{1}).2 = (§res{2}).2 * r ∧
+        (§res{2}).2 = i2 + 1 ∧ size (§res{2}).1 = i2 + 1 ∧
+        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   -- EC: move=> |> &1 &2 ge0_i2 -> i1_eq_i2_tim_r m_min_i1_eq_r -> sz_bs_eq_i2 ei.
   --     exists HybridIROEager.mp{1} (x{2}, i{1}, m{1}, blocks2bits bs{2})=> |>.
   --     split; first smt().
@@ -2243,7 +2253,9 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_next_block (i2 : ℤ) :
     refine ⟨h1, h2, h3, h4, ?_⟩
     rw [hmp]; exact ei
   -- EC: apply HybridIROEagerTrans_next_block_split.
+  · exact HybridIROEagerTrans_next_block_split
   --     (the second judgment is `next_block_split_BlockSpongeTrans` above)
+  · exact next_block_split_BlockSpongeTrans i2
 
 /-! ### `HybridIROEagerTrans.loop` and `BlockSpongeTrans.loop` (EC l. 1507–1612) -/
 
@@ -3224,9 +3236,9 @@ set_option maxHeartbeats 4000000 in
 -- one declaration: two `conseq`s of long lemmas
 /-- EC's `lemma HybridIROEager_BlockIRO_f` (EC l. 1873), the last of the theory `HybridIRO`.
 
-EC: `transitivity HybridIROEager.f (…) (…)`, the rule `prhlProc_trans_ec` here (GAP 8), so the
-two judgments come first (`h₁`: `conseq Lower_HybridIROEager_f`; `h₂`: `exists*`, then
-`conseq (HybridIROEager_f_BlockIRO_f n1 xs')`), then EC's two side conditions.  The middle
+EC: `transitivity HybridIROEager.f (…) (…)`, then EC's two side conditions and the two
+judgments (`conseq Lower_HybridIROEager_f`; `exists*`, then
+`conseq (HybridIROEager_f_BlockIRO_f n1 xs')`), in EC's order.  The middle
 memory (EC: `exists HybridIROEager.mp{1} BlockSponge.BIRO.IRO.mp{2} (xs{1}, n{1} * r)`) is the
 left globals with `BlockSponge.BIRO.IRO.mp` set to the right one's.  Both procedures take one
 pair: `xs{1} = x{2} /\ ={n}` is about its components. -/
@@ -3235,22 +3247,48 @@ theorem HybridIROEager_BlockIRO_f :
       (§x{1}).1 = (§xn{2}).1 ∧ (§x{1}).2 = (§xn{2}).2 ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
       ={res} ∧ eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ] := by
-  -- EC: by conseq Lower_HybridIROEager_f=> |> &1 &2 ? -> ?.
-  have h₁ : equiv[ LowerHybridIRO(HybridIROEager).f (x) ~ HybridIROEager.f (xs, n) :
-      (§x{1}).1 = §xs{2} ∧ ={HybridIROEager.mp} ∧ §n{2} = (§x{1}).2 * r ∧
+  -- EC: transitivity
+  --       HybridIROEager.f
+  --       (={xs, HybridIROEager.mp} /\ n{2} = n{1} * r /\
+  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1} ==>
+  --        res{1} = bits2blocks res{2} /\ ={HybridIROEager.mp})
+  --       (xs{1} = x{2} /\ n{1} = n{2} * r /\
+  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1} ==>
+  --        res{1} = (blocks2bits res{2}) /\
+  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1}).
+  equiv_trans (HybridIROEager.f)
+    ((§x{1}).1 = §xs{2} ∧ ={HybridIROEager.mp} ∧ §n{2} = (§x{1}).2 * r ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §res{1} = bits2blocks §res{2} ∧ ={HybridIROEager.mp} ] := by
-    equiv_conseq Lower_HybridIROEager_f
+      §res{1} = bits2blocks §res{2} ∧ ={HybridIROEager.mp})
+    (§xs{1} = (§xn{2}).1 ∧ §n{1} = (§xn{2}).2 * r ∧
+        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
+      §res{1} = blocks2bits §res{2} ∧
+        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
+  -- EC: move=> |> &1 &2 ? n_eq inv.
+  --     exists HybridIROEager.mp{1} BlockSponge.BIRO.IRO.mp{2} (xs{1}, n{1} * r).
+  --     move=> |>; by rewrite n_eq.
+  · rintro a₁ g₁ a₂ g₂ ⟨h1, h2, ei⟩
+    replace h1 : a₁.1 = a₂.1 := h1
+    replace h2 : a₁.2 = a₂.2 := h2
+    replace ei : eager_invar (BlockSponge.BIRO.IRO.mp.get g₂) (HybridIROEager.mp.get g₁) := ei
+    refine ⟨(a₁.1, a₁.2 * r),
+      BlockSponge.BIRO.IRO.mp.set (BlockSponge.BIRO.IRO.mp.get g₂) g₁, ⟨rfl, ?_, rfl, ?_⟩, h1,
+      congrArg (· * r) h2, ?_⟩
+    · exact (Lens.get_of_disjoint_set HybridIROEager.mp BlockSponge.BIRO.IRO.mp _ g₁).symm
+    · exact (congrArg (eager_invar · _) (BlockSponge.BIRO.IRO.mp.set_get g₁ _)).mpr ei
+    · exact (congrArg (eager_invar _)
+        (Lens.get_of_disjoint_set HybridIROEager.mp BlockSponge.BIRO.IRO.mp _ g₁)).mpr ei
+  -- EC: progress; apply blocks2bitsK.
+  · rintro r₁ g₁ r' g r₂ g₂ ⟨h1, hmp⟩ ⟨h2, ei⟩
+    exact ⟨h1.trans ((congrArg bits2blocks h2).trans (blocks2bitsK r₂)),
+      (congrArg (eager_invar _) hmp).mpr ei⟩
+  -- EC: by conseq Lower_HybridIROEager_f=> |> &1 &2 ? -> ?.
+  · equiv_conseq Lower_HybridIROEager_f
     · exact fun _ _ _ _ ⟨h1, h2, h3, _⟩ => ⟨h1, h2, h3.symm⟩
     · exact fun _ _ _ _ h => h
   -- EC: exists* n{1}; elim*=> n1; exists* xs{1}; elim*=> xs'.
   --     conseq (HybridIROEager_f_BlockIRO_f n1 xs')=> //.
-  have h₂ : equiv[ HybridIROEager.f (xs, n) ~ BlockSponge.BIRO.IRO.f (xn) :
-      §xs{1} = (§xn{2}).1 ∧ §n{1} = (§xn{2}).2 * r ∧
-        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §res{1} = blocks2bits §res{2} ∧
-        eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ] := by
-    equiv_exists* §n{1}, §xs{1}
+  · equiv_exists* §n{1}, §xs{1}
     intro (n1 : ℤ) (xs' : List block)
     --     (`post` needs the precondition, as EC states it: `equiv_conseq_pre`)
     equiv_conseq_pre (HybridIROEager_f_BlockIRO_f n1 xs')
@@ -3291,34 +3329,6 @@ theorem HybridIROEager_BlockIRO_f :
             rw [size_blocks2bits, sz, ← hn1, hn, needed_blocks_prod_r, mul_comm]
           rw [h1, ← hsize, take_size]
       · obtain ⟨rfl, rfl⟩ := not_vb_imp vb; rfl
-  -- EC: transitivity
-  --       HybridIROEager.f
-  --       (={xs, HybridIROEager.mp} /\ n{2} = n{1} * r /\
-  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1} ==>
-  --        res{1} = bits2blocks res{2} /\ ={HybridIROEager.mp})
-  --       (xs{1} = x{2} /\ n{1} = n{2} * r /\
-  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1} ==>
-  --        res{1} = (blocks2bits res{2}) /\
-  --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1}).
-  refine prhlProc_trans_ec ?_ ?_ h₁ h₂
-  -- EC: move=> |> &1 &2 ? n_eq inv.
-  --     exists HybridIROEager.mp{1} BlockSponge.BIRO.IRO.mp{2} (xs{1}, n{1} * r).
-  --     move=> |>; by rewrite n_eq.
-  · rintro a₁ g₁ a₂ g₂ ⟨h1, h2, ei⟩
-    replace h1 : a₁.1 = a₂.1 := h1
-    replace h2 : a₁.2 = a₂.2 := h2
-    replace ei : eager_invar (BlockSponge.BIRO.IRO.mp.get g₂) (HybridIROEager.mp.get g₁) := ei
-    refine ⟨(a₁.1, a₁.2 * r),
-      BlockSponge.BIRO.IRO.mp.set (BlockSponge.BIRO.IRO.mp.get g₂) g₁, ⟨rfl, ?_, rfl, ?_⟩, h1,
-      congrArg (· * r) h2, ?_⟩
-    · exact (Lens.get_of_disjoint_set HybridIROEager.mp BlockSponge.BIRO.IRO.mp _ g₁).symm
-    · exact (congrArg (eager_invar · _) (BlockSponge.BIRO.IRO.mp.set_get g₁ _)).mpr ei
-    · exact (congrArg (eager_invar _)
-        (Lens.get_of_disjoint_set HybridIROEager.mp BlockSponge.BIRO.IRO.mp _ g₁)).mpr ei
-  -- EC: progress; apply blocks2bitsK.
-  · rintro r₁ g₁ r' g r₂ g₂ ⟨h1, hmp⟩ ⟨h2, ei⟩
-    exact ⟨h1.trans ((congrArg bits2blocks h2).trans (blocks2bitsK r₂)),
-      (congrArg (eager_invar _) hmp).mpr ei⟩
 
 end HybridIRO
 
