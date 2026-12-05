@@ -443,7 +443,7 @@ set_option linter.dupNamespace false
 
 /-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * (GAP 1, fixed as Gcol's: the oracles' judgments without `={glob D}`.)
-* GAP 2: as Gcol's: inline by name vs the old declarations' accessors: by index.
+* (GAP 2, closed 2026-12-05, as Gcol's: the `inline`s are by EC's paths.)
 * GAP 3 (fixed): `sp` through an inlined call left whole-state existentials; now EC's
   `exists x0, P[x0/x] /\ x = e[x0/x]` and `equiv_elim*` (`Logic/ECSp.lean`, `Logic/ECElim.lean`).
 * (GAP 4, fixed: a procedure's parameter, `x` of `S.f`, is a name of the conditions after `proc`
@@ -547,8 +547,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2(DRestr(D))).main1 :
   --       sp;if;auto;inline G1(DRestr(D)).S.f G2(DRestr(D), FRO).S.f;sp;wp.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
-    --     (GAP 2: the only call on each side, by index)
-    · stmt_inline 0; stmt_sp; stmt_wp
+    · stmt_inline (G1(DRestr(D)).S.f) (G2(DRestr(D), FRO).S.f); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
       stmt_if
       · auto_close
@@ -639,8 +638,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2(DRestr(D))).main1 :
   -- EC: + proc;sp;if;auto;inline G1(DRestr(D)).S.fi G2(DRestr(D), FRO).S.fi;sp;wp.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
-    --     (GAP 2: the only call on each side, by index)
-    · stmt_inline 0; stmt_sp; stmt_wp
+    · stmt_inline (G1(DRestr(D)).S.fi) (G2(DRestr(D), FRO).S.fi); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
       stmt_if
       · auto_close
@@ -710,8 +708,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2(DRestr(D))).main1 :
     · auto_close
     on_goals -1 => equiv_auto
     --     (EC's third `sp` has nothing to do here)
-    --     (GAP 2: the only call on each side, by index)
-    stmt_inline 0; stmt_sp; stmt_wp
+    stmt_inline (G1(DRestr(D)).M.f) (G2(DRestr(D), FRO).M.f); stmt_sp; stmt_wp
     -- EC: conseq (_: ={sa,G1.mh,G1.mhi,F.RO.m, G1.chandle, FRO.m,C.queries,C.c} /\
     --                inv_ext1 G1.bext{1} G1.bext{2} G1.m{2} G1.mi{2} FRO.m{2} /\
     --                forall (h0 : handle), h0 \in FRO.m{1} => h0 < G1.chandle{1})=>//.
@@ -1250,9 +1247,8 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
         -- EC: + inline RRO.queried; wp;call (_: ={FRO.m});1:by sim.
         --       inline RRO.allKnown;sp 1 1;if=>//.
         --       by wp;call RROset_inv_lt;auto.
-        --     (GAP 2: inline by index)
-        · stmt_inline 3; stmt_wp; equiv_call (_ : ={FRO.m})
-          stmt_inline 0; stmt_sp 1 1; stmt_if
+        · stmt_inline (RRO.queried); stmt_wp; equiv_call (_ : ={FRO.m})
+          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if
           · auto_close
           --     (`in_dom_with` and `RRO.queried`'s `is_` unfolded: EC's `auto` sees through them)
           · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
@@ -1327,9 +1323,8 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
         -- EC: + inline RRO.queried; auto;call (_: ={FRO.m});1:by sim.
         --       inline RRO.allKnown;sp 1 1;if=>//.
         --       by wp;call RROset_inv_lt;auto.
-        --     (GAP 2: inline by index)
-        · stmt_inline 3; equiv_auto; equiv_call (_ : ={FRO.m})
-          stmt_inline 0; stmt_sp 1 1; stmt_if
+        · stmt_inline (RRO.queried); equiv_auto; equiv_call (_ : ={FRO.m})
+          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if
           · auto_close
           · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
@@ -1380,7 +1375,7 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
       stmt_if
       · auto_close
       on_goals -1 => equiv_auto
-      stmt_inline 0
+      stmt_inline (G2(DRestr(D), RRO).M.f) (Gext.M.f)
       stmt_sp 6 6; equiv_elim* => c0L c0R
       --     (`={C.c}` before: the two sides' values are one, `c0L`, EC's `c0R` too)
       stmt_wp; equiv_call (_ : ={F.RO.m})

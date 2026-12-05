@@ -9,8 +9,8 @@ import GaudisCrypt.Logic.Inline
 Every call of the procedure `M.f` (a procedure module, or a procedure) in the statement, on every
 side (or on side `i`), is inlined, in the order of the call sites (`stmt_inline n` inlines call
 site `n`).  With several procedures, `stmt_inline (M₁) … (Mₙ)` (EC's `inline M₁ … Mₙ`), the calls
-of all of them, until none is left.  A callee is the procedure when the two agree at reducible transparency: the path is
-the callee as the module command reads it back.
+of all of them, until none is left.  A callee is the procedure when the two agree at reducible
+transparency: the path is the callee as the module command reads it back.
 -/
 
 namespace GaudisCrypt
@@ -97,7 +97,8 @@ elab "stmt_inline" s:(Judgment.judgmentSide)? Ms:(ppSpace "(" term ")")+ : tacti
         for d in ds do g ← inlineByName p g (some d.side)
       if g != before then progress := true
   if g == g₀ then
-    throwError "stmt_inline: no call of{indentD (MessageData.joinSep (ps.toList.map (m!"{·}")) "\n")}"
+    let names := MessageData.joinSep (ps.toList.map (m!"{·}")) "\n"
+    throwError "stmt_inline: no call of{indentD names}"
   replaceMainGoal [g]
 
 end Flatten

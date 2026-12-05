@@ -330,4 +330,44 @@ example : Pick(FairCoin, ((FairCoin : Flip))).other = Flip.flip (FairCoin : Flip
 -- the parameter names, from the callee (`Coin.neg`'s `n`)
 #roundtrip hoare[ Pick(FairCoin, FairCoin).coin : §n = 3 ==> §res = -3 ]
 
+/-! ### EC's inner modules: `X(a₁, …, aₙ).Y.f`
+
+EC declares a module inside another (`module G (D) (C) = { module S = { … C … } … }`) and names
+its procedures through the outer one, `G(D, C).S.f`.  Here the inner module is a module of its
+own, `G.S`, declared with those of `G`'s parameters that it uses, under their names; EC's path
+is read as `G.S`'s, with those arguments. -/
+
+module Game.S using (C : Coin) {
+  proc f (n : Int) : Int {
+    var k : Int;
+    k <- call C.neg (§n);
+    return §k
+  };
+}
+
+module Game.T {
+  proc g () : Bool {
+    return true
+  };
+}
+
+module Game using (F : Flip, C : Coin) {
+  proc main () : Int {
+    var k : Int;
+    k <- call Game.S(C).f ((1 : Int));
+    return §k
+  };
+}
+
+-- the inner module takes the outer one's second parameter
+example : Game(FairCoin, Swap(FairCoin)).S.f = Game.S(Swap(FairCoin)).f := rfl
+-- an inner module without parameters: the outer one's arguments are dropped
+example : Game(FairCoin, FairCoin).T.g = Game.T.g := rfl
+-- the outer module's own procedure is not an inner module
+#roundtrip Game(FairCoin, FairCoin).main
+-- (printed as the inner module's own path)
+/-- info: Game.S(Swap(FairCoin)).f : procmod (ℤ) → ℤ -/
+#guard_msgs in
+#check Game(FairCoin, Swap(FairCoin)).S.f
+
 end GaudisCrypt.ModuleApplicationSyntaxTest

@@ -114,9 +114,9 @@ set_option linter.dupNamespace false
 * (GAP 1, fixed: EC's abstract `call (_: ={…} /\ inv)` asks the oracles `={arg} /\ inv ==>
   ={res} /\ inv`; so does ours when it names no other `glob`, `={glob D}` framed by the oracles'
   writes, `prhlProc_abstract_call_module_ec`.)
-* GAP 2: inline by name: EC's paths `G1(DRestr(D)).S.fi`, `Gcol.S.fi` do not match the old
-  declarations' call sites `DPRIMITIVE.fi G1.S` (not definitionally equal at default transparency
-  either): the only call on each side inlined by index.
+* (GAP 2, closed 2026-12-05: `inline G1(DRestr(D)).S.fi Gcol.S.fi` is EC's: the path of an
+  inner module is read as the module's own, `G1.S`, and a callee spelled as the module type's
+  accessor on it is found by name.)
 * (GAP 3, fixed: `→` between booleans, EC's `G1.bcol{1} => G1.bcol{2}` — reads elaborated
   without the expected type, then coerced.)
 * GAP 4: `swap` past a call that reads (but does not write) what the moved assignment reads:
@@ -327,8 +327,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
   -- EC: + proc;sp 1 1;if=>//;inline G1(DRestr(D)).S.f Gcol.S.f;swap -3.
   · equiv_proc; stmt_sp 1 1; stmt_if
     · auto_close
-    --     (GAP 2: the only call on each side, by index)
-    · stmt_inline 0; stmt_swap -3
+    · stmt_inline (G1(DRestr(D)).S.f) (Gcol.S.f); stmt_swap -3
       -- EC: sp;if;1,3:auto=>/#;swap{1}[1..2]3;sp 1 1.
       stmt_sp; stmt_if
       on_goals 1, 3 => (equiv_auto; auto_close)
@@ -418,8 +417,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
   --       inline G1(DRestr(D)).S.fi Gcol.S.fi;swap-3.
   · equiv_proc; stmt_sp 1 1; stmt_if
     · auto_close
-      --     (GAP 2: the only call on each side, by index)
-    · stmt_inline 0; stmt_swap -3
+    · stmt_inline (G1(DRestr(D)).S.fi) (Gcol.S.fi); stmt_swap -3
       -- EC: seq 2 2 : (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --                 C.c,C.queries,x0} /\
       --               (G1.bcol{1} => G1.bcol{2}) /\
@@ -477,8 +475,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     --     wants it outside the callee's footprint): inlined first, then moved past the inlined code
     --     (whose calls do not touch `C`), the same order as EC's)
     -- EC: inline G1(DRestr(D)).M.f Gcol.M.f;sp;wp.
-    --     (GAP 2: the only call on each side, by index)
-    stmt_inline 0
+    stmt_inline (G1(DRestr(D)).M.f) (Gcol.M.f)
     --     (EC's `wp` before the inlining, ours after it: then the second `wp` has nothing to do)
     stmt_swap{1} 1 8; stmt_swap{2} 1 7; stmt_wp
     stmt_sp

@@ -53,9 +53,9 @@ syntax:max (name := ecProcPath) atomic(ident noWs "(" ec_mod,+ ")" noWs "." noWs
 namespace ModuleApplication
 
 /-- The explicit Lean parameters of the constant `m` (none for a local), the leading arguments of
-a path `m(…)` that are not module arguments: the type of each, where it does not depend on
-another parameter. -/
-def leanParams (m : Ident) : Elab.TermElabM (Array (Option Lean.Expr)) := do
+a path `m(…)` that are not module arguments: the name of each and its type, where that does not
+depend on another parameter. -/
+def leanParamsNamed (m : Ident) : Elab.TermElabM (Array (Name × Option Lean.Expr)) := do
   let lctx ← getLCtx
   if lctx.findFromUserName? m.getId |>.isSome then return #[]
   let some (c, _) := (← resolveGlobalName m.getId).find? (·.2.isEmpty) | return #[]
@@ -85,13 +85,17 @@ def leanParams (m : Ident) : Elab.TermElabM (Array (Option Lean.Expr)) := do
     for x in xs, bi in bis, n in names do
       if bi.isExplicit && !implicitlyApplied n then
         let t ← instantiateMVars (← Meta.inferType x)
-        out := out.push (if t.hasMVar then none else some t)
+        out := out.push (n, if t.hasMVar then none else some t)
     return out
   finally st.restore
 where
   binderNames : Lean.Expr → Array Name
     | .forallE n _ b _ => #[n] ++ binderNames b
     | _ => #[]
+
+@[inherit_doc leanParamsNamed]
+def leanParams (m : Ident) : Elab.TermElabM (Array (Option Lean.Expr)) :=
+  return (← leanParamsNamed m).map (·.2)
 
 /-- The number of explicit Lean parameters of the constant `m` (none for a local): the leading
 arguments of a path `m(…)` that are not module arguments. -/
@@ -249,6 +253,21 @@ def usedParamNames? (xf : Name) : Meta.MetaM (Option (Array Name)) := do
       names := names.push (← a.fvarId!.getUserName)
     return some names
 
+/-- The names of the parameters of the `module` `m`, as a path `m(a₁, …, aₙ)` takes them: its
+Lean parameters, then its module parameters (read off `m.apply_simp`, which states the module
+applied to them). -/
+def pathParamNames (m : Ident) : Elab.TermElabM (Array Name) := do
+  let lean := (← leanParamsNamed m).map (·.1)
+  let some (c, _) := (← resolveGlobalName m.getId).find? (·.2.isEmpty) | return lean
+  let c := cloneBase (← getEnv) c
+  let some ci := (← getEnv).find? (c ++ `apply_simp) | return lean
+  let mods ← Meta.forallTelescope ci.type fun _ body => do
+    let some (_, lhs, _) := body.eq? | return #[]
+    unless lhs.isAppOfArity ``Module.app 6 do return #[]
+    (pairComponents (lhs.getArg! 5)).filterMapM fun a => do
+      if a.isFVar then return some (← a.fvarId!.getUserName) else return none
+  return lean ++ mods
+
 /-- `c` is the accessor of a `moduletype`'s field (it has `c.utilities`). -/
 def isAccessor (env : Environment) (c : Name) : Bool :=
   env.contains (c ++ `utilities)
@@ -304,6 +323,27 @@ def ModuleApplication.applyProc (xf : Ident) (args : Array (TSyntax `ec_mod))
 open Elab Term Meta ModuleApplication in
 elab_rules : term
   | `($m:ident($args,*).$f:ident) => do
+    -- EC's inner module, `X(a₁, …, aₙ).Y.f` for `module X (…) = { module Y = { … } … }`: here
+    -- `X.Y` is a module of its own, declared with those of `X`'s parameters that it uses, under
+    -- their names; the path is `X.Y`'s, with those arguments
+    if let y :: rest@(_ :: _) := f.getId.components then
+      if let some x ← (try some <$> realizeGlobalConstNoOverloadWithInfo m catch _ => pure none) then
+        let env ← getEnv
+        let xy := x ++ y
+        if env.contains xy && !isModuleProc env xy && !isAccessor env xy then
+          let my := mkIdentFrom m (m.getId ++ y)
+          let xNames ← pathParamNames m
+          let yNames ← pathParamNames my
+          let picked? : Option (Array (TSyntax `ec_mod)) := yNames.mapM fun n =>
+            (xNames.idxOf? n).bind fun i => args.getElems[i]?
+          if let some picked := picked? then
+            -- (the outer module's application is checked, then dropped)
+            let outer ← ecModTerm (← `(ec_mod| $m:ident($args,*)))
+            discard <| withSynthesize <| elabTerm outer none
+            let restId := mkIdentFrom f (Name.fromComponents rest)
+            if picked.isEmpty then
+              return ← elabTerm (mkIdentFrom m (m.getId ++ f.getId)) none
+            return ← elabTerm (← `($my:ident($picked,*).$restId:ident)) none
     -- `M(A).f.g` is `(M(A).f).g`: field notation after a path prints this way
     if let fname :: rest@(_ :: _) := f.getId.components then
       let path ← `($m:ident($args,*).$(mkIdent fname):ident)

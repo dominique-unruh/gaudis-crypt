@@ -250,6 +250,14 @@ call to them).
   procedures passed where a module type with fewer is expected (EC's structural subtyping,
   `Iter(ReSample)` with `ReSample` of two procedures) still needs the record,
   `Module.app (IterProc.Iter handle) (IterProc.Orcl.mk handle { f := ReSample.f })`.
+* **EC's inner modules** (`module G1 (D) = { module M = { … } module S = { … } proc main … }`):
+  the inner module is a module of its own, `G1.S`, declared with those of the outer module's
+  parameters that it uses, under the same names (`module G2.S using (HS : HFRO)` for
+  `G2 (D) using (HS : HFRO)`).  EC's path through the outer module is read as its path:
+  `G1(DRestr(D)).S.fi` is `G1.S.fi`, `G2(DRestr(D), FRO).S.fi` is `G2.S(FRO).fi` (and printed so;
+  since 2026-12-05).  `inline G1(DRestr(D)).S.f Gcol.S.f` is `stmt_inline (G1(DRestr(D)).S.f)
+  (Gcol.S.f)`: a call site spelled as the module type's accessor on the module
+  (`DPRIMITIVE.f G1.S`) is found by name.
 * Variables: EC's `x{1}` is `§x{1}`; module variables `§G1.bcol{2}`; `={x, y}`, `={res}`,
   `={arg}`, `={glob A}`, `={glob A, glob B}` (one region, the join — don't split it).
 * `glob C` of a **concrete** module = its variables (`C.c`, `C.queries`); of a declared/abstract
