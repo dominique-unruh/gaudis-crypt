@@ -524,7 +524,7 @@ through the lens `X` (`within_lens`), with `X.footprint ≤ B` (by `le_rfl`, aft
 pairs, or `B = F ⊔ X.footprint`).  An abstract module `A` inside `M` (a Lean parameter) needs
 `B = FVP.fvP A ⊔ …`.  `fp_module` alone: `M`'s procedures use locals only (`locals_only`), and `B`
 is anything, `⊥` in particular.  EasyCrypt reads a concrete module's globals off its code. -/
-elab "fp_module" X:(ppSpace term)? : tactic => do
+elab "fp_module" X:(ppSpace colGt term)? : tactic => do
   let close ← match X with
     | some X => `(tactic| exact (FVP.fvP_proc_le_of_within (X := $X) _ (by within_lens)
         (by within_lens)).trans (by first

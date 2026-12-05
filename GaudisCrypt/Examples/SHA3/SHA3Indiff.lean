@@ -201,8 +201,6 @@ section
 /-- EC's `={c}(Cntr, BlockSponge.C)`: `Cntr.c{1} = BlockSponge.C.c{2}`. -/
 def cI (x y : ℤ × ℤ) : Prop := x.1 = y.2
 
-/-- `op wit_pair : block * capacity = witness`. -/
-def wit_pair : block × capacity := default
 
 /-- `FC` touches `Cntr.c` only.  Not an EC lemma. -/
 @[fp_bound] theorem fvP_FC : FVP.fvP FC ≤ Cntr.c.footprint := by
@@ -442,6 +440,9 @@ theorem drestr_commute2 (m : VariableAssignment) :
       simp [blocks2bits_nil, take]
   --     (the code before the call: `auto`)
   · equiv_auto
+
+/-- `op wit_pair : block * capacity = witness`. -/
+def wit_pair : block × capacity := default
 
 set_option maxHeartbeats 4000000 in
 -- (GAP 5: `RaiseSim(S)`'s bit-level view of `S`'s block-level procedures)

@@ -45,14 +45,13 @@ import GaudisCrypt.Logic.FootprintSolver
 # The sponge construction (EasyCrypt `proof/Sponge.ec`) — EC-fidelity port
 
 Ported on the strict tactics: `Sponge_is_StdSponge` (EC l. 99); the whole theory `HybridIRO`
-(EC l. 256–1909; l. 1188–1282, the modules `BlockSpongeTrans` and `BlockGen`, are the first
-port's);
-`Sponge_Raise_BlockSponge_f` (EC l. 1922), which was the second tactic experiment and is
-described below; and the final section with `conclusion` (EC l. 1913–2163).
+(EC l. 256–1909); `Sponge_Raise_BlockSponge_f` (EC l. 1922), which was the second tactic
+experiment and is described below; and the final section with `conclusion` (EC l. 1913–2163).
+Every declaration stands at EC's position among the lemmas.
 
 Translation:
-* the modules are the first port's; a procedure takes its
-  parameters as one tuple there, so a statement names them at the triple
+* a procedure whose EC parameters are the module type's single parameter takes them as one
+  tuple, so a statement names them at the triple
   (`StdSponge(P).f (x) ~ …`, `HybridIROLazy.f (xs, n) ~ …`);
 * the theory `HybridIRO` is a namespace; its module variables `HybridIROLazy.mp`,
   `HybridIROEager.mp` are `global_var`s; the local clone `ERO` is a `clone` of `PROM.FullRO`;
@@ -141,17 +140,16 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   (`Logic/ECProcInv.lean`), which frames what the procedures do not write and closes the two
   implications when they are trivial; a section's module that `H`'s procedures do not name is
   given (`RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f BlockSim`).
-* The frames need the footprints of the first port's concrete modules (`@[fp_bound]` lemmas
+* The frames need the footprints of the concrete modules (`@[fp_bound]` lemmas
   before the final section, each by `fp_module`).  Two traps: `omit [BlockSponge.Params]` on such
-  a lemma makes `fp_module` fail on a procedure that calls another one (the first port's
-  unfolding lemma takes the instance), and a bound stated after `include R` takes `R` as an
+  a lemma makes `fp_module` fail on a procedure that calls another one (the unfolding
+  lemma takes the instance), and a bound stated after `include R` takes `R` as an
   argument and is not found.
 
 ## `Sponge_Raise_BlockSponge_f` in EC's form — the second tactic experiment
 
 A procedure-level equivalence with two-sided loops, EC's `inline M.f`, `seq n m : P`, `rcondt{i}`,
-`case`, `call (_ : ={glob Perm})` on a concrete module and `auto`, over the old port's
-declarations.  It drove `stmt_inline (M.f)`
+`case`, `call (_ : ={glob Perm})` on a concrete module and `auto`.  It drove `stmt_inline (M.f)`
 (`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `equiv_auto`,
 `equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `hoare_auto`/`equiv_auto`.
 
@@ -165,12 +163,8 @@ Deviations, all from the old declarations or the closers:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11).
-
-The first port's translation notes (some mention declarations that went with its proofs):
 * `clone include Indifferentiability with type p <- block * capacity, type f_in <- bool list *
   int, type f_out <- bool list rename … "Indif" as "Experiment" …` is `clone include … rename …`.
 * `clone import IRO as BIRO with type from <- bool list, type to <- bool, op valid <-
@@ -182,11 +176,10 @@ The first port's translation notes (some mention declarations that went with its
 * `LowerDist(D, F) = D(RaiseFun(F))` is used as `LowerDist(Dist) : BlockSponge.DISTINGUISHER`:
   `D` is a Lean parameter, and its procedure the alias.  `RaiseSim(S, F) =
   S(LowerFun(F))` is the composite `Module.comp S LowerFun`.
-* The abstract theory `HybridIRO` is the namespace `HybridIRO`.  Its modules' variables
-  (`HybridIROLazy.mp`, `HybridIROEager.mp`) are lens parameters, as for every generic theory.
-* Variables of *local* clones (`ERO` in `HybridIRO`, `HIRO` in the last section) are lens
-  parameters of the local declarations that mention them, with hypotheses that they are fresh
-  for the section's modules; the non-local results do not mention them (exception E6).
+* Variables of *local* clones (`ERO` in `HybridIRO`, `HIRO` in the last section) are fresh for
+  the section's modules in EC; here the restrictions of the declared modules name them.
+* A local module that uses its section's declared module (`RODist`, `HybridIRODist`) takes it as
+  a Lean parameter: `RODist(D)`, `HybridIRODist(BlockSim, Dist)`.
 * EasyCrypt's `proc distinguish()` is a `RO_Distinguisher`, whose procedure takes `unit`; here
   `RODist`'s `distinguish` takes that `Unit` parameter.
 -/
@@ -219,7 +212,12 @@ clone GaudisCrypt.SHA3.IRO as BIRO with
   type «from» <- List Bool, type «to» <- Bool,
   op valid <- fun bs => decide (valid_toplevel bs), op dto <- dbool
 
-/-! ## The sponge construction -/
+-- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
+set_option ec.strict true
+
+open GaudisCrypt.SHA3.Sponge.BIRO
+
+/-! ## The sponge construction (EC l. 28–127) -/
 
 module StdSponge using (P : DPRIMITIVE) {
   proc init () : Unit {
@@ -284,6 +282,94 @@ theorem loop_cond (i n : ℤ) : 0 ≤ i → 0 ≤ n → (r * i < n ↔ i < (n + 
   have hr := gt0_r
   rw [← Int.add_one_le_iff (b := (n + r - 1) / r), Int.le_ediv_iff_mul_le hr]
   constructor <;> intro h <;> nlinarith
+
+omit [BlockSponge.Params] in
+/-- EC's `size_block` (the clone `Block` of `BitWord`). -/
+theorem size_block (w : block) : size (ofblock w) = r := BitWord.size_word ge0_r w
+
+/-- EC derives this inline in each of the three branches of the squeezing loop of
+`Sponge_is_StdSponge` (`rewrite size_cat size_block=> -> …; by rewrite -(mulzDr r i 1) loop_cond
+/#`): one more block, and the two loops' tests agree. -/
+theorem size_cat_block (z : List Bool) (sa : block) (i n : ℤ) (hz : size z = r * i)
+    (hi : 0 ≤ i) (hn : 0 < n) :
+    size (z ++ ofblock sa) = r * (i + 1) ∧
+      (size (z ++ ofblock sa) < n ↔ i + 1 < (n + r - 1) / r) := by
+  have hs : size (z ++ ofblock sa) = r * (i + 1) := by rw [size_cat, size_block, hz]; ring
+  exact ⟨hs, by rw [hs]; exact loop_cond (i + 1) n (by omega) (by omega)⟩
+
+/-- EC's `equiv Sponge_is_StdSponge (P <: DPRIMITIVE): StdSponge(P).f ~ Sponge(P).f:
+={glob P, bs, n} ==> ={glob P, res}`.
+
+EC's script.  `(bs, n)` is the one parameter `x` of the modules, so each side has
+one more statement, `bs, n <- x` (EC's `seq 5 5` is `equiv_seq 6 6`).  The fact EC derives inline
+in the three branches of the squeezing loop is `size_cat_block`. -/
+theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
+    equiv[ StdSponge(P).f (x) ~ Sponge(P).f (x) : ={glob P, x} ==> ={glob P, res} ] := by
+  intro P _
+  -- EC: proc; seq  5  5: (={glob P, z, sa, sc, xs, n} /\ !finished{1} /\ i{2} = 0 /\ z{1} = []).
+  --     (one more statement on each side: `bs, n <- x`)
+  equiv_proc
+  equiv_seq 6 6 : (={glob P, z, sa, sc, xs, n} ∧ §finished{1} = false ∧ §i{2} = 0 ∧ §z{1} = [])
+  -- EC: + while (={glob P, xs, sa, sc}); 2:by auto.
+  --       by auto; call (: true).
+  · equiv_while (={glob P, xs, sa, sc})
+    · ec_auto; equiv_call (_ : ={glob P}); ec_auto
+    · ec_auto
+  -- EC: case: (n{1} <= 0).
+  equiv_case (§n{1} ≤ 0)
+  -- EC: + rcondt{1} 1=> //=; rcondf{1} 2.
+  --       + by auto; smt(size_ge0).
+  · stmt_rcondt{1} 1
+    · intro σ₂; ec_auto
+    stmt_rcondf{1} 2
+    · intro σ₂; ec_auto; smt_close [size_ge0]
+    -- EC: rcondf{1} 3; 1:by auto.
+    stmt_rcondf{1} 3; on_goals 1 => (intro σ₂; ec_auto)
+    -- EC: rcondf{2} 1.
+    --     + by auto=> /> &hr /needed_blocks_non_pos /#.
+    stmt_rcondf{2} 1
+    · intro σ₁; ec_auto; ec_prep
+      have := needed_blocks_non_pos v ‹v ≤ 0›
+      omega
+    -- EC: by auto=> /> &1 &2 _ n_le0; rewrite !take_le0.
+    ec_auto; ec_prep
+    rw [take_le0 _ _ ‹_›, take_le0 _ _ ‹_›]
+  -- EC: while (   ={glob P, z, n, sa, sc}
+  --            /\ (finished{1} <=> n{1} <= size z{1})
+  --            /\ size z{1} = r * i{2}
+  --            /\ 0 < n{1}
+  --            /\ 0 <= i{2}).
+  equiv_while (={glob P, z, n, sa, sc} ∧ (§finished{1} = true ↔ §n{1} ≤ size §z{1}) ∧
+    size §z{1} = r * §i{2} ∧ 0 < §n{1} ∧ 0 ≤ §i{2})
+  -- EC: + sp; if=> />.
+  · stmt_sp; stmt_if
+    -- EC: + move=> &2 i z; rewrite size_cat size_block=> -> gt0_n ge0_i /ltzNge gt_ri_n gt_i_nbl.
+    --       by rewrite -(mulzDr r i 1) loop_cond /#.
+    · ec_prep
+      obtain ⟨-, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
+      simp only [hlt]
+    -- EC: + call (: true); auto=> /> &2 i z; rewrite size_cat size_block=> -> …
+    --       by rewrite -(mulzDr r i 1) loop_cond /#.
+    · equiv_call (_ : ={glob P}); ec_auto; ec_prep
+      obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
+      rintro r₁ g₁ r₂ g₂ ⟨rfl, hg⟩
+      refine ⟨⟨⟨hg, rfl, rfl⟩, by simpa using ‹size _ < _›, hs, ‹_›, by omega⟩, ?_⟩
+      simp [hlt.mp ‹_›]
+    -- EC: + auto=> /> &2 i z; rewrite size_cat size_block=> -> …
+    --       by rewrite -(mulzDr r i 1) loop_cond /#.
+    · ec_auto; ec_prep
+      obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
+      refine ⟨⟨by simpa using ‹_ ≤ size _›, hs, ‹_›, by omega⟩, ?_⟩
+      have : ¬ (_ + 1 < (_ + r - 1) / r) := fun h => absurd (hlt.mpr h) (not_lt.mpr ‹_ ≤ size _›)
+      simp [this]
+  -- EC: by auto=> /> &1 &2 _ /ltrNge gt0_n; smt(gt0_r).
+  ec_auto; ec_prep
+  have h0 : 0 < (n₂ + r - 1) / r :=
+    (loop_cond 0 n₂ le_rfl (le_of_lt ‹_›)).mp (by simpa using ‹0 < n₂›)
+  refine ⟨⟨⟨by simp [size]; omega, by simp [size], ‹_›, le_rfl⟩, by simp [h0]⟩,
+    fun τ₁ τ₂ _ _ hI _ _ => ?_⟩
+  obtain ⟨⟨hg, hz, hn, -, -⟩, -⟩ := hI
+  exact ⟨hg, by rw [hz, hn]⟩
 
 /-! ## Simulator and distinguisher constructions -/
 
@@ -438,7 +524,11 @@ clone GaudisCrypt.EC.PROM.FullRO as ERO with
   type in_t <- List block × ℤ, type out_t <- Bool, op dout <- fun _ => dbool,
   type d_in_t <- Unit, type d_out_t <- Bool
 
-section LazyEager
+set_option hygiene false in
+section
+
+-- (the local clone `ERO`'s variables are fresh for `D` in EC; here `D`'s restriction names them)
+declare module D <: HYBRID_IRO_DIST {-HybridIROEager, -HybridIROLazy, -ERO.RO.m, -ERO.FRO.m}
 
 module EROExper using (O : ERO.RO_T, D : ERO.RO_Distinguisher) {
   proc main () : Bool {
@@ -448,6 +538,23 @@ module EROExper using (O : ERO.RO_T, D : ERO.RO_Distinguisher) {
     return $b
   };
 }
+
+/-- EC's `local lemma LRO_RO (D <: ERO.RO_Distinguisher{-ERO.RO, -ERO.FRO}) &m :
+Pr[EROExper(LRO, D).main() @ &m : res] = Pr[EROExper(ERO.RO, D).main() @ &m : res]`. -/
+theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
+    ∀ m : VariableAssignment,
+    Pr[ EROExper(ERO.LRO, D).main () @ &m : §res ] =
+      Pr[ EROExper(ERO.RO, D).main () @ &m : §res ] := by
+  intro D _ m
+  -- EC: byequiv=> //; proc.
+  byequiv; equiv_proc
+  -- EC: seq 1 1 : (={glob D, ERO.RO.m}); first sim.
+  equiv_seq 1 1 : (={glob D, ERO.RO.m})
+  · sim
+  -- EC: by symmetry; call (FullEager.RO_LRO_D D _); auto; rewrite dbool_ll.
+  equiv_sym
+  equiv_call (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
+  ec_auto
 
 -- Make a hybrid IRO out of a random oracle (EC's local `HIRO(RO : ERO.RO) : HYBRID_IRO`)
 module HIRO using (RO : ERO.RO_T) : HYBRID_IRO {
@@ -475,17 +582,6 @@ module HIRO using (RO : ERO.RO_T) : HYBRID_IRO {
   };
 }
 
--- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
--- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
-set_option linter.gaudisCrypt.using false in
-module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
-  proc distinguish (_x : Unit) : Bool {
-    var b : Bool;
-    b <- call D(HIRO(RO)).distinguish ();
-    return $b
-  };
-}
-
 local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
 
 omit [BlockSponge.Params] in
@@ -509,604 +605,6 @@ theorem fvP_HIRO : FVP.fvP HIRO = ⊥ := by
       evalMexpr_var, evalMexpr_unit, sup_bot_eq]
     exact (evalMexpr_procWithHoles_le _).trans
       (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
-
-/-- `RODist(D)` touches what `D` does. -/
-theorem fvP_RODist_le (D : HYBRID_IRO_DIST) : FVP.fvP (RODist D) ≤ FVP.fvP D := by
-  show E (RODist D).expression ≤ E D.expression
-  unfold RODist
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  unfold RODist.distinguish
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_var, evalMexpr_unit,
-    sup_bot_eq]
-  refine sup_le ((evalMexpr_procWithHoles_le _).trans
-    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) (sup_le le_rfl ?_)
-  exact (show E HIRO.expression = ⊥ from fvP_HIRO).le.trans bot_le
-
-end LazyEager
-
-section Hybrid
-
--- Turn a hybrid IRO implementation (lazy or eager) into the top-level ideal functionality
-module RaiseHybridIRO using (HI : HYBRID_IRO) : FUNCTIONALITY {
-  proc init () : Unit {
-    _ <- call HI.init ();
-    return ()
-  };
-  proc f (x : List Bool × ℤ) : (List Bool) {
-    var bs : List Bool, n : ℤ, cs : List Bool;
-    bs, n <- $x;
-    cs <- call HI.f (pad2blocks $bs, $n);
-    return $cs
-  };
-}
-
--- Turn a hybrid IRO implementation (lazy or eager) into the lower-level ideal distinguisher
--- functionality
-module LowerHybridIRO using (HI : HYBRID_IRO) : BlockSponge.DFUNCTIONALITY {
-  proc f (x : List block × ℤ) : (List block) {
-    var xs : List block, n : ℤ, bs : List Bool, ys : List block;
-    xs, n <- $x;
-    bs <- call HI.f ($xs, $n * r);
-    ys <- bits2blocks $bs;
-    return $ys
-  };
-}
-
-/-- Invariant relating the maps of `BIRO.IRO` and `HybridIROLazy`. -/
-def lazy_invar (mp1 : FMap (List Bool × ℤ) Bool) (mp2 : FMap (List block × ℤ) Bool) : Prop :=
-  (∀ (bs : List Bool) (n : ℤ), FMap.dom mp1 (bs, n) ↔ FMap.dom mp2 (pad2blocks bs, n)) ∧
-  (∀ (xs : List block) (n : ℤ), FMap.dom mp2 (xs, n) → valid_block xs) ∧
-  (∀ (bs : List Bool) (n : ℤ), FMap.dom mp1 (bs, n) →
-    oget (FMap.get mp1 (bs, n)) = oget (FMap.get mp2 (pad2blocks bs, n)))
-
-theorem lazy_invar0 : lazy_invar FMap.empty FMap.empty :=
-  ⟨fun _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _),
-    fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
-
-theorem lazy_invar_mem_pad2blocks_l2r (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (i : ℤ) :
-    lazy_invar mp1 mp2 → FMap.dom mp1 (bs, i) → FMap.dom mp2 (pad2blocks bs, i) :=
-  fun li h => (li.1 bs i).mp h
-
-theorem lazy_invar_mem_pad2blocks_r2l (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (i : ℤ) :
-    lazy_invar mp1 mp2 → FMap.dom mp2 (pad2blocks bs, i) → FMap.dom mp1 (bs, i) :=
-  fun li h => (li.1 bs i).mpr h
-
-theorem lazy_invar_vb (mp1 : FMap (List Bool × ℤ) Bool) (mp2 : FMap (List block × ℤ) Bool)
-    (xs : List block) (n : ℤ) :
-    lazy_invar mp1 mp2 → FMap.dom mp2 (xs, n) → valid_block xs :=
-  fun li h => li.2.1 xs n h
-
-theorem lazy_invar_lookup_eq (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (n : ℤ) :
-    lazy_invar mp1 mp2 → FMap.dom mp1 (bs, n) →
-    oget (FMap.get mp1 (bs, n)) = oget (FMap.get mp2 (pad2blocks bs, n)) :=
-  fun li h => li.2.2 bs n h
-
-theorem lazy_invar_upd_mem_dom_iff (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs cs : List Bool) (n m : ℤ) (b : Bool) :
-    lazy_invar mp1 mp2 →
-    (FMap.dom (FMap.set mp1 (bs, n) b) (cs, m) ↔
-      FMap.dom (FMap.set mp2 (pad2blocks bs, n) b) (pad2blocks cs, m)) := by
-  intro li
-  rw [FMap.mem_set, FMap.mem_set, li.1 cs m]
-  simp only [Prod.mk.injEq]
-  constructor
-  · rintro (h | ⟨rfl, rfl⟩) <;> simp_all
-  · rintro (h | ⟨h1, rfl⟩)
-    · exact Or.inl h
-    · exact Or.inr ⟨pad2blocks_inj h1, rfl⟩
-
-theorem lazy_invar_upd2_vb (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (xs : List block) (n m : ℤ) (b : Bool) :
-    lazy_invar mp1 mp2 → FMap.dom (FMap.set mp2 (pad2blocks bs, n) b) (xs, m) →
-    valid_block xs := by
-  intro li h
-  rcases (FMap.mem_set _ _ _ _).mp h with h | h
-  · exact li.2.1 xs m h
-  · simp only [Prod.mk.injEq] at h
-    rw [h.1]; exact valid_pad2blocks bs
-
-theorem lazy_invar_upd_lu_eq (mp1 : FMap (List Bool × ℤ) Bool)
-    (mp2 : FMap (List block × ℤ) Bool) (bs cs : List Bool) (n m : ℤ) (b : Bool) :
-    lazy_invar mp1 mp2 → FMap.dom (FMap.set mp1 (bs, n) b) (cs, m) →
-    oget (FMap.get (FMap.set mp1 (bs, n) b) (cs, m)) =
-      oget (FMap.get (FMap.set mp2 (pad2blocks bs, n) b) (pad2blocks cs, m)) := by
-  intro li h
-  rw [FMap.get_setE, FMap.get_setE]
-  by_cases hc : (cs, m) = (bs, n)
-  · simp only [Prod.mk.injEq] at hc
-    obtain ⟨rfl, rfl⟩ := hc
-    simp
-  · have hp : (pad2blocks cs, m) ≠ (pad2blocks bs, n) := fun h' => hc (by
-      simp only [Prod.mk.injEq] at h' ⊢; exact ⟨pad2blocks_inj h'.1, h'.2⟩)
-    rw [if_neg hc, if_neg hp]
-    rcases (FMap.mem_set _ _ _ _).mp h with h | h
-    · exact li.2.2 cs m h
-    · exact absurd h hc
-
-/-- Invariant relating the maps of `BlockSponge.BIRO.IRO` and `HybridIROEager`. -/
-def eager_invar (mp1 : FMap (List block × ℤ) block) (mp2 : FMap (List block × ℤ) Bool) : Prop :=
-  (∀ (xs : List block) (i : ℤ), FMap.dom mp1 (xs, i) →
-    0 ≤ i ∧
-    ∀ (j : ℤ), i * r ≤ j ∧ j < (i + 1) * r →
-      FMap.get mp2 (xs, j) = some (nth false (ofblock (oget (FMap.get mp1 (xs, i)))) (j - i * r))) ∧
-  (∀ (xs : List block) (j : ℤ), FMap.dom mp2 (xs, j) → FMap.dom mp1 (xs, j / r))
-
-def block_bits_all_in_dom (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) : Prop :=
-  ∀ (j : ℤ), i ≤ j ∧ j < i + r → FMap.dom mp (xs, j)
-
-def block_bits_all_out_dom (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) : Prop :=
-  ∀ (j : ℤ), i ≤ j ∧ j < i + r → ¬ FMap.dom mp (xs, j)
-
-def block_bits_dom_all_in_or_out (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) :
-    Prop :=
-  block_bits_all_in_dom xs i mp ∨ block_bits_all_out_dom xs i mp
-
-omit [BlockSponge.Params] in
-/-- `j / r = i` for `j` in the `i`th block of bits.  Not an EC lemma (EC: `divzDl`,
-`divz_small`). -/
-theorem div_r_eq {i j : ℤ} (h1 : i * r ≤ j) (h2 : j < (i + 1) * r) : j / r = i := by
-  have hr := gt0_r
-  have a := (Int.le_ediv_iff_mul_le hr).mpr h1
-  have b := (Int.ediv_lt_iff_lt_mul hr).mpr h2
-  omega
-
-theorem eager_inv_mem_mp1_ge0 (mp1 : FMap (List block × ℤ) block)
-    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
-    eager_invar mp1 mp2 → FMap.dom mp1 (xs, i) → 0 ≤ i :=
-  fun ei h => (ei.1 xs i h).1
-
-theorem eager_inv_mem_mp2_ge0 (mp1 : FMap (List block × ℤ) block)
-    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (j : ℤ) :
-    eager_invar mp1 mp2 → FMap.dom mp2 (xs, j) → 0 ≤ j := by
-  intro ei h
-  have := (ei.1 xs (j / r) (ei.2 xs j h)).1
-  simpa using (Int.le_ediv_iff_mul_le gt0_r).mp this
-
-theorem eager_invar0 : eager_invar FMap.empty FMap.empty :=
-  ⟨fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
-
-theorem eager_inv_imp_block_bits_dom (mp1 : FMap (List block × ℤ) block)
-    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
-    0 ≤ i → r ∣ i → eager_invar mp1 mp2 → block_bits_dom_all_in_or_out xs i mp2 := by
-  intro _ hdvd ei
-  obtain ⟨k, rfl⟩ := hdvd
-  rw [mul_comm]
-  by_cases h : FMap.dom mp1 (xs, k)
-  · left
-    intro j hj
-    rw [FMap.domE, (ei.1 xs k h).2 j ⟨hj.1, by nlinarith [hj.2]⟩]
-    simp
-  · right
-    intro j hj hd
-    have := ei.2 xs j hd
-    rw [div_r_eq hj.1 (by nlinarith [hj.2])] at this
-    exact h this
-
-theorem eager_inv_mem_dom1 (mp1 : FMap (List block × ℤ) block)
-    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
-    eager_invar mp1 mp2 → FMap.dom mp1 (xs, i) → block_bits_all_in_dom xs (i * r) mp2 := by
-  intro ei h j hj
-  rw [FMap.domE, (ei.1 xs i h).2 j ⟨hj.1, by nlinarith [hj.2]⟩]
-  simp
-
-theorem eager_inv_not_mem_dom1 (mp1 : FMap (List block × ℤ) block)
-    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
-    eager_invar mp1 mp2 → 0 ≤ i → ¬ FMap.dom mp1 (xs, i) →
-    block_bits_all_out_dom xs (i * r) mp2 := by
-  intro ei _ h j hj hd
-  have := ei.2 xs j hd
-  rw [div_r_eq hj.1 (by nlinarith [hj.2])] at this
-  exact h this
-
-theorem block_bits_dom_first_in_imp_all_in (xs : List block) (i : ℤ)
-    (mp : FMap (List block × ℤ) Bool) :
-    block_bits_dom_all_in_or_out xs i mp → FMap.dom mp (xs, i) →
-    block_bits_all_in_dom xs i mp := by
-  rintro (h | h) hd
-  · exact h
-  · exact absurd hd (h i ⟨le_rfl, by have := gt0_r; omega⟩)
-
-theorem block_bits_dom_first_out_imp_all_out (xs : List block) (i : ℤ)
-    (mp : FMap (List block × ℤ) Bool) :
-    block_bits_dom_all_in_or_out xs i mp → ¬ FMap.dom mp (xs, i) →
-    block_bits_all_out_dom xs i mp := by
-  rintro (h | h) hd
-  · exact absurd (h i ⟨le_rfl, by have := gt0_r; omega⟩) hd
-  · exact h
-
--- Module needed for applying the transitivity tactic in connection with `HybridIROEager`
-module HybridIROEagerTrans {
-  -- getting the next block of bits; assuming `m = i + r` and `size bs = i`
-  proc next_block (xs : List block, i : ℤ, m : ℤ, bs : List Bool) : (List Bool × ℤ) {
-    var b : Bool;
-    while ($i < $m) {
-      b <- call HybridIROEager.fill_in ($xs, $i);
-      bs <- rcons $bs $b;
-      i <- $i + 1;
-    }
-    return ($bs, $i)
-  };
-  -- `next_block` split into cases; assuming `m = i + r`, `size bs = i` and
-  -- `block_bits_dom_all_in_or_out xs i HybridIROEager.mp`
-  proc next_block_split (xs : List block, i : ℤ, m : ℤ, bs : List Bool) : (List Bool × ℤ) {
-    var b : Bool, j : ℤ, cs : List Bool;
-    if (decide (FMap.dom ($HybridIROEager.mp : FMap (List block × ℤ) Bool) ($xs, $i))) {
-      while ($i < $m) {
-        b <- oget (FMap.get ($HybridIROEager.mp : FMap (List block × ℤ) Bool) ($xs, $i));
-        bs <- rcons $bs $b;
-        i <- $i + 1;
-      }
-    } else {
-      j <- 0;
-      cs <- [];
-      while ($j < r) {
-        b <$ dbool;
-        cs <- rcons $cs $b;
-        j <- $j + 1;
-      }
-      bs <- $bs ++ $cs;
-      while ($i < $m) {
-        HybridIROEager.mp <- FMap.set $HybridIROEager.mp ($xs, $i) (nth true $bs $i);
-        i <- $i + 1;
-      }
-    }
-    return ($bs, $i)
-  };
-  -- loop getting `n * r` bits of hash
-  proc loop (n : ℤ, xs : List block) : (ℤ × List Bool) {
-    var b : Bool, i : ℤ, bs : List Bool;
-    i <- 0;
-    bs <- [];
-    while ($i < $n * r) {
-      b <- call HybridIROEager.fill_in ($xs, $i);
-      bs <- rcons $bs $b;
-      i <- $i + 1;
-    }
-    return ($i, $bs)
-  };
-}
-
-/-- Two maps are the same except (perhaps) on a range of bits for a single block list. -/
-def eager_eq_except (xs : List block) (i j : ℤ) (mp1 mp2 : FMap (List block × ℤ) Bool) : Prop :=
-  ∀ (ys : List block) (k : ℤ), ys ≠ xs ∨ k < i ∨ j ≤ k → FMap.get mp1 (ys, k) = FMap.get mp2 (ys, k)
-
-theorem eager_eq_except_mem_iff (xs ys : List block) (i j k : ℤ)
-    (mp1 mp2 : FMap (List block × ℤ) Bool) :
-    eager_eq_except xs i j mp1 mp2 → ys ≠ xs ∨ k < i ∨ j ≤ k →
-    (FMap.dom mp1 (ys, k) ↔ FMap.dom mp2 (ys, k)) := by
-  intro h hk
-  rw [FMap.domE, FMap.domE, h ys k hk]
-
-theorem eager_eq_except_upd1_eq_in (xs : List block) (i j k : ℤ) (y : Bool)
-    (mp1 mp2 : FMap (List block × ℤ) Bool) :
-    eager_eq_except xs i j mp1 mp2 → i ≤ k → k < j →
-    eager_eq_except xs i j (FMap.set mp1 (xs, k) y) mp2 := by
-  intro h hik hkj ys l hl
-  rw [FMap.get_setE,
-    if_neg (by rintro ⟨⟩; rcases hl with h' | h' | h' <;> first | exact h' rfl | omega),
-    h ys l hl]
-
-theorem eager_eq_except_upd2_eq_in (xs : List block) (i j k : ℤ) (y : Bool)
-    (mp1 mp2 : FMap (List block × ℤ) Bool) :
-    eager_eq_except xs i j mp1 mp2 → i ≤ k → k < j →
-    eager_eq_except xs i j mp1 (FMap.set mp2 (xs, k) y) := by
-  intro h hik hkj ys l hl
-  rw [FMap.get_setE,
-    if_neg (by rintro ⟨⟩; rcases hl with h' | h' | h' <;> first | exact h' rfl | omega),
-    h ys l hl]
-
-theorem eager_eq_except_maps_eq (xs : List block) (i j : ℤ) (_y : Bool)
-    (mp1 mp2 : FMap (List block × ℤ) Bool) :
-    i ≤ j → eager_eq_except xs i j mp1 mp2 →
-    (∀ (k : ℤ), i ≤ k ∧ k < j → FMap.get mp1 (xs, k) = FMap.get mp2 (xs, k)) → mp1 = mp2 := by
-  intro _ h hr
-  refine (FMap.fmap_eqP _ _).mp fun ⟨ys, k⟩ => ?_
-  by_cases hys : ys = xs
-  · subst hys
-    by_cases hk : i ≤ k ∧ k < j
-    · exact hr k hk
-    · exact h ys k (Or.inr (by omega))
-  · exact h ys k (Or.inl hys)
-
-theorem eager_invar_eq_except_upd1 (mp1 : FMap (List block × ℤ) block)
-    (mp2 mp2' : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) (y : block) :
-    0 ≤ i → eager_invar mp1 mp2 → eager_eq_except xs (i * r) ((i + 1) * r) mp2 mp2' →
-    (∀ (j : ℤ), i * r ≤ j ∧ j < (i + 1) * r →
-      FMap.get mp2' (xs, j) = some (nth false (ofblock y) (j - i * r))) →
-    eager_invar (FMap.set mp1 (xs, i) y) mp2' := by
-  intro hi ei ee hran
-  have hr := gt0_r
-  refine ⟨fun ys k hd => ?_, fun ys j hd => ?_⟩
-  · by_cases hyk : (ys, k) = (xs, i)
-    · simp only [Prod.mk.injEq] at hyk
-      obtain ⟨rfl, rfl⟩ := hyk
-      refine ⟨hi, fun j hj => ?_⟩
-      rw [FMap.get_set_sameE]
-      exact hran j hj
-    · have hd1 : FMap.dom mp1 (ys, k) := ((FMap.mem_set _ _ _ _).mp hd).resolve_right hyk
-      obtain ⟨hk, hb⟩ := ei.1 ys k hd1
-      refine ⟨hk, fun j hj => ?_⟩
-      rw [FMap.get_setE, if_neg hyk, ← hb j hj]
-      refine (ee ys j ?_).symm
-      by_cases hys : ys = xs
-      · subst hys
-        have hki : k ≠ i := fun h => hyk (by rw [h])
-        rcases lt_or_gt_of_ne hki with hlt | hgt
-        · exact Or.inr (Or.inl (by nlinarith [hj.2]))
-        · exact Or.inr (Or.inr (by nlinarith [hj.1]))
-      · exact Or.inl hys
-  · rw [FMap.mem_set]
-    by_cases hex : ys ≠ xs ∨ j < i * r ∨ (i + 1) * r ≤ j
-    · left
-      apply ei.2
-      rw [FMap.domE] at hd ⊢
-      rwa [ee ys j hex]
-    · right
-      simp only [ne_eq, not_or, not_not, not_lt] at hex
-      obtain ⟨rfl, h1, h2⟩ := hex
-      rw [div_r_eq h1 (by omega)]
-
--- Module needed for applying the transitivity tactic in connection with `BlockSponge.BIRO.IRO`
-module BlockSpongeTrans {
-  -- getting the next block; assumes `size bs = i`
-  proc next_block (x : List block, i : ℤ, bs : List block) : (List block × ℤ) {
-    var b : block;
-    b <- call BlockSponge.BIRO.IRO.fill_in ($x, $i);
-    bs <- rcons $bs $b;
-    i <- $i + 1;
-    return ($bs, $i)
-  };
-  -- loop getting `n` blocks
-  proc loop (n : ℤ, xs : List block) : (ℤ × List block) {
-    var b : block, i : ℤ, bs : List block;
-    i <- 0;
-    bs <- [];
-    while ($i < $n) {
-      b <- call BlockSponge.BIRO.IRO.fill_in ($xs, $i);
-      bs <- rcons $bs $b;
-      i <- $i + 1;
-    }
-    return ($i, $bs)
-  };
-}
-
-/-! `clone Program as Prog with type t = bool, op d = {0,1}` (the `Program` abstract theory of
-`DList`) -/
-
-clone DList.Program as Prog with type t <- Bool, op d <- dbool
-
-theorem PrLoopSnoc_sample (m : VariableAssignment) (bs : List Bool) :
-    (Procedure.Pr (Prog.LoopSnoc.sample).procedure r m (fun res _ => res = bs) : ENNReal) =
-      (dlist dbool r).1 {bs} :=
-  -- EC: `Sample_LoopSnoc_eq` then `pr_Sample`, together `LoopSnoc.pr_sample`
-  Prog.LoopSnoc.pr_sample r m bs
-
-theorem iter_mul_one_half_pos (n : ℤ) :
-    0 < n → iter n ((1 / 2 : ℝ) * ·) 1 = (((2 ^ n.toNat : ℤ) : ℝ))⁻¹ := by
-  intro _
-  have h : ∀ k : ℕ, ((1 / 2 : ℝ) * ·)^[k] 1 = ((2 : ℝ) ^ k)⁻¹ := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih => rw [Function.iterate_succ_apply', ih, pow_succ]; field_simp
-  simp only [iter, h]
-  push_cast
-  rfl
-
--- Module for adapting `PrLoopSnoc_sample` to block generation
-module BlockGen {
-  proc loop () : block {
-    var b : Bool, j : ℤ, cs : List Bool;
-    j <- 0;
-    cs <- [];
-    while ($j < r) {
-      b <$ dbool;
-      cs <- rcons $cs $b;
-      j <- $j + 1;
-    }
-    return mkblock $cs
-  };
-  proc direct () : block {
-    var w : block;
-    w <$ bdistr;
-    return $w
-  };
-}
-
-end Hybrid
-
-end HybridIRO
-
-/-! ## The main result: EasyCrypt's section with `declare module BlockSim <: BlockSponge.SIMULATOR
-{-IRO, -BlockSponge.BIRO.IRO}` and `declare module Dist <: DISTINGUISHER {-Perm, -BlockSim, -IRO,
--BlockSponge.BIRO.IRO}`
-
-`local clone HybridIRO as HIRO`: the clone is local, so its module variables
-`HIRO.HybridIROLazy.mp`, `HIRO.HybridIROEager.mp` are the lens parameters `HIRO_Lazy_mp`,
-`HIRO_Eager_mp` of the local declarations that mention them, fresh by hypothesis (`HIRO_fresh`,
-exception E6).  `HIRO.X` is `HybridIRO.X` at these lenses. -/
-
-section Main
-
-/-! ### The ideal side -/
-
--- Make a hybrid IRO distinguisher from `BlockSim` and `Dist` (`HI.f` is used by `BlockSim`, and
--- by `HIRO.RaiseHybridIRO`; `HI.init` is unused).  EC's local
--- `(HybridIRODist : HIRO.HYBRID_IRO_DIST) (HI : HIRO.HYBRID_IRO)`, with the section's `BlockSim`,
--- `Dist` Lean parameters.
-set_option linter.gaudisCrypt.using false in
-module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
-    using (HI : HybridIRO.HYBRID_IRO) {
-  proc distinguish () : Bool {
-    var b : Bool;
-    _ <- call BlockSim(HybridIRO.LowerHybridIRO(HI)).init ();
-    b <- call Dist(HybridIRO.RaiseHybridIRO(HI),
-      BlockSim(HybridIRO.LowerHybridIRO(HI))).distinguish ();
-    return $b
-  };
-}
-
-local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
-
-omit [BlockSponge.Params] in
-/-- `RaiseHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_RaiseHybridIRO : FVP.fvP HybridIRO.RaiseHybridIRO ≤ ⊥ := by
-  fp_module
-
-/-- `LowerHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_LowerHybridIRO : FVP.fvP HybridIRO.LowerHybridIRO ≤ ⊥ := by
-  fp_module
-
-/-- `HybridIRODist` touches what `BlockSim` and `Dist` do. -/
-theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER) :
-    FVP.fvP (HybridIRODist BlockSim Dist) ≤ FVP.fvP BlockSim ⊔ FVP.fvP Dist := by
-  show E (HybridIRODist BlockSim Dist).expression ≤ E BlockSim.expression ⊔ E Dist.expression
-  unfold HybridIRODist
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  unfold HybridIRODist.distinguish
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  have hL : E HybridIRO.LowerHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_LowerHybridIRO
-  have hR : E HybridIRO.RaiseHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_RaiseHybridIRO
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_snd,
-    evalMexpr_var, evalMexpr_unit, sup_bot_eq, hL, hR]
-  refine sup_le ((evalMexpr_procWithHoles_le _).trans
-    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) ?_
-  exact sup_le le_sup_left (sup_le le_sup_right (sup_le bot_le (sup_le le_sup_left le_sup_left)))
-
-end Main
-
--- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
-set_option ec.strict true
-
-open GaudisCrypt.SHA3.Sponge.BIRO
-
-/-! ## The sponge construction (EC l. 28–127)
-
-`StdSponge`, `Sponge` and `loop_cond` are the first port's. -/
-
-omit [BlockSponge.Params] in
-/-- EC's `size_block` (the clone `Block` of `BitWord`). -/
-theorem size_block (w : block) : size (ofblock w) = r := BitWord.size_word ge0_r w
-
-/-- EC derives this inline in each of the three branches of the squeezing loop of
-`Sponge_is_StdSponge` (`rewrite size_cat size_block=> -> …; by rewrite -(mulzDr r i 1) loop_cond
-/#`): one more block, and the two loops' tests agree. -/
-theorem size_cat_block (z : List Bool) (sa : block) (i n : ℤ) (hz : size z = r * i)
-    (hi : 0 ≤ i) (hn : 0 < n) :
-    size (z ++ ofblock sa) = r * (i + 1) ∧
-      (size (z ++ ofblock sa) < n ↔ i + 1 < (n + r - 1) / r) := by
-  have hs : size (z ++ ofblock sa) = r * (i + 1) := by rw [size_cat, size_block, hz]; ring
-  exact ⟨hs, by rw [hs]; exact loop_cond (i + 1) n (by omega) (by omega)⟩
-
-/-- EC's `equiv Sponge_is_StdSponge (P <: DPRIMITIVE): StdSponge(P).f ~ Sponge(P).f:
-={glob P, bs, n} ==> ={glob P, res}`.
-
-EC's script.  `(bs, n)` is the one parameter `x` of the first port's modules, so each side has
-one more statement, `bs, n <- x` (EC's `seq 5 5` is `equiv_seq 6 6`).  The fact EC derives inline
-in the three branches of the squeezing loop is `size_cat_block`. -/
-theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
-    equiv[ StdSponge(P).f (x) ~ Sponge(P).f (x) : ={glob P, x} ==> ={glob P, res} ] := by
-  intro P _
-  -- EC: proc; seq  5  5: (={glob P, z, sa, sc, xs, n} /\ !finished{1} /\ i{2} = 0 /\ z{1} = []).
-  --     (one more statement on each side: `bs, n <- x`)
-  equiv_proc
-  equiv_seq 6 6 : (={glob P, z, sa, sc, xs, n} ∧ §finished{1} = false ∧ §i{2} = 0 ∧ §z{1} = [])
-  -- EC: + while (={glob P, xs, sa, sc}); 2:by auto.
-  --       by auto; call (: true).
-  · equiv_while (={glob P, xs, sa, sc})
-    · ec_auto; equiv_call (_ : ={glob P}); ec_auto
-    · ec_auto
-  -- EC: case: (n{1} <= 0).
-  equiv_case (§n{1} ≤ 0)
-  -- EC: + rcondt{1} 1=> //=; rcondf{1} 2.
-  --       + by auto; smt(size_ge0).
-  · stmt_rcondt{1} 1
-    · intro σ₂; ec_auto
-    stmt_rcondf{1} 2
-    · intro σ₂; ec_auto; smt_close [size_ge0]
-    -- EC: rcondf{1} 3; 1:by auto.
-    stmt_rcondf{1} 3; on_goals 1 => (intro σ₂; ec_auto)
-    -- EC: rcondf{2} 1.
-    --     + by auto=> /> &hr /needed_blocks_non_pos /#.
-    stmt_rcondf{2} 1
-    · intro σ₁; ec_auto; ec_prep
-      have := needed_blocks_non_pos v ‹v ≤ 0›
-      omega
-    -- EC: by auto=> /> &1 &2 _ n_le0; rewrite !take_le0.
-    ec_auto; ec_prep
-    rw [take_le0 _ _ ‹_›, take_le0 _ _ ‹_›]
-  -- EC: while (   ={glob P, z, n, sa, sc}
-  --            /\ (finished{1} <=> n{1} <= size z{1})
-  --            /\ size z{1} = r * i{2}
-  --            /\ 0 < n{1}
-  --            /\ 0 <= i{2}).
-  equiv_while (={glob P, z, n, sa, sc} ∧ (§finished{1} = true ↔ §n{1} ≤ size §z{1}) ∧
-    size §z{1} = r * §i{2} ∧ 0 < §n{1} ∧ 0 ≤ §i{2})
-  -- EC: + sp; if=> />.
-  · stmt_sp; stmt_if
-    -- EC: + move=> &2 i z; rewrite size_cat size_block=> -> gt0_n ge0_i /ltzNge gt_ri_n gt_i_nbl.
-    --       by rewrite -(mulzDr r i 1) loop_cond /#.
-    · ec_prep
-      obtain ⟨-, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
-      simp only [hlt]
-    -- EC: + call (: true); auto=> /> &2 i z; rewrite size_cat size_block=> -> …
-    --       by rewrite -(mulzDr r i 1) loop_cond /#.
-    · equiv_call (_ : ={glob P}); ec_auto; ec_prep
-      obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
-      rintro r₁ g₁ r₂ g₂ ⟨rfl, hg⟩
-      refine ⟨⟨⟨hg, rfl, rfl⟩, by simpa using ‹size _ < _›, hs, ‹_›, by omega⟩, ?_⟩
-      simp [hlt.mp ‹_›]
-    -- EC: + auto=> /> &2 i z; rewrite size_cat size_block=> -> …
-    --       by rewrite -(mulzDr r i 1) loop_cond /#.
-    · ec_auto; ec_prep
-      obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
-      refine ⟨⟨by simpa using ‹_ ≤ size _›, hs, ‹_›, by omega⟩, ?_⟩
-      have : ¬ (_ + 1 < (_ + r - 1) / r) := fun h => absurd (hlt.mpr h) (not_lt.mpr ‹_ ≤ size _›)
-      simp [this]
-  -- EC: by auto=> /> &1 &2 _ /ltrNge gt0_n; smt(gt0_r).
-  ec_auto; ec_prep
-  have h0 : 0 < (n₂ + r - 1) / r :=
-    (loop_cond 0 n₂ le_rfl (le_of_lt ‹_›)).mp (by simpa using ‹0 < n₂›)
-  refine ⟨⟨⟨by simp [size]; omega, by simp [size], ‹_›, le_rfl⟩, by simp [h0]⟩,
-    fun τ₁ τ₂ _ _ hI _ _ => ?_⟩
-  obtain ⟨⟨hg, hz, hn, -, -⟩, -⟩ := hI
-  exact ⟨hg, by rw [hz, hn]⟩
-
-/-! ## The theory `HybridIRO` (EC l. 256–1909) -/
-
-namespace HybridIRO
-
--- (EC's `HybridIROLazy`, `HybridIROEager` and the local clone `ERO` of `PROM.FullRO` are
--- declared above)
-
-set_option hygiene false in
-section
-
--- (the local clone `ERO`'s variables are fresh for `D` in EC; here `D`'s restriction names them)
-declare module D <: HYBRID_IRO_DIST {-HybridIROEager, -HybridIROLazy, -ERO.RO.m, -ERO.FRO.m}
-
-/-- EC's `local lemma LRO_RO (D <: ERO.RO_Distinguisher{-ERO.RO, -ERO.FRO}) &m :
-Pr[EROExper(LRO, D).main() @ &m : res] = Pr[EROExper(ERO.RO, D).main() @ &m : res]`. -/
-theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
-    ∀ m : VariableAssignment,
-    Pr[ EROExper(ERO.LRO, D).main () @ &m : §res ] =
-      Pr[ EROExper(ERO.RO, D).main () @ &m : §res ] := by
-  intro D _ m
-  -- EC: byequiv=> //; proc.
-  byequiv; equiv_proc
-  -- EC: seq 1 1 : (={glob D, ERO.RO.m}); first sim.
-  equiv_seq 1 1 : (={glob D, ERO.RO.m})
-  · sim
-  -- EC: by symmetry; call (FullEager.RO_LRO_D D _); auto; rewrite dbool_ll.
-  equiv_sym
-  equiv_call (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
-  ec_auto
 
 /-- EC's `local lemma HybridIROLazy_HIRO_LRO_init : equiv[HybridIROLazy.init ~ HIRO(LRO).init :
 true ==> HybridIROLazy.mp{1} = ERO.RO.m{2}]`. -/
@@ -1262,6 +760,31 @@ theorem HIRO_RO_HybridIROEager_f :
   -- EC: auto.
   ec_auto
 
+-- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
+-- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
+set_option linter.gaudisCrypt.using false in
+module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
+  proc distinguish (_x : Unit) : Bool {
+    var b : Bool;
+    b <- call D(HIRO(RO)).distinguish ();
+    return $b
+  };
+}
+
+/-- `RODist(D)` touches what `D` does. -/
+theorem fvP_RODist_le (D : HYBRID_IRO_DIST) : FVP.fvP (RODist D) ≤ FVP.fvP D := by
+  show E (RODist D).expression ≤ E D.expression
+  unfold RODist
+  refine (evalMexpr_toModule_le _ _).trans ?_
+  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
+  unfold RODist.distinguish
+  refine (evalMexpr_toModule_le _ _).trans ?_
+  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_var, evalMexpr_unit,
+    sup_bot_eq]
+  refine sup_le ((evalMexpr_procWithHoles_le _).trans
+    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) (sup_le le_rfl ?_)
+  exact (show E HIRO.expression = ⊥ from fvP_HIRO).le.trans bot_le
+
 /-- EC's `local lemma Exper_HybridIROLazy_LRO &m :
 Pr[HybridIROExper(HybridIROLazy, D).main() @ &m : res] =
 Pr[EROExper(LRO, RODist).main() @ &m : res]`. -/
@@ -1326,13 +849,107 @@ theorem HybridIROExper_Lazy_Eager :
   intro D _ m
   exact HybridIROExper_Lazy_Eager' D m
 
-/-! ### Raising and lowering hybrid IROs; the lazy invariant (EC l. 553–763)
+/-! ### Raising and lowering hybrid IROs; the lazy invariant (EC l. 553–763) -/
 
-`RaiseHybridIRO`, `LowerHybridIRO`, `lazy_invar` and its lemmas are the first port's. -/
+-- Turn a hybrid IRO implementation (lazy or eager) into the top-level ideal functionality
+module RaiseHybridIRO using (HI : HYBRID_IRO) : FUNCTIONALITY {
+  proc init () : Unit {
+    _ <- call HI.init ();
+    return ()
+  };
+  proc f (x : List Bool × ℤ) : (List Bool) {
+    var bs : List Bool, n : ℤ, cs : List Bool;
+    bs, n <- $x;
+    cs <- call HI.f (pad2blocks $bs, $n);
+    return $cs
+  };
+}
 
-open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO lazy_invar lazy_invar0
-  lazy_invar_mem_pad2blocks_l2r lazy_invar_mem_pad2blocks_r2l lazy_invar_vb lazy_invar_lookup_eq
-  lazy_invar_upd_mem_dom_iff lazy_invar_upd2_vb lazy_invar_upd_lu_eq)
+-- Turn a hybrid IRO implementation (lazy or eager) into the lower-level ideal distinguisher
+-- functionality
+module LowerHybridIRO using (HI : HYBRID_IRO) : BlockSponge.DFUNCTIONALITY {
+  proc f (x : List block × ℤ) : (List block) {
+    var xs : List block, n : ℤ, bs : List Bool, ys : List block;
+    xs, n <- $x;
+    bs <- call HI.f ($xs, $n * r);
+    ys <- bits2blocks $bs;
+    return $ys
+  };
+}
+
+/-- Invariant relating the maps of `BIRO.IRO` and `HybridIROLazy`. -/
+def lazy_invar (mp1 : FMap (List Bool × ℤ) Bool) (mp2 : FMap (List block × ℤ) Bool) : Prop :=
+  (∀ (bs : List Bool) (n : ℤ), FMap.dom mp1 (bs, n) ↔ FMap.dom mp2 (pad2blocks bs, n)) ∧
+  (∀ (xs : List block) (n : ℤ), FMap.dom mp2 (xs, n) → valid_block xs) ∧
+  (∀ (bs : List Bool) (n : ℤ), FMap.dom mp1 (bs, n) →
+    oget (FMap.get mp1 (bs, n)) = oget (FMap.get mp2 (pad2blocks bs, n)))
+
+theorem lazy_invar0 : lazy_invar FMap.empty FMap.empty :=
+  ⟨fun _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _),
+    fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
+
+theorem lazy_invar_mem_pad2blocks_l2r (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (i : ℤ) :
+    lazy_invar mp1 mp2 → FMap.dom mp1 (bs, i) → FMap.dom mp2 (pad2blocks bs, i) :=
+  fun li h => (li.1 bs i).mp h
+
+theorem lazy_invar_mem_pad2blocks_r2l (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (i : ℤ) :
+    lazy_invar mp1 mp2 → FMap.dom mp2 (pad2blocks bs, i) → FMap.dom mp1 (bs, i) :=
+  fun li h => (li.1 bs i).mpr h
+
+theorem lazy_invar_vb (mp1 : FMap (List Bool × ℤ) Bool) (mp2 : FMap (List block × ℤ) Bool)
+    (xs : List block) (n : ℤ) :
+    lazy_invar mp1 mp2 → FMap.dom mp2 (xs, n) → valid_block xs :=
+  fun li h => li.2.1 xs n h
+
+theorem lazy_invar_lookup_eq (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (n : ℤ) :
+    lazy_invar mp1 mp2 → FMap.dom mp1 (bs, n) →
+    oget (FMap.get mp1 (bs, n)) = oget (FMap.get mp2 (pad2blocks bs, n)) :=
+  fun li h => li.2.2 bs n h
+
+theorem lazy_invar_upd_mem_dom_iff (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs cs : List Bool) (n m : ℤ) (b : Bool) :
+    lazy_invar mp1 mp2 →
+    (FMap.dom (FMap.set mp1 (bs, n) b) (cs, m) ↔
+      FMap.dom (FMap.set mp2 (pad2blocks bs, n) b) (pad2blocks cs, m)) := by
+  intro li
+  rw [FMap.mem_set, FMap.mem_set, li.1 cs m]
+  simp only [Prod.mk.injEq]
+  constructor
+  · rintro (h | ⟨rfl, rfl⟩) <;> simp_all
+  · rintro (h | ⟨h1, rfl⟩)
+    · exact Or.inl h
+    · exact Or.inr ⟨pad2blocks_inj h1, rfl⟩
+
+theorem lazy_invar_upd2_vb (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs : List Bool) (xs : List block) (n m : ℤ) (b : Bool) :
+    lazy_invar mp1 mp2 → FMap.dom (FMap.set mp2 (pad2blocks bs, n) b) (xs, m) →
+    valid_block xs := by
+  intro li h
+  rcases (FMap.mem_set _ _ _ _).mp h with h | h
+  · exact li.2.1 xs m h
+  · simp only [Prod.mk.injEq] at h
+    rw [h.1]; exact valid_pad2blocks bs
+
+theorem lazy_invar_upd_lu_eq (mp1 : FMap (List Bool × ℤ) Bool)
+    (mp2 : FMap (List block × ℤ) Bool) (bs cs : List Bool) (n m : ℤ) (b : Bool) :
+    lazy_invar mp1 mp2 → FMap.dom (FMap.set mp1 (bs, n) b) (cs, m) →
+    oget (FMap.get (FMap.set mp1 (bs, n) b) (cs, m)) =
+      oget (FMap.get (FMap.set mp2 (pad2blocks bs, n) b) (pad2blocks cs, m)) := by
+  intro li h
+  rw [FMap.get_setE, FMap.get_setE]
+  by_cases hc : (cs, m) = (bs, n)
+  · simp only [Prod.mk.injEq] at hc
+    obtain ⟨rfl, rfl⟩ := hc
+    simp
+  · have hp : (pad2blocks cs, m) ≠ (pad2blocks bs, n) := fun h' => hc (by
+      simp only [Prod.mk.injEq] at h' ⊢; exact ⟨pad2blocks_inj h'.1, h'.2⟩)
+    rw [if_neg hc, if_neg hp]
+    rcases (FMap.mem_set _ _ _ _).mp h with h | h
+    · exact li.2.2 cs m h
+    · exact absurd h hc
 
 omit [BlockSponge.Params] in
 /-- EC derives this inline (`have {2}<- := unpadBlocksK xs0{2}; first by rewrite (some_oget
@@ -1487,6 +1104,97 @@ theorem IRO_RaiseHybridIRO_HybridIROLazy_f :
   -- EC: auto.
   ec_auto
 
+/-- Invariant relating the maps of `BlockSponge.BIRO.IRO` and `HybridIROEager`. -/
+def eager_invar (mp1 : FMap (List block × ℤ) block) (mp2 : FMap (List block × ℤ) Bool) : Prop :=
+  (∀ (xs : List block) (i : ℤ), FMap.dom mp1 (xs, i) →
+    0 ≤ i ∧
+    ∀ (j : ℤ), i * r ≤ j ∧ j < (i + 1) * r →
+      FMap.get mp2 (xs, j) = some (nth false (ofblock (oget (FMap.get mp1 (xs, i)))) (j - i * r))) ∧
+  (∀ (xs : List block) (j : ℤ), FMap.dom mp2 (xs, j) → FMap.dom mp1 (xs, j / r))
+
+def block_bits_all_in_dom (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) : Prop :=
+  ∀ (j : ℤ), i ≤ j ∧ j < i + r → FMap.dom mp (xs, j)
+
+def block_bits_all_out_dom (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) : Prop :=
+  ∀ (j : ℤ), i ≤ j ∧ j < i + r → ¬ FMap.dom mp (xs, j)
+
+def block_bits_dom_all_in_or_out (xs : List block) (i : ℤ) (mp : FMap (List block × ℤ) Bool) :
+    Prop :=
+  block_bits_all_in_dom xs i mp ∨ block_bits_all_out_dom xs i mp
+
+omit [BlockSponge.Params] in
+/-- `j / r = i` for `j` in the `i`th block of bits.  Not an EC lemma (EC: `divzDl`,
+`divz_small`). -/
+theorem div_r_eq {i j : ℤ} (h1 : i * r ≤ j) (h2 : j < (i + 1) * r) : j / r = i := by
+  have hr := gt0_r
+  have a := (Int.le_ediv_iff_mul_le hr).mpr h1
+  have b := (Int.ediv_lt_iff_lt_mul hr).mpr h2
+  omega
+
+theorem eager_inv_mem_mp1_ge0 (mp1 : FMap (List block × ℤ) block)
+    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
+    eager_invar mp1 mp2 → FMap.dom mp1 (xs, i) → 0 ≤ i :=
+  fun ei h => (ei.1 xs i h).1
+
+theorem eager_inv_mem_mp2_ge0 (mp1 : FMap (List block × ℤ) block)
+    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (j : ℤ) :
+    eager_invar mp1 mp2 → FMap.dom mp2 (xs, j) → 0 ≤ j := by
+  intro ei h
+  have := (ei.1 xs (j / r) (ei.2 xs j h)).1
+  simpa using (Int.le_ediv_iff_mul_le gt0_r).mp this
+
+theorem eager_invar0 : eager_invar FMap.empty FMap.empty :=
+  ⟨fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
+
+theorem eager_inv_imp_block_bits_dom (mp1 : FMap (List block × ℤ) block)
+    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
+    0 ≤ i → r ∣ i → eager_invar mp1 mp2 → block_bits_dom_all_in_or_out xs i mp2 := by
+  intro _ hdvd ei
+  obtain ⟨k, rfl⟩ := hdvd
+  rw [mul_comm]
+  by_cases h : FMap.dom mp1 (xs, k)
+  · left
+    intro j hj
+    rw [FMap.domE, (ei.1 xs k h).2 j ⟨hj.1, by nlinarith [hj.2]⟩]
+    simp
+  · right
+    intro j hj hd
+    have := ei.2 xs j hd
+    rw [div_r_eq hj.1 (by nlinarith [hj.2])] at this
+    exact h this
+
+theorem eager_inv_mem_dom1 (mp1 : FMap (List block × ℤ) block)
+    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
+    eager_invar mp1 mp2 → FMap.dom mp1 (xs, i) → block_bits_all_in_dom xs (i * r) mp2 := by
+  intro ei h j hj
+  rw [FMap.domE, (ei.1 xs i h).2 j ⟨hj.1, by nlinarith [hj.2]⟩]
+  simp
+
+theorem eager_inv_not_mem_dom1 (mp1 : FMap (List block × ℤ) block)
+    (mp2 : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) :
+    eager_invar mp1 mp2 → 0 ≤ i → ¬ FMap.dom mp1 (xs, i) →
+    block_bits_all_out_dom xs (i * r) mp2 := by
+  intro ei _ h j hj hd
+  have := ei.2 xs j hd
+  rw [div_r_eq hj.1 (by nlinarith [hj.2])] at this
+  exact h this
+
+theorem block_bits_dom_first_in_imp_all_in (xs : List block) (i : ℤ)
+    (mp : FMap (List block × ℤ) Bool) :
+    block_bits_dom_all_in_or_out xs i mp → FMap.dom mp (xs, i) →
+    block_bits_all_in_dom xs i mp := by
+  rintro (h | h) hd
+  · exact h
+  · exact absurd hd (h i ⟨le_rfl, by have := gt0_r; omega⟩)
+
+theorem block_bits_dom_first_out_imp_all_out (xs : List block) (i : ℤ)
+    (mp : FMap (List block × ℤ) Bool) :
+    block_bits_dom_all_in_or_out xs i mp → ¬ FMap.dom mp (xs, i) →
+    block_bits_all_out_dom xs i mp := by
+  rintro (h | h) hd
+  · exact absurd (h i ⟨le_rfl, by have := gt0_r; omega⟩) hd
+  · exact h
+
 /-- EC's `lemma Lower_HybridIROEager_f :
 equiv[LowerHybridIRO(HybridIROEager).f ~ HybridIROEager.f :
 ={xs, HybridIROEager.mp} /\ n{1} * r = n{2} ==>
@@ -1535,14 +1243,139 @@ theorem Lower_HybridIROEager_f :
   -- EC: auto.
   ec_auto
 
-open GaudisCrypt.SHA3.Sponge.HybridIRO (eager_invar block_bits_all_in_dom block_bits_all_out_dom
-  block_bits_dom_all_in_or_out eager_eq_except eager_eq_except_mem_iff
-  eager_eq_except_upd1_eq_in eager_eq_except_upd2_eq_in eager_eq_except_maps_eq
-  block_bits_dom_first_in_imp_all_in block_bits_dom_first_out_imp_all_out)
+/-! ### `HybridIROEagerTrans` (EC l. 904–1186) -/
 
-/-! ### `HybridIROEagerTrans` (EC l. 904–1186)
+-- Module needed for applying the transitivity tactic in connection with `HybridIROEager`
+module HybridIROEagerTrans {
+  -- getting the next block of bits; assuming `m = i + r` and `size bs = i`
+  proc next_block (xs : List block, i : ℤ, m : ℤ, bs : List Bool) : (List Bool × ℤ) {
+    var b : Bool;
+    while ($i < $m) {
+      b <- call HybridIROEager.fill_in ($xs, $i);
+      bs <- rcons $bs $b;
+      i <- $i + 1;
+    }
+    return ($bs, $i)
+  };
+  -- `next_block` split into cases; assuming `m = i + r`, `size bs = i` and
+  -- `block_bits_dom_all_in_or_out xs i HybridIROEager.mp`
+  proc next_block_split (xs : List block, i : ℤ, m : ℤ, bs : List Bool) : (List Bool × ℤ) {
+    var b : Bool, j : ℤ, cs : List Bool;
+    if (decide (FMap.dom ($HybridIROEager.mp : FMap (List block × ℤ) Bool) ($xs, $i))) {
+      while ($i < $m) {
+        b <- oget (FMap.get ($HybridIROEager.mp : FMap (List block × ℤ) Bool) ($xs, $i));
+        bs <- rcons $bs $b;
+        i <- $i + 1;
+      }
+    } else {
+      j <- 0;
+      cs <- [];
+      while ($j < r) {
+        b <$ dbool;
+        cs <- rcons $cs $b;
+        j <- $j + 1;
+      }
+      bs <- $bs ++ $cs;
+      while ($i < $m) {
+        HybridIROEager.mp <- FMap.set $HybridIROEager.mp ($xs, $i) (nth true $bs $i);
+        i <- $i + 1;
+      }
+    }
+    return ($bs, $i)
+  };
+  -- loop getting `n * r` bits of hash
+  proc loop (n : ℤ, xs : List block) : (ℤ × List Bool) {
+    var b : Bool, i : ℤ, bs : List Bool;
+    i <- 0;
+    bs <- [];
+    while ($i < $n * r) {
+      b <- call HybridIROEager.fill_in ($xs, $i);
+      bs <- rcons $bs $b;
+      i <- $i + 1;
+    }
+    return ($i, $bs)
+  };
+}
 
-The module is declared above. -/
+/-- Two maps are the same except (perhaps) on a range of bits for a single block list. -/
+def eager_eq_except (xs : List block) (i j : ℤ) (mp1 mp2 : FMap (List block × ℤ) Bool) : Prop :=
+  ∀ (ys : List block) (k : ℤ), ys ≠ xs ∨ k < i ∨ j ≤ k → FMap.get mp1 (ys, k) = FMap.get mp2 (ys, k)
+
+theorem eager_eq_except_mem_iff (xs ys : List block) (i j k : ℤ)
+    (mp1 mp2 : FMap (List block × ℤ) Bool) :
+    eager_eq_except xs i j mp1 mp2 → ys ≠ xs ∨ k < i ∨ j ≤ k →
+    (FMap.dom mp1 (ys, k) ↔ FMap.dom mp2 (ys, k)) := by
+  intro h hk
+  rw [FMap.domE, FMap.domE, h ys k hk]
+
+theorem eager_eq_except_upd1_eq_in (xs : List block) (i j k : ℤ) (y : Bool)
+    (mp1 mp2 : FMap (List block × ℤ) Bool) :
+    eager_eq_except xs i j mp1 mp2 → i ≤ k → k < j →
+    eager_eq_except xs i j (FMap.set mp1 (xs, k) y) mp2 := by
+  intro h hik hkj ys l hl
+  rw [FMap.get_setE,
+    if_neg (by rintro ⟨⟩; rcases hl with h' | h' | h' <;> first | exact h' rfl | omega),
+    h ys l hl]
+
+theorem eager_eq_except_upd2_eq_in (xs : List block) (i j k : ℤ) (y : Bool)
+    (mp1 mp2 : FMap (List block × ℤ) Bool) :
+    eager_eq_except xs i j mp1 mp2 → i ≤ k → k < j →
+    eager_eq_except xs i j mp1 (FMap.set mp2 (xs, k) y) := by
+  intro h hik hkj ys l hl
+  rw [FMap.get_setE,
+    if_neg (by rintro ⟨⟩; rcases hl with h' | h' | h' <;> first | exact h' rfl | omega),
+    h ys l hl]
+
+theorem eager_eq_except_maps_eq (xs : List block) (i j : ℤ) (_y : Bool)
+    (mp1 mp2 : FMap (List block × ℤ) Bool) :
+    i ≤ j → eager_eq_except xs i j mp1 mp2 →
+    (∀ (k : ℤ), i ≤ k ∧ k < j → FMap.get mp1 (xs, k) = FMap.get mp2 (xs, k)) → mp1 = mp2 := by
+  intro _ h hr
+  refine (FMap.fmap_eqP _ _).mp fun ⟨ys, k⟩ => ?_
+  by_cases hys : ys = xs
+  · subst hys
+    by_cases hk : i ≤ k ∧ k < j
+    · exact hr k hk
+    · exact h ys k (Or.inr (by omega))
+  · exact h ys k (Or.inl hys)
+
+theorem eager_invar_eq_except_upd1 (mp1 : FMap (List block × ℤ) block)
+    (mp2 mp2' : FMap (List block × ℤ) Bool) (xs : List block) (i : ℤ) (y : block) :
+    0 ≤ i → eager_invar mp1 mp2 → eager_eq_except xs (i * r) ((i + 1) * r) mp2 mp2' →
+    (∀ (j : ℤ), i * r ≤ j ∧ j < (i + 1) * r →
+      FMap.get mp2' (xs, j) = some (nth false (ofblock y) (j - i * r))) →
+    eager_invar (FMap.set mp1 (xs, i) y) mp2' := by
+  intro hi ei ee hran
+  have hr := gt0_r
+  refine ⟨fun ys k hd => ?_, fun ys j hd => ?_⟩
+  · by_cases hyk : (ys, k) = (xs, i)
+    · simp only [Prod.mk.injEq] at hyk
+      obtain ⟨rfl, rfl⟩ := hyk
+      refine ⟨hi, fun j hj => ?_⟩
+      rw [FMap.get_set_sameE]
+      exact hran j hj
+    · have hd1 : FMap.dom mp1 (ys, k) := ((FMap.mem_set _ _ _ _).mp hd).resolve_right hyk
+      obtain ⟨hk, hb⟩ := ei.1 ys k hd1
+      refine ⟨hk, fun j hj => ?_⟩
+      rw [FMap.get_setE, if_neg hyk, ← hb j hj]
+      refine (ee ys j ?_).symm
+      by_cases hys : ys = xs
+      · subst hys
+        have hki : k ≠ i := fun h => hyk (by rw [h])
+        rcases lt_or_gt_of_ne hki with hlt | hgt
+        · exact Or.inr (Or.inl (by nlinarith [hj.2]))
+        · exact Or.inr (Or.inr (by nlinarith [hj.1]))
+      · exact Or.inl hys
+  · rw [FMap.mem_set]
+    by_cases hex : ys ≠ xs ∨ j < i * r ∨ (i + 1) * r ≤ j
+    · left
+      apply ei.2
+      rw [FMap.domE] at hd ⊢
+      rwa [ee ys j hex]
+    · right
+      simp only [ne_eq, not_or, not_not, not_lt] at hex
+      obtain ⟨rfl, h1, h2⟩ := hex
+      rw [div_r_eq h1 (by omega)]
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: two cases, three loops with their invariants
@@ -1759,13 +1592,74 @@ theorem HybridIROEagerTrans_next_block_split :
       exact ⟨by rw [← hb, hi],
         eager_eq_except_maps_eq _ _ _ true _ _ (by omega) hE' fun k hk => hA k ⟨hk.1, by omega⟩⟩
 
-/-! ### `HybridIROEagerTrans.next_block` and `BlockSpongeTrans.next_block` (EC l. 1188–1505)
+/-! ### `HybridIROEagerTrans.next_block` and `BlockSpongeTrans.next_block` (EC l. 1188–1505) -/
 
-EC l. 1188–1282 (`BlockSpongeTrans`, `Prog`, `PrLoopSnoc_sample`, `iter_mul_one_half_pos`,
-`BlockGen`) are the first port's. -/
+-- Module needed for applying the transitivity tactic in connection with `BlockSponge.BIRO.IRO`
+module BlockSpongeTrans {
+  -- getting the next block; assumes `size bs = i`
+  proc next_block (x : List block, i : ℤ, bs : List block) : (List block × ℤ) {
+    var b : block;
+    b <- call BlockSponge.BIRO.IRO.fill_in ($x, $i);
+    bs <- rcons $bs $b;
+    i <- $i + 1;
+    return ($bs, $i)
+  };
+  -- loop getting `n` blocks
+  proc loop (n : ℤ, xs : List block) : (ℤ × List block) {
+    var b : block, i : ℤ, bs : List block;
+    i <- 0;
+    bs <- [];
+    while ($i < $n) {
+      b <- call BlockSponge.BIRO.IRO.fill_in ($xs, $i);
+      bs <- rcons $bs $b;
+      i <- $i + 1;
+    }
+    return ($i, $bs)
+  };
+}
 
-open GaudisCrypt.SHA3.Sponge.HybridIRO (eager_inv_imp_block_bits_dom eager_inv_mem_dom1
-  eager_inv_not_mem_dom1 eager_invar_eq_except_upd1 BlockSpongeTrans BlockGen PrLoopSnoc_sample)
+/-! `clone Program as Prog with type t = bool, op d = {0,1}` (the `Program` abstract theory of
+`DList`) -/
+
+clone DList.Program as Prog with type t <- Bool, op d <- dbool
+
+theorem PrLoopSnoc_sample (m : VariableAssignment) (bs : List Bool) :
+    (Procedure.Pr (Prog.LoopSnoc.sample).procedure r m (fun res _ => res = bs) : ENNReal) =
+      (dlist dbool r).1 {bs} :=
+  -- EC: `Sample_LoopSnoc_eq` then `pr_Sample`, together `LoopSnoc.pr_sample`
+  Prog.LoopSnoc.pr_sample r m bs
+
+theorem iter_mul_one_half_pos (n : ℤ) :
+    0 < n → iter n ((1 / 2 : ℝ) * ·) 1 = (((2 ^ n.toNat : ℤ) : ℝ))⁻¹ := by
+  intro _
+  have h : ∀ k : ℕ, ((1 / 2 : ℝ) * ·)^[k] 1 = ((2 : ℝ) ^ k)⁻¹ := by
+    intro k
+    induction k with
+    | zero => simp
+    | succ k ih => rw [Function.iterate_succ_apply', ih, pow_succ]; field_simp
+  simp only [iter, h]
+  push_cast
+  rfl
+
+-- Module for adapting `PrLoopSnoc_sample` to block generation
+module BlockGen {
+  proc loop () : block {
+    var b : Bool, j : ℤ, cs : List Bool;
+    j <- 0;
+    cs <- [];
+    while ($j < r) {
+      b <$ dbool;
+      cs <- rcons $cs $b;
+      j <- $j + 1;
+    }
+    return mkblock $cs
+  };
+  proc direct () : block {
+    var w : block;
+    w <$ bdistr;
+    return $w
+  };
+}
 
 omit [BlockSponge.Params] in
 /-- EC's `mkblockK` (the clone `Block` of `BitWord`). -/
@@ -3384,6 +3278,15 @@ omit [SLCommon.Params] [BlockSponge.Params] in
 @[fp_bound] theorem fvP_IRO_f : FVP.fvP IRO.f ≤ IRO.mp.footprint := by
   fp_module IRO.mp
 
+omit [BlockSponge.Params] in
+/-- `RaiseHybridIRO` has no variables. -/
+@[fp_bound] theorem fvP_RaiseHybridIRO : FVP.fvP HybridIRO.RaiseHybridIRO ≤ ⊥ := by
+  fp_module
+
+/-- `LowerHybridIRO` has no variables. -/
+@[fp_bound] theorem fvP_LowerHybridIRO : FVP.fvP HybridIRO.LowerHybridIRO ≤ ⊥ := by
+  fp_module
+
 /-! ## The main result (EC l. 1913–2146)
 
 `local clone HybridIRO as HIRO`: the clone's variables are those of `HybridIRO` above; they are
@@ -3501,9 +3404,46 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
   ec_prep
   exact ⟨lazy_invar0, fun _ _ _ _ h => by rw [h.1]⟩
 
--- EC's `local module (HybridIRODist : HIRO.HYBRID_IRO_DIST) (HI : HIRO.HYBRID_IRO)` (EC l. 2008)
--- is the first port's `HybridIRODist`, with the section's `BlockSim`, `Dist` as arguments:
--- `HybridIRODist(BlockSim, Dist)`.
+-- Make a hybrid IRO distinguisher from `BlockSim` and `Dist` (`HI.f` is used by `BlockSim`, and
+-- by `HIRO.RaiseHybridIRO`; `HI.init` is unused).  EC's local
+-- `(HybridIRODist : HIRO.HYBRID_IRO_DIST) (HI : HIRO.HYBRID_IRO)`, with the section's `BlockSim`,
+-- `Dist` Lean parameters.
+omit R in
+set_option linter.gaudisCrypt.using false in
+module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
+    using (HI : HybridIRO.HYBRID_IRO) {
+  proc distinguish () : Bool {
+    var b : Bool;
+    _ <- call BlockSim(HybridIRO.LowerHybridIRO(HI)).init ();
+    b <- call Dist(HybridIRO.RaiseHybridIRO(HI),
+      BlockSim(HybridIRO.LowerHybridIRO(HI))).distinguish ();
+    return $b
+  };
+}
+
+section
+
+local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
+
+omit R in
+/-- `HybridIRODist` touches what `BlockSim` and `Dist` do. -/
+theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER) :
+    FVP.fvP (HybridIRODist BlockSim Dist) ≤ FVP.fvP BlockSim ⊔ FVP.fvP Dist := by
+  show E (HybridIRODist BlockSim Dist).expression ≤ E BlockSim.expression ⊔ E Dist.expression
+  unfold HybridIRODist
+  refine (evalMexpr_toModule_le _ _).trans ?_
+  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
+  unfold HybridIRODist.distinguish
+  refine (evalMexpr_toModule_le _ _).trans ?_
+  have hL : E HybridIRO.LowerHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_LowerHybridIRO
+  have hR : E HybridIRO.RaiseHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_RaiseHybridIRO
+  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_snd,
+    evalMexpr_var, evalMexpr_unit, sup_bot_eq, hL, hR]
+  refine sup_le ((evalMexpr_procWithHoles_le _).trans
+    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) ?_
+  exact sup_le le_sup_left (sup_le le_sup_right (sup_le bot_le (sup_le le_sup_left le_sup_left)))
+
+end
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
 include BlockSim_init in

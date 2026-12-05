@@ -470,6 +470,24 @@ moduletype Shadow (k : Nat) {
 
 end
 
+-- a module parameter hides the section variable of its name too (EasyCrypt: the parameter `D` of
+-- a local module in a section that declares a module `D`): `Hides` takes no Lean parameter
+section
+variable (S : Shadow 0)
+
+module Hides using (S : Shadow 1) {
+  proc main () : Bool {
+    var i : Fin (1+1);
+    var b : Bool;
+    i <- call S.gen ();
+    b <- call S.use ($i);
+    return $b
+  };
+}
+#check (Hides : Module.Arr (Shadow 1) (Module.Proc (procsig () -> Bool)))
+
+end
+
 /- ### A parameterised `moduletype` as a declared type
 
 `module X … : T` builds the record of its procedures with `T.mk { f₁ := …, … }` when `T` is a

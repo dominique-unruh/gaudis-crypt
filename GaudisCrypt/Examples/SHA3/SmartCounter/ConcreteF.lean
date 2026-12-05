@@ -101,6 +101,20 @@ open GaudisCrypt.SHA3.SLCommon
 noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
   Indif(SqueezelessSponge(PF), PF, D)
 
+section
+
+declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}
+
+-- EC's `declare axiom D_ll`
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+  islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
+
+/-- `local module GReal' = Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)`. -/
+noncomputable abbrev GReal' : procmod () → Bool :=
+  Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)
+
+end
+
 /-! `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate,
 type K <- unit, op dK <- (MUnit.dunit<:unit> tt), op q <- max_size proof *.` with its `realize`s
 (`uD_uf_fu` is the lemma `dstate_uf_fu`, stated before the clone, which takes the proofs where it
@@ -451,20 +465,6 @@ theorem rc_first_in (Q : FMap (List block) block) (R : FMap (List block) state)
 
 /-- A `PRPSec.SPRP_Oracles` is a `DPRIMITIVE` (its `f`, `fi`). -/
 module_subtype Switching.PRPSec.SPRP_Oracles <: DPRIMITIVE
-
-section
-
-declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}
-
--- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
-  islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
-
-/-- `local module GReal' = Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)`. -/
-noncomputable abbrev GReal' : procmod () → Bool :=
-  Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)
-
-end
 
 -- EC's `local module (D' : PRPSec.Distinguisher) (P' : PRPSec.SPRP_Oracles)`, `D` a Lean
 -- parameter (as `DRestr`)

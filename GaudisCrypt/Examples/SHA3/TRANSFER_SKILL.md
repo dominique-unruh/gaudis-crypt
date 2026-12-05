@@ -42,10 +42,15 @@ do better, deviate — and **document the deviation in the theorem's docstring**
    the old file, and dependents moved to it one by one.  On 2026-11-15 the first port's proofs
    were removed and the pilots promoted to `Examples/SHA3/`; on 2026-12-05 the two namespaces of
    each file became one (`GaudisCrypt.SHA3.<EcName>`, one block: one list of `open`s, as EC's
-   imports).  What a file still has of the first port — modules, definitions, plain lemmas — is
-   its first part, "Declarations", before the proofs;
-   "the first port's" / "the old port's" in a comment refers to it.  A new port declares each
-   module at its place among the lemmas, as EC does.)
+   imports); on 2026-12-06 what was left of the first port — modules, definitions, plain
+   lemmas, until then a first part "Declarations" before the proofs — was moved to EC's
+   positions among the lemmas ("the first port's" / "the old port's" in a comment refers to
+   such a declaration).  A port declares each module at its place among the lemmas, as EC does.
+   To reorder a file: block moves by a script on a scratch copy, compiled against the built
+   files, no proof changes.  Known exceptions: an `op` or lemma that EC declares inside a
+   section and uses in later ones stays outside our namespace of that section (`inv` in
+   `SHA3OSecurity`, `same_ro` in `SHA3Security`); a clone stays before the section whose
+   `declare module` it follows in EC; local tactic macros stand before the first proof (§6).)
 3. **File setup**: `<EcName>.lean` in the development's directory (SHA-3: `Examples/SHA3/`,
    `SmartCounter/` for `proof/smart_counter/`), `namespace GaudisCrypt.SHA3.<EcName>`, module
    docstring with a "Translation" list (see `SecureRO.lean`).  **Imports**: every EC tactic
@@ -117,7 +122,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `section S. declare module A <: T {-M₁, -M₂}.` | `section S` … `declare module A <: T {-M₁, -M₂}` … `end S` (`Logic/DeclareModule.lean`; needs the enclosing `section`, as do `declare axiom`s) | Variable + instance-implicit `[Module.Declared A S]`; `S` read off the `global_var`s of `M₁`'s code / `glob` of declared modules. Representability is derived. |
 | `declare axiom D_ll : …` | `variable (D_ll : ∀ (F <: T {-D}), …, islossless D(F, P).distinguish)` + `include D_ll in` on the lemmas using it | `∀ (F <: T {-X}), P` and `∃ (S <: T {-X}), P` are `Logic/ECModuleBinders.lean`. |
 | `declare module D` whose lemma is later applied to a module built from a declared one (`Real_Ideal (A(D))`), with `declare axiom D_ll` over `{-D}` | `declare module D <: T {-M₁, -M₂} with glob R` and `{-R}` for `{-D}` in `D_ll` | E14. EC's `glob A(D)` is `glob D` and `A`'s variables by definition; ours is known from above only, so `{-A(D)}` does not give `{-D}`. `R` is a region above `D`'s footprint, restricted like `D`. Proofs do not change. At the application the region is written out: an instance `Module.ECGlob (A D) (R ⊔ C.c.footprint)` next to `A` (from `fvP_A`), and `@Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _ ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ A_lossless m` (`Gconcl_list.concl`). A section whose lemmas receive such a `D_ll` needs the form too (the whole chain below the application). |
-| `local module L (A : T) = { … }` | an ordinary `module` (or `module_var`s + `module`) inside `namespace Section` *before* the section's `declare module` | Its freshness for the declared adversary goes in the adversary's restriction list (EC: implicit) — e.g. `{-RO, -Preimage, -Preimage.Preimage2}`. |
+| `local module L (A : T) = { … }` | an ordinary `module` (or `module_var`s + `module`) at EC's position, inside the section, after its `declare module` (in a `namespace` of the section's name only when two sections reuse the name) | Its freshness for the declared adversary goes in the adversary's restriction list (EC: implicit) — e.g. `{-RO, -Preimage, -Preimage.Preimage2}`.  A module parameter hides the section's declared module of its name, as in EC (`module EROExper using (O : RO_T, D : RO_Distinguisher)` in a section with `declare module D`).  A local module that uses the section's declared module takes it as a Lean parameter (`module RODist (D : T) using (RO : …)`, used as `RODist(D)`).  After `include R` (a section with `with glob R`), write `omit R in` on the module and on its footprint lemma: a bound that takes `R` as an argument is not found. |
 | `local` (clones, lemmas) | nothing — names stay visible | |
 | `lemma l &m (h : to) : Pr[ … ]` | `theorem l (m : VariableAssignment) (h : «to») : Pr[ … ]` | `&m` is an explicit memory argument. |
 | `equiv l : M.f ~ N.g : P ==> Q` | `theorem l : equiv[ M.f ~ N.g : P ==> Q ]` | |

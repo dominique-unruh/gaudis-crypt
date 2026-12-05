@@ -407,7 +407,8 @@ partial def mentionsConstTaking (v : Name) (s : Syntax) : CommandElabM Bool := d
 `stx` uses, to go in front of the parameters `own` it writes itself: the ones whose names `stx`
 mentions, the ones those in turn mention, and the instance variables among them that are about
 variables already taken.  A variable whose name `own` binds is left alone — the written binder
-wins.
+wins — and so is one whose name is in `shadow`, the module parameters of a `module` (`using (O,
+D)`): as in EasyCrypt, where a local module's parameter `D` hides the section's declared `D`.
 
 The section variables a declaration uses have to *become* Lean parameters of it rather than be
 left to Lean's own auto-inclusion, because a `module`/`moduletype` is a batch of declarations that
@@ -415,7 +416,8 @@ refer to one another by name (`X.typeRep (types := types)`): auto-inclusion puts
 in those declarations whose body happens to mention it, and a reference from one of the batch to
 another would then be missing an argument.  Only the variables that no declaration of the batch
 takes a stand on — mentioned by none of them — are left to it. -/
-def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) :
+def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.bracketedBinder))
+    (shadow : Array Name := #[]) :
     CommandElabM (Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) := do
   -- inside a cloneable theory (`Syntax/Theory.lean`), one binder per name (`{α β : Type}` as
   -- `{α : Type} {β : Type}`): a declaration takes the variables it uses, not the whole group one
@@ -436,7 +438,7 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
   -- what each section binder declares, without the anonymous positions (`[Inhabited α]`) and
   -- without the names the declaration binds itself
   let names ← vars.mapM fun b => return (← getBracketedBinderIds b.raw).toList.filter fun n =>
-    n != .anonymous && !ownNames.contains n
+    n != .anonymous && !ownNames.contains n && !shadow.contains n
   let mut used := vars.map fun _ => false
   -- inside a cloneable theory (`Syntax/Theory.lean`), a declaration that mentions a constant
   -- taking the clone name or the parameter package takes it too: such a constant is applied to
@@ -2156,14 +2158,16 @@ elab_rules : command
         $procs:gaudi_module_proc*
       }) => do
     let ownBs ← paramBinders "module" lps
-    let P ← nameParams ((← sectionBinders (← getRef) ownBs) ++ ownBs)
-    if params.isNone then warnModuleTypedParam P
     -- as in `proc`, a binder may name several parameters of one module type
     let paramBs? ← params.mapM fun ps => return (← ps.getElems.mapM fun b => match b with
       | `(proc_binder| $id:ident : $ty:term) => pure #[(id, ty)]
       | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure ((#[id] ++ ids).map (·, ty))
       | _ => throwUnsupportedSyntax).flatten
     let paramBs := paramBs?.getD #[]
+    -- (a module parameter hides the section variable of its name)
+    let P ← nameParams
+      ((← sectionBinders (← getRef) ownBs (paramBs.map (·.1.getId))) ++ ownBs)
+    if params.isNone then warnModuleTypedParam P
     let mut declared : Array DeclInfo := #[]
     let mut results : Array ProcResult := #[]
     for p in procs do

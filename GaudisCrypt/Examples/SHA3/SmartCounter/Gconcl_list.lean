@@ -13,9 +13,9 @@ import GaudisCrypt.Logic.ECWhileHoare
 # From the squeezeless sponge to the block sponge (EasyCrypt `proof/smart_counter/Gconcl_list.ec`)
 — EC-fidelity port
 
-EC's judgments in EC's scripts, over the old port's declarations
-as `SmartCounter/Gconcl.lean`.  The plain lemmas (`leq_add_nin`, …)
-are the old port's.
+EC's judgments in EC's scripts, every declaration at EC's position among the lemmas (two known
+differences: `lemma_3` stands before `lemma2'`, which is proved from it here, and the local
+tactic macros stand before the first proof).
 
 Translation:
 * EC's `local equiv E (D <: DISTINGUISHER {-…}) : …` is a theorem `∀ (D <: DISTINGUISHER {-…}),
@@ -23,12 +23,8 @@ Translation:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11).
-
-The first port's translation notes (some mention declarations that went with its proofs):
 * `op valid = valid_block` (as a test) and the axioms on `parse` and `format` are the parameter
   class `Params` (over `BlockSponge.Params`).
 * Both `SLCommon` and `BlockSponge` define `C`, `DRestr`, `DISTINGUISHER` …; as in EasyCrypt (where
@@ -186,911 +182,6 @@ module SimLast (S : SLCommon.SIMULATOR) using (F : DFUNCTIONALITY) : PRIMITIVE {
 /-! `clone F as F2`: a second random oracle `block list -> block`, with its own variables -/
 
 clone SLCommon.F as F2
-
-/-! ## The section `Ideal` -/
-
-section Ideal
-
-/-- The section's `op (<=) (m1 m2 : (block list, 'b) fmap)`. -/
-def «<=» {β : Type} (m1 m2 : FMap (List block) β) : Prop :=
-  ∀ x, x ≠ [] → FMap.dom m1 x → FMap.get m1 x = FMap.get m2 x
-
-theorem leq_add_nin {β : Type} (m1 m2 : FMap (List block) β) (x : List block) (y : β) :
-    «<=» m1 m2 → ¬ FMap.dom m2 x → «<=» m1 (FMap.set m2 x y) := by
-  -- EC: move=>h_leq H_n_dom a H_a_dom;rewrite get_setE/=;smt(domE).
-  intro h_leq H_n_dom a ha H_a_dom; rw [FMap.get_setE]; smt_close [FMap.domE, «<=»]
-
-theorem leq_add_in {β : Type} [Inhabited β] (m1 m2 : FMap (List block) β) (x : List block) :
-    «<=» m1 m2 → FMap.dom m2 x → «<=» (FMap.set m1 x (oget (FMap.get m2 x))) m2 := by
-  -- EC: move=>h_leq H_n_dom a H_a_dom;rewrite get_setE/=;smt(domE get_setE).
-  intro h_leq H_n_dom a ha H_a_dom; rw [FMap.get_setE]
-  smt_close [FMap.domE, FMap.get_setE, «<=», FMap.get_some]
-
-theorem leq_nin_dom {β : Type} (m1 m2 : FMap (List block) β) (x : List block) :
-    «<=» m1 m2 → x ≠ [] → ¬ FMap.dom m2 x → ¬ FMap.dom m1 x := by
-  intro h hx hn hd
-  exact hn ((FMap.domE _ _).mpr (h x hx hd ▸ (FMap.domE _ _).mp hd))
-
-theorem prefix_leq1 (l : List block) (m : FMap (List block) block) (i : ℤ) :
-    0 ≤ i → FMap.dom m (format l (i + 1)) →
-    size (format l (i + 1)) ≤ «prefix» (format l (i + 1 + 1))
-        (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ∧
-      «prefix» (format l (i + 1 + 1))
-        (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ≤
-        size (format l (i + 1 + 1)) := by
-  -- EC: rewrite -mem_fdom memE;move=>hi0 H_dom.
-  intro hi0 H_dom; rw [← mem_elems_fdom] at H_dom
-  -- EC: have->:(format l (i + 1 + 1)) = format l (i + 1) ++ [b0].
-  --     + by rewrite/format//=nseqSr//-cats1 catA.
-  rw [show format l (i + 1 + 1) = format l (i + 1) ++ [b0] by
-    rw [format, format, show i + 1 + 1 - 1 = i + 1 - 1 + 1 by ring, nseqSr _ _ (by omega),
-      ← cats1, catA]]
-  -- EC: have:=prefix_leq_prefix_cat_size (format l (i + 1))[b0](elems (fdom m)).
-  have := prefix_leq_prefix_cat_size (format l (i + 1)) [b0] (elems (FMap.fdom m))
-  -- EC: rewrite (prefix_get_max_prefix_eq_size _ _ H_dom)//=.
-  rw [prefix_get_max_prefix_eq_size _ _ H_dom] at this
-  -- EC: rewrite (size_cat _ [b0])/=;pose x:= format _ _.
-  rw [size_cat]; set x := format l (i + 1)
-  -- EC: have:=get_max_prefix_max (x ++ [b0]) _ _ H_dom.
-  have := get_max_prefix_max (x ++ [b0]) _ _ H_dom
-  -- EC: have->:prefix (x ++ [b0]) (format l (i + 1)) = size x
-  --       by rewrite prefixC-{1}(cats0 (format l (i+1)))/x prefix_cat//=.
-  have h : «prefix» (x ++ [b0]) x = size x := by
-    rw [prefixC]; conv_lhs => arg 1; rw [← cats0 x]
-    rw [prefix_cat]; simp [«prefix»]
-  -- EC: smt(prefix_sizel size_cat prefix_ge0 ).
-  have := prefix_sizel (x ++ [b0]) (get_max_prefix (x ++ [b0]) (elems (FMap.fdom m)))
-  rw [size_cat] at this
-  omega
-
-theorem prefix_le1 (l : List block) (m : FMap (List block) block) (i : ℤ) :
-    0 ≤ i → FMap.dom m (format l (i + 1)) →
-    size (format l (i + 1 + 1)) - «prefix» (format l (i + 1 + 1))
-      (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ≤ 1 := by
-  -- EC: move=> Hi0 H_liS_in_m.
-  intro Hi0 H_liS_in_m
-  -- EC: have:= prefix_leq1 _ _ _ Hi0 H_liS_in_m.
-  have := prefix_leq1 _ _ _ Hi0 H_liS_in_m
-  -- EC: rewrite /format /= nseqSr //-cats1 catA (size_cat(l ++ nseq i b0) [b0]) /=.
-  --     smt(size_ge0).
-  simp only [format, size, List.length_append, nseq, List.length_replicate] at this ⊢
-  omega
-
-theorem leq_add2 {β : Type} (m1 m2 : FMap (List block) β) (x : List block) (y : β) :
-    «<=» m1 m2 → ¬ FMap.dom m2 x → «<=» (FMap.set m1 x y) (FMap.set m2 x y) := by
-  intro h hn a ha hd
-  rw [FMap.get_setE, FMap.get_setE]
-  split_ifs with hax
-  · rfl
-  · rcases (FMap.mem_set _ _ _ _).mp hd with hd | hd
-    · exact h a ha hd
-    · exact absurd hd hax
-
-omit [BlockSponge.Params] [Params] in
-/-- `format p 1 = p`. -/
-theorem format_one (p : List block) : format p 1 = p := by simp [format, nseq]
-
-omit [BlockSponge.Params] [Params] in
-theorem get_eq_some_oget {m : FMap (List block) block} {x : List block} (h : FMap.dom m x) :
-    FMap.get m x = some (oget (FMap.get m x)) := by
-  rw [FMap.domE] at h
-  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp h
-  rw [hv]; rfl
-
-omit [BlockSponge.Params] [Params] in
-/-- `bdistr` is lossless, as an expectation. -/
-@[ec_lossless] theorem bdistr_expected_one : bdistr.expected (fun _ => (1 : ENNReal)) = 1 :=
-  (is_lossless_iff_expected bdistr).mp BitWord.dunifin_ll
-
-omit [BlockSponge.Params] [Params] in
-theorem format_ne_nil {p : List block} (hp : p ≠ []) (k : ℤ) : format p k ≠ [] := by
-  simp [format, hp]
-
-inductive inv_L_L3 (m1 m2 m3 : FMap (List block) block) : Prop where
-  | INV :
-      m1 = FMap.add m2 m3 → (∀ l, FMap.dom m2 l → valid (parse l).1 = true) →
-      (∀ l, FMap.dom m3 l → valid (parse l).1 = false) → inv_L_L3 m1 m2 m3
-
-module IF2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : SLCommon.FUNCTIONALITY {
-  proc init () : Unit {
-    _ <- call F.init ();
-    _ <- call F2.init ();
-    return ()
-  };
-  proc f (x : List block) : block {
-    var b : block, i : ℤ, p : List block, n : ℤ;
-    b <- b0;
-    i <- 0;
-    p, n <- parse $x;
-    if (valid $p) {
-      while ($i < $n) {
-        i <- $i + 1;
-        _ <- call F.sample (format $p $i);
-      }
-      b <- call F.get ($x);
-    } else {
-      while ($i < $n) {
-        i <- $i + 1;
-        _ <- call F2.sample (format $p $i);
-      }
-      b <- call F2.get ($x);
-    }
-    return $b
-  };
-}
-
-theorem lemma1 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) (r : block) :
-    inv_L_L3 m1 m2 m3 → valid p = true → 0 < i → ¬ FMap.dom m1 (format p i) →
-    ¬ FMap.dom m2 (format p i) →
-    inv_L_L3 (FMap.set m1 (format p i) r) (FMap.set m2 (format p i) r) m3 := by
-  -- EC: move=>INV0 p_valid i_gt0 nin_dom1 nin_dom2;split;have[]add_maps valid_dom nvalid_dom:=INV0.
-  intro INV0 p_valid i_gt0 nin_dom1 nin_dom2
-  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
-  constructor
-  -- EC: + rewrite add_maps -fmap_eqP=>x.
-  --       by rewrite get_setE !joinE get_setE;smt(parseK formatK).
-  · rw [add_maps, ← FMap.fmap_eqP]; intro x
-    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]
-    smt_close [parseK, formatK, FMap.mem_join, FMap.mem_set]
-  --     (`valid` given: EC's provers see through the operator)
-  -- EC: + smt(mem_set parseK formatK).
-  · smt_close [FMap.mem_set, parseK, formatK, valid]
-  -- EC: + smt(mem_set parseK formatK).
-  · smt_close [FMap.mem_set, parseK, formatK, valid]
-
-theorem lemma2 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) :
-    inv_L_L3 m1 m2 m3 → valid p = true → 0 < i → FMap.dom m1 (format p i) →
-    FMap.dom m2 (format p i) := by
-  -- EC: move=>INV0 p_valid i_gt0 domE1;have[]add_maps valid_dom nvalid_dom:=INV0.
-  intro INV0 p_valid i_gt0 domE1
-  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
-  -- EC: by have:= domE1; rewrite add_maps mem_join;smt(parseK formatK).
-  have := domE1; rw [add_maps, FMap.mem_join] at this
-  smt_close [parseK, formatK, valid]
-
-theorem incl_dom (m1 m2 m3 : FMap (List block) block) (l : List block) :
-    inv_L_L3 m1 m2 m3 → (FMap.dom m1 l ↔ FMap.dom m2 l ∨ FMap.dom m3 l) := by
-  -- EC: move=>INV0;have[]add_maps valid_dom nvalid_dom:=INV0.
-  intro INV0
-  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
-  -- EC: by rewrite add_maps mem_join.
-  rw [add_maps, FMap.mem_join]
-
-theorem lemma3 (m1 m2 m3 : FMap (List block) block) (x : List block) (r : block) :
-    inv_L_L3 m1 m2 m3 → valid (parse x).1 = false → ¬ FMap.dom m1 x →
-    inv_L_L3 (FMap.set m1 x r) m2 (FMap.set m3 x r) := by
-  -- EC: move=>INV0 not_valid nin_dom1;have[]add_maps h1 h2:=INV0.
-  intro INV0 not_valid nin_dom1
-  have INV0' := INV0
-  obtain ⟨add_maps, h1, h2⟩ := INV0
-  -- EC: have nin_dom3: ! x \in m3 by smt(incl_dom).
-  have nin_dom3 : ¬ FMap.dom m3 x := by smt_close [incl_dom m1 m2 m3 x INV0']
-  -- EC: split.
-  constructor
-  -- EC: + by apply/fmap_eqP=>y;rewrite add_maps !get_setE!joinE!get_setE mem_set/#.
-  · rw [add_maps, ← FMap.fmap_eqP]; intro y
-    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]; simp only [FMap.mem_set]
-    smt_close []
-  -- EC: + exact h1.
-  · exact h1
-  -- EC: smt(mem_set).
-  · smt_close [FMap.mem_set]
-
-namespace inv_L_L3
-
-variable {m1 m2 m3 : FMap (List block) block} {x : List block}
-
-omit [Params]
-
-theorem dom_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) :
-    FMap.dom m1 x ↔ FMap.dom m2 x := by
-  obtain ⟨rfl, -, h3⟩ := h
-  rw [FMap.mem_join]
-  exact ⟨fun hd => hd.resolve_right fun hd3 => by have := h3 x hd3; simp [hv] at this, Or.inl⟩
-
-theorem get_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) :
-    FMap.get m1 x = FMap.get m2 x := by
-  obtain ⟨rfl, -, h3⟩ := h
-  rw [FMap.joinE, if_neg fun hd3 => by have := h3 x hd3; simp [hv] at this]
-
-theorem dom_invalid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = false) :
-    FMap.dom m1 x ↔ FMap.dom m3 x := by
-  obtain ⟨rfl, h2, -⟩ := h
-  rw [FMap.mem_join]
-  exact ⟨fun hd => hd.resolve_left fun hd2 => by have := h2 x hd2; simp [hv] at this, Or.inr⟩
-
-theorem get_invalid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = false) :
-    FMap.get m1 x = FMap.get m3 x := by
-  obtain ⟨rfl, h2, -⟩ := h
-  rw [FMap.joinE]
-  split_ifs with hd3
-  · rfl
-  · have : ¬ FMap.dom m2 x := fun hd2 => by have := h2 x hd2; simp [hv] at this
-    rw [FMap.domE, not_not] at this hd3
-    rw [this, hd3]
-
-theorem set_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) (r : block) :
-    inv_L_L3 (FMap.set m1 x r) (FMap.set m2 x r) m3 := by
-  obtain ⟨rfl, h2, h3⟩ := h
-  have hn3 : ¬ FMap.dom m3 x := fun hd3 => by have := h3 x hd3; simp [hv] at this
-  refine ⟨?_, ?_, h3⟩
-  · refine (FMap.fmap_eqP _ _).mp fun y => ?_
-    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]
-    by_cases hy : y = x
-    · subst hy; simp [hn3]
-    · simp [hy]
-  · intro l hl
-    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
-    · exact h2 l hl
-    · exact hv
-
-end inv_L_L3
-
-omit [Params] in
-/-- The invariant holds of the empty maps (`F.RO.init`, `F2.RO.init`). -/
-theorem inv_L_L3_empty : inv_L_L3 FMap.empty FMap.empty FMap.empty := by
-  refine ⟨(FMap.fmap_eqP _ _).mp fun y => ?_, fun l h => absurd h (FMap.mem_empty _),
-    fun l h => absurd h (FMap.mem_empty _)⟩
-  rw [FMap.joinE, if_neg (FMap.mem_empty _)]
-
-module DSqueeze2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : FUNCTIONALITY {
-  proc init () : Unit {
-    _ <- call F.init ();
-    _ <- call F2.init ();
-    return ()
-  };
-  proc f (x : List block × ℤ) : (List block) {
-    var p : List block, n : ℤ, lres : List block, b : block, i : ℤ, pp : List block, nn : ℤ;
-    p, n <- $x;
-    lres <- [];
-    b <- b0;
-    i <- 0;
-    pp, nn <- parse (format $p $n);
-    if (valid $p) {
-      if (decide ($n ≤ 0)) {
-        _ <- call F.sample ($p);
-      }
-      while ($i < $n) {
-        i <- $i + 1;
-        b <- call F.get (format $p $i);
-        lres <- rcons $lres $b;
-      }
-    } else {
-      if (decide ($nn ≤ 0)) {
-        _ <- call F2.sample ($pp);
-      }
-      while ($i < $nn - $n) {
-        i <- $i + 1;
-        _ <- call F2.sample (format $pp $i);
-      }
-      while ($i < $n) {
-        i <- $i + 1;
-        b <- call F2.get (format $pp $i);
-        lres <- rcons $lres $b;
-      }
-    }
-    return $lres
-  };
-}
-
-module FValid using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
-  proc f (x : List block × ℤ) : (List block) {
-    var p : List block, n : ℤ, r : List block;
-    p, n <- $x;
-    r <- [];
-    if (valid $p) {
-      r <- call F.f (($p, $n));
-    }
-    return $r
-  };
-}
-
--- EC's local `DValid(D)(F)(P) = D(FValid(F), P)`, with `D` a Lean parameter; used as a
--- `DISTINGUISHER`: its procedure is the alias `proc distinguish = D(FValid(F), P).distinguish`
-set_option linter.gaudisCrypt.using false in
-module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
-  proc distinguish = D(FValid(F), P).distinguish;
-}
-
--- EC's local `S2(F) = S(Last(F))`; used as a `SIMULATOR` (`BlockSponge`'s `PRIMITIVE`, while `S`
--- returns `SLCommon`'s): a module whose procedures are the aliases of `S(Last(F))`'s
-module S2 using (F : DFUNCTIONALITY) : PRIMITIVE {
-  proc init = Gconcl.S(Last(F)).init;
-  proc f = Gconcl.S(Last(F)).f;
-  proc fi = Gconcl.S(Last(F)).fi;
-}
-
-def inv_map (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block) : Prop :=
-  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m2 (p, n) ↔ FMap.dom m1 x)) ∧
-  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m1 x ↔ FMap.dom m2 (p, n))) ∧
-  (∀ p n x, parse x = (p, n + 1) → FMap.get m2 (p, n) = FMap.get m1 x) ∧
-  (∀ p n x, parse x = (p, n + 1) → FMap.get m1 x = FMap.get m2 (p, n))
-
-inductive INV_L4_ideal (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
-    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) : Prop where
-  | inv_maps :
-      inv_map m1 m2 → inv_map m3 m4 →
-      (∀ p n, FMap.dom m2 (p, n) → valid p = true ∧ 0 ≤ n) →
-      (∀ p n, FMap.dom m4 (p, n) → valid p = false ∧ 0 ≤ n) →
-      INV_L4_ideal m1 m2 m3 m4
-
-theorem lemma5 (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
-    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) (p : List block) (i : ℤ)
-    (r : block) :
-    INV_L4_ideal m1 m2 m3 m4 → ¬ FMap.dom m2 (p, i) → 0 ≤ i → valid p = true →
-    INV_L4_ideal (FMap.set m1 (format p (i + 1)) r) (FMap.set m2 (p, i) r) m3 m4 := by
-  -- EC: move=>INV0 nin_dom1 i_gt0 valid_p;have[]inv12 inv34 dom2 dom4:=INV0;
-  --     have[]h1[]h2[]h3 h4:=inv12;split=>//=.
-  intro INV0 nin_dom1 i_gt0 valid_p
-  obtain ⟨inv12, inv34, dom2, dom4⟩ := INV0
-  obtain ⟨h1, h2, h3, h4⟩ := inv12
-  refine ⟨⟨?_, ?_, ?_, ?_⟩, inv34, ?_, dom4⟩
-  --     (EC's `progress` splits the four parts of `inv_map`, the two equivalences in two
-  --     implications each; here an equivalence is one goal; `valid` given, as in `lemma1`)
-  -- EC: + progress.
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=[]->>->>;smt(parseK formatK).
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
-    smt_close [parseK, formatK, valid]
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
-    smt_close [parseK, formatK, valid]
-  --     - smt(get_setE parseK formatK).
-  · intro p' n x hx
-    smt_close [FMap.get_setE, parseK, formatK, valid]
-  --     smt(get_setE parseK formatK).
-  · intro p' n x hx
-    smt_close [FMap.get_setE, parseK, formatK, valid]
-  -- EC: smt(get_setE parseK formatK mem_set).
-  · smt_close [FMap.get_setE, parseK, formatK, FMap.mem_set]
-
-theorem lemma5bis (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
-    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) (p : List block) (i : ℤ)
-    (r : block) :
-    INV_L4_ideal m1 m2 m3 m4 → ¬ FMap.dom m4 (p, i) → 0 ≤ i → valid p = false →
-    parse (format p (i + 1)) = (p, i + 1) →
-    INV_L4_ideal m1 m2 (FMap.set m3 (format p (i + 1)) r) (FMap.set m4 (p, i) r) := by
-  -- EC: move=>INV0 nin_dom1 i_gt0 nvalid_p parseK_p_i;
-  --       have[]inv12 inv34 dom2 dom4:=INV0;
-  --       have[]h1[]h2[]h3 h4:=inv34;
-  --     split=>//=.
-  intro INV0 nin_dom1 i_gt0 nvalid_p parseK_p_i
-  obtain ⟨inv12, inv34, dom2, dom4⟩ := INV0
-  obtain ⟨h1, h2, h3, h4⟩ := inv34
-  refine ⟨inv12, ⟨?_, ?_, ?_, ?_⟩, dom2, ?_⟩
-  --     (as in `lemma5`)
-  -- EC: + progress.
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=[]->>->>;smt(parseK formatK).
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
-    smt_close [parseK, formatK, valid]
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
-  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
-    smt_close [parseK, formatK, valid]
-  --     - smt(get_setE parseK formatK).
-  · intro p' n x hx
-    smt_close [FMap.get_setE, parseK, formatK, valid]
-  --     smt(get_setE parseK formatK).
-  · intro p' n x hx
-    smt_close [FMap.get_setE, parseK, formatK, valid]
-  -- EC: smt(get_setE parseK formatK mem_set).
-  · smt_close [FMap.get_setE, parseK, formatK, FMap.mem_set]
-
-omit [Params] in
-/-- The initial maps satisfy `INV_L4_ideal`. -/
-theorem INV_L4_ideal_empty :
-    INV_L4_ideal FMap.empty FMap.empty FMap.empty FMap.empty := by
-  have hm : inv_map (FMap.empty : FMap (List block) block) FMap.empty :=
-    ⟨fun _ _ _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _),
-      fun _ _ _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _), fun _ _ _ _ => rfl,
-      fun _ _ _ _ => rfl⟩
-  exact ⟨hm, hm,
-    fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
-
-end Ideal
-
-/-! ## The section `Real` -/
-
-section Real
-
-inductive m_p (m : FMap state state) (p : FMap (List block) state) : Prop where
-  | IND_M_P :
-      FMap.get p [] = some (b0, c0) →
-      (∀ l, FMap.dom p l → ∀ i, 0 ≤ i ∧ i < size l →
-        ∃ b c, FMap.get p (take i l) = some (b, c) ∧
-          FMap.get m (b +^ nth default l i, c) = FMap.get p (take (i + 1) l)) →
-      m_p m p
-
-inductive INV_Real (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
-    Prop where
-  | INV_real : c1 ≤ c2 → m_p m p → invm m mi → INV_Real c1 c2 m mi p
-
-theorem INV_Real_incr (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
-    INV_Real c1 c2 m mi p → INV_Real (c1 + 1) (c2 + 1) m mi p := by
-  rintro ⟨h, hm, hi⟩
-  exact ⟨by omega, hm, hi⟩
-
-theorem INV_Real_addm_mi (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
-    (x y : state) :
-    INV_Real c1 c2 m mi p → ¬ FMap.dom m x → ¬ FMap.rng m y →
-    INV_Real c1 c2 (FMap.set m x y) (FMap.set mi y x) p := by
-  -- EC: case=> H_c1c2 H_m_p H_invm H_x_dom H_y_rng;split=>//=.
-  rintro ⟨H_c1c2, H_m_p, H_invm⟩ H_x_dom H_y_rng; refine ⟨H_c1c2, ?_, ?_⟩
-  -- EC: + split;case:H_m_p=>//=;
-  --       smt(get_setE domE oget_some take_oversize size_take take_take).
-  · obtain ⟨h0, hmp⟩ := H_m_p
-    refine ⟨h0, ?_⟩
-    intro l hl i hi
-    obtain ⟨b, c, hb, hm⟩ := hmp l hl i hi
-    refine ⟨b, c, hb, ?_⟩
-    rw [FMap.get_setE, if_neg]; · exact hm
-    intro heq; apply H_x_dom
-    rw [FMap.domE, ← heq, hm]
-    by_cases hs : i + 1 < size l
-    · obtain ⟨b', c', hb', -⟩ := hmp l hl (i + 1) ⟨by omega, hs⟩
-      rw [hb']; simp
-    · rw [take_oversize _ _ (by omega), ← FMap.domE]; exact hl
-  -- EC: exact/invm_set.
-  · exact invm_set m mi x y H_x_dom H_y_rng H_invm
-
-theorem invmC (m mi : FMap state state) : invm m mi ↔ invm mi m :=
-  ⟨fun h x y => (h y x).symm, fun h x y => (h y x).symm⟩
-
-theorem invm_dom_rng (m mi : FMap state state) : invm m mi → FMap.dom m = FMap.rng mi := by
-  -- EC: move=>h; rewrite fun_ext=> x; rewrite domE rngE /= eq_iff; have h2 := h x; split.
-  intro h; funext x; rw [FMap.domE, FMap.rngE, eq_iff_iff]; have h2 := h x; constructor
-  -- EC: + move=> m_x_not_None; exists (oget m.[x]); rewrite -h2; move: m_x_not_None.
-  --       by case: (m.[x]).
-  · intro m_x_not_None; refine ⟨oget (FMap.get m x), (h2 _).1 ?_⟩
-    cases hx : FMap.get m x <;> simp_all [oget]
-  -- EC: by move=> [] a; rewrite -h2 => ->.
-  · rintro ⟨a, ha⟩; rw [(h2 a).2 ha]; simp
-
-theorem all_prefixes_of_INV_real (c1 c2 : ℤ) (m mi : FMap state state)
-    (p : FMap (List block) state) : INV_Real c1 c2 m mi p → all_prefixes p := by
-  -- EC: move=>[]_[]Hp0 Hmp1 _ l H_dom i.
-  rintro ⟨-, ⟨Hp0, Hmp1⟩, -⟩ l H_dom i
-  -- EC: smt(take_le0 take_oversize size_take take_take take_size nth_take domE).
-  smt_close [take_le0, take_oversize, size_take, take_take, take_size, nth_take, FMap.domE]
-
-/-- EC's `local lemma lemma_3`.  Deviation: the prefixes of `rcons bl b` by cases on the
-position; EC's script is a chain of `smt` calls (`size_take`, `take_cat`, `nth_cat`, `get_setE`). -/
-theorem lemma_3 (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
-    (bl : List block) (b sa : block) (sc : capacity) :
-    INV_Real c1 c2 m mi p → FMap.dom m (sa +^ b, sc) → ¬ FMap.dom p (rcons bl b) →
-    FMap.get p bl = some (sa, sc) →
-    INV_Real c1 c2 m mi (FMap.set p (rcons bl b) (oget (FMap.get m (sa +^ b, sc)))) := by
-  intro inv0 hdm hnp hpbl
-  have hall := all_prefixes_of_INV_real c1 c2 m mi p inv0
-  obtain ⟨hc, ⟨h0, hmp⟩, hinv⟩ := inv0
-  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hdm)
-  have hdp : ∀ k, FMap.dom p k →
-      FMap.get (FMap.set p (rcons bl b) (oget (FMap.get m (sa +^ b, sc)))) k = FMap.get p k :=
-    fun k hk => FMap.get_set_neqE _ _ _ _ (fun h => hnp (h ▸ hk))
-  have hdpl : FMap.dom p bl := by rw [FMap.domE, hpbl]; simp
-  refine ⟨hc, ⟨?_, ?_⟩, hinv⟩
-  · rw [hdp [] (by rw [FMap.domE, h0]; simp)]; exact h0
-  · intro l hl j hj
-    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
-    · obtain ⟨b', c', hb, hm⟩ := hmp l hl j hj
-      refine ⟨b', c', ?_, ?_⟩
-      · rw [hdp _ (hall l hl j)]; exact hb
-      · rw [hdp _ (hall l hl (j + 1))]; exact hm
-    · have hs : size (rcons bl b) = size bl + 1 := by simp [size, rcons]
-      have ht : ∀ k, k ≤ size bl → take k (rcons bl b) = take k bl := by
-        intro k hk
-        simp only [take, rcons, size] at hk ⊢
-        rw [List.take_append_of_le_length (by omega)]
-      by_cases hjs : j < size bl
-      · have hn : nth default (rcons bl b) j = nth default bl j := by
-          simp only [nth, rcons, size] at hjs ⊢
-          rw [if_pos hj.1, if_pos hj.1]
-          simp [List.getD_eq_getElem?_getD,
-            List.getElem?_append_left (show j.toNat < bl.length by omega)]
-        obtain ⟨b', c', hb, hm⟩ := hmp bl hdpl j ⟨hj.1, hjs⟩
-        refine ⟨b', c', ?_, ?_⟩
-        · rw [ht j (by omega), hdp _ (hall bl hdpl j)]; exact hb
-        · rw [ht (j + 1) (by omega), hdp _ (hall bl hdpl (j + 1)), hn]; exact hm
-      · have hj' : j = size bl := by omega
-        subst hj'
-        refine ⟨sa, sc, ?_, ?_⟩
-        · rw [ht _ le_rfl, take_size, hdp bl hdpl]; exact hpbl
-        · have hn : nth default (rcons bl b) (size bl) = b := by simp [nth, rcons, size]
-          have ht2 : take (size bl + 1) (rcons bl b) = rcons bl b :=
-            List.take_of_length_le (by simp [rcons, size])
-          rw [hn, ht2, FMap.get_set_sameE, hv]
-          simp [oget]
-
-/-- EC's `lemma2'`.  Deviation: from `lemma_3` (EC's later lemma, here before it), as
-`format bl i = rcons (format bl (i - 1)) b0`; EC goes through the prefixes of `format bl i`
-directly. -/
-theorem lemma2' (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
-    (bl : List block) (i : ℤ) (sa : block) (sc : capacity) :
-    INV_Real c1 c2 m mi p → 1 < i → valid bl = true → FMap.dom m (sa, sc) →
-    ¬ FMap.dom p (format bl i) → FMap.get p (format bl (i - 1)) = some (sa, sc) →
-    INV_Real c1 c2 m mi (FMap.set p (format bl i) (oget (FMap.get m (sa, sc)))) := by
-  intro inv0 hi _ hdm hnp hpbl
-  have hx0 : sa +^ b0 = sa := by
-    apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
-  have hf : format bl i = rcons (format bl (i - 1)) b0 := by
-    simp only [format, nseq, rcons, List.append_assoc]
-    rw [show (i - 1).toNat = (i - 1 - 1).toNat + 1 by omega, List.replicate_succ']
-  rw [hf] at hnp ⊢
-  have := lemma_3 c1 c2 m mi p (format bl (i - 1)) b0 sa sc inv0 (by rw [hx0]; exact hdm) hnp hpbl
-  rwa [hx0] at this
-
-omit [SLCommon.Params] [BlockSponge.Params] [Params] in
-/-- EC's `local lemma take_nseq (a : 'a) i j : take j (nseq i a) = if j <= i then nseq j a else
-nseq i a`.  Deviation: EC goes through `eq_from_nth`; here `List.take_replicate`. -/
-theorem take_nseq {α : Type} (a : α) (i j : ℤ) :
-    take j (nseq i a) = if j ≤ i then nseq j a else nseq i a := by
-  simp only [take, nseq, List.take_replicate]
-  split_ifs with h <;> congr 1 <;> omega
-
-theorem take_format (bl : List block) (n i : ℤ) :
-    0 < n → 0 ≤ i ∧ i < size bl + n →
-    take i (format bl n) = if i ≤ size bl then take i bl else format bl (i - size bl + 1) := by
-  -- EC: move=>Hn0[]Hi0 Hisize;rewrite take_cat take_nseq.
-  rintro Hn0 ⟨Hi0, Hisize⟩; unfold format; rw [take_cat, take_nseq]
-  -- EC: case(i < size bl)=>//=[/#|H_isize'].
-  by_cases H_isize' : i < size bl
-  · rw [if_pos H_isize', if_pos H_isize'.le]
-  rw [if_neg H_isize']
-  -- EC: have->/=:i - size bl <= n - 1 by smt().
-  rw [if_pos (show i - size bl ≤ n - 1 by omega)]
-  -- EC: case(i = size bl)=>[->>|H_isize'']//=;1:by rewrite nseq0 take_size cats0.
-  by_cases H_isize'' : i = size bl
-  · rw [H_isize'', sub_self, nseq0, if_pos le_rfl, take_size, cats0]
-  -- EC: smt().
-  rw [if_neg (by omega)]; congr 2; omega
-
-/-- EC's `local lemma lemma4`.  Deviation: through `format bl (i + 1) = format bl i ++ [b0]`;
-EC goes through `take_format`, `nth_cat`, `nth_nseq` with an `smt` at each step. -/
-theorem lemma4 (c c' : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
-    (bl : List block) (i : ℤ) (sa : block) (sc : capacity) :
-    INV_Real c c' m mi p → 0 < i → FMap.get p (format bl i) = some (sa, sc) →
-    FMap.dom p (format bl (i + 1)) → FMap.get p (format bl (i + 1)) = FMap.get m (sa, sc) := by
-  rintro ⟨-, ⟨-, hmp⟩, -⟩ hi hp hd
-  have hx0 : ∀ x : block, x +^ b0 = x := fun x => by
-    apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
-  have hf : format bl (i + 1) = format bl i ++ [b0] := by
-    simp only [format, nseq, List.append_assoc]
-    rw [show (i + 1 - 1).toNat = (i - 1).toNat + 1 by omega, List.replicate_succ']
-  rw [hf] at hd ⊢
-  obtain ⟨b, c, hb, hm⟩ := hmp _ hd (size (format bl i)) ⟨by simp [size], by simp [size]⟩
-  have ht1 : take (size (format bl i)) (format bl i ++ [b0]) = format bl i := by simp [take, size]
-  have ht2 : take (size (format bl i) + 1) (format bl i ++ [b0]) = format bl i ++ [b0] :=
-    List.take_of_length_le (by simp [size])
-  have hn : nth default (format bl i ++ [b0]) (size (format bl i)) = b0 := by simp [nth, size]
-  rw [ht1, hp] at hb
-  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
-  rw [hn, ht2, hx0] at hm
-  exact hm.symm
-
-omit [BlockSponge.Params] [Params] in
-/-- `format p (j + 1)` is `format p j` and one more `b0`. -/
-theorem format_succ (bl : List block) (j : ℤ) (hj : 0 < j) :
-    format bl (j + 1) = format bl j ++ [b0] := by
-  simp only [format, nseq, List.append_assoc]
-  rw [show (j + 1 - 1).toNat = (j - 1).toNat + 1 by omega, List.replicate_succ']
-
-omit [BlockSponge.Params] [Params] in
-/-- The first `k` blocks of `format p (j + 1)` are those of `format p j`, for
-`k <= size (format p j)`. -/
-theorem take_format_succ (bl : List block) (j k : ℤ) (hj : 0 < j) (hk : k ≤ size (format bl j)) :
-    take k (format bl (j + 1)) = take k (format bl j) := by
-  rw [format_succ bl j hj]
-  simp only [take, size] at hk ⊢
-  rw [List.take_append_of_le_length (by omega)]
-
-omit [BlockSponge.Params] [Params] in
-/-- `b0` is the unit of `+^`. -/
-theorem xorw_b0 (x : block) : x +^ b0 = x := by
-  apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
-
-omit [SLCommon.Params] [BlockSponge.Params] [Params] in
-/-- The absorbing loops' guards agree: `i < size l` iff `drop i l` is not empty. -/
-theorem decide_lt_size_drop {α : Type} (l : List α) (i : ℤ) (h : 0 ≤ i) :
-    decide (i < size l) = !(drop i l).isEmpty := by
-  simp only [size, drop]
-  by_cases hi : i < l.length <;> simp [hi] <;> omega
-
-omit [SLCommon.Params] [BlockSponge.Params] [Params] in
-/-- `head x0 (drop i l) = nth default l i` within `l`. -/
-theorem head_drop_nth {α : Type} [Inhabited α] (x0 : α) (l : List α) (i : ℤ)
-    (h : 0 ≤ i ∧ i < size l) :
-    head x0 (drop i l) = nth default l i := by
-  simp only [size] at h
-  simp only [head, drop, nth, if_pos h.1]
-  rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD,
-    List.getElem?_eq_getElem (by omega)]
-  rfl
-
-omit [SLCommon.Params] [BlockSponge.Params] [Params] in
-/-- `behead (drop i l) = drop (i + 1) l`. -/
-theorem behead_drop_succ {α : Type} (l : List α) (i : ℤ) (h : 0 ≤ i) :
-    behead (drop i l) = drop (i + 1) l := by
-  simp only [behead, drop, List.tail_drop]
-  congr 1; omega
-
-omit [BlockSponge.Params] [Params] in
-/-- `INV_Real` after `Perm.init` and `Redo.init`. -/
-theorem INV_Real_init :
-    INV_Real 0 0 (FMap.empty : FMap state state) FMap.empty
-      (FMap.set (FMap.empty : FMap (List block) state) [] (b0, c0)) := by
-  refine ⟨le_rfl, ⟨FMap.get_set_sameE _ _ _, ?_⟩, ?_⟩
-  · intro l hl i hi
-    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
-    · exact absurd hl (FMap.mem_empty _)
-    · simp [size] at hi; omega
-  · intro x y
-    simp
-
-omit [BlockSponge.Params] [Params] in
-/-- `INV_Real` with a larger bound. -/
-theorem INV_Real_mono {c1 c2 c2' : ℤ} {m mi : FMap state state} {p : FMap (List block) state}
-    (h : INV_Real c1 c2 m mi p) (h2 : c2 ≤ c2') : INV_Real c1 c2' m mi p := by
-  obtain ⟨hc, hm, hi⟩ := h
-  exact ⟨hc.trans h2, hm, hi⟩
-
-end Real
-
-/-- The bound of `concl` and `Real_Ideal`. -/
-noncomputable def bound : ℝ :=
-  ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
-    (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
-    (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ))
-
-/-! ## Footprints and losslessness of the oracles (for `A_lossless`, `Ideal_lossless`)
-
-EasyCrypt reads a concrete module's globals off its code and proves the oracles' losslessness inline
-(`proc; inline*; ...; while (true) (n - i)`); here they are lemmas. -/
-
-omit [BlockSponge.Params] [Params] in
-/-- `FC` touches `C.c` only.  Not an EC lemma (EC reads it off the code). -/
-@[fp_bound] theorem fvP_FC : FVP.fvP BlockSponge.FC ≤ (BlockSponge.C.c).footprint := by
-  fp_module BlockSponge.C.c
-
-omit [BlockSponge.Params] [Params] in
-/-- `PC` touches `C.c` only.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_PC : FVP.fvP BlockSponge.PC ≤ (BlockSponge.C.c).footprint := by
-  fp_module BlockSponge.C.c
-
-omit [Params] in
-/-- `SimLast(S)` touches `S`'s globals and `BIRO2.IRO.mp`.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_SimLast (S : SLCommon.SIMULATOR) :
-    FVP.fvP (SimLast S) ≤ FVP.fvP S ⊔ (BIRO2.IRO.mp).footprint := by
-  fp_module BIRO2.IRO.mp
-
-omit [BlockSponge.Params] [Params] in
-/-- `Gconcl.S` touches `S.m`, `S.mi`, `S.paths`.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_S : FVP.fvP Gconcl.S ≤
-    (Gconcl.S.m).footprint ⊔ ((Gconcl.S.mi).footprint ⊔ (Gconcl.S.paths).footprint) := by
-  have h : FVP.fvP Gconcl.S ≤
-      (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths)).footprint := by
-    fp_module (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths))
-  simpa only [Footprint.lens_pair] using h
-
-omit [BlockSponge.Params] [Params] in
-/-- `DSqueeze` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_DSqueeze : FVP.fvP DSqueeze ≤ ⊥ := by
-  fp_module
-
-omit [BlockSponge.Params] [Params] in
-/-- `P.f` is lossless (`RP`'s `f_ll`: `dstate` is full). -/
-theorem P_f_ll :
-    (Indifferentiability.PRIMITIVE.f P).procedure.IsLossless :=
-  Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
-
-omit [BlockSponge.Params] [Params] in
-/-- `Sponge` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge ≤ ⊥ := by
-  fp_module
-
-/-! ## The section `Real_Ideal` -/
-
-section Real_Ideal
-
-omit [Params] in
-/-- `A(D)` touches `D`'s globals and `C.c`.  Not an EC lemma. -/
-theorem fvP_A (D : DISTINGUISHER) : FVP.fvP (A D) ≤ FVP.fvP D ⊔ BlockSponge.C.c.footprint := by
-  fp_module BlockSponge.C.c
-
-omit [BlockSponge.Params] [Params] in
-/-- `dstate`'s mass at a point (EC: `dprod1E`, `dunifin1E`, `block_card`, `capacity_card`). -/
-theorem dstate1E_toReal (x : state) :
-    (SLCommon.dstate.1 {x}).toReal = 1 / ((2 ^ r.toNat : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
-  obtain ⟨a, b⟩ := x
-  rw [SLCommon.dstate, dprod1E, bdistr, cdistr, Block.DBlock.dunifin, Capacity.DCapacity.dunifin,
-    BitWord.dunifin1E, BitWord.dunifin1E]
-  simp [ENNReal.toReal_mul, ENNReal.toReal_inv, div_eq_mul_inv]
-
-end Real_Ideal
-
-/-! ## The section `Real_Ideal_Abs` (its local declarations in a namespace of that name, as
-`invmC` is also a local lemma of `Real`) -/
-
-namespace Real_Ideal_Abs
-
--- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
-set_option linter.gaudisCrypt.using false in
-module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
-  proc distinguish () : Bool {
-    var b : Bool;
-    b <- call D(F, P).distinguish ();
-    return !$b
-  };
-}
-
-omit [Params] in
-/-- `Neg_D(D)` touches what `D` does.  Not an EC lemma. -/
-theorem fvP_Neg_D (D : DISTINGUISHER) : FVP.fvP (Real_Ideal_Abs.Neg_D D) ≤ FVP.fvP D := by
-  fp_module
-
-end Real_Ideal_Abs
-
-/-! ## The simulator -/
-
-/-- EC's `Simulator.m`. -/
-global_var Simulator.m : FMap state state
-/-- EC's `Simulator.mi`. -/
-global_var Simulator.mi : FMap state state
-/-- EC's `Simulator.paths`. -/
-global_var Simulator.paths : FMap capacity (List block × block)
-/-- EC's `Simulator.unvalid_map`. -/
-global_var Simulator.unvalid_map : FMap (List block × ℤ) block
-
-module Simulator using (F : DFUNCTIONALITY) : PRIMITIVE {
-  proc init () : Unit {
-    Simulator.m <- (FMap.empty : FMap state state);
-    Simulator.mi <- (FMap.empty : FMap state state);
-    Simulator.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
-    Simulator.unvalid_map <- (FMap.empty : FMap (List block × ℤ) block);
-    return ()
-  };
-  proc f (x : state) : state {
-    var p : List block, v : block, q : List block, k : ℤ, cs : List block, y : state,
-      y1 : block, y2 : capacity, r : block;
-    if (!(decide (FMap.dom ($Simulator.m : FMap state state) $x))) {
-      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
-        q, k <- parse (rcons $p ($v +^ ($x).1));
-        if (valid $q) {
-          cs <- call F.f (($q, $k));
-          y1 <- last b0 $cs;
-        } else {
-          if (decide (0 < $k)) {
-            if (!(decide (FMap.dom ($Simulator.unvalid_map : FMap (List block × ℤ) block)
-                ($q, $k - 1)))) {
-              r <$ bdistr;
-              Simulator.unvalid_map <- FMap.set $Simulator.unvalid_map ($q, $k - 1) $r;
-            }
-            y1 <- oget (FMap.get ($Simulator.unvalid_map : FMap (List block × ℤ) block)
-              ($q, $k - 1));
-          } else {
-            y1 <- b0;
-          }
-        }
-      } else {
-        y1 <$ bdistr;
-      }
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      Simulator.m <- FMap.set $Simulator.m $x $y;
-      Simulator.mi <- FMap.set $Simulator.mi $y $x;
-      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
-        Simulator.paths <- FMap.set $Simulator.paths $y2 (rcons $p ($v +^ ($x).1), ($y).1);
-      }
-    } else {
-      y <- oget (FMap.get ($Simulator.m : FMap state state) $x);
-    }
-    return $y
-  };
-  proc fi (x : state) : state {
-    var y : state, y1 : block, y2 : capacity;
-    if (!(decide (FMap.dom ($Simulator.mi : FMap state state) $x))) {
-      y1 <$ bdistr;
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      Simulator.mi <- FMap.set $Simulator.mi $x $y;
-      Simulator.m <- FMap.set $Simulator.m $y $x;
-    } else {
-      y <- oget (FMap.get ($Simulator.mi : FMap state state) $x);
-    }
-    return $y
-  };
-}
-
-/-! ## The section `Simplify_Simulator` (its local declarations in a namespace of that name, as
-`L` is also a local module of `Ideal`) -/
-
-namespace Simplify_Simulator
-
--- `local clone import PROM.FullRO as IRO2 with type in_t <- block list * int,
--- type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`
-clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
-  type in_t <- List block × ℤ, type out_t <- block, op dout <- fun _ => bdistr,
-  type d_in_t <- Unit, type d_out_t <- Bool
-
--- EC's local `Simu(FRO : IRO2.RO)(F : DFUNCTIONALITY)`; both parameters are module parameters, so
--- that `L` (which applies it to its own parameter) is an `IRO2.RO_Distinguisher`
-module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
-  proc init () : Unit {
-    _ <- call Simulator(F).init ();
-    _ <- call FRO.init ();
-    return ()
-  };
-  proc f (x : state) : state {
-    var p : List block, q : List block, v : block, k : ℤ, i : ℤ, cs : List block, y : state,
-      y1 : block, y2 : capacity;
-    if (!(decide (FMap.dom ($Simulator.m : FMap state state) $x))) {
-      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
-        q, k <- parse (rcons $p ($v +^ ($x).1));
-        if (valid $q) {
-          cs <- call F.f (($q, $k));
-          y1 <- last b0 $cs;
-        } else {
-          if (decide (0 < $k)) {
-            i <- 0;
-            while ($i < $k) {
-              _ <- call FRO.sample (($q, $i));
-              i <- $i + 1;
-            }
-            y1 <- call FRO.get (($q, $k - 1));
-          } else {
-            y1 <- b0;
-          }
-        }
-      } else {
-        y1 <$ bdistr;
-      }
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      Simulator.m <- FMap.set $Simulator.m $x $y;
-      Simulator.mi <- FMap.set $Simulator.mi $y $x;
-      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
-        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
-        Simulator.paths <- FMap.set $Simulator.paths $y2 (rcons $p ($v +^ ($x).1), ($y).1);
-      }
-    } else {
-      y <- oget (FMap.get ($Simulator.m : FMap state state) $x);
-    }
-    return $y
-  };
-  proc fi (x : state) : state {
-    var y : state, y1 : block, y2 : capacity;
-    if (!(decide (FMap.dom ($Simulator.mi : FMap state state) $x))) {
-      y1 <$ bdistr;
-      y2 <$ cdistr;
-      y <- ($y1, $y2);
-      Simulator.mi <- FMap.set $Simulator.mi $x $y;
-      Simulator.m <- FMap.set $Simulator.m $y $x;
-    } else {
-      y <- oget (FMap.get ($Simulator.mi : FMap state state) $x);
-    }
-    return $y
-  };
-}
-
--- EC's local `L(F : IRO2.RO)` as a module with a procedure of its own (`LF`; EC's `L`, an alias
--- of the game's `main`, is the abbreviation `L` below): its `distinguish` calls the game's
--- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
--- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
-set_option linter.gaudisCrypt.using false in
-module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
-  proc distinguish (_u : Unit) : Bool {
-    var b : Bool;
-    b <- call BlockSponge.Experiment(BlockSponge.BIRO.IRO,
-      Simu(FRO, BlockSponge.BIRO.IRO), DRestr(D)).main ();
-    return $b
-  };
-}
-
-end Simplify_Simulator
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
@@ -1251,7 +342,156 @@ local macro "sponge_round_r" : tactic => `(tactic| (
   · ec_auto <;> ec_close
   · ec_auto <;> ec_close))
 
-/-! ## Section `Ideal` -/
+/-- The bound of `concl` and `Real_Ideal`. -/
+noncomputable def bound : ℝ :=
+  ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 / ((2 ^ r.toNat : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
+    (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
+    (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ))
+
+/-! ## Footprints and losslessness of the oracles (for `A_lossless`, `Ideal_lossless`)
+
+EasyCrypt reads a concrete module's globals off its code and proves the oracles' losslessness inline
+(`proc; inline*; ...; while (true) (n - i)`); here they are lemmas. -/
+
+omit [BlockSponge.Params] [Params] in
+/-- `FC` touches `C.c` only.  Not an EC lemma (EC reads it off the code). -/
+@[fp_bound] theorem fvP_FC : FVP.fvP BlockSponge.FC ≤ (BlockSponge.C.c).footprint := by
+  fp_module BlockSponge.C.c
+
+omit [BlockSponge.Params] [Params] in
+/-- `PC` touches `C.c` only.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_PC : FVP.fvP BlockSponge.PC ≤ (BlockSponge.C.c).footprint := by
+  fp_module BlockSponge.C.c
+
+omit [Params] in
+/-- `SimLast(S)` touches `S`'s globals and `BIRO2.IRO.mp`.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_SimLast (S : SLCommon.SIMULATOR) :
+    FVP.fvP (SimLast S) ≤ FVP.fvP S ⊔ (BIRO2.IRO.mp).footprint := by
+  fp_module BIRO2.IRO.mp
+
+omit [BlockSponge.Params] [Params] in
+/-- `Gconcl.S` touches `S.m`, `S.mi`, `S.paths`.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_S : FVP.fvP Gconcl.S ≤
+    (Gconcl.S.m).footprint ⊔ ((Gconcl.S.mi).footprint ⊔ (Gconcl.S.paths).footprint) := by
+  have h : FVP.fvP Gconcl.S ≤
+      (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths)).footprint := by
+    fp_module (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths))
+  simpa only [Footprint.lens_pair] using h
+
+omit [BlockSponge.Params] [Params] in
+/-- `DSqueeze` has no globals.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_DSqueeze : FVP.fvP DSqueeze ≤ ⊥ := by
+  fp_module
+
+omit [BlockSponge.Params] [Params] in
+/-- `P.f` is lossless (`RP`'s `f_ll`: `dstate` is full). -/
+theorem P_f_ll :
+    (Indifferentiability.PRIMITIVE.f P).procedure.IsLossless :=
+  Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
+
+omit [BlockSponge.Params] [Params] in
+/-- `Sponge` has no globals.  Not an EC lemma. -/
+@[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge ≤ ⊥ := by
+  fp_module
+
+/-! ## The section `Ideal` -/
+
+section Ideal
+
+/-- The section's `op (<=) (m1 m2 : (block list, 'b) fmap)`. -/
+def «<=» {β : Type} (m1 m2 : FMap (List block) β) : Prop :=
+  ∀ x, x ≠ [] → FMap.dom m1 x → FMap.get m1 x = FMap.get m2 x
+
+theorem leq_add_nin {β : Type} (m1 m2 : FMap (List block) β) (x : List block) (y : β) :
+    «<=» m1 m2 → ¬ FMap.dom m2 x → «<=» m1 (FMap.set m2 x y) := by
+  -- EC: move=>h_leq H_n_dom a H_a_dom;rewrite get_setE/=;smt(domE).
+  intro h_leq H_n_dom a ha H_a_dom; rw [FMap.get_setE]; smt_close [FMap.domE, «<=»]
+
+theorem leq_add_in {β : Type} [Inhabited β] (m1 m2 : FMap (List block) β) (x : List block) :
+    «<=» m1 m2 → FMap.dom m2 x → «<=» (FMap.set m1 x (oget (FMap.get m2 x))) m2 := by
+  -- EC: move=>h_leq H_n_dom a H_a_dom;rewrite get_setE/=;smt(domE get_setE).
+  intro h_leq H_n_dom a ha H_a_dom; rw [FMap.get_setE]
+  smt_close [FMap.domE, FMap.get_setE, «<=», FMap.get_some]
+
+theorem leq_nin_dom {β : Type} (m1 m2 : FMap (List block) β) (x : List block) :
+    «<=» m1 m2 → x ≠ [] → ¬ FMap.dom m2 x → ¬ FMap.dom m1 x := by
+  intro h hx hn hd
+  exact hn ((FMap.domE _ _).mpr (h x hx hd ▸ (FMap.domE _ _).mp hd))
+
+theorem prefix_leq1 (l : List block) (m : FMap (List block) block) (i : ℤ) :
+    0 ≤ i → FMap.dom m (format l (i + 1)) →
+    size (format l (i + 1)) ≤ «prefix» (format l (i + 1 + 1))
+        (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ∧
+      «prefix» (format l (i + 1 + 1))
+        (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ≤
+        size (format l (i + 1 + 1)) := by
+  -- EC: rewrite -mem_fdom memE;move=>hi0 H_dom.
+  intro hi0 H_dom; rw [← mem_elems_fdom] at H_dom
+  -- EC: have->:(format l (i + 1 + 1)) = format l (i + 1) ++ [b0].
+  --     + by rewrite/format//=nseqSr//-cats1 catA.
+  rw [show format l (i + 1 + 1) = format l (i + 1) ++ [b0] by
+    rw [format, format, show i + 1 + 1 - 1 = i + 1 - 1 + 1 by ring, nseqSr _ _ (by omega),
+      ← cats1, catA]]
+  -- EC: have:=prefix_leq_prefix_cat_size (format l (i + 1))[b0](elems (fdom m)).
+  have := prefix_leq_prefix_cat_size (format l (i + 1)) [b0] (elems (FMap.fdom m))
+  -- EC: rewrite (prefix_get_max_prefix_eq_size _ _ H_dom)//=.
+  rw [prefix_get_max_prefix_eq_size _ _ H_dom] at this
+  -- EC: rewrite (size_cat _ [b0])/=;pose x:= format _ _.
+  rw [size_cat]; set x := format l (i + 1)
+  -- EC: have:=get_max_prefix_max (x ++ [b0]) _ _ H_dom.
+  have := get_max_prefix_max (x ++ [b0]) _ _ H_dom
+  -- EC: have->:prefix (x ++ [b0]) (format l (i + 1)) = size x
+  --       by rewrite prefixC-{1}(cats0 (format l (i+1)))/x prefix_cat//=.
+  have h : «prefix» (x ++ [b0]) x = size x := by
+    rw [prefixC]; conv_lhs => arg 1; rw [← cats0 x]
+    rw [prefix_cat]; simp [«prefix»]
+  -- EC: smt(prefix_sizel size_cat prefix_ge0 ).
+  have := prefix_sizel (x ++ [b0]) (get_max_prefix (x ++ [b0]) (elems (FMap.fdom m)))
+  rw [size_cat] at this
+  omega
+
+theorem prefix_le1 (l : List block) (m : FMap (List block) block) (i : ℤ) :
+    0 ≤ i → FMap.dom m (format l (i + 1)) →
+    size (format l (i + 1 + 1)) - «prefix» (format l (i + 1 + 1))
+      (get_max_prefix (format l (i + 1 + 1)) (elems (FMap.fdom m))) ≤ 1 := by
+  -- EC: move=> Hi0 H_liS_in_m.
+  intro Hi0 H_liS_in_m
+  -- EC: have:= prefix_leq1 _ _ _ Hi0 H_liS_in_m.
+  have := prefix_leq1 _ _ _ Hi0 H_liS_in_m
+  -- EC: rewrite /format /= nseqSr //-cats1 catA (size_cat(l ++ nseq i b0) [b0]) /=.
+  --     smt(size_ge0).
+  simp only [format, size, List.length_append, nseq, List.length_replicate] at this ⊢
+  omega
+
+theorem leq_add2 {β : Type} (m1 m2 : FMap (List block) β) (x : List block) (y : β) :
+    «<=» m1 m2 → ¬ FMap.dom m2 x → «<=» (FMap.set m1 x y) (FMap.set m2 x y) := by
+  intro h hn a ha hd
+  rw [FMap.get_setE, FMap.get_setE]
+  split_ifs with hax
+  · rfl
+  · rcases (FMap.mem_set _ _ _ _).mp hd with hd | hd
+    · exact h a ha hd
+    · exact absurd hd hax
+
+omit [BlockSponge.Params] [Params] in
+/-- `format p 1 = p`. -/
+theorem format_one (p : List block) : format p 1 = p := by simp [format, nseq]
+
+omit [BlockSponge.Params] [Params] in
+theorem get_eq_some_oget {m : FMap (List block) block} {x : List block} (h : FMap.dom m x) :
+    FMap.get m x = some (oget (FMap.get m x)) := by
+  rw [FMap.domE] at h
+  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp h
+  rw [hv]; rfl
+
+omit [BlockSponge.Params] [Params] in
+/-- `bdistr` is lossless, as an expectation. -/
+@[ec_lossless] theorem bdistr_expected_one : bdistr.expected (fun _ => (1 : ENNReal)) = 1 :=
+  (is_lossless_iff_expected bdistr).mp BitWord.dunifin_ll
+
+omit [BlockSponge.Params] [Params] in
+theorem format_ne_nil {p : List block} (hp : p ≠ []) (k : ℤ) : format p k ≠ [] := by
+  simp [format, hp]
 
 set_option maxHeartbeats 4000000 in
 /-- EC's `local equiv ideal_equiv (D <: DISTINGUISHER{-SLCommon.C, -C, -IF, -S}) :
@@ -1804,11 +1044,158 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   -- EC: by auto;smt(parse_valid parseK formatK).
   ec_auto; ec_close
 
+inductive inv_L_L3 (m1 m2 m3 : FMap (List block) block) : Prop where
+  | INV :
+      m1 = FMap.add m2 m3 → (∀ l, FMap.dom m2 l → valid (parse l).1 = true) →
+      (∀ l, FMap.dom m3 l → valid (parse l).1 = false) → inv_L_L3 m1 m2 m3
+
+module IF2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : SLCommon.FUNCTIONALITY {
+  proc init () : Unit {
+    _ <- call F.init ();
+    _ <- call F2.init ();
+    return ()
+  };
+  proc f (x : List block) : block {
+    var b : block, i : ℤ, p : List block, n : ℤ;
+    b <- b0;
+    i <- 0;
+    p, n <- parse $x;
+    if (valid $p) {
+      while ($i < $n) {
+        i <- $i + 1;
+        _ <- call F.sample (format $p $i);
+      }
+      b <- call F.get ($x);
+    } else {
+      while ($i < $n) {
+        i <- $i + 1;
+        _ <- call F2.sample (format $p $i);
+      }
+      b <- call F2.get ($x);
+    }
+    return $b
+  };
+}
+
 /-- EC's `local module (L3 (D : DISTINGUISHER) : F.RO_Distinguisher) (F : F.RO)`:
 `proc distinguish = SLCommon.IdealIndif(IF2(F,F2.RO), S, A(D)).main` (an alias; the old port's
 `L3` is a `def`). -/
 noncomputable abbrev L3 (D : DISTINGUISHER) (F : SLCommon.F.RO_T) : procmod () → Bool :=
   SLCommon.IdealIndif(IF2(F, F2.RO), S, A(D))
+
+theorem lemma1 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) (r : block) :
+    inv_L_L3 m1 m2 m3 → valid p = true → 0 < i → ¬ FMap.dom m1 (format p i) →
+    ¬ FMap.dom m2 (format p i) →
+    inv_L_L3 (FMap.set m1 (format p i) r) (FMap.set m2 (format p i) r) m3 := by
+  -- EC: move=>INV0 p_valid i_gt0 nin_dom1 nin_dom2;split;have[]add_maps valid_dom nvalid_dom:=INV0.
+  intro INV0 p_valid i_gt0 nin_dom1 nin_dom2
+  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
+  constructor
+  -- EC: + rewrite add_maps -fmap_eqP=>x.
+  --       by rewrite get_setE !joinE get_setE;smt(parseK formatK).
+  · rw [add_maps, ← FMap.fmap_eqP]; intro x
+    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]
+    smt_close [parseK, formatK, FMap.mem_join, FMap.mem_set]
+  --     (`valid` given: EC's provers see through the operator)
+  -- EC: + smt(mem_set parseK formatK).
+  · smt_close [FMap.mem_set, parseK, formatK, valid]
+  -- EC: + smt(mem_set parseK formatK).
+  · smt_close [FMap.mem_set, parseK, formatK, valid]
+
+theorem lemma2 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) :
+    inv_L_L3 m1 m2 m3 → valid p = true → 0 < i → FMap.dom m1 (format p i) →
+    FMap.dom m2 (format p i) := by
+  -- EC: move=>INV0 p_valid i_gt0 domE1;have[]add_maps valid_dom nvalid_dom:=INV0.
+  intro INV0 p_valid i_gt0 domE1
+  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
+  -- EC: by have:= domE1; rewrite add_maps mem_join;smt(parseK formatK).
+  have := domE1; rw [add_maps, FMap.mem_join] at this
+  smt_close [parseK, formatK, valid]
+
+theorem incl_dom (m1 m2 m3 : FMap (List block) block) (l : List block) :
+    inv_L_L3 m1 m2 m3 → (FMap.dom m1 l ↔ FMap.dom m2 l ∨ FMap.dom m3 l) := by
+  -- EC: move=>INV0;have[]add_maps valid_dom nvalid_dom:=INV0.
+  intro INV0
+  obtain ⟨add_maps, valid_dom, nvalid_dom⟩ := INV0
+  -- EC: by rewrite add_maps mem_join.
+  rw [add_maps, FMap.mem_join]
+
+theorem lemma3 (m1 m2 m3 : FMap (List block) block) (x : List block) (r : block) :
+    inv_L_L3 m1 m2 m3 → valid (parse x).1 = false → ¬ FMap.dom m1 x →
+    inv_L_L3 (FMap.set m1 x r) m2 (FMap.set m3 x r) := by
+  -- EC: move=>INV0 not_valid nin_dom1;have[]add_maps h1 h2:=INV0.
+  intro INV0 not_valid nin_dom1
+  have INV0' := INV0
+  obtain ⟨add_maps, h1, h2⟩ := INV0
+  -- EC: have nin_dom3: ! x \in m3 by smt(incl_dom).
+  have nin_dom3 : ¬ FMap.dom m3 x := by smt_close [incl_dom m1 m2 m3 x INV0']
+  -- EC: split.
+  constructor
+  -- EC: + by apply/fmap_eqP=>y;rewrite add_maps !get_setE!joinE!get_setE mem_set/#.
+  · rw [add_maps, ← FMap.fmap_eqP]; intro y
+    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]; simp only [FMap.mem_set]
+    smt_close []
+  -- EC: + exact h1.
+  · exact h1
+  -- EC: smt(mem_set).
+  · smt_close [FMap.mem_set]
+
+namespace inv_L_L3
+
+variable {m1 m2 m3 : FMap (List block) block} {x : List block}
+
+omit [Params]
+
+theorem dom_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) :
+    FMap.dom m1 x ↔ FMap.dom m2 x := by
+  obtain ⟨rfl, -, h3⟩ := h
+  rw [FMap.mem_join]
+  exact ⟨fun hd => hd.resolve_right fun hd3 => by have := h3 x hd3; simp [hv] at this, Or.inl⟩
+
+theorem get_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) :
+    FMap.get m1 x = FMap.get m2 x := by
+  obtain ⟨rfl, -, h3⟩ := h
+  rw [FMap.joinE, if_neg fun hd3 => by have := h3 x hd3; simp [hv] at this]
+
+theorem dom_invalid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = false) :
+    FMap.dom m1 x ↔ FMap.dom m3 x := by
+  obtain ⟨rfl, h2, -⟩ := h
+  rw [FMap.mem_join]
+  exact ⟨fun hd => hd.resolve_left fun hd2 => by have := h2 x hd2; simp [hv] at this, Or.inr⟩
+
+theorem get_invalid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = false) :
+    FMap.get m1 x = FMap.get m3 x := by
+  obtain ⟨rfl, h2, -⟩ := h
+  rw [FMap.joinE]
+  split_ifs with hd3
+  · rfl
+  · have : ¬ FMap.dom m2 x := fun hd2 => by have := h2 x hd2; simp [hv] at this
+    rw [FMap.domE, not_not] at this hd3
+    rw [this, hd3]
+
+theorem set_valid (h : inv_L_L3 m1 m2 m3) (hv : valid (parse x).1 = true) (r : block) :
+    inv_L_L3 (FMap.set m1 x r) (FMap.set m2 x r) m3 := by
+  obtain ⟨rfl, h2, h3⟩ := h
+  have hn3 : ¬ FMap.dom m3 x := fun hd3 => by have := h3 x hd3; simp [hv] at this
+  refine ⟨?_, ?_, h3⟩
+  · refine (FMap.fmap_eqP _ _).mp fun y => ?_
+    rw [FMap.get_setE, FMap.joinE, FMap.joinE, FMap.get_setE]
+    by_cases hy : y = x
+    · subst hy; simp [hn3]
+    · simp [hy]
+  · intro l hl
+    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
+    · exact h2 l hl
+    · exact hv
+
+end inv_L_L3
+
+omit [Params] in
+/-- The invariant holds of the empty maps (`F.RO.init`, `F2.RO.init`). -/
+theorem inv_L_L3_empty : inv_L_L3 FMap.empty FMap.empty FMap.empty := by
+  refine ⟨(FMap.fmap_eqP _ _).mp fun y => ?_, fun l h => absurd h (FMap.mem_empty _),
+    fun l h => absurd h (FMap.mem_empty _)⟩
+  rw [FMap.joinE, if_neg (FMap.mem_empty _)]
 
 -- the oracles' three judgments; the functionality's is EC's 60 lines over both inlined loops
 set_option maxHeartbeats 8000000 in
@@ -2206,6 +1593,90 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   -- EC: auto;smt().
   ec_auto; ec_progress
 
+-- (`SLCommon`'s primitive where `BlockSponge`'s distinguisher's is expected, `PC(S(Valid2(F)))`
+-- in `D2`: both are `Indifferentiability`'s at `state`, whose subtyping it is)
+
+-- EC's `local module D2 (D : DISTINGUISHER) (F : F.RO) = {
+--   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
+set_option linter.gaudisCrypt.using false in
+module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
+  proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish;
+}
+
+-- EC's `local module D3 (D : DISTINGUISHER) (F : F.RO) = {
+--   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish }`
+set_option linter.gaudisCrypt.using false in
+module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
+  proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
+}
+
+module DSqueeze2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : FUNCTIONALITY {
+  proc init () : Unit {
+    _ <- call F.init ();
+    _ <- call F2.init ();
+    return ()
+  };
+  proc f (x : List block × ℤ) : (List block) {
+    var p : List block, n : ℤ, lres : List block, b : block, i : ℤ, pp : List block, nn : ℤ;
+    p, n <- $x;
+    lres <- [];
+    b <- b0;
+    i <- 0;
+    pp, nn <- parse (format $p $n);
+    if (valid $p) {
+      if (decide ($n ≤ 0)) {
+        _ <- call F.sample ($p);
+      }
+      while ($i < $n) {
+        i <- $i + 1;
+        b <- call F.get (format $p $i);
+        lres <- rcons $lres $b;
+      }
+    } else {
+      if (decide ($nn ≤ 0)) {
+        _ <- call F2.sample ($pp);
+      }
+      while ($i < $nn - $n) {
+        i <- $i + 1;
+        _ <- call F2.sample (format $pp $i);
+      }
+      while ($i < $n) {
+        i <- $i + 1;
+        b <- call F2.get (format $pp $i);
+        lres <- rcons $lres $b;
+      }
+    }
+    return $lres
+  };
+}
+
+module FValid using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
+  proc f (x : List block × ℤ) : (List block) {
+    var p : List block, n : ℤ, r : List block;
+    p, n <- $x;
+    r <- [];
+    if (valid $p) {
+      r <- call F.f (($p, $n));
+    }
+    return $r
+  };
+}
+
+-- EC's local `DValid(D)(F)(P) = D(FValid(F), P)`, with `D` a Lean parameter; used as a
+-- `DISTINGUISHER`: its procedure is the alias `proc distinguish = D(FValid(F), P).distinguish`
+set_option linter.gaudisCrypt.using false in
+module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+  proc distinguish = D(FValid(F), P).distinguish;
+}
+
+-- EC's local `S2(F) = S(Last(F))`; used as a `SIMULATOR` (`BlockSponge`'s `PRIMITIVE`, while `S`
+-- returns `SLCommon`'s): a module whose procedures are the aliases of `S(Last(F))`'s
+module S2 using (F : DFUNCTIONALITY) : PRIMITIVE {
+  proc init = Gconcl.S(Last(F)).init;
+  proc f = Gconcl.S(Last(F)).f;
+  proc fi = Gconcl.S(Last(F)).fi;
+}
+
 /-- EC's `local module L4 (D : DISTINGUISHER) (F : F.RO) (F2 : F2.RO)`:
 `proc distinguish = IdealIndif(DSqueeze2(F,F2),S2,DValid(DRestr(D))).main` (an alias; the old
 port's `L4` is a `def`). -/
@@ -2600,6 +2071,95 @@ theorem equiv_L3_L4 :
   · rw [formatK]
   · exact Int.add_one_le_iff.mpr (parse_gt0 _)
 
+def inv_map (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block) : Prop :=
+  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m2 (p, n) ↔ FMap.dom m1 x)) ∧
+  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m1 x ↔ FMap.dom m2 (p, n))) ∧
+  (∀ p n x, parse x = (p, n + 1) → FMap.get m2 (p, n) = FMap.get m1 x) ∧
+  (∀ p n x, parse x = (p, n + 1) → FMap.get m1 x = FMap.get m2 (p, n))
+
+inductive INV_L4_ideal (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
+    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) : Prop where
+  | inv_maps :
+      inv_map m1 m2 → inv_map m3 m4 →
+      (∀ p n, FMap.dom m2 (p, n) → valid p = true ∧ 0 ≤ n) →
+      (∀ p n, FMap.dom m4 (p, n) → valid p = false ∧ 0 ≤ n) →
+      INV_L4_ideal m1 m2 m3 m4
+
+theorem lemma5 (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
+    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) (p : List block) (i : ℤ)
+    (r : block) :
+    INV_L4_ideal m1 m2 m3 m4 → ¬ FMap.dom m2 (p, i) → 0 ≤ i → valid p = true →
+    INV_L4_ideal (FMap.set m1 (format p (i + 1)) r) (FMap.set m2 (p, i) r) m3 m4 := by
+  -- EC: move=>INV0 nin_dom1 i_gt0 valid_p;have[]inv12 inv34 dom2 dom4:=INV0;
+  --     have[]h1[]h2[]h3 h4:=inv12;split=>//=.
+  intro INV0 nin_dom1 i_gt0 valid_p
+  obtain ⟨inv12, inv34, dom2, dom4⟩ := INV0
+  obtain ⟨h1, h2, h3, h4⟩ := inv12
+  refine ⟨⟨?_, ?_, ?_, ?_⟩, inv34, ?_, dom4⟩
+  --     (EC's `progress` splits the four parts of `inv_map`, the two equivalences in two
+  --     implications each; here an equivalence is one goal; `valid` given, as in `lemma1`)
+  -- EC: + progress.
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=[]->>->>;smt(parseK formatK).
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
+    smt_close [parseK, formatK, valid]
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
+    smt_close [parseK, formatK, valid]
+  --     - smt(get_setE parseK formatK).
+  · intro p' n x hx
+    smt_close [FMap.get_setE, parseK, formatK, valid]
+  --     smt(get_setE parseK formatK).
+  · intro p' n x hx
+    smt_close [FMap.get_setE, parseK, formatK, valid]
+  -- EC: smt(get_setE parseK formatK mem_set).
+  · smt_close [FMap.get_setE, parseK, formatK, FMap.mem_set]
+
+theorem lemma5bis (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
+    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) (p : List block) (i : ℤ)
+    (r : block) :
+    INV_L4_ideal m1 m2 m3 m4 → ¬ FMap.dom m4 (p, i) → 0 ≤ i → valid p = false →
+    parse (format p (i + 1)) = (p, i + 1) →
+    INV_L4_ideal m1 m2 (FMap.set m3 (format p (i + 1)) r) (FMap.set m4 (p, i) r) := by
+  -- EC: move=>INV0 nin_dom1 i_gt0 nvalid_p parseK_p_i;
+  --       have[]inv12 inv34 dom2 dom4:=INV0;
+  --       have[]h1[]h2[]h3 h4:=inv34;
+  --     split=>//=.
+  intro INV0 nin_dom1 i_gt0 nvalid_p parseK_p_i
+  obtain ⟨inv12, inv34, dom2, dom4⟩ := INV0
+  obtain ⟨h1, h2, h3, h4⟩ := inv34
+  refine ⟨inv12, ⟨?_, ?_, ?_, ?_⟩, dom2, ?_⟩
+  --     (as in `lemma5`)
+  -- EC: + progress.
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=[]->>->>;smt(parseK formatK).
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
+    smt_close [parseK, formatK, valid]
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  --     - move:H0;rewrite 2!mem_set=>[][/#|]/=;smt(parseK formatK).
+  · intro p' n x hx; rw [FMap.mem_set, FMap.mem_set]
+    smt_close [parseK, formatK, valid]
+  --     - smt(get_setE parseK formatK).
+  · intro p' n x hx
+    smt_close [FMap.get_setE, parseK, formatK, valid]
+  --     smt(get_setE parseK formatK).
+  · intro p' n x hx
+    smt_close [FMap.get_setE, parseK, formatK, valid]
+  -- EC: smt(get_setE parseK formatK mem_set).
+  · smt_close [FMap.get_setE, parseK, formatK, FMap.mem_set]
+
+omit [Params] in
+/-- The initial maps satisfy `INV_L4_ideal`. -/
+theorem INV_L4_ideal_empty :
+    INV_L4_ideal FMap.empty FMap.empty FMap.empty FMap.empty := by
+  have hm : inv_map (FMap.empty : FMap (List block) block) FMap.empty :=
+    ⟨fun _ _ _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _),
+      fun _ _ _ _ => iff_of_false (FMap.mem_empty _) (FMap.mem_empty _), fun _ _ _ _ => rfl,
+      fun _ _ _ _ => rfl⟩
+  exact ⟨hm, hm,
+    fun _ _ h => absurd h (FMap.mem_empty _), fun _ _ h => absurd h (FMap.mem_empty _)⟩
+
 -- the oracles' three judgments, over the squeezing loops against the indexed oracles
 set_option maxHeartbeats 16000000 in
 /-- EC's `local equiv equiv_L4_ideal (D <: DISTINGUISHER{-SLCommon.C, -C, -IF, -S, -F2.RO,
@@ -2863,23 +2423,6 @@ theorem equiv_L4_ideal :
   --     (EC's `progress` on the loop's entry)
   ec_auto
 
--- (`SLCommon`'s primitive where `BlockSponge`'s distinguisher's is expected, `PC(S(Valid2(F)))`
--- in `D2`: both are `Indifferentiability`'s at `state`, whose subtyping it is)
-
--- EC's `local module D2 (D : DISTINGUISHER) (F : F.RO) = {
---   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
-set_option linter.gaudisCrypt.using false in
-module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
-  proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish;
-}
-
--- EC's `local module D3 (D : DISTINGUISHER) (F : F.RO) = {
---   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish }`
-set_option linter.gaudisCrypt.using false in
-module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
-  proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
-}
-
 -- EC's `local module D5 (D : DISTINGUISHER) (F : F.RO) =
 --   D(FC(FValid(DSqueeze2(F, F2.RO))), PC(S(Last(DSqueeze2(F, F2.RO)))))`, with `S2(…)` for EC's
 -- `S(Last(…))`: EC's `S2` is that by definition (`module S2 (F) = S(Last(F))`), ours a module of
@@ -2998,7 +2541,228 @@ theorem equiv_ideal :
   exact e1.trans (e2.symm.trans (e3.trans (e9.symm.trans (e8.symm.trans
     (e7.trans (e6.trans (e5.trans e4.symm)))))))
 
-/-! ## Section `Real` -/
+end Ideal
+
+/-! ## The section `Real` -/
+
+section Real
+
+inductive m_p (m : FMap state state) (p : FMap (List block) state) : Prop where
+  | IND_M_P :
+      FMap.get p [] = some (b0, c0) →
+      (∀ l, FMap.dom p l → ∀ i, 0 ≤ i ∧ i < size l →
+        ∃ b c, FMap.get p (take i l) = some (b, c) ∧
+          FMap.get m (b +^ nth default l i, c) = FMap.get p (take (i + 1) l)) →
+      m_p m p
+
+inductive INV_Real (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
+    Prop where
+  | INV_real : c1 ≤ c2 → m_p m p → invm m mi → INV_Real c1 c2 m mi p
+
+theorem INV_Real_incr (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
+    INV_Real c1 c2 m mi p → INV_Real (c1 + 1) (c2 + 1) m mi p := by
+  rintro ⟨h, hm, hi⟩
+  exact ⟨by omega, hm, hi⟩
+
+theorem INV_Real_addm_mi (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
+    (x y : state) :
+    INV_Real c1 c2 m mi p → ¬ FMap.dom m x → ¬ FMap.rng m y →
+    INV_Real c1 c2 (FMap.set m x y) (FMap.set mi y x) p := by
+  -- EC: case=> H_c1c2 H_m_p H_invm H_x_dom H_y_rng;split=>//=.
+  rintro ⟨H_c1c2, H_m_p, H_invm⟩ H_x_dom H_y_rng; refine ⟨H_c1c2, ?_, ?_⟩
+  -- EC: + split;case:H_m_p=>//=;
+  --       smt(get_setE domE oget_some take_oversize size_take take_take).
+  · obtain ⟨h0, hmp⟩ := H_m_p
+    refine ⟨h0, ?_⟩
+    intro l hl i hi
+    obtain ⟨b, c, hb, hm⟩ := hmp l hl i hi
+    refine ⟨b, c, hb, ?_⟩
+    rw [FMap.get_setE, if_neg]; · exact hm
+    intro heq; apply H_x_dom
+    rw [FMap.domE, ← heq, hm]
+    by_cases hs : i + 1 < size l
+    · obtain ⟨b', c', hb', -⟩ := hmp l hl (i + 1) ⟨by omega, hs⟩
+      rw [hb']; simp
+    · rw [take_oversize _ _ (by omega), ← FMap.domE]; exact hl
+  -- EC: exact/invm_set.
+  · exact invm_set m mi x y H_x_dom H_y_rng H_invm
+
+theorem invmC (m mi : FMap state state) : invm m mi ↔ invm mi m :=
+  ⟨fun h x y => (h y x).symm, fun h x y => (h y x).symm⟩
+
+theorem invm_dom_rng (m mi : FMap state state) : invm m mi → FMap.dom m = FMap.rng mi := by
+  -- EC: move=>h; rewrite fun_ext=> x; rewrite domE rngE /= eq_iff; have h2 := h x; split.
+  intro h; funext x; rw [FMap.domE, FMap.rngE, eq_iff_iff]; have h2 := h x; constructor
+  -- EC: + move=> m_x_not_None; exists (oget m.[x]); rewrite -h2; move: m_x_not_None.
+  --       by case: (m.[x]).
+  · intro m_x_not_None; refine ⟨oget (FMap.get m x), (h2 _).1 ?_⟩
+    cases hx : FMap.get m x <;> simp_all [oget]
+  -- EC: by move=> [] a; rewrite -h2 => ->.
+  · rintro ⟨a, ha⟩; rw [(h2 a).2 ha]; simp
+
+theorem all_prefixes_of_INV_real (c1 c2 : ℤ) (m mi : FMap state state)
+    (p : FMap (List block) state) : INV_Real c1 c2 m mi p → all_prefixes p := by
+  -- EC: move=>[]_[]Hp0 Hmp1 _ l H_dom i.
+  rintro ⟨-, ⟨Hp0, Hmp1⟩, -⟩ l H_dom i
+  -- EC: smt(take_le0 take_oversize size_take take_take take_size nth_take domE).
+  smt_close [take_le0, take_oversize, size_take, take_take, take_size, nth_take, FMap.domE]
+
+/-- EC's `local lemma lemma_3`.  Deviation: the prefixes of `rcons bl b` by cases on the
+position; EC's script is a chain of `smt` calls (`size_take`, `take_cat`, `nth_cat`, `get_setE`). -/
+theorem lemma_3 (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
+    (bl : List block) (b sa : block) (sc : capacity) :
+    INV_Real c1 c2 m mi p → FMap.dom m (sa +^ b, sc) → ¬ FMap.dom p (rcons bl b) →
+    FMap.get p bl = some (sa, sc) →
+    INV_Real c1 c2 m mi (FMap.set p (rcons bl b) (oget (FMap.get m (sa +^ b, sc)))) := by
+  intro inv0 hdm hnp hpbl
+  have hall := all_prefixes_of_INV_real c1 c2 m mi p inv0
+  obtain ⟨hc, ⟨h0, hmp⟩, hinv⟩ := inv0
+  obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hdm)
+  have hdp : ∀ k, FMap.dom p k →
+      FMap.get (FMap.set p (rcons bl b) (oget (FMap.get m (sa +^ b, sc)))) k = FMap.get p k :=
+    fun k hk => FMap.get_set_neqE _ _ _ _ (fun h => hnp (h ▸ hk))
+  have hdpl : FMap.dom p bl := by rw [FMap.domE, hpbl]; simp
+  refine ⟨hc, ⟨?_, ?_⟩, hinv⟩
+  · rw [hdp [] (by rw [FMap.domE, h0]; simp)]; exact h0
+  · intro l hl j hj
+    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
+    · obtain ⟨b', c', hb, hm⟩ := hmp l hl j hj
+      refine ⟨b', c', ?_, ?_⟩
+      · rw [hdp _ (hall l hl j)]; exact hb
+      · rw [hdp _ (hall l hl (j + 1))]; exact hm
+    · have hs : size (rcons bl b) = size bl + 1 := by simp [size, rcons]
+      have ht : ∀ k, k ≤ size bl → take k (rcons bl b) = take k bl := by
+        intro k hk
+        simp only [take, rcons, size] at hk ⊢
+        rw [List.take_append_of_le_length (by omega)]
+      by_cases hjs : j < size bl
+      · have hn : nth default (rcons bl b) j = nth default bl j := by
+          simp only [nth, rcons, size] at hjs ⊢
+          rw [if_pos hj.1, if_pos hj.1]
+          simp [List.getD_eq_getElem?_getD,
+            List.getElem?_append_left (show j.toNat < bl.length by omega)]
+        obtain ⟨b', c', hb, hm⟩ := hmp bl hdpl j ⟨hj.1, hjs⟩
+        refine ⟨b', c', ?_, ?_⟩
+        · rw [ht j (by omega), hdp _ (hall bl hdpl j)]; exact hb
+        · rw [ht (j + 1) (by omega), hdp _ (hall bl hdpl (j + 1)), hn]; exact hm
+      · have hj' : j = size bl := by omega
+        subst hj'
+        refine ⟨sa, sc, ?_, ?_⟩
+        · rw [ht _ le_rfl, take_size, hdp bl hdpl]; exact hpbl
+        · have hn : nth default (rcons bl b) (size bl) = b := by simp [nth, rcons, size]
+          have ht2 : take (size bl + 1) (rcons bl b) = rcons bl b :=
+            List.take_of_length_le (by simp [rcons, size])
+          rw [hn, ht2, FMap.get_set_sameE, hv]
+          simp [oget]
+
+/-- EC's `lemma2'`.  Deviation: from `lemma_3` (EC's later lemma, here before it), as
+`format bl i = rcons (format bl (i - 1)) b0`; EC goes through the prefixes of `format bl i`
+directly. -/
+theorem lemma2' (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
+    (bl : List block) (i : ℤ) (sa : block) (sc : capacity) :
+    INV_Real c1 c2 m mi p → 1 < i → valid bl = true → FMap.dom m (sa, sc) →
+    ¬ FMap.dom p (format bl i) → FMap.get p (format bl (i - 1)) = some (sa, sc) →
+    INV_Real c1 c2 m mi (FMap.set p (format bl i) (oget (FMap.get m (sa, sc)))) := by
+  intro inv0 hi _ hdm hnp hpbl
+  have hx0 : sa +^ b0 = sa := by
+    apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
+  have hf : format bl i = rcons (format bl (i - 1)) b0 := by
+    simp only [format, nseq, rcons, List.append_assoc]
+    rw [show (i - 1).toNat = (i - 1 - 1).toNat + 1 by omega, List.replicate_succ']
+  rw [hf] at hnp ⊢
+  have := lemma_3 c1 c2 m mi p (format bl (i - 1)) b0 sa sc inv0 (by rw [hx0]; exact hdm) hnp hpbl
+  rwa [hx0] at this
+
+omit [SLCommon.Params] [BlockSponge.Params] [Params] in
+/-- EC's `local lemma take_nseq (a : 'a) i j : take j (nseq i a) = if j <= i then nseq j a else
+nseq i a`.  Deviation: EC goes through `eq_from_nth`; here `List.take_replicate`. -/
+theorem take_nseq {α : Type} (a : α) (i j : ℤ) :
+    take j (nseq i a) = if j ≤ i then nseq j a else nseq i a := by
+  simp only [take, nseq, List.take_replicate]
+  split_ifs with h <;> congr 1 <;> omega
+
+theorem take_format (bl : List block) (n i : ℤ) :
+    0 < n → 0 ≤ i ∧ i < size bl + n →
+    take i (format bl n) = if i ≤ size bl then take i bl else format bl (i - size bl + 1) := by
+  -- EC: move=>Hn0[]Hi0 Hisize;rewrite take_cat take_nseq.
+  rintro Hn0 ⟨Hi0, Hisize⟩; unfold format; rw [take_cat, take_nseq]
+  -- EC: case(i < size bl)=>//=[/#|H_isize'].
+  by_cases H_isize' : i < size bl
+  · rw [if_pos H_isize', if_pos H_isize'.le]
+  rw [if_neg H_isize']
+  -- EC: have->/=:i - size bl <= n - 1 by smt().
+  rw [if_pos (show i - size bl ≤ n - 1 by omega)]
+  -- EC: case(i = size bl)=>[->>|H_isize'']//=;1:by rewrite nseq0 take_size cats0.
+  by_cases H_isize'' : i = size bl
+  · rw [H_isize'', sub_self, nseq0, if_pos le_rfl, take_size, cats0]
+  -- EC: smt().
+  rw [if_neg (by omega)]; congr 2; omega
+
+omit [BlockSponge.Params] [Params] in
+/-- `format p (j + 1)` is `format p j` and one more `b0`. -/
+theorem format_succ (bl : List block) (j : ℤ) (hj : 0 < j) :
+    format bl (j + 1) = format bl j ++ [b0] := by
+  simp only [format, nseq, List.append_assoc]
+  rw [show (j + 1 - 1).toNat = (j - 1).toNat + 1 by omega, List.replicate_succ']
+
+omit [BlockSponge.Params] [Params] in
+/-- The first `k` blocks of `format p (j + 1)` are those of `format p j`, for
+`k <= size (format p j)`. -/
+theorem take_format_succ (bl : List block) (j k : ℤ) (hj : 0 < j) (hk : k ≤ size (format bl j)) :
+    take k (format bl (j + 1)) = take k (format bl j) := by
+  rw [format_succ bl j hj]
+  simp only [take, size] at hk ⊢
+  rw [List.take_append_of_le_length (by omega)]
+
+omit [BlockSponge.Params] [Params] in
+/-- `b0` is the unit of `+^`. -/
+theorem xorw_b0 (x : block) : x +^ b0 = x := by
+  apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
+
+omit [SLCommon.Params] [BlockSponge.Params] [Params] in
+/-- The absorbing loops' guards agree: `i < size l` iff `drop i l` is not empty. -/
+theorem decide_lt_size_drop {α : Type} (l : List α) (i : ℤ) (h : 0 ≤ i) :
+    decide (i < size l) = !(drop i l).isEmpty := by
+  simp only [size, drop]
+  by_cases hi : i < l.length <;> simp [hi] <;> omega
+
+omit [SLCommon.Params] [BlockSponge.Params] [Params] in
+/-- `head x0 (drop i l) = nth default l i` within `l`. -/
+theorem head_drop_nth {α : Type} [Inhabited α] (x0 : α) (l : List α) (i : ℤ)
+    (h : 0 ≤ i ∧ i < size l) :
+    head x0 (drop i l) = nth default l i := by
+  simp only [size] at h
+  simp only [head, drop, nth, if_pos h.1]
+  rw [List.headD_eq_head?_getD, List.head?_drop, List.getD_eq_getElem?_getD,
+    List.getElem?_eq_getElem (by omega)]
+  rfl
+
+omit [SLCommon.Params] [BlockSponge.Params] [Params] in
+/-- `behead (drop i l) = drop (i + 1) l`. -/
+theorem behead_drop_succ {α : Type} (l : List α) (i : ℤ) (h : 0 ≤ i) :
+    behead (drop i l) = drop (i + 1) l := by
+  simp only [behead, drop, List.tail_drop]
+  congr 1; omega
+
+omit [BlockSponge.Params] [Params] in
+/-- `INV_Real` after `Perm.init` and `Redo.init`. -/
+theorem INV_Real_init :
+    INV_Real 0 0 (FMap.empty : FMap state state) FMap.empty
+      (FMap.set (FMap.empty : FMap (List block) state) [] (b0, c0)) := by
+  refine ⟨le_rfl, ⟨FMap.get_set_sameE _ _ _, ?_⟩, ?_⟩
+  · intro l hl i hi
+    rcases (FMap.mem_set _ _ _ _).mp hl with hl | rfl
+    · exact absurd hl (FMap.mem_empty _)
+    · simp [size] at hi; omega
+  · intro x y
+    simp
+
+omit [BlockSponge.Params] [Params] in
+/-- `INV_Real` with a larger bound. -/
+theorem INV_Real_mono {c1 c2 c2' : ℤ} {m mi : FMap state state} {p : FMap (List block) state}
+    (h : INV_Real c1 c2 m mi p) (h2 : c2 ≤ c2') : INV_Real c1 c2' m mi p := by
+  obtain ⟨hc, hm, hi⟩ := h
+  exact ⟨hc.trans h2, hm, hi⟩
 
 /-- `Perm` where `SLCommon`'s `DPRIMITIVE` is expected (`SqueezelessSponge(Perm)`): EC's
 subtyping.  EC's `module P = Perm` is not declared: the old port's alias `P` is a `BlockSponge`
@@ -3892,6 +3656,29 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     rw [take_format_le p₂ (i₂ + 1) (i1₂ + 1) (by omega)] at hk ⊢
     exact FMap.get_some _ _ hk
 
+/-- EC's `local lemma lemma4`.  Deviation: through `format bl (i + 1) = format bl i ++ [b0]`;
+EC goes through `take_format`, `nth_cat`, `nth_nseq` with an `smt` at each step. -/
+theorem lemma4 (c c' : ℤ) (m mi : FMap state state) (p : FMap (List block) state)
+    (bl : List block) (i : ℤ) (sa : block) (sc : capacity) :
+    INV_Real c c' m mi p → 0 < i → FMap.get p (format bl i) = some (sa, sc) →
+    FMap.dom p (format bl (i + 1)) → FMap.get p (format bl (i + 1)) = FMap.get m (sa, sc) := by
+  rintro ⟨-, ⟨-, hmp⟩, -⟩ hi hp hd
+  have hx0 : ∀ x : block, x +^ b0 = x := fun x => by
+    apply List.Vector.ext; intro j; simp [BitWord.xorw, b0, BitWord.zerow]
+  have hf : format bl (i + 1) = format bl i ++ [b0] := by
+    simp only [format, nseq, List.append_assoc]
+    rw [show (i + 1 - 1).toNat = (i - 1).toNat + 1 by omega, List.replicate_succ']
+  rw [hf] at hd ⊢
+  obtain ⟨b, c, hb, hm⟩ := hmp _ hd (size (format bl i)) ⟨by simp [size], by simp [size]⟩
+  have ht1 : take (size (format bl i)) (format bl i ++ [b0]) = format bl i := by simp [take, size]
+  have ht2 : take (size (format bl i) + 1) (format bl i ++ [b0]) = format bl i ++ [b0] :=
+    List.take_of_length_le (by simp [size])
+  have hn : nth default (format bl i ++ [b0]) (size (format bl i)) = b0 := by simp [nth, size]
+  rw [ht1, hp] at hb
+  obtain ⟨rfl, rfl⟩ := Prod.mk.inj (Option.some.inj hb).symm
+  rw [hn, ht2, hx0] at hm
+  exact hm.symm
+
 omit [BlockSponge.Params] [Gconcl_list.Params] in
 /-- A known next prefix is the permutation's step from the current one.  EC proves it inline at
 each use in `squeeze_squeezeless`'s absorbing loop (`have[]_[]_ hmp1 _ :=H2;have:=hmp1 _ H5 i0
@@ -4496,6 +4283,8 @@ theorem pr_real : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Red
   ec_progress
   exact ⟨fun h => ⟨h.1, ‹_ ≤ max_size›⟩, fun h => ⟨h.1, le_trans ‹_› ‹_ ≤ max_size›⟩⟩
 
+end Real
+
 /-! ## Section `Real_Ideal`
 
 `concl` (EC l. 1786) applies `Gconcl.Real_Ideal` to the composed distinguisher `A(D)`, with
@@ -4507,6 +4296,20 @@ region of `A(D)` written out, `R ⊔ C.c.footprint`.  This section's `D` has a r
 applies `concl` to `Neg_D(D)` (`neg_D_concl`). -/
 
 section Real_Ideal
+
+omit [Params] in
+/-- `A(D)` touches `D`'s globals and `C.c`.  Not an EC lemma. -/
+theorem fvP_A (D : DISTINGUISHER) : FVP.fvP (A D) ≤ FVP.fvP D ⊔ BlockSponge.C.c.footprint := by
+  fp_module BlockSponge.C.c
+
+omit [BlockSponge.Params] [Params] in
+/-- `dstate`'s mass at a point (EC: `dprod1E`, `dunifin1E`, `block_card`, `capacity_card`). -/
+theorem dstate1E_toReal (x : state) :
+    (SLCommon.dstate.1 {x}).toReal = 1 / ((2 ^ r.toNat : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
+  obtain ⟨a, b⟩ := x
+  rw [SLCommon.dstate, dprod1E, bdistr, cdistr, Block.DBlock.dunifin, Capacity.DCapacity.dunifin,
+    BitWord.dunifin1E, BitWord.dunifin1E]
+  simp [ENNReal.toReal_mul, ENNReal.toReal_inv, div_eq_mul_inv]
 
 -- (the modules of the files `Real_Ideal` goes through are fresh for `D`: in EC they are local to
 -- their sections or defined after `D`'s restriction is checked)
@@ -4617,7 +4420,6 @@ a region for `glob D` (exception E14): `concl` is applied to `Neg_D(D)` here, an
 
 section Real_Ideal_Abs
 
-open GaudisCrypt.SHA3.Gconcl_list.Real_Ideal_Abs (Neg_D)
 open GaudisCrypt.EC.AdvAbsVal (Neg_main Neg_A_Pr_minus)
 
 omit [Gconcl_list.Params] in
@@ -4640,11 +4442,26 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
   -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
+-- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
+set_option linter.gaudisCrypt.using false in
+module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+  proc distinguish () : Bool {
+    var b : Bool;
+    b <- call D(F, P).distinguish ();
+    return !$b
+  };
+}
+
+omit [Params] in
+/-- `Neg_D(D)` touches what `D` does.  Not an EC lemma. -/
+theorem fvP_Neg_D (D : DISTINGUISHER) : FVP.fvP (Neg_D D) ≤ FVP.fvP D := by
+  fp_module
+
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob Neg_D(D)`: `glob D` (`Neg_D` has no variables). -/
 instance instECGlobNegD (D : DISTINGUISHER) {R : Footprint VariableAssignment}
     [h : Module.ECGlob D R] : Module.ECGlob (Neg_D D) R :=
-  ⟨h.finite.mono (Real_Ideal_Abs.fvP_Neg_D D), (Real_Ideal_Abs.fvP_Neg_D D).trans h.le, h.base⟩
+  ⟨h.finite.mono (fvP_Neg_D D), (fvP_Neg_D D).trans h.le, h.base⟩
 
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
@@ -4902,13 +4719,165 @@ theorem Inefficient_Real_Ideal (m : VariableAssignment) :
 
 end Real_Ideal_Abs
 
-/-! ## Section `Simplify_Simulator`
+/-! ## The simulator -/
 
-`equal2` is done; `equal1` (EC l. 2086) and `Simplify_simulator` (l. 2186) are not yet. -/
+/-- EC's `Simulator.m`. -/
+global_var Simulator.m : FMap state state
+/-- EC's `Simulator.mi`. -/
+global_var Simulator.mi : FMap state state
+/-- EC's `Simulator.paths`. -/
+global_var Simulator.paths : FMap capacity (List block × block)
+/-- EC's `Simulator.unvalid_map`. -/
+global_var Simulator.unvalid_map : FMap (List block × ℤ) block
+
+module Simulator using (F : DFUNCTIONALITY) : PRIMITIVE {
+  proc init () : Unit {
+    Simulator.m <- (FMap.empty : FMap state state);
+    Simulator.mi <- (FMap.empty : FMap state state);
+    Simulator.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
+    Simulator.unvalid_map <- (FMap.empty : FMap (List block × ℤ) block);
+    return ()
+  };
+  proc f (x : state) : state {
+    var p : List block, v : block, q : List block, k : ℤ, cs : List block, y : state,
+      y1 : block, y2 : capacity, r : block;
+    if (!(decide (FMap.dom ($Simulator.m : FMap state state) $x))) {
+      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
+        q, k <- parse (rcons $p ($v +^ ($x).1));
+        if (valid $q) {
+          cs <- call F.f (($q, $k));
+          y1 <- last b0 $cs;
+        } else {
+          if (decide (0 < $k)) {
+            if (!(decide (FMap.dom ($Simulator.unvalid_map : FMap (List block × ℤ) block)
+                ($q, $k - 1)))) {
+              r <$ bdistr;
+              Simulator.unvalid_map <- FMap.set $Simulator.unvalid_map ($q, $k - 1) $r;
+            }
+            y1 <- oget (FMap.get ($Simulator.unvalid_map : FMap (List block × ℤ) block)
+              ($q, $k - 1));
+          } else {
+            y1 <- b0;
+          }
+        }
+      } else {
+        y1 <$ bdistr;
+      }
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      Simulator.m <- FMap.set $Simulator.m $x $y;
+      Simulator.mi <- FMap.set $Simulator.mi $y $x;
+      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
+        Simulator.paths <- FMap.set $Simulator.paths $y2 (rcons $p ($v +^ ($x).1), ($y).1);
+      }
+    } else {
+      y <- oget (FMap.get ($Simulator.m : FMap state state) $x);
+    }
+    return $y
+  };
+  proc fi (x : state) : state {
+    var y : state, y1 : block, y2 : capacity;
+    if (!(decide (FMap.dom ($Simulator.mi : FMap state state) $x))) {
+      y1 <$ bdistr;
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      Simulator.mi <- FMap.set $Simulator.mi $x $y;
+      Simulator.m <- FMap.set $Simulator.m $y $x;
+    } else {
+      y <- oget (FMap.get ($Simulator.mi : FMap state state) $x);
+    }
+    return $y
+  };
+}
+
+/-! ## The section `Simplify_Simulator` (its local declarations in a namespace of that name, as
+`L` is also a local module of `Ideal`) -/
 
 namespace Simplify_Simulator
 
--- (EC's `local clone import PROM.FullRO as IRO2 with …` and `Simu` are declared above)
+-- `local clone import PROM.FullRO as IRO2 with type in_t <- block list * int,
+-- type out_t <- block, op dout _ <- bdistr, type d_in_t <- unit, type d_out_t <- bool`
+clone GaudisCrypt.EC.PROM.FullRO as IRO2 with
+  type in_t <- List block × ℤ, type out_t <- block, op dout <- fun _ => bdistr,
+  type d_in_t <- Unit, type d_out_t <- Bool
+
+-- EC's local `Simu(FRO : IRO2.RO)(F : DFUNCTIONALITY)`; both parameters are module parameters, so
+-- that `L` (which applies it to its own parameter) is an `IRO2.RO_Distinguisher`
+module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
+  proc init () : Unit {
+    _ <- call Simulator(F).init ();
+    _ <- call FRO.init ();
+    return ()
+  };
+  proc f (x : state) : state {
+    var p : List block, q : List block, v : block, k : ℤ, i : ℤ, cs : List block, y : state,
+      y1 : block, y2 : capacity;
+    if (!(decide (FMap.dom ($Simulator.m : FMap state state) $x))) {
+      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
+        q, k <- parse (rcons $p ($v +^ ($x).1));
+        if (valid $q) {
+          cs <- call F.f (($q, $k));
+          y1 <- last b0 $cs;
+        } else {
+          if (decide (0 < $k)) {
+            i <- 0;
+            while ($i < $k) {
+              _ <- call FRO.sample (($q, $i));
+              i <- $i + 1;
+            }
+            y1 <- call FRO.get (($q, $k - 1));
+          } else {
+            y1 <- b0;
+          }
+        }
+      } else {
+        y1 <$ bdistr;
+      }
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      Simulator.m <- FMap.set $Simulator.m $x $y;
+      Simulator.mi <- FMap.set $Simulator.mi $y $x;
+      if (decide (FMap.dom ($Simulator.paths : FMap capacity (List block × block)) ($x).2)) {
+        p, v <- oget (FMap.get ($Simulator.paths : FMap capacity (List block × block)) ($x).2);
+        Simulator.paths <- FMap.set $Simulator.paths $y2 (rcons $p ($v +^ ($x).1), ($y).1);
+      }
+    } else {
+      y <- oget (FMap.get ($Simulator.m : FMap state state) $x);
+    }
+    return $y
+  };
+  proc fi (x : state) : state {
+    var y : state, y1 : block, y2 : capacity;
+    if (!(decide (FMap.dom ($Simulator.mi : FMap state state) $x))) {
+      y1 <$ bdistr;
+      y2 <$ cdistr;
+      y <- ($y1, $y2);
+      Simulator.mi <- FMap.set $Simulator.mi $x $y;
+      Simulator.m <- FMap.set $Simulator.m $y $x;
+    } else {
+      y <- oget (FMap.get ($Simulator.mi : FMap state state) $x);
+    }
+    return $y
+  };
+}
+
+-- EC's local `L(F : IRO2.RO)` as a module with a procedure of its own (`LF`; EC's `L`, an alias
+-- of the game's `main`, is the abbreviation `L` below): its `distinguish` calls the game's
+-- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
+-- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
+set_option linter.gaudisCrypt.using false in
+module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
+  proc distinguish (_u : Unit) : Bool {
+    var b : Bool;
+    b <- call BlockSponge.Experiment(BlockSponge.BIRO.IRO,
+      Simu(FRO, BlockSponge.BIRO.IRO), DRestr(D)).main ();
+    return $b
+  };
+}
+
 
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
