@@ -260,24 +260,16 @@ clone import DList.Program as Prog3 with type t <- Bool, op d <- dbool
 
 end Collision
 
-end GaudisCrypt.SHA3.SHA3Security
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
 -- the clone `S.SRO` contains a module named like its theory; kept (exception E1)
-set_option linter.dupNamespace false
 -- the `module` command's lemmas do not use every parameter class
 set_option linter.unusedSectionVars false
-
-namespace GaudisCrypt.SHA3.SHA3Security
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
 open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr)
-
-variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
-  [GaudisCrypt.SHA3.SHA3Security.Params]
 
 -- EC's `module SHA3 (P : DPRIMITIVE)`
 module SHA3 using (P : DPRIMITIVE) {

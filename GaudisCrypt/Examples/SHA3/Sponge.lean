@@ -987,17 +987,10 @@ theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGU
 
 end Main
 
-end GaudisCrypt.SHA3.Sponge
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.Sponge
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.Sponge.BIRO
-
-variable [SLCommon.Params] [BlockSponge.Params]
 
 /-! ## The sponge construction (EC l. 28–127)
 

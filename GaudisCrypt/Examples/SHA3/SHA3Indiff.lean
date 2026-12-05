@@ -246,8 +246,6 @@ theorem bound_eq : Gconcl_list.bound = bound := by
 
 end
 
-end GaudisCrypt.SHA3.SHA3Indiff
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -274,14 +272,6 @@ set_option ec.strict true
 -/
 
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
-set_option linter.dupNamespace false
-
-namespace GaudisCrypt.SHA3.SHA3Indiff
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
-open GaudisCrypt.SHA3.Sponge.BIRO
-
-variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 /-- `RaiseSim(S)` touches what `S` and `LowerFun` touch (`Module.comp`).  Not an EC lemma. -/
 @[fp_bound] theorem fvP_RaiseSim (S : BlockSponge.SIMULATOR) :

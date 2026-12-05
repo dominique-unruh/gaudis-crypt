@@ -390,17 +390,11 @@ theorem OGReal_eq (D : ODISTINGUISHER) :
   unfold OIndif.OGReal CSome
   erw [Module.app_comp, Module.app_comp]
 
-end GaudisCrypt.SHA3.SHA3OSecurity
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
 -- the clones contain modules named like their theories; kept (exception E1)
-set_option linter.dupNamespace false
 -- the `module` command's lemmas do not use every parameter class
-set_option linter.unusedSectionVars false
-
-namespace GaudisCrypt.SHA3.SHA3OSecurity
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
@@ -408,9 +402,6 @@ open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr)
 open GaudisCrypt.SHA3.SHA3_OIndiff (FSome PSome Poget CSome OSimulator Counter OFC OPC ODRestr
   DFSome DPSome OD)
 open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
-
-variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
-  [GaudisCrypt.SHA3.SHA3OSecurity.Params]
 
 /-! ## `clone import SecureORO as SORO with …` (EC l. 88–103) -/
 
@@ -2196,7 +2187,6 @@ theorem leq_ideal (m : VariableAssignment) :
   rw [div_eq_mul_inv, ← doutE1 default]
   exact le_rfl
 
-
 set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles
 /-- EC's `local lemma rw_real &m`. -/
@@ -2812,7 +2802,6 @@ theorem eager_ideal (m : VariableAssignment) :
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
-
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's three `have`s and its last `byequiv`
 /-- EC's `local lemma rw_ideal_2 &m (mess : bool list)`. -/
@@ -3272,7 +3261,6 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       | (have hd := ‹(RFList.m.get globals₂).dom l›
          rw [‹RFList.m.get globals₂ = FMap.empty›] at hd
          exact absurd hd (FMap.mem_empty _))
-
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles and the two queries

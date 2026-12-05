@@ -1100,8 +1100,6 @@ module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
 
 end Simplify_Simulator
 
-end GaudisCrypt.SHA3.Gconcl_list
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -1177,13 +1175,8 @@ From `Ideal_equiv_valid` on, the proofs are written on the strict tactics (`ec_a
 on the older ones.
 -/
 
-namespace GaudisCrypt.SHA3.Gconcl_list
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.BlockSponge
 open GaudisCrypt.SHA3.Gconcl (IF S)
-
-variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 -- the local tactic macros of the proofs below, declared before them: a syntax declaration
 -- waits for every proof before it (its parser is run at once), so declared at their first use

@@ -296,22 +296,14 @@ theorem fvP_OD (Dist : ODISTINGUISHER) :
 
 end
 
-end GaudisCrypt.SHA3.SHA3_OIndiff
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
 -- the clone `OIndif` contains the module `OIndif` (`OIndif.OIndif`); kept (exception E1)
-set_option linter.dupNamespace false
 
-namespace GaudisCrypt.SHA3.SHA3_OIndiff
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.Sponge.BIRO
 open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr limit)
 open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
-
-variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 -- EC reads the globals of `OD(Dist)` off its code
 attribute [local fp_bound] GaudisCrypt.SHA3.SHA3_OIndiff.fvP_OD

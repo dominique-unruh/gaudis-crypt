@@ -103,12 +103,8 @@ theorem cdistr_expected_mem (S : Finset capacity) :
 unfolded). -/
 macro "gcol_fp" : tactic => `(tactic| ((try unfold C.footprint); fp_mem))
 
-end GaudisCrypt.SHA3.Gcol
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
-
-set_option linter.dupNamespace false
 
 /-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * (GAP 1, fixed: EC's abstract `call (_: ={…} /\ inv)` asks the oracles `={arg} /\ inv ==>
@@ -130,14 +126,6 @@ set_option linter.dupNamespace false
   `Logic/StmtSwap.lean`.)
 * (GAP 9, fixed: `fel … [M : pre]` over a procedure the oracles call — `Logic/FelInner.lean`.)
 -/
-
-namespace GaudisCrypt.SHA3.Gcol
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
-open GaudisCrypt.SHA3.Handle
-
-variable [SLCommon.Params]
 
 -- EC's `state` is `SLCommon.state`, written out: a local abbreviation for it types the
 -- procedures' variables at a second (reducibly equal) type, which reads of them do not match.

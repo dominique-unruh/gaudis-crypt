@@ -433,13 +433,10 @@ theorem inv_le.mono {m2 mi2 : smap} {c1 c1' : ℤ} {Fm2 : handles} {count2 : ℤ
 
 end EXT
 
-end GaudisCrypt.SHA3.Gext
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
 -- EasyCrypt names the local module after the file (`Gext.Gext`); kept (exception E1)
-set_option linter.dupNamespace false
 
 /-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * (GAP 1, fixed as Gcol's: the oracles' judgments without `={glob D}`.)
@@ -463,13 +460,7 @@ set_option linter.dupNamespace false
   (it is substituted): `x{1} = x0{1}` dropped, `x` read as `x0`.
 -/
 
-namespace GaudisCrypt.SHA3.Gext
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
 open GaudisCrypt.SHA3.Handle
-
-variable [SLCommon.Params]
 
 /-! The footprints of `RRO`'s procedures (as `Lib/EC/PROM.lean`'s for `RO`; to move there). -/
 
@@ -942,7 +933,6 @@ module Gext (D : DISTINGUISHER) {
     return $b
   };
 }
-
 
 set_option maxHeartbeats 2000000 in
 -- `within_lens` on a long oracle
@@ -1477,7 +1467,6 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
             fun hb => hI (hb.imp_right fun ⟨x, h, hx, hh⟩ => ⟨x, h, hx, hh, by simp [hl]⟩)⟩
 
 end EXT
-
 
 /-! ## `Real_G2`
 

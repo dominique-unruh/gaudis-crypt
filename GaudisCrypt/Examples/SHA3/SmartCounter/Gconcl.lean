@@ -342,8 +342,6 @@ theorem fvP_G4 :
 
 end
 
-end GaudisCrypt.SHA3.Gconcl
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
@@ -364,14 +362,8 @@ set_option ec.strict true
   goal: EC's invariant `true`.)
 -/
 
-namespace GaudisCrypt.SHA3.Gconcl
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
 open GaudisCrypt.SHA3.Handle
 open GaudisCrypt.SHA3.Gext (G2 G2.M G2.S Eager Eager.main2 RRO)
-
-variable [SLCommon.Params]
 
 section
 

@@ -3152,17 +3152,8 @@ theorem INV_CF_G1_init :
     obtain rfl : l = [] := by simpa [FMap.mem_set, FMap.mem_empty] using hl
     exact ⟨[], by simp [FMap.mem_set]⟩
 
-end GaudisCrypt.SHA3.Handle
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
-
-namespace GaudisCrypt.SHA3.Handle
-
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
-
-variable [SLCommon.Params]
 
 /-- EC's `Block.DBlock.dunifin_ll`, as the expectation of `1` (what `auto` leaves). -/
 @[simp] theorem bdistr_expected_one : bdistr.expected (fun _ => (1 : ENNReal)) = 1 :=

@@ -41,8 +41,9 @@ do better, deviate — and **document the deviation in the theorem's docstring**
    ported in an older style; the fidelity port of each lived in `Examples/SHA3/Pilot/` next to
    the old file, and dependents moved to it one by one.  On 2026-11-15 the first port's proofs
    were removed and the pilots promoted to `Examples/SHA3/`; on 2026-12-05 the two namespaces of
-   each file became one (`GaudisCrypt.SHA3.<EcName>`).  What a file still has of the first port —
-   modules, definitions, plain lemmas — is its first block, "Declarations", before the proofs;
+   each file became one (`GaudisCrypt.SHA3.<EcName>`, one block: one list of `open`s, as EC's
+   imports).  What a file still has of the first port — modules, definitions, plain lemmas — is
+   its first part, "Declarations", before the proofs;
    "the first port's" / "the old port's" in a comment refers to it.  A new port declares each
    module at its place among the lemmas, as EC does.)
 3. **File setup**: `<EcName>.lean` in the development's directory (SHA-3: `Examples/SHA3/`,

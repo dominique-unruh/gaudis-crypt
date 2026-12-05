@@ -85,21 +85,15 @@ module PF : PRIMITIVE {
   };
 }
 
-end GaudisCrypt.SHA3.ConcreteF
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 -- (off at one call, `equiv_call (_ : ={glob D, glob P})`: the frameless rule is used there,
 -- `set_option ec.strict false in`)
 set_option ec.strict true
 
-namespace GaudisCrypt.SHA3.ConcreteF
-
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet
 open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
 open GaudisCrypt.SHA3.SLCommon
-
-variable [SLCommon.Params]
 
 -- (EC's `PF.m`, `PF.mi`, `PF` are declared above)
 

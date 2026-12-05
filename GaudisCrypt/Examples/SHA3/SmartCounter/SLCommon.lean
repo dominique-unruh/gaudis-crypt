@@ -236,18 +236,12 @@ module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
   };
 }
 
-end GaudisCrypt.SHA3.SLCommon
-
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
-
-namespace GaudisCrypt.SHA3.SLCommon
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM
 open GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon.Prefix
-
-variable [SLCommon.Params]
 
 /-! The module types, the module variables and the modules `C`, `Redo`,
 `SqueezelessSponge`, `PC`, `DPRestr`, `FC`, `DFRestr`, `DRestr` are declared above. -/
