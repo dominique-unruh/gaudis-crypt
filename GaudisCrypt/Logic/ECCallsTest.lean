@@ -563,11 +563,11 @@ inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
 ⊢ equiv[ ={glob A, cCount} ==> ={r} ] {
       var r : ℤ;
       cFlag <- true;
-      r <- call (Module.app A Inc).procedure ();
+      r <- call A(Inc).procedure ();
 } ~ {
       var r : ℤ;
       cFlag <- true;
-      r <- call (Module.app A Inc2).procedure ();
+      r <- call A(Inc2).procedure ();
 }
 ---
 warning: declaration uses `sorry`
@@ -604,8 +604,8 @@ inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
 R : Footprint VariableAssignment
 inst✝¹ : Module.ECGlob A R
 inst✝ : R.Restricted (cCount.footprint ⊔ cFlag.footprint)
-A_ll : ∀ (O : Orc) [Module.Declared O R], O.get.procedure.IsLossless → (Module.app A O).procedure.IsLossless
-⊢ ∀ (O0 : Orc) [inst : Module.Declared O0 R], O0.get.procedure.IsLossless → (Module.app A O0).procedure.IsLossless
+A_ll : ∀ (O : Orc) [Module.Declared O R], O.get.procedure.IsLossless → A(O).procedure.IsLossless
+⊢ ∀ (O0 : Orc) [inst : Module.Declared O0 R], O0.get.procedure.IsLossless → A(O0).procedure.IsLossless
 ---
 warning: declaration uses `sorry`
 -/
@@ -618,6 +618,12 @@ example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
     exact A_ll
   all_goals sorry
 
+-- EC's `A_ll (Inc) _`: a lemma about a declared module at a concrete one, `A_ll(Inc)`; the
+-- restriction `{-R}` is shown for `Inc` (`fp_finite`, `fp_disjoint`), not given by hand
+-- (`@A_ll Inc ⟨by fp_finite, by fp_disjoint⟩ h`)
+include A_ll in
+example (h : islossless Inc.get) : islossless A(Inc).run := A_ll(Inc) h
+
 -- `call (_ : I)`, `I` without a `={…}` part: `glob A` is kept without being named
 /--
 trace: case oracle
@@ -626,7 +632,7 @@ inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
 R✝ : Footprint VariableAssignment
 inst✝¹ : Module.ECGlob A R✝
 inst✝ : R✝.Restricted (cCount.footprint ⊔ cFlag.footprint)
-A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → (Module.app A O).procedure.IsLossless
+A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ cCount.get g₁ = cCount.get g₂) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ cCount.get g₁ = cCount.get g₂
@@ -637,7 +643,7 @@ inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
 R✝ : Footprint VariableAssignment
 inst✝¹ : Module.ECGlob A R✝
 inst✝ : R✝.Restricted (cCount.footprint ⊔ cFlag.footprint)
-A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → (Module.app A O).procedure.IsLossless
+A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
     (fun σ₁ σ₂ ↦

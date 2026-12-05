@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.Syntax
+import GaudisCrypt.Syntax.ModuleApplicationSyntax
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Syntax.Theory
@@ -81,11 +82,11 @@ module Indif using (F : FUNCTIONALITY, P : PRIMITIVE, D : DISTINGUISHER) {
 /-- `module GReal(C : CONSTRUCTION, P : PRIMITIVE) = Indif(C(P), P)`. -/
 noncomputable abbrev GReal (C : CONSTRUCTION) (P : PRIMITIVE) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Module.app Indif (Module.pair (Module.app C P) (Module.pair P D))
+  Indif(«C»(P), P, D)
 
 /-- `module GIdeal(F : FUNCTIONALITY, S : SIMULATOR) = Indif(F, S(F))`. -/
 noncomputable abbrev GIdeal (F : FUNCTIONALITY) (S : SIMULATOR) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Module.app Indif (Module.pair F (Module.pair (Module.app S F) D))
+  Indif(F, S(F), D)
 
 end GaudisCrypt.SHA3.Indifferentiability

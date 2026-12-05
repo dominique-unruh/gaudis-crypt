@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.Syntax
+import GaudisCrypt.Syntax.ModuleApplicationSyntax
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Syntax.Theory
@@ -81,11 +82,11 @@ module OIndif using (F : OFUNCTIONALITY, P : OPRIMITIVE, D : ODISTINGUISHER) {
 /-- `module OGReal(C : OCONSTRUCTION, P : OPRIMITIVE) = OIndif(C(P), P)`. -/
 noncomputable abbrev OGReal (C : OCONSTRUCTION) (P : OPRIMITIVE) (D : ODISTINGUISHER) :
     procmod () → Bool :=
-  Module.app OIndif (Module.pair (Module.app C P) (Module.pair P D))
+  OIndif(«C»(P), P, D)
 
 /-- `module OGIdeal(F : OFUNCTIONALITY, S : OSIMULATOR) = OIndif(F, S(F))`. -/
 noncomputable abbrev OGIdeal (F : OFUNCTIONALITY) (S : OSIMULATOR) (D : ODISTINGUISHER) :
     procmod () → Bool :=
-  Module.app OIndif (Module.pair F (Module.pair (Module.app S F) D))
+  OIndif(F, S(F), D)
 
 end GaudisCrypt.SHA3.OptionIndifferentiability

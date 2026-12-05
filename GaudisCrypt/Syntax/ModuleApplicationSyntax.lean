@@ -50,6 +50,13 @@ that EC's `M.f(x)` (the procedure `M.f` and its arguments, as in `Pr[ M.f(x) @ &
 back to the name `M.f` instead of failing as a path without its `.f`. -/
 syntax:max (name := ecProcPath) atomic(ident noWs "(" ec_mod,+ ")" noWs "." noWs ident) : term
 
+/-- `M(A₁, …, Aₙ)`: the module `M` applied to `A₁, …, Aₙ`, EC's module expression (in
+`module GReal (C, P, D) = Indif(C(P), P, D)`, or a module handed to a lemma, `D_ll (DFRestr(F))`).
+No space before the parenthesis (with one it is Lean's application to a tuple), and not in front
+of `.f`, which is the path of a procedure (`M(A).procedure` is the module's field, though).
+With a lemma about declared modules for `M`, its application to them: `Logic/ECModuleBinders.lean`. -/
+syntax:max (name := ecModPath) atomic(ident noWs "(" ec_mod,+ ")" notFollowedBy(".")) : term
+
 namespace ModuleApplication
 
 /-- The explicit Lean parameters of the constant `m` (none for a local), the leading arguments of
@@ -323,6 +330,14 @@ def ModuleApplication.applyProc (xf : Ident) (args : Array (TSyntax `ec_mod))
 open Elab Term Meta ModuleApplication in
 elab_rules : term
   | `($m:ident($args,*).$f:ident) => do
+    -- a field of the module itself, `M(A).procedure` (the procedure of a procedure module, as an
+    -- abstract one's call prints): not a procedure's name
+    if let fld :: rest := f.getId.components then
+      if fld == `procedure || fld == `expression then
+        let app ← ecModTerm (← `(ec_mod| $m:ident($args,*)))
+        let proj ← `(($app).$(mkIdentFrom f fld):ident)
+        if rest.isEmpty then return ← elabTerm proj none
+        return ← elabTerm (← `(($proj).$(mkIdentFrom f (Name.fromComponents rest)):ident)) none
     -- EC's inner module, `X(a₁, …, aₙ).Y.f` for `module X (…) = { module Y = { … } … }`: here
     -- `X.Y` is a module of its own, declared with those of `X`'s parameters that it uses, under
     -- their names; the path is `X.Y`'s, with those arguments
@@ -403,6 +418,12 @@ elab_rules : term
         let e' ← withSynthesize <| elabTerm app' none
         if (← whnfR (← inferType e')).isAppOf ``Module.Proc then return e'
     throwErrorAt f "`{fname}` is not a procedure of this module, of type{indentExpr ty}"
+
+open Elab Term ModuleApplication in
+@[term_elab ecModPath] def elabEcModPath : TermElab := fun stx ty? => do
+  match stx with
+  | `($m:ident($args,*)) => elabTerm (← ecModTerm (← `(ec_mod| $m:ident($args,*)))) ty?
+  | _ => throwUnsupportedSyntax
 
 /-! ## Printing -/
 
@@ -541,6 +562,16 @@ def delabCloneAccessor : Delab := do
   guard (t != c.getPrefix && cloneBase (← getEnv) t == c.getPrefix)
   let `($x:ident) ← withAppArg delab | failure
   return mkIdent (x.getId ++ Name.mkSimple c.getString!)
+
+/-- `Module.app M A` with `M` a name (or a name applied to its Lean parameters): `M(A₁, …, Aₙ)`.
+(Declared before `delabProcModulePath`, which comes first: a single-procedure `module` prints
+with its procedure.) -/
+@[delab app.GaudisCrypt.Module.app]
+def delabModulePath : Delab := do
+  guardSurfaceSyntax
+  guard ((← getExpr).isAppOfArity ``Module.app 6)
+  let some (m, args) ← delabPairArgs.delabApp? | failure
+  `($m:ident($args,*))
 
 /-- `Module.app X A` of a single-procedure `module` `X` with procedure `f`: `X(A).f`. -/
 @[delab app.GaudisCrypt.Module.app]

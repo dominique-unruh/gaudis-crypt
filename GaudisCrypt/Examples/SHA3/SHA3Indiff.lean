@@ -530,20 +530,14 @@ theorem replace_simulator (m : VariableAssignment) :
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
     · stmt_wp
-      --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
-      equiv_call (@equiv_sim_f _ _ _
-        (IRO : DFUNCTIONALITY)
-        ⟨by fp_finite, by fp_disjoint⟩)
+      equiv_call (equiv_sim_f(IRO))
       equiv_auto
     · equiv_auto
   -- EC: + by proc;sp;if;auto;call(equiv_sim_fi IRO);auto.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
     · stmt_wp
-      --     (EC checks `IRO`'s restriction: its declaration by `fp_finite`, `fp_disjoint`)
-      equiv_call (@equiv_sim_fi _ _ _
-        (IRO : DFUNCTIONALITY)
-        ⟨by fp_finite, by fp_disjoint⟩)
+      equiv_call (equiv_sim_fi(IRO))
       equiv_auto
     · equiv_auto
   -- EC: by proc;sim.
@@ -589,17 +583,14 @@ theorem security (m : VariableAssignment) :
   · intro F _ P _ hp hpi hf'
     have hf : islossless RaiseFun(F).f := by
       phoare_proc; phoare_call hf'; phoare_auto
-    --     (E5: `LowerDist(Dist)` wraps EC's alias in a call; EC checks `RaiseFun(F)`'s
-    --     restriction, here its declaration by `fp_finite`, `fp_disjoint`)
+    --     (E5: `LowerDist(Dist)` wraps EC's alias in a call)
     phoare_proc
-    phoare_call (@Dist_lossless (Module.app RaiseFun F) ⟨by fp_finite, by fp_disjoint⟩ P
-      ⟨by fp_finite, by fp_disjoint⟩ hp hpi hf)
+    phoare_call (Dist_lossless(RaiseFun(F), P) hp hpi hf)
     phoare_auto
   -- EC: rewrite(drestr_commute1 &m) (drestr_commute2 &m).
   rw [drestr_commute1 Dist m, drestr_commute2 Dist m]
   -- EC: have->:=Gconcl_list.Simplify_simulator (LowerDist(Dist)) _ &m.
-  rw [@Gconcl_list.Simplify_Simulator.Simplify_simulator _ _ _ (LowerDist Dist)
-    ⟨by fp_finite, by fp_disjoint⟩ m] at h
+  rw [Gconcl_list.Simplify_Simulator.Simplify_simulator(LowerDist(Dist)) m] at h
   -- EC: smt().
   exact h
 

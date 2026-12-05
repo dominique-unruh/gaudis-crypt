@@ -785,8 +785,7 @@ module ReSample {
 -- EC's `Gext.resample`
 module Gext.resample {
   proc resample () : Unit {
-    _ <- call (Module.app (IterProc.Iter handle)
-        (IterProc.Orcl.mk handle { f := ReSample.f }))
+    _ <- call IterProc.Iter(handle, ReSample).iter
       ((FMap.fdom (FMap.restr Unknown ($FRO.m : FMap handle (capacity × flag)))).toList);
     return ()
   };

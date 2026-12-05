@@ -99,8 +99,7 @@ open GaudisCrypt.SHA3.SLCommon
 
 /-- `module CF(D : DISTINGUISHER) = Indif(SqueezelessSponge(PF), PF, D)`. -/
 noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
-  Module.app Indif (Module.pair (Module.app SqueezelessSponge (PF : DPRIMITIVE))
-    (Module.pair PF D))
+  Indif(SqueezelessSponge(PF), PF, D)
 
 /-! `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate,
 type K <- unit, op dK <- (MUnit.dunit<:unit> tt), op q <- max_size proof *.` with its `realize`s
@@ -463,8 +462,7 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
 
 /-- `local module GReal' = Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)`. -/
 noncomputable abbrev GReal' : procmod () → Bool :=
-  Module.app Indif (Module.pair (Module.app FC (Module.app SqueezelessSponge
-    ((Perm : PRIMITIVE) : DPRIMITIVE))) (Module.pair (Module.app PC (Perm : PRIMITIVE)) D))
+  Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)
 
 end
 

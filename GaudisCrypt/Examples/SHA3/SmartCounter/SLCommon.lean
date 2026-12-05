@@ -310,8 +310,7 @@ theorem DRestr_ll : ∀ (D <: DISTINGUISHER {-C}),
         islossless DRestr(D, F, P).distinguish := by
   intro D _ D_ll F _ P _ p_ll pi_ll f_ll
   phoare_proc
-  phoare_call (@D_ll (Module.app DFRestr F) ⟨by fp_finite, by fp_disjoint⟩
-    (Module.app DPRestr P) ⟨by fp_finite, by fp_disjoint⟩ (rp_ll P p_ll) (rpi_ll P pi_ll)
+  phoare_call (D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) (rpi_ll P pi_ll)
     (rf_ll F f_ll))
   phoare_inline*; phoare_auto
 
@@ -426,6 +425,6 @@ end COUNT
 module_subtype Common.PRPSec.PRP <: GaudisCrypt.SHA3.SLCommon.PRIMITIVE
 
 noncomputable abbrev GReal (D : DISTINGUISHER) : procmod () → Bool :=
-  RealIndif SqueezelessSponge (Module.app PC (Perm : PRIMITIVE)) D
+  RealIndif(SqueezelessSponge, PC(Perm), D)
 
 end GaudisCrypt.SHA3.SLCommon

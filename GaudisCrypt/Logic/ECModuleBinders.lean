@@ -1,3 +1,5 @@
+import GaudisCrypt.Syntax.ModuleApplicationSyntax
+import GaudisCrypt.Logic.ModuleFootprint
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.PHoare
 
@@ -43,6 +45,68 @@ elab_rules : term
     | some xs =>
       let R ← DeclareModule.restrictionTerm xs
       elabTerm (← `(∀ ($F : $T) [Module.Declared $F $R], $P)) none
+
+/-- **A lemma about declared modules applied to modules**, `L(M₁, …, Mₙ)` (EC's
+`L (M₁) … (Mₙ)`): `L` a theorem or a hypothesis `∀ (F <: T {-X}) …, P`.  The modules are its
+first explicit arguments; each `Module.Declared Mᵢ R` it asks for is found among the instances
+(a declared module) or shown (`fp_finite`, `fp_disjoint`: a concrete one, EC's check of the
+restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further arguments follow as usual,
+`L(M₁, M₂) h &m`. -/
+@[term_elab ecModPath] def elabLemmaOfModules : TermElab := fun stx ty? => do
+  match stx with
+  | `($m:ident($args,*)) => do
+    -- the head: a hypothesis or a constant whose statement is a proposition
+    let hty? ← match (← getLCtx).findFromUserName? m.getId with
+      | some d => pure (some (← instantiateMVars d.type))
+      | none => do
+        match (← resolveGlobalName m.getId).find? (·.2.isEmpty) with
+        | some (c, _) => pure (some (← getConstInfo c).type)
+        | none => pure none
+    let some hty := hty? | throwUnsupportedSyntax
+    unless ← forallTelescope hty fun _ b => isProp b do throwUnsupportedSyntax
+    let mut rest := args.getElems.toList
+    let mut out : Array Term := #[]
+    let mut T := hty
+    let mut go := true
+    -- (the binders' types, to read a concrete module at a module type of fewer procedures:
+    -- metavariables for the earlier arguments, the instances found)
+    let mut vars : Array Lean.Expr := #[]
+    -- (was the last module given a declared one, a variable of the context?)
+    let mut lastLocal := false
+    while go do
+      match T with
+      | .forallE _ d b bi =>
+        let dty := d.instantiateRev vars
+        let v ← mkFreshExprMVar dty
+        if bi.isInstImplicit then
+          try v.mvarId!.assign (← synthInstance dty) catch _ => pure ()
+        if bi.isExplicit then
+          match rest with
+          | a :: as =>
+            let t ← ModuleApplication.ecModTerm a
+            let view? ← ModuleApplication.structuralView? t (← instantiateMVars dty)
+            out := out.push (view?.getD t)
+            let lctx ← getLCtx
+            lastLocal := match a with
+              | `(ec_mod| $x:ident) => (lctx.findFromUserName? x.getId).isSome
+              | _ => false
+            rest := as
+          | [] => go := false
+        else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.Declared then
+          -- a declared module's restriction is an instance; a concrete module's is shown (no
+          -- instance search first: over a large restriction it runs long before it fails)
+          out := out.push (← if lastLocal then
+              `((by first | infer_instance | exact ⟨by fp_finite, by fp_disjoint⟩))
+            else `((by first | exact ⟨by fp_finite, by fp_disjoint⟩ | infer_instance)))
+        else out := out.push (← `(_))
+        if go then
+          T := b
+          vars := vars.push v
+      | _ => go := false
+    unless rest.isEmpty do
+      throwErrorAt m "`{m.getId}` takes fewer modules than the {args.getElems.size} given"
+    elabTerm (← `(@$m $out*)) ty?
+  | _ => throwUnsupportedSyntax
 
 /-- EC's `islossless M`: the procedure module `M` terminates with probability `1`. -/
 macro "islossless " M:term:max : term => `(Procedure.IsLossless (Module.Proc.procedure $M))

@@ -383,10 +383,7 @@ end Preimage
 `OIndif(FSome(Sponge(Poget(PSome(Perm)))), PSome(Perm))`. -/
 theorem OGReal_eq (D : ODISTINGUISHER) :
     OGReal (CSome Sponge.Sponge) (PSome Perm) D =
-      Module.app OIndif.OIndif (Module.pair
-        (Module.app FSome (Module.app Sponge.Sponge (Module.app Poget
-          ((PSome Perm : OPRIMITIVE) : ODPRIMITIVE))))
-        (Module.pair (PSome Perm) D)) := by
+      OIndif.OIndif(FSome(Sponge.Sponge(Poget(PSome(Perm)))), PSome(Perm), D) := by
   unfold OIndif.OGReal CSome
   erw [Module.app_comp, Module.app_comp]
 

@@ -1090,10 +1090,8 @@ set_option linter.gaudisCrypt.using false in
 module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
-    b <- call (Module.app (Indifferentiability.Indif)
-      (Module.pair (BlockSponge.BIRO.IRO : BlockSponge.FUNCTIONALITY) (Module.pair
-        (Module.app Simu (Module.pair FRO
-          (BlockSponge.BIRO.IRO : BlockSponge.DFUNCTIONALITY))) (DRestr D)))) ();
+    b <- call BlockSponge.Experiment(BlockSponge.BIRO.IRO,
+      Simu(FRO, BlockSponge.BIRO.IRO), DRestr(D)).main ();
     return $b
   };
 }
@@ -1589,7 +1587,7 @@ module IF' using (F : SLCommon.F.RO_T) : SLCommon.FUNCTIONALITY {
 `proc distinguish = SLCommon.IdealIndif(IF'(F), S, A(D)).main` (an alias, so that `proc` opens
 it; the old port's `L` is a `def`). -/
 noncomputable abbrev L (D : DISTINGUISHER) (F : SLCommon.F.RO_T) : procmod () → Bool :=
-  SLCommon.IdealIndif (Module.app IF' F) S (A D)
+  SLCommon.IdealIndif(IF'(F), S, A(D))
 
 -- EC's `local module Valid2 (F : F.RO) = { proc init = F.init  proc f (q) = { … } }`
 module Valid2 using (F : SLCommon.F.RO_T) : SLCommon.FUNCTIONALITY {
@@ -1606,7 +1604,7 @@ module Valid2 using (F : SLCommon.F.RO_T) : SLCommon.FUNCTIONALITY {
 /-- EC's `local module (L2 (D : DISTINGUISHER) : F.RO_Distinguisher) (F : F.RO)`:
 `proc distinguish = SLCommon.IdealIndif(Valid2(F), S, A(D)).main`. -/
 noncomputable abbrev L2 (D : DISTINGUISHER) (F : SLCommon.F.RO_T) : procmod () → Bool :=
-  SLCommon.IdealIndif (Module.app Valid2 F) S (A D)
+  SLCommon.IdealIndif(Valid2(F), S, A(D))
 
 -- the oracles' three judgments, each through the inlined simulator and squeezing loop
 set_option maxHeartbeats 4000000 in
@@ -1816,7 +1814,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
 `proc distinguish = SLCommon.IdealIndif(IF2(F,F2.RO), S, A(D)).main` (an alias; the old port's
 `L3` is a `def`). -/
 noncomputable abbrev L3 (D : DISTINGUISHER) (F : SLCommon.F.RO_T) : procmod () → Bool :=
-  SLCommon.IdealIndif (Module.app IF2 (Module.pair F F2.RO)) S (A D)
+  SLCommon.IdealIndif(IF2(F, F2.RO), S, A(D))
 
 -- the oracles' three judgments; the functionality's is EC's 60 lines over both inlined loops
 set_option maxHeartbeats 8000000 in
@@ -2219,7 +2217,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
 port's `L4` is a `def`). -/
 noncomputable abbrev L4 (D : DISTINGUISHER) (F : SLCommon.F.RO_T) (F2 : F2.RO_T) :
     procmod () → Bool :=
-  IdealIndif (Module.app DSqueeze2 (Module.pair F F2)) S2 (DValid (DRestr D))
+  IdealIndif(DSqueeze2(F, F2), S2, DValid(DRestr(D)))
 
 -- the oracles' three judgments, over the two functionalities' inlined loops (EC's 120 lines)
 set_option maxHeartbeats 16000000 in
@@ -4919,9 +4917,7 @@ namespace Simplify_Simulator
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
 noncomputable abbrev L (D : DISTINGUISHER) (F : IRO2.RO_T) : procmod () → Bool :=
-  Module.app Experiment (Module.pair (BIRO.IRO : FUNCTIONALITY) (Module.pair
-    (Module.app Simu (Module.pair F (BIRO.IRO : DFUNCTIONALITY)))
-    (DRestr D)))
+  Experiment(BIRO.IRO, Simu(F, BIRO.IRO), DRestr(D))
 
 omit [Gconcl_list.Params] in
 /-- EC proves this inline, three times in `equal1` (`have->>: q = (parse l).`1`, the same for

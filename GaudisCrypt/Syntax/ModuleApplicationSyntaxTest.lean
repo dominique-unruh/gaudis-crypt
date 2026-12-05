@@ -370,4 +370,25 @@ example : Game(FairCoin, FairCoin).T.g = Game.T.g := rfl
 #guard_msgs in
 #check Game(FairCoin, Swap(FairCoin)).S.f
 
+/-! ### A module expression as a term: `M(A₁, …, Aₙ)`
+
+EC's `module GReal (C, P, D) = Indif(C(P), P, D)` and a module handed to a lemma
+(`D_ll (DFRestr(F))`): the application without a procedure.  No space before the parenthesis. -/
+
+example : Swap(FairCoin) = Module.app Swap FairCoin := rfl
+example : Swap(Swap(FairCoin)) = Module.app Swap (Module.app Swap FairCoin) := rfl
+example : Both(FairCoin, Swap(FairCoin)) =
+    Module.app Both (Module.pair FairCoin (Module.app Swap FairCoin)) := rfl
+-- EC's subtyping in an argument, as in a procedure's path
+example : UseFlip(Rich) = Module.app UseFlip (Rich : Flip) := rfl
+#roundtrip Swap(Swap(FairCoin))
+/-- info: Swap(Swap(FairCoin)) : Coin -/
+#guard_msgs in
+#check Swap(Swap(FairCoin))
+-- an alias in EC's form
+noncomputable abbrev SwapTwice (C : Coin) : Coin := Swap(Swap(C))
+example : SwapTwice FairCoin = Module.app Swap (Module.app Swap FairCoin) := rfl
+-- in front of `.f` it is the procedure's path, as before
+example : Swap(FairCoin).flip = Coin.flip (Swap(FairCoin)) := rfl
+
 end GaudisCrypt.ModuleApplicationSyntaxTest

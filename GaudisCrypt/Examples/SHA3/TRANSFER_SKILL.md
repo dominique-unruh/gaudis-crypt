@@ -113,7 +113,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | EC's `witness` | `default` | |
 | subtyping `RO <: RF` (passing an `RF` where an `Oracle` is expected) | `module_subtype RF <: Oracle` | Same-field module types: identity coercion. Module-type abbreviations are seen through. |
 | a concrete module with more procedures than the module type it is given at (`module IRO : IRO` with its own `fill_in`, in `IdealIndif(IRO, S, D)`; `Iter(ReSample)`) | the module's name, as in EC: `IdealIndif(IRO, S, D)`; in a Lean term `(IRO : FUNCTIONALITY)` | No view to declare (`Syntax/ModuleApplicationSyntax.lean`, `structuralView?`): the argument is the record of the module's procedures of the module type's names, and prints as the module.  Needs the argument to be a name and every procedure `M.f` to exist. |
-| `module CF(D) = Indif(SqueezelessSponge(PF), PF, D)` (alias) | `noncomputable abbrev CF (D : T) := Module.app Indif (Module.pair …)` | Prefer an alias over a `def` (a `def` needs `unfold` in proofs). |
+| `module CF(D) = Indif(SqueezelessSponge(PF), PF, D)` (alias) | `noncomputable abbrev CF (D : T) : procmod () → Bool := Indif(SqueezelessSponge(PF), PF, D)` | EC's module expression is a term since 2026-12-05 (`M(A₁, …, Aₙ)`, no space before the parenthesis; not `Module.app Indif (Module.pair …)`).  Prefer an alias over a `def` (a `def` needs `unfold` in proofs). |
 | `section S. declare module A <: T {-M₁, -M₂}.` | `section S` … `declare module A <: T {-M₁, -M₂}` … `end S` (`Logic/DeclareModule.lean`; needs the enclosing `section`, as do `declare axiom`s) | Variable + instance-implicit `[Module.Declared A S]`; `S` read off the `global_var`s of `M₁`'s code / `glob` of declared modules. Representability is derived. |
 | `declare axiom D_ll : …` | `variable (D_ll : ∀ (F <: T {-D}), …, islossless D(F, P).distinguish)` + `include D_ll in` on the lemmas using it | `∀ (F <: T {-X}), P` and `∃ (S <: T {-X}), P` are `Logic/ECModuleBinders.lean`. |
 | `declare module D` whose lemma is later applied to a module built from a declared one (`Real_Ideal (A(D))`), with `declare axiom D_ll` over `{-D}` | `declare module D <: T {-M₁, -M₂} with glob R` and `{-R}` for `{-D}` in `D_ll` | E14. EC's `glob A(D)` is `glob D` and `A`'s variables by definition; ours is known from above only, so `{-A(D)}` does not give `{-D}`. `R` is a region above `D`'s footprint, restricted like `D`. Proofs do not change. At the application the region is written out: an instance `Module.ECGlob (A D) (R ⊔ C.c.footprint)` next to `A` (from `fvP_A`), and `@Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _ ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ A_lossless m` (`Gconcl_list.concl`). A section whose lemmas receive such a `D_ll` needs the form too (the whole chain below the application). |
@@ -247,10 +247,10 @@ call to them).
   its procedure (`gaudi_callee%`, `Syntax/ProgramSyntax.lean`), so `call (M.f).procedure (a)` is
   not needed.  EC's paths work as callees: `call DRestr(D, Gcol.M, Gcol.S).distinguish ()`,
   `call F.RO.get (x)`, `call RRO.set (h, c)` (not `call (Module.app (DRestr D) (Module.pair …))`
-  or `call (PROM.FullRO.FRO_T.set handle capacity RRO)`).  One exception: a module with more
-  procedures passed where a module type with fewer is expected (EC's structural subtyping,
-  `Iter(ReSample)` with `ReSample` of two procedures) still needs the record,
-  `Module.app (IterProc.Iter handle) (IterProc.Orcl.mk handle { f := ReSample.f })`.
+  or `call (PROM.FullRO.FRO_T.set handle capacity RRO)`).  A module with more procedures where
+  a module type with fewer is expected is named as it is (EC's structural subtyping):
+  `call IterProc.Iter(handle, ReSample).iter (…)` for EC's `Iter(ReSample).iter` (`handle` is
+  `Iter`'s type parameter: `IterProc` is not a cloneable theory yet).
 * **EC's inner modules** (`module G1 (D) = { module M = { … } module S = { … } proc main … }`):
   the inner module is a module of its own, `G1.S`, declared with those of the outer module's
   parameters that it uses, under the same names (`module G2.S using (HS : HFRO)` for
@@ -259,6 +259,18 @@ call to them).
   since 2026-12-05).  `inline G1(DRestr(D)).S.f Gcol.S.f` is `stmt_inline (G1(DRestr(D)).S.f)
   (Gcol.S.f)`: a call site spelled as the module type's accessor on the module
   (`DPRIMITIVE.f G1.S`) is found by name.
+* **A module expression as a term** (since 2026-12-05): `Indif(C(P), P, D)`, `DFRestr(F)`,
+  `RealIndif(SqueezelessSponge, PC(Perm), D)` — in an alias's body, as an argument
+  (`f (DFRestr(F))`).  No space before the parenthesis.  `M(A).f` is the path of a procedure as
+  before, `M(A).procedure` the module's field.  It prints the same way.  Mathlib's token `C(`
+  applies here too: `Indif(«C»(P), P, D)`.
+* **A lemma about declared modules applied to modules**: `L(M₁, …, Mₙ) h &m` for EC's
+  `L (M₁) … (Mₙ) h &m` (`D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) …`,
+  `equiv_call (equiv_sim_f(IRO))`, `rw [LRO_RO(RODist(D)) m]`).  Each `Module.Declared Mᵢ R` is
+  found among the instances or shown by `fp_finite`, `fp_disjoint`: not
+  `@L _ _ M ⟨by fp_finite, by fp_disjoint⟩`.  Not yet where the lemma also takes a region
+  (`declare module D … with glob R`): its `Restricted`/`ECGlob` arguments are still given by
+  hand there.
 * Variables: EC's `x{1}` is `§x{1}`; module variables `§G1.bcol{2}`; `={x, y}`, `={res}`,
   `={arg}`, `={glob A}`, `={glob A, glob B}` (one region, the join — don't split it).
 * `glob C` of a **concrete** module = its variables (`C.c`, `C.queries`); of a declared/abstract

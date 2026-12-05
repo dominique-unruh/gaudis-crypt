@@ -487,7 +487,7 @@ set_option linter.gaudisCrypt.using false in
 module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
   proc distinguish (_x : Unit) : Bool {
     var b : Bool;
-    b <- call (Module.app D (Module.app HIRO RO)) ();
+    b <- call D(HIRO(RO)).distinguish ();
     return $b
   };
 }
@@ -1314,7 +1314,7 @@ theorem HybridIROExper_Lazy_Eager' (m : VariableAssignment) :
     Pr[ HybridIROExper(HybridIROLazy, D).main () @ &m : §res ] =
       Pr[ HybridIROExper(HybridIROEager, D).main () @ &m : §res ] := by
   -- EC: by rewrite (Exper_HybridIROLazy_LRO &m) (LRO_RO RODist &m) (Exper_RO_HybridIROEager &m).
-  rw [Exper_HybridIROLazy_LRO D m, @LRO_RO _ _ (RODist D) ⟨by fp_finite, by fp_disjoint⟩ m,
+  rw [Exper_HybridIROLazy_LRO D m, LRO_RO(RODist(D)) m,
     Exper_RO_HybridIROEager D m]
 
 end
@@ -3333,10 +3333,6 @@ module_subtype Common.PRPSec.PRP <: DPRIMITIVE
 /-- `Perm` where a `BlockSponge.DPRIMITIVE` is expected. -/
 module_subtype Common.PRPSec.PRP <: BlockSponge.DPRIMITIVE
 
-/-- `BlockSponge.Sponge(Perm)`, as `stmt_inline` names the callee. -/
-noncomputable abbrev BlockSpongePerm : BlockSponge.FUNCTIONALITY :=
-  Module.app BlockSponge.Sponge (Perm : BlockSponge.DPRIMITIVE)
-
 -- the two loops' exits under EC's frames take the declaration past the default budget
 set_option maxHeartbeats 400000 in
 /-- EC's `local lemma Sponge_Raise_BlockSponge_f : equiv[Sponge(Perm).f ~
@@ -3345,7 +3341,7 @@ RaiseFun(BlockSponge.Sponge(Perm)).f : ={bs, n, glob Perm} ==> ={res, glob Perm}
 theorem Sponge_Raise_BlockSponge_f :
     equiv[ Sponge(Perm).f (x) ~ RaiseFun(BlockSponge.Sponge(Perm)).f (x) :
       ={x, glob Perm} ==> ={res, glob Perm} ] := by
-  equiv_proc; stmt_inline{2} ((BlockSpongePerm).f)
+  equiv_proc; stmt_inline{2} (BlockSponge.Sponge(Perm).f)
   equiv_seq 5 6 : (={n, sa, sc, i, glob Perm} ∧ §xs{1} = §xs0{2} ∧ §z{1} = [] ∧ §z0{2} = [] ∧
       §n0{2} = (§n{1} + r - 1) / r ∧ valid_block §xs0{2})
   · equiv_auto; smt_close [valid_pad2blocks]
