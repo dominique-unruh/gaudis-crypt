@@ -115,9 +115,9 @@ set_option ec.strict true
   accessor on it is found by name.)
 * (GAP 3, fixed: `→` between booleans, EC's `G1.bcol{1} => G1.bcol{2}` — reads elaborated
   without the expected type, then coerced.)
-* GAP 4: `swap` past a call that reads (but does not write) what the moved assignment reads:
-  our frame needs the read variables outside the callee's whole footprint (reads and writes
-  together); EC's `swap` uses read/write sets.
+* (GAP 4, closed 2026-12-05: `swap` past a call that reads, and does not write, what the moved
+  assignment reads: by what the callee's code writes, as EC's read and write sets —
+  `Stmt.CommutesWith.call_assign_global_keeps`.  `M.f`'s `swap 1;wp` is before the inlining.)
 * (GAP 5, fixed: `glob D` through an `if` — `touched_getter_get_ite` in `glob_simp`.)
 * (GAP 6, fixed: EC `while`'s exit frames — `subst_frames` drops symmetric twins.)
 * (GAP 7, fixed: `equiv_call (_ : ={x})` on a concrete callee keeps EC's frame —
@@ -459,14 +459,10 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     stmt_if
     · auto_close
     on_goals 2 => equiv_auto
-    --     (GAP 4: EC's `swap 1` moves `C.c <- …` past the call, which reads `C.queries` (our frame
-    --     wants it outside the callee's footprint): inlined first, then moved past the inlined code
-    --     (whose calls do not touch `C`), the same order as EC's)
+    stmt_swap 1; stmt_wp
     -- EC: inline G1(DRestr(D)).M.f Gcol.M.f;sp;wp.
     stmt_inline (G1(DRestr(D)).M.f) (Gcol.M.f)
-    --     (EC's `wp` before the inlining, ours after it: then the second `wp` has nothing to do)
-    stmt_swap{1} 1 8; stmt_swap{2} 1 7; stmt_wp
-    stmt_sp
+    stmt_sp; stmt_wp
     -- EC: seq 1 1:
     --      (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,C.c,
     --        C.queries,b,p,h,i,sa,bs,counter} /\ i{1}=size p{2} /\ p{2} = bs{2} /\

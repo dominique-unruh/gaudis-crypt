@@ -5,6 +5,7 @@ import GaudisCrypt.Logic.FootprintSolver
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.LoopCommute
 import GaudisCrypt.Logic.LensWriteNorm
+import GaudisCrypt.Logic.SyntacticFrame
 
 /-!
 # Swapping statements (EC's `swap`)
@@ -170,6 +171,35 @@ theorem call_assign_global_frame {α : Type} (X : Lens α VariableAssignment)
   simp only [ProgramDenotation.wp]
   exact SubProbability.expected_congr_satisfies
     (Procedure.satisfies_frame hp K hK (args.get σ) σ.globals)
+    fun r hr => by rw [hy r.1 r.2 σ hr]
+
+/-- `call_assign_global_frame` where the callee reads what the value `e` reads, but does not
+write it (EC's `swap`, by read and write sets: `C.c <- C.c + f(C.queries)` past a call that reads
+`C.queries`): `K` is kept by every write of the callee's code (`StmtWithHoles.WritesKeep`), not
+outside its footprint. -/
+theorem call_assign_global_keeps {α : Type} (X : Lens α VariableAssignment)
+    (e : Getter α ProgramState) {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
+    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+    {R : Footprint VariableAssignment} {u : ProgramState → ProgramState}
+    (hp : ∀ a, (procedureDenotation p a).inFootprint R) (hX : X.footprint ≤ Rᶜ)
+    {β : Type} (K : Lens β VariableAssignment) (hK : StmtWithHoles.WritesKeep K.get p.body)
+    (hu : ∀ σ, u σ = ProgramState.globalL.set (X.set (e.get σ) σ.globals) σ)
+    (ha : ∀ σ, args.get (u σ) = args.get σ)
+    (hy : ∀ v gl σ, K.get gl = K.get σ.globals →
+      y.set v (ProgramState.globalL.set (X.set (e.get σ) gl) σ)
+        = u (y.set v (ProgramState.globalL.set gl σ))) :
+    Stmt.CommutesWith (Stmt.call y p args) u := fun g σ => by
+  have hfX : (fun gl => (pure (X.set (e.get σ) gl) : SubProbability VariableAssignment)) ∈
+      Rᶜ.updates := hX (X.diracKer_liftFunction_mem_footprint (Function.const _ (e.get σ)))
+  have hg : (u σ).globals = X.set (e.get σ) σ.globals := by
+    rw [hu σ]; exact ProgramState.globalL.set_get σ _
+  have hs : ∀ gl, ProgramState.globalL.set gl (u σ) = ProgramState.globalL.set gl σ := by
+    intro gl; rw [hu σ]; exact ProgramState.globalL.set_set σ _ _
+  simp only [Stmt.ewp_call, ha, Procedure.ewp, hg, hs]
+  rw [ProgramDenotation.wp_of_inFootprint_det (hp _) hfX]
+  simp only [ProgramDenotation.wp]
+  exact SubProbability.expected_congr_satisfies
+    (Procedure.satisfies_of_writesKeep K.get p hK (args.get σ) σ.globals)
     fun r hr => by rw [hy r.1 r.2 σ hr]
 
 /-- A call commutes with an update `u` that keeps the globals and the arguments, if the result's
@@ -658,6 +688,45 @@ def callGlobalFrame (s u X e K : Lean.Expr) : MetaM Lean.Expr := do
     unless ← isDefEq m pf do throwError "stmt_swap: cannot use the proof of{indentExpr t}"
   instantiateMVars (mkAppN c ms)
 
+/-- `callGlobalFrame` where the callee reads `K` and does not write it
+(`Stmt.CommutesWith.call_assign_global_keeps`): `K` kept by each write of the callee's code
+(`writesKeepSplit`, each leaf by `discharge`). -/
+def callGlobalKeeps (s u X e K : Lean.Expr) : MetaM Lean.Expr := do
+  let c ← mkAppOptM ``Stmt.CommutesWith.call_assign_global_keeps #[none, some X, some e]
+  let cTy ← inferType c
+  let (ms, _, concl) ← forallMetaTelescope cTy
+  let some iK := cTy.getForallBinderNames.findIdx? (· == `K)
+    | throwError "stmt_swap: `call_assign_global_keeps` has no `K`"
+  unless ← isDefEq ms[iK]! K do throwError "stmt_swap: the frame{indentExpr K}"
+  unless ← isDefEq concl (← mkAppM ``Stmt.CommutesWith #[s, u]) do
+    throwError "stmt_swap: `call_assign_global_keeps` does not apply to{indentExpr s}"
+  let X? := some (← mkAppM ``Lens.intoGlobal #[X])
+  for m in ms do
+    if ← m.mvarId!.isAssigned then continue
+    let t ← instantiateMVars (← inferType m)
+    unless ← isProp t do continue
+    let isFootprint ← forallTelescope t fun _ b => pure (b.isAppOf ``ProgramDenotation.inFootprint)
+    let pf ← if isFootprint then calleeFootprint t
+      else if t.isAppOfArity ``LE.le 4 then do
+        let g ← mkFreshExprSyntheticOpaqueMVar t
+        try FootprintSolver.solve g.mvarId! (← FootprintSolver.defaultBoundHook.get)
+        catch err => throwError "stmt_swap: cannot show that{indentExpr t}\n: {err.toMessageData}"
+        instantiateMVars g
+      else if t.isAppOf ``StmtWithHoles.WritesKeep then do
+        let g ← mkFreshExprSyntheticOpaqueMVar t
+        let leaves ← try writesKeepSplit g.mvarId!
+          catch err => throwError "stmt_swap: the callee's writes: {err.toMessageData}"
+        for l in leaves do
+          let lt ← instantiateMVars (← l.getType)
+          let lp ← try discharge lt none
+            catch err => throwError "stmt_swap: the callee writes what the moved value reads:\
+              {indentExpr lt}\n{err.toMessageData}"
+          l.assign lp
+        instantiateMVars g
+      else discharge t X?
+    unless ← isDefEq m pf do throwError "stmt_swap: cannot use the proof of{indentExpr t}"
+  instantiateMVars (mkAppN c ms)
+
 /-- A global variable that the getter `e` reads, if any: the first closed application of a
 `global_var` or `module_var` (a constant with its key theorem `x.key_eq`), or of a clone's alias
 of one (`Handle.FRO.m`, kept as written), outermost first (the variable applied to all its
@@ -722,8 +791,13 @@ partial def commutesOf (s u : Lean.Expr) (X? : Option Lean.Expr) (e? : Option Le
               try return ← callGlobalFrame s u X.appArg! e K
               catch err₂ =>
                 st₁.restore
-                throwError "{err₁.toMessageData}\n(with the frame of what the value reads: \
-                  {err₂.toMessageData})"
+                -- the callee reads them too, and writes none (EC's read and write sets)
+                try return ← callGlobalKeeps s u X.appArg! e K
+                catch err₃ =>
+                  st₁.restore
+                  throwError "{err₁.toMessageData}\n(with the frame of what the value reads: \
+                    {err₂.toMessageData})\n(the callee writing none of it: \
+                    {err₃.toMessageData})"
           -- an assignment to a local whose value reads one global, outside the callee's footprint
           let some K ← globalLensIn? (← instantiateMVars e)
             | throwError "{err.toMessageData}\n(no global read in{indentExpr e})"

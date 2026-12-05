@@ -207,4 +207,39 @@ example : hoare[ True ==> True ] {
   exact SubProbability.ofEvent_eq_zero_of_subset (F := ∅) (fun _ h => h)
     (by simp [SubProbability.ofEvent])
 
+global_var swapTestSum : ℕ
+
+module SwapReader {
+  proc get () : ℕ {
+    swapTestFlag <- true;
+    return §swapTestCount
+  };
+}
+
+/-- EC's `swap` by read and write sets: an assignment whose value reads a global that the callee
+reads too, and does not write (`Stmt.CommutesWith.call_assign_global_keeps`: the callee's writes
+keep it, `StmtWithHoles.WritesKeep`). -/
+example : hoare[ True ==> True ] {
+      var r : ℕ;
+      swapTestSum <- §swapTestSum + §swapTestCount;
+      r <- call SwapReader.get ();
+    } := by
+  stmt_swap 1 1
+  intro _ _
+  simp only [not_true_eq_false]
+  exact SubProbability.ofEvent_eq_zero_of_subset (F := ∅) (fun _ h => h)
+    (by simp [SubProbability.ofEvent])
+
+/-- Not where the callee writes what the value reads (`swapTestFlag`). -/
+example : hoare[ True ==> True ] {
+      var r : ℕ;
+      swapTestSum <- §swapTestSum + (if §swapTestFlag then 1 else 0);
+      r <- call SwapReader.get ();
+    } := by
+  fail_if_success stmt_swap 1 1
+  intro _ _
+  simp only [not_true_eq_false]
+  exact SubProbability.ofEvent_eq_zero_of_subset (F := ∅) (fun _ h => h)
+    (by simp [SubProbability.ofEvent])
+
 end GaudisCrypt.StmtSwapTest
