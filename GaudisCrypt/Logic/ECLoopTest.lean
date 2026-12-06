@@ -57,6 +57,34 @@ example (Q : ℕ → ℕ → Prop) : hoare[ True ==> Q §i §j ] {
   trace_state
   sorry
 
+-- the condition may read a variable that the code left does not mention (EC: a parameter of the
+-- procedure, known from the precondition): `k` after `sp`
+/--
+trace: case h
+⊢ hoare[ (True ∧ §k = 3) ∧ §i = 0 ==> True ] {
+      var k : ℕ, i : ℕ;
+      while (decide (§i < 5) && decide (§i < §k)) {
+        i <- §i + 1;
+      }
+      while (decide (§i < 5)) {
+        i <- §i + 1;
+      }
+}
+---
+warning: declaration uses `sorry`
+-/
+#guard_msgs in
+example : hoare[ True ==> True ] {
+      var i : ℕ, k : ℕ;
+      k <- 3;
+      i <- 0;
+      while (decide (§i < 5)) { i <- §i + 1; }
+    } := by
+  stmt_sp
+  stmt_splitwhile 1 : §i < §k
+  trace_state
+  sorry
+
 /-- EC's `unroll{i} 2` on both sides: one round as a conditional, the same code again (`sim`
 through the conditional and the loop in it). -/
 example : equiv[ ={i} ==> ={i} ] {

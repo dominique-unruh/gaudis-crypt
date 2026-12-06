@@ -57,9 +57,9 @@ Translation:
 * `clone import FullRO as Eager with …` is the first port's `clone` of `PROM.FullRO`
   (`SHA3OSecurity.Eager`), its names re-exported under `Eager`;
 * a variable of an inlined callee whose name is also one of the other side, or of the
-  precondition at another type (`x1`{1}, `x0`{2}), and a variable the statement no longer
-  mentions (`k` after `wp`, in `splitwhile`'s condition) are written with their lenses,
-  `§(localVarLens "x0" (List Bool)){2}` (GAP 2);
+  precondition at another type (`x1`{1}, `x0`{2}), is written with its lens,
+  `§(localVarLens "x0" (List Bool)){2}` (GAP 2; a variable the statement no longer mentions,
+  `k` after `wp` in `splitwhile`'s condition, is read by its name since 2026-12-06);
 * GAP 3 (closed): the first port's `ODRestr` hands the adversary its primitive built with the
   first port's module type constructor, which the clone `SH`'s projections did not see through;
   `proc` and `inline*` open it since 2026-11-17 (procedures across clones' module types), and the
@@ -1194,8 +1194,7 @@ theorem eq_eager_ideal2 :
       -- EC: by auto=> />.
       ec_auto
     -- EC: splitwhile{1} 1 : i < k.
-    --     (`k` is no variable of the statement after `wp`: written with its lens, GAP 2)
-    stmt_splitwhile{1} 1 : §i < §(localVarLens "k" ℤ)
+    stmt_splitwhile{1} 1 : §i < §k
     -- EC: while(={i} /\ n{1} = size_out /\ x2{1} = x0{2} /\  BIRO.IRO.mp{1} = RO.m{2} /\
     --       take k{1} bs{1} = l{2} /\ size bs{1} = i{1} /\ k{1} <= i{1} <= size_out).
     equiv_while (={i} ∧ §n{1} = size_out ∧

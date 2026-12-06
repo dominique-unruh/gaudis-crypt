@@ -154,4 +154,20 @@ module AlM : Two {
 example : FVP.fvP AlM ≤ (gwOther.footprint)ᶜ := by fp_disjoint
 example : (FVP.fvP AlM).HasWrites gwCount := by fp_writes
 
+/-! ### `glob M` of a concrete module with no variable of its own name
+
+The variables its code uses, read off the code (`GlobWrites.codeRegion`), as EC's `glob M`; for
+a module that touches more than it writes, the footprint as before. -/
+
+module AlM2 : Two {
+  proc init = M2.init;
+  proc f = M2.f;
+}
+
+example : glob_region M2 = gwCount.footprint ⊔ gwMap.footprint := rfl
+-- a module of aliases (EC's `module IF = { proc init = F.RO.init; proc f = F.RO.get }`)
+example : glob_region AlM2 = gwCount.footprint ⊔ gwMap.footprint := rfl
+-- `M` also reads `gwRead`
+example : glob_region M = FVP.fvP M := rfl
+
 end GaudisCrypt.GlobWritesTest

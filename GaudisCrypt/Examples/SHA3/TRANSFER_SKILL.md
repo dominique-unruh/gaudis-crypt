@@ -897,7 +897,12 @@ Document each in the docstring when it applies.
   `call`, `conseq` and `while` (`Logic/GlobWrites.lean` reads the module's variables off its
   code).  Two exceptions seen on 2026-11-22: the invariant of a loop whose body the closers must
   take apart variable by variable (SHA3_OIndiff's `Sponge.f` loops, Gconcl_list's permutation
-  steps) keeps the variables; a module over an oracle (`glob IF`) stays a region (GAP 3).
+  steps) keeps the variables.  A concrete module with no variable of its own name (`module IF =
+  { proc init = F.RO.init; proc f = F.RO.get }`) has the variables its code uses since
+  2026-12-06 (`glob IF` is `F.RO.m`'s region at elaboration, `GlobWrites.codeRegion`: a
+  `glob_region` that stayed `FVP.fvP M` is not resolved once it is joined with another `glob`);
+  a module that reads a global it never writes, or has a declared module inside, keeps its
+  footprint.
 * **A fixed gap's workarounds outlive the fix**: when a tactic learns to handle a case, grep the
   ports for the hand steps that stood in for it (their `-- GAP n` comments, the lemmas they used)
   and try deleting them.  On 2026-11-21, 36 `simp only [ODPRIMITIVE_f_mk]` / `simp only [PSome,
@@ -946,9 +951,10 @@ Document each in the docstring when it applies.
 * **A name that is not a variable of the side** (`SHA3OSecurity` `eq_eager_ideal2`): the
   tactics resolve `§x{i}` from the statement and the conditions; a callee's local whose name is
   also a variable of the other side or of the precondition at another type (`x1`{1}, `x0`{2}
-  after `inline*; sp`), and a variable the statement no longer mentions (`k` after `wp`, in
-  `splitwhile{1} 1 : i < k`), give "Unknown identifier".  Write them with their lenses:
-  `§(localVarLens "x0" (List Bool)){2}`, `§(localVarLens "k" ℤ)`.
+  after `inline*; sp`) gives "Unknown identifier".  Write it with its lens:
+  `§(localVarLens "x0" (List Bool)){2}`.  (`splitwhile`'s condition reads the variables of the
+  goal's conditions too since 2026-12-06: `splitwhile{1} 1 : i < k` with `k` a parameter the
+  code left no longer mentions is `stmt_splitwhile{1} 1 : §i < §k`.)
 * **An adversary of one clone given a module of another's module type** (EC's module types are
   structural; `SH.AdvPreimage` given the sponge's primitive by the first port's `ODRestr`):
   `equiv_proc` on the oracle says "no concrete procedure body: nothing to unfold at the head of

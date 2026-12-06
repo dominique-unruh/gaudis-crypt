@@ -453,6 +453,26 @@ def globRegion (R : Lean.Expr) : MetaM (Option Lean.Expr) := do
 
 initialize TacticMisc.globRegionHook.set globRegion
 
+/-- **EC's `glob M` of a concrete module with no variable of its own name**, as a region: the
+footprints of the variables its code assigns, joined (`x₁.footprint ⊔ (x₂.footprint ⊔ …)`), when
+`M` is all code (no declared module or module parameter inside) and touches nothing else
+(`globRegion`). -/
+def codeRegion (M : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let M ← instantiateMVars M
+  if M.hasExprMVar then return none
+  for fv in (collectFVars {} M).fvarIds do
+    unless (← isClass? (← fv.getType)).isSome do return none
+  let R ← mkAppM ``FVP.fvP #[M]
+  let some _ ← globRegion R | return none
+  let xs ← writesOf M
+  let some last := xs.back? | return none
+  let mut U ← mkAppM ``Lens.footprint #[last]
+  for x in xs.pop.reverse do
+    U ← mkAppM ``Max.max #[← mkAppM ``Lens.footprint #[x], U]
+  return some U
+
+initialize ECGlob.codeRegionHook.set codeRegion
+
 end GlobWrites
 
 open Lean Elab Tactic in

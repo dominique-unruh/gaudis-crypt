@@ -202,16 +202,18 @@ set_option ec.strict true
   context's, and `omega` then sees two atoms: name it instead.
 * EC's `smt` selects its lemmas (`domE`, `mem_set`, `valid_spec`, the definition of `<=`) itself:
   our `smt_close` lists them (deviation, not a gap).
-* GAP 3: `glob M` of a module over an oracle (`glob IF`) in the `={…}` of `equiv_while`'s
-  invariant stays a region, where EC reads the module's variables: the variable is written out.
-  (`glob S` of a concrete module is EC's since 2026-11-12, `Logic/GlobWrites.lean`.)
+* GAP 3 (closed 2026-12-06 for `glob IF`): `glob M` of a concrete module with no variable of
+  its own name (`IF`, two aliases of `F.RO`'s procedures) stayed a region, where EC reads the
+  module's variables; it is now the variables its code uses (`GlobWrites.codeRegion`), in
+  `call`, `while` and next to another `glob`.  (`glob S` of a concrete module is EC's since
+  2026-11-12, `Logic/GlobWrites.lean`.)  Left: `glob P` for EC's `module P = Perm` in
+  `equiv_sponge` and `squeeze_squeezeless` is written `Perm.m, Perm.mi`.
 * GAP 4 (closed 2026-11-21): `equiv_conseq`'s frame took a call of a procedure that writes
   nothing (`F.LRO.sample`, EC's `proc sample(x) = {}`) as writing its module's variables; the
   frame is now by writes, and EC's order (`conseq`, then `inline*`) is kept.
 * GAP 5 (closed 2026-11-21): EC's `call (: I)` on two different concrete procedures
   (`S(IF').f ~ S(Valid2).f`) is `equiv_call (_ : ={x…} ∧ I)` (their judgment a goal), then
-  `equiv_proc` (EC's form opens the callees).  `equiv_call (_ : ={glob IF})` on the same concrete
-  callee falls back to the frameless rule (no footprint bound for `IF`'s `init`): `={F.RO.m}`.
+  `equiv_proc` (EC's form opens the callees).
 * GAP 6 (closed 2026-11-21): the frame of `equiv_call (_ : P ==> Q)` was the callee module's
   (`S(F)`), not the procedure's: `S(F).fi` does not call `F`, but the call lost the oracles'
   maps.  The frame is now by writes.
@@ -230,8 +232,8 @@ set_option ec.strict true
   where that closes the goal.  (After `auto_prep` the guard is still decoded by hand, which
   ConcreteF's lemmas over the guard need.)  No `seq` on a Hoare triple: in the `rcond` side
   goals our `auto` takes the code after the loop first.
-* GAP 10: `splitwhile`'s condition reads the variables of the code left only: `p`, which is in
-  the conditions alone, is written with its lens.
+* GAP 10 (closed 2026-12-06): `splitwhile`'s condition read the variables of the code left
+  only; it reads those of the goal's conditions too (`p`, a parameter).
 * GAP 11 (closed 2026-11-17): `inline*` opens the calls of `Perm` behind EC's subtyping
   `PRIMITIVE <: DPRIMITIVE` (`RealIndif(Sponge, Perm, D)` applies `Sponge` to that view).
 * GAP 12: `phoare_call` on an abstract module has the rule for lossless oracles (EC's
@@ -877,13 +879,13 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     (EC's `auto` on the branch: nothing to do here)
     stmt_sp
     -- EC: call(: ={glob F.RO});2:auto;2:smt().
-    equiv_call (_ : ={SLCommon.F.RO.m})
+    equiv_call (_ : ={glob SLCommon.F.RO})
     on_goals 2 => (ec_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: inline F.LRO.sample;call(: ={glob IF});auto;progress.
     stmt_inline (SLCommon.F.LRO.sample)
-    equiv_call (_ : ={SLCommon.F.RO.m})
+    equiv_call (_ : ={glob IF})
     ec_auto
     -- EC: by while{1}(true)(n{1}-i{1});auto;smt().
     equiv_while{1} (True) ((§n{1} - §i{1}).toNat)
@@ -901,7 +903,7 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   on_goals 2 => ec_auto
   --     (EC's `auto` on the branch: nothing to do here)
   stmt_sp
-  equiv_call (_ : ={SLCommon.F.RO.m, S.m, S.mi, S.paths})
+  equiv_call (_ : ={glob IF, glob S})
   on_goals 2 => (ec_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
@@ -911,21 +913,19 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   on_goals 2 => ec_auto
   --     (EC's `auto` on the branch: nothing to do here)
   -- EC: while(={glob S,glob IF,lres,i,n,p,b}).
-  --     (GAP 3: `glob IF`, a module over an oracle, stays a region in `while`'s `={…}`: its
-  --     variable `F.RO.m`)
-  equiv_while (={glob S, SLCommon.F.RO.m, lres, i, n, p, b})
+  equiv_while (={glob S, glob IF, lres, i, n, p, b})
   -- EC: + sp;if;auto.
   · stmt_sp; stmt_if
     · ec_close
     on_goals 2 => (ec_auto; ec_close)
     --     (EC's `auto` on the branch: nothing to do here)
     -- EC: call(: ={glob IF});auto.
-    equiv_call (_ : ={SLCommon.F.RO.m})
+    equiv_call (_ : ={glob IF})
     on_goals 2 => (ec_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: call(: ={glob IF});auto.
-    equiv_call (_ : ={SLCommon.F.RO.m})
+    equiv_call (_ : ={glob IF})
     ec_auto
     -- EC: conseq(:_==> true);auto.
     equiv_conseq (: _ ==> True)
@@ -941,12 +941,12 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       ec_auto
     ec_auto
   -- EC: call(: ={glob IF});auto.
-  equiv_call (_ : ={SLCommon.F.RO.m})
+  equiv_call (_ : ={glob IF})
   on_goals 2 => ec_auto
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: call(: ={glob IF});auto.
-  equiv_call (_ : ={SLCommon.F.RO.m})
+  equiv_call (_ : ={glob IF})
   ec_auto
   -- EC: conseq(:_==> true);auto.
   equiv_conseq (: _ ==> True)
@@ -3527,10 +3527,8 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       · obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
         exact ⟨by omega, hm, hi⟩
     -- EC: splitwhile{1}1:i1 < size p;splitwhile{2}1:i1 < size p.
-    --     (GAP 10: `p` is not in the code left, and `splitwhile` reads the code's variables
-    --     only: `p` by its lens)
-    stmt_splitwhile{1} 1 : §i1 < size §(localVarLens "p" (List block))
-    stmt_splitwhile{2} 1 : §i1 < size §(localVarLens "p" (List block))
+    stmt_splitwhile{1} 1 : §i1 < size §p
+    stmt_splitwhile{2} 1 : §i1 < size §p
     -- EC: while(...)
     equiv_while (={nb, bl, n, p, p1, i, i1, lres, sa0, sc0, C.c, SLCommon.Redo.prefixes,
         Perm.m, Perm.mi} ∧

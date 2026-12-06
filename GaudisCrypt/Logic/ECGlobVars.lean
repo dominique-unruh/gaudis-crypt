@@ -38,6 +38,13 @@ partial def moduleVars (env : Environment) (c : Name) : Array Name := Id.run do
       else if c.isPrefixOf u && !seen.contains u then todo := todo.push u
   return out
 
+/-- EC's `glob M` of a concrete module with no variable of its own name (`module IF = { proc
+init = F.RO.init … }`, EC's `module P = Perm`): the region of the variables its code uses, their
+footprints joined, where that can be read off the code (`Logic/GlobWrites.lean` sets it: the
+reading needs the module footprint tactics, which come later than `glob`). -/
+initialize codeRegionHook : IO.Ref (Lean.Expr → Lean.MetaM (Option Lean.Expr)) ←
+  IO.mkRef fun _ => pure none
+
 end ECGlob
 
 end GaudisCrypt

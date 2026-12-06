@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.LoopTransform
 import GaudisCrypt.Logic.StmtSwap
 import GaudisCrypt.Logic.PHoareWp
+import GaudisCrypt.Syntax.PRHLSyntax
 
 /-!
 # EasyCrypt's `splitwhile` and `unroll`
@@ -112,9 +113,12 @@ def ourPos (tac : String) (s : Lean.Expr) (n : Nat) : MetaM Nat := do
   return (gs.extract 0 n).foldl (· + ·) 0 - 1
 
 /-- A condition written like those of the goal's program (`§x` reads the program variable `x`),
-a proposition (decided) or a boolean, as a getter of the program state. -/
-def elabStmtCond (s : Lean.Expr) (stx : Term) : TacticM Lean.Expr := do
-  let vars := (← ProgramSyntax.frameVars #[s] #[]).filter (·.nameable)
+a proposition (decided) or a boolean, as a getter of the program state.  The variables are the
+program's and those `more` reads (the goal's conditions: as in EC, the condition may read a
+variable that the code left does not mention, a parameter of the procedure say). -/
+def elabStmtCond (s : Lean.Expr) (stx : Term) (more : Array Lean.Expr := #[]) :
+    TacticM Lean.Expr := do
+  let vars := (← ProgramSyntax.frameVars (#[s] ++ more) #[]).filter (·.nameable)
   let mut t ← `((GaudiExpr[ decide ($stx) ] : Getter Bool ProgramState))
   for v in vars.reverse do
     let some slot := v.slots[0]? | continue
@@ -168,7 +172,13 @@ elab "stmt_splitwhile" s:(Judgment.judgmentSide)? ppSpace n:num " : " e:term : t
   let (p, eE) ← g.withContext do
     let (d, ty) ← Judgment.descOf g side?
     let st := ty.getArg! d.stmtArg
-    return (← ourPos "splitwhile" st n.getNat, ← elabStmtCond st e)
+    -- what the goal's conditions read (on side `i` of a relational judgment)
+    let more ← (do
+      if ty.isAppOfArity ``prhlStmt 4 then
+        let (_, es₁, es₂) ← relSideParts ty
+        return if side? == some 2 then es₂ else es₁
+      else return ty.getAppArgs : MetaM _)
+    return (← ourPos "splitwhile" st n.getNat, ← elabStmtCond st e more)
   liftMetaTactic1 fun g => some <$> Judgment.onStmt (rewriteAt p fun a => do
     let (c, body) ← loopOf "splitwhile" a
     let G ← andGetter c eE

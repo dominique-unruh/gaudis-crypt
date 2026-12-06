@@ -17,7 +17,10 @@ The region is EC's:
   `C.x` its procedures use): their footprints joined, `C.c.footprint ⊔ C.queries.footprint` for
   `module C` with `C.c`, `C.queries` (the region of their tuple `Lens.pair C.c C.queries`); the
   closers read `={glob C}` as `={C.c, C.queries}` (`TacticMisc.globTuples`);
-* any other module (a declared one, an application) has the footprint `FVP.fvP M`.
+* a concrete module with no variable of its own name (`module IF = { proc init = F.RO.init;
+  proc f = F.RO.get }`, EC's `module P = Perm`) has the variables its code uses, read off the
+  code (`GlobWrites.codeRegion`): `F.RO.m.footprint` for `IF`;
+* any other module (a declared one, an application to one) has the footprint `FVP.fvP M`.
 
 `glob` is a keyword where this file is imported: the call tactics (`equiv_call (_ : ={glob A, …})`,
 the frames `/ glob A`) read it in this form.
@@ -39,6 +42,9 @@ elab_rules : term
         let fp (v : Name) : TermElabM Term := `(Lens.footprint $(mkCIdent v))
         let R ← (vs.pop).foldrM (fun v acc => do `($(← fp v) ⊔ $acc)) (← fp last)
         return ← elabTerm R none
+      -- no variable of its own name: the variables its code uses, if it is all code
+      if let some R ← (try (← ECGlob.codeRegionHook.get) e catch _ => pure none) then
+        return R
     elabTerm (← `(FVP.fvP $M)) none
 
 /-- EC's `glob M`: the getter of the globals of the module `M`. -/
