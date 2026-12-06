@@ -33,12 +33,8 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11).
-
-The first port's translation notes (some mention declarations that went with its proofs):
 * `clone import OptionIndifferentiability as OIndif with type p <- state, type f_out <- bool list,
   type f_in <- bool list * int` is that clone (of the port's theory), opened.
 * `require import SHA3Indiff` comes last, so its `state`, `parse` and `valid` win over the

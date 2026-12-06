@@ -46,11 +46,8 @@ Translation (as the pilots' `IndifRO_is_secure`):
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
-translation notes (some mention declarations that went with its proofs):
 * `op max_size : { int | 0 <= max_size } as max_ge0` extends the parameter class: `Params`.
 * `prefix` is a Lean keyword, hence `«prefix»`.
 * `clone include Indifferentiability with type p <- state …` and `clone import FullRO as F …`

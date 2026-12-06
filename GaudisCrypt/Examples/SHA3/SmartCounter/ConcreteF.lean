@@ -29,11 +29,8 @@ Translation (as `SmartCounter/SLCommon.lean`):
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
-translation notes (some mention declarations that went with its proofs):
 * The section's `declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}` and `declare axiom
   D_ll` are hypotheses of the lemmas.  So are the local modules' parameters.
 * EasyCrypt checks this file only up to an anomaly at line 418 (inside the proof of

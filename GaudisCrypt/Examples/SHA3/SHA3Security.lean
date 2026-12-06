@@ -71,12 +71,8 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11).
-
-The first port's translation notes (some mention declarations that went with its proofs):
 * The file-level abstract type `f_out`, operators `size_out`, `sigma`, `dout`, `to_list`,
   `of_list` and their axioms are the parameter class `Params` (as `Common.Params`).
 * `clone import IndifRO_is_secure as S with …` is the namespace `S` of abbreviations, opened.  The

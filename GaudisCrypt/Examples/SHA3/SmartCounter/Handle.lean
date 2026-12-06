@@ -45,11 +45,8 @@ Deviations from EC's proof:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
-translation notes (some mention declarations that went with its proofs):
 * `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity …` is a
   `clone export` of the theory `PROM.FullRO` (`Lib/EC/PROM.lean`).
 * `clone export ConcreteF as ConcreteF1` clones a theory without parameters: it is `ConcreteF`

@@ -869,11 +869,20 @@ Document each in the docstring when it applies.
   as code is not known (only its behaviour); leave the statements where they are, `stmt_wp`
   the assignment after the call on the other side, and put what the swap would give into the
   call's invariant (`§mp{2} = FMap.empty`).
-* **`sim` on `D(F, S(G)) ~ D(F, S(G))` with a `glob` region and a variable in the
-  precondition** fails ("no equality set"): `stmt_wp; equiv_call (_ : ={glob S} ∧ §x{1} =
-  §x{2})`, then `equiv_proc (§x{1} = §x{2}); equiv_proc; sim` for the simulator's oracles, and
-  for a concrete oracle `have H : equiv[ F.f (x) ~ F.f (x) : ={x, X} ==> ={res, X} ] := by
-  equiv_proc; sim` then `equiv_conseq_frame H`.
+* **`sim` on `D(F, S(G)) ~ D(F, S(G))`** (a declared module applied to oracles, the same on
+  both sides; precondition `={glob D, glob S, x}`) is `sim` since 2026-12-06
+  (`Logic/ECSimAbstract.lean`, to be imported): the equality set is the invariant of the
+  oracles (`call (_ : ={glob S} ∧ x{1} = x{2})`), each oracle's judgment closed by `sim` in
+  turn (`proc; sim`, or `proc (I)` for a procedure of another declared module), and `sim`'s
+  call rule keeps a `glob` that a concrete callee does not touch.  If an oracle's judgment is
+  not closed that way, `sim` stops at the call as before; `set_option debug.sim true in sim`
+  says where.  By hand it was: `stmt_wp; equiv_call (_ : ={glob S} ∧ §x{1} = §x{2})`, then
+  `equiv_proc (§x{1} = §x{2}); equiv_proc; sim` for the simulator's oracles and `equiv_proc;
+  sim` for a concrete one.  Traps met building it: `={glob D, glob S} ∧ …` with the callee's
+  own `glob D` listed gives the region `glob D ⊔ (glob D ⊔ glob S)`, which the closers do not
+  identify with the precondition's (list the others only); the call tactics read `glob` of a
+  module *name*; `sim`'s equality set is read off a precondition in unfolded form, and one
+  written by `equiv_seq` (`§x{1}`) reads as empty.
 * **`inline*; sim n m; sp` at the start of a game** (`SHA3_OIndiff`): EC's positions do not
   count our inliner's `reset_vars` statements.  Use `stmt_inline*; stmt_wp` (the assignments
   after the distinguisher's call), leave the initializations before the call, and close the

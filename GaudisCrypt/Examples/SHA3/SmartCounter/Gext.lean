@@ -21,11 +21,8 @@ Translation:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
-translation notes (some mention declarations that went with its proofs):
 * `clone export Gcol as Gcol0` clones a theory without parameters: it is `Gcol`, opened.
 * `G2(D, HS)`: its inner modules `M`, `S` depend on `HS` only: they are the functors `G2.M`, `G2.S`
   of `HS`.  `G2 D` is the `FRO` distinguisher, with `D` a Lean parameter.

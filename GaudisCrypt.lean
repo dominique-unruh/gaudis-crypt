@@ -157,6 +157,8 @@ import GaudisCrypt.Logic.ECConseqHoare
 import GaudisCrypt.Logic.ECConseqHoareTest
 import GaudisCrypt.Logic.ECProcInv
 import GaudisCrypt.Logic.ECProcInvTest
+import GaudisCrypt.Logic.ECSimAbstract
+import GaudisCrypt.Logic.ECSimAbstractTest
 import GaudisCrypt.Logic.ECAlias
 import GaudisCrypt.Logic.ECAliasTest
 import GaudisCrypt.Logic.ECModuleBinders

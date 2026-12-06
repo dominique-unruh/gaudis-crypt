@@ -21,11 +21,8 @@ Translation:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11), as are these
-translation notes (some mention declarations that went with its proofs):
 * `clone export Handle as Handle0` clones a theory without parameters: it is `Handle`, opened.
 * The local module `Gcol` calls `sample_c` from its inner modules `M`, `S`: these are the modules
   `Gcol.sample_c`, `Gcol.M`, `Gcol.S`, and `Gcol D` the game (with `D` a Lean parameter).

@@ -29,6 +29,7 @@ import GaudisCrypt.Logic.ECTransProc
 import GaudisCrypt.Logic.ECElim
 import GaudisCrypt.Logic.ECConseqHoare
 import GaudisCrypt.Logic.ECProcInv
+import GaudisCrypt.Logic.ECSimAbstract
 import GaudisCrypt.Logic.ModuleComp
 import GaudisCrypt.Examples.SHA3.BlockSponge
 import GaudisCrypt.Lib.EC.PROM
@@ -123,12 +124,10 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   the procedure's behaviour, not for its code): the call's invariant says what the swap would
   (`equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIROLazy.mp{2} = FMap.empty)`, the rule
   of a procedure that calls no oracle, `prhlProc_abstract_call_noOracle`).
-* GAP 15: `sim` finds no equality set for a call of `Dist` whose oracles are the same on both
-  sides when the precondition's equalities are a `glob` region and a variable
-  (`={glob Dist, glob BlockSim, HybridIROLazy.mp}`): the call with EC's set
-  (`equiv_call (_ : ={glob BlockSim} ∧ §mp{1} = §mp{2})`), the simulator's oracles by
-  `equiv_proc (I)` and `sim`, the concrete one by a judgment `={x, mp} ==> ={res, mp}` (`sim`)
-  under `equiv_conseq_frame`.
+* GAP 15 (closed 2026-12-06): `sim` stopped at a call of `Dist` applied to oracles, the same on
+  both sides, with the precondition `={glob Dist, glob BlockSim, HybridIROLazy.mp}`; it takes
+  the equality set as the invariant of the oracles now and closes their judgments
+  (`Logic/ECSimAbstract.lean`), and its call rule keeps a `glob` the callee does not touch.
 * GAP 16: `equiv_auto` on `skip ~ skip` whose postcondition is `equiv_while`'s `hpre` (the
   second loop of `Sponge_Raise_BlockSponge_f`: the invariant, and the exit under the loops'
   frames) leaves the exit, which `ec_close` closes: `equiv_skip; ec_close`.
@@ -3467,21 +3466,7 @@ theorem Experiment_HybridIROExper_Lazy (m : VariableAssignment) :
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIRO.HybridIROLazy.mp{2} = FMap.empty)
     ec_auto
   -- EC: sim.
-  --     (GAP 15: `sim` finds no equality set for the call, the precondition's being a `glob`
-  --     region and a variable; the call with EC's set, its oracles by `sim`)
-  stmt_wp
-  equiv_call (_ : ={glob BlockSim} ∧
-    §HybridIRO.HybridIROLazy.mp{1} = §HybridIRO.HybridIROLazy.mp{2})
-  · equiv_proc (§HybridIRO.HybridIROLazy.mp{1} = §HybridIRO.HybridIROLazy.mp{2})
-    equiv_proc; sim
-  · equiv_proc (§HybridIRO.HybridIROLazy.mp{1} = §HybridIRO.HybridIROLazy.mp{2})
-    equiv_proc; sim
-  · have H : equiv[ RaiseHybridIRO(HybridIRO.HybridIROLazy).f (x) ~
-        RaiseHybridIRO(HybridIRO.HybridIROLazy).f (x) :
-        ={x, HybridIRO.HybridIROLazy.mp} ==> ={res, HybridIRO.HybridIROLazy.mp} ] := by
-      equiv_proc; sim
-    equiv_conseq_frame H
-  ec_auto
+  sim
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
 include BlockSim_init in
@@ -3504,20 +3489,7 @@ theorem HybridIROExper_Experiment_Eager (m : VariableAssignment) :
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIRO.HybridIROEager.mp{1} = FMap.empty)
     ec_auto
   -- EC: sim.
-  --     (GAP 15, as in `Experiment_HybridIROExper_Lazy`)
-  stmt_wp
-  equiv_call (_ : ={glob BlockSim} ∧
-    §HybridIRO.HybridIROEager.mp{1} = §HybridIRO.HybridIROEager.mp{2})
-  · equiv_proc (§HybridIRO.HybridIROEager.mp{1} = §HybridIRO.HybridIROEager.mp{2})
-    equiv_proc; sim
-  · equiv_proc (§HybridIRO.HybridIROEager.mp{1} = §HybridIRO.HybridIROEager.mp{2})
-    equiv_proc; sim
-  · have H : equiv[ RaiseHybridIRO(HybridIRO.HybridIROEager).f (x) ~
-        RaiseHybridIRO(HybridIRO.HybridIROEager).f (x) :
-        ={x, HybridIRO.HybridIROEager.mp} ==> ={res, HybridIRO.HybridIROEager.mp} ] := by
-      equiv_proc; sim
-    equiv_conseq_frame H
-  ec_auto
+  sim
 
 -- EC reads `HybridIRODist`'s globals off its code (for `HybridIROExper_Lazy_Eager`'s restriction)
 attribute [local fp_bound] GaudisCrypt.SHA3.Sponge.fvP_HybridIRODist_le

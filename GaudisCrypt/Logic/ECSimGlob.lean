@@ -18,6 +18,14 @@ open GaudisCrypt.Lib.RO.Instantiate
 
 variable {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
 
+/-- Outside the `glob` of each of two finitely supported regions, outside the `glob` of their
+join (EC's `glob A` and `glob B` together: the frame of a call that touches neither). -/
+theorem Footprint.le_compl_glob_sup {M A B : Footprint VariableAssignment}
+    (hM : M.FinitelySupported) (hA : A.FinitelySupported) (hB : B.FinitelySupported)
+    (h₁ : M ≤ A.globᶜ) (h₂ : M ≤ B.globᶜ) : M ≤ (A ⊔ B).globᶜ :=
+  Footprint.le_compl_glob_symm (hA.sup hB)
+    (sup_le (Footprint.le_compl_glob_symm hM h₁) (Footprint.le_compl_glob_symm hM h₂))
+
 /-- **A call of the same procedure, a region kept equal** (EC's `sim` through a call): equal
 arguments and states equal on `R` (the callee inside `R`) before; after, equal results, states
 equal on `R`, and each side's globals in the frame `Fr` of its own before the call. -/

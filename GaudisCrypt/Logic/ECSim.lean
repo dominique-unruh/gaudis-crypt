@@ -288,6 +288,16 @@ def lastCalleeModule? (s : Lean.Expr) : Option Lean.Expr := do
   guard (p.isAppOfArity ``Module.Proc.procedure 2)
   return p.appArg!
 
+/-- A proof (as a term) that the callee is outside `G.glob`, `G` a join of regions: each part by
+`fp_disjoint`, joined by `Footprint.le_compl_glob_sup`. -/
+partial def globCompl (G : Lean.Expr) : TacticM Term := do
+  let n := G.getAppNumArgs
+  if n ≥ 2 && (G.isAppOf ``Max.max || G.isAppOf ``SemilatticeSup.sup) then
+    let a ← globCompl (G.getArg! (n - 2))
+    let b ← globCompl (G.getArg! (n - 1))
+    `(Footprint.le_compl_glob_sup (by fp_finite) (by fp_finite) (by fp_finite) $a $b)
+  else `(by fp_disjoint)
+
 /-- EC's `sim` through a call with an equality set: when the judgment's precondition keeps a
 region `R` equal (`R.touched_getter.get σ₁.globals = R.touched_getter.get σ₂.globals`) that
 contains the callee `M` (`fp_le`), the call rule `prhlStmt_seq_call_glob`, its frames the global
@@ -329,7 +339,7 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
     let (Rs, xs) := eqset
     -- EC's call keeps every variable outside the callee: the frames also cover what the
     -- postcondition reads
-    let (_, ys) ← eqSetOf (ty.getArg! 3)
+    let (Qs, ys) ← eqSetOf (ty.getArg! 3)
     let xs := xs ++ ys.filter (!xs.contains ·)
     -- the region containing the callee
     let MS ← Term.exprToSyntax M
@@ -383,6 +393,22 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
         let [] ← runOn m.mvarId! (← `(tactic| fp_disjoint)) | failure
         frames := frames.push (← `(Module.Proc.frame_lens $XS (by fp_disjoint)))
       catch _ => s'.restore
+    -- … and the regions kept equal (`glob B` of a declared module, or several joined) that `M`
+    -- stays out of
+    for G in Rs ++ Qs.filter (!Rs.contains ·) do
+      if G == R then continue
+      let GS ← Term.exprToSyntax G
+      let s' ← saveState
+      let log ← Core.getMessageLog
+      try
+        let fr ← `(Module.Proc.frame_glob (M := $MS) $GS (by fp_finite) $(← globCompl G))
+        let e ← Term.withoutErrToSorry do
+          let e ← Term.elabTerm fr none
+          Term.synthesizeSyntheticMVarsNoPostponing
+          instantiateMVars e
+        if e.hasSorry || e.hasExprMVar then failure
+        frames := frames.push (← Term.exprToSyntax e)
+      catch _ => s'.restore; Core.setMessageLog log
     let fr ← match frames.back? with
       | none => `(Module.Proc.frame_true _)
       | some l => frames.pop.foldrM (fun f acc => `(Module.Proc.frame_and $f $acc)) l
@@ -813,6 +839,14 @@ frames need `Logic/ECConseqFrame.lean`, which comes later than this file). -/
 initialize simWhileHook : IO.Ref (MVarId → Lean.Expr → MetaM (Option (MVarId × MVarId))) ←
   IO.mkRef fun _ _ => pure none
 
+/-- **`sim` through a call of a declared module applied to oracles**: on `g`, both sides ending
+with the call of the same `D(O)` procedure, with the equality set: EC's `call (_ : ={glob B, x,
+…})`, the oracles' judgments closed by `sim`; the goal of the code before the call, or `none`.
+`Logic/ECSimAbstract.lean` sets it (the call tactics come later than this file). -/
+initialize simAbstractCallHook :
+    IO.Ref (MVarId → Array Lean.Expr × Array Lean.Expr → TacticM (Option MVarId)) ←
+  IO.mkRef fun _ _ => pure none
+
 /-- `auto_close` (`Logic/ECClose.lean`, which imports this file) on `g`, when the environment has
 it: the goals left (`[g]` if it does not close it). -/
 def autoCloseIfAvailable (g : MVarId) : TacticM (List MVarId) := do
@@ -929,6 +963,10 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
       match ← callGlob g eqset with
       | (some g', _) => return ← sim g' frame? (fuel - 1) eqset inv?
       | (none, e?) => noEqset? := e?
+    -- a declared module applied to oracles: the equality set as the invariant of its oracles
+    if noEqset?.isSome then
+      if let some g' ← (← simAbstractCallHook.get) g eqset then
+        return ← sim g' frame? (fuel - 1) eqset inv?
     -- two concrete callees the equality set's call rule does not take (they are not the same
     -- term: `S(IF'(F)).fi`, `S(Valid2(F)).fi`), in strict mode: `sim` stops here, and its caller
     -- inlines them, as EC's `sim` goes into such callees.  Not the plain call rule below on

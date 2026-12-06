@@ -23,12 +23,8 @@ Translation:
 -/
 
 /-!
-## Declarations
+## Translation notes on the declarations
 
-The modules, module variables and plain lemmas of this file, before its proofs (in EC each
-stands at its place among the lemmas).  They are the first port's (2026-10/11).
-
-The first port's translation notes (some mention declarations that went with its proofs):
 * `require import Common Sponge. import BIRO.` is the `open` below: unqualified names are
   `Sponge`'s (`DISTINGUISHER`, `RealIndif`, `LowerDist` …) and `IRO` is `Sponge.BIRO.IRO`.
 * `type state = SLCommon.state`, `op parse = BlockSponge.parse`, `op valid = Gconcl_list.valid`
