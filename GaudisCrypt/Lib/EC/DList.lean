@@ -126,6 +126,15 @@ variable {t : Type} [Inhabited t]
 theory_params where
   d : SubProbability t
 
+-- EC's `module Sample = { proc sample(n:int): t list = { var r; r <$ dlist d n; return r; } }`
+module Sample {
+  proc sample (n : ℤ) : (List t) {
+    var r : List t;
+    r <$ dlist d $n;
+    return $r
+  };
+}
+
 module LoopSnoc {
   proc sample (n : ℤ) : (List t) {
     var i : ℤ, r : t, l : List t;

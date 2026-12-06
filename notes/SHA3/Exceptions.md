@@ -392,10 +392,16 @@ replay the run's history), which the Gaudí rule does not formalize.  The oracle
 from a sampling of `dlist` to a loop by two `transitivity` steps, through `Sample.sample` and
 `LoopSnoc.sample` (theory `Program`, `Sample_LoopSnoc_eq`).
 
-**Gaudí.** EC's module `Sample` is not ported: the two steps are one, through `LoopSnoc.sample`,
-its first leg a sampling against the call of `LoopSnoc.sample` (`dout_LoopSnoc`,
-`dlist_LoopSnoc`: `prhlStmt_seq_sample_run_map_right`, `prhlStmt_dlist_left`, from
-`LoopSnoc.sample_denotation`).
+**Gaudí.** EC's module `Sample` was not ported: the two steps were one, through
+`LoopSnoc.sample`, its first leg a sampling against the call of `LoopSnoc.sample`
+(`dout_LoopSnoc`, `dlist_LoopSnoc`: `prhlStmt_seq_sample_run_map_right`, `prhlStmt_dlist_left`,
+from `LoopSnoc.sample_denotation`).
+
+**Partly closed (2026-12-06).** `Sample` and `Sample_LoopSnoc_eq` are in the theory `Program`
+(`Lib/EC/DList.lean`, `Lib/EC/DListSample.lean`), and `rw_RF_List_While` (`SHA3OSecurity`) is
+EC's script: two `transitivity{1}` steps, `inline*; auto` and `call (Sample_LoopSnoc_eq)`.
+`equiv_ro_iro` (`SHA3Security`) is still the one step with `dout_LoopSnoc`: EC's first leg
+there is `rnd to_list (fun x => oget (of_list x))`.
 
 **Closed (2026-11-18).** E12 also covered `BlockGen_loop_direct` (`Sponge.ec`), proven by two
 equivalences through an auxiliary module `BlockGenCall` for want of a `bypr` rule, and EC's

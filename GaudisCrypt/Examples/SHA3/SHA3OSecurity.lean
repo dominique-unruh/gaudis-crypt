@@ -6,6 +6,7 @@ import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Lib.EC.Distr
 import GaudisCrypt.Lib.EC.DList
 import GaudisCrypt.Lib.EC.DListCall
+import GaudisCrypt.Lib.EC.DListSample
 import GaudisCrypt.Logic.FootprintUpper
 import GaudisCrypt.Logic.PRHLFrame
 import GaudisCrypt.Logic.ECWhileHoare
@@ -45,9 +46,8 @@ Translation:
   `SH.OIndif` are clones of one theory at the same `state`, so these are the same module types,
   and the subtyping is the theory's (`module_subtype`, declared there once);
 * EC's theory `Program` (the clone `PBool`: `Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is
-  `DList.Program` with `LoopSnoc.sample` and the rule `prhlStmt_dlist_left`
-  (`Lib/EC/DListCall.lean`); EC's two `transitivity` steps through `Sample.sample` and
-  `LoopSnoc.sample` are one, its first leg the lemma `Preimage.dlist_LoopSnoc` (as in E12);
+  `DList.Program` (`Lib/EC/DList.lean`, `DListSample.lean`); `rw_RF_List_While` goes through
+  `Sample.sample` and `LoopSnoc.sample` by EC's two `transitivity` steps (since 2026-12-06);
 * the sections' operators on maps (`inv`, `eq_extend_size`) and the value lemmas about them
   that EC proves inline by `smt` (`inv_fresh`, `eq_extend_size_set_lt`, …) are the first port's;
 * `FSetSize`'s `proc get = f` (outside its module type) makes `FSetSize(F)` an `Oracle` in EC:
@@ -639,24 +639,6 @@ module RFWhile : SORO.RF_T {
   };
 }
 
-/-- EC's `Sample_LoopSnoc_eq` (theory `Program`, the clone `PBool`), through `Sample.sample`:
-sampling `dlist dbool size_out` is running `LoopSnoc.sample(size_out)`.  EC's module `Sample` is
-not ported (the first port has `LoopSnoc` and the rule `prhlStmt_dlist_left`,
-`Lib/EC/DListCall.lean`): EC's two `transitivity` steps of `rw_RF_List_While` are one, with this
-as its first leg (as in exception E12). -/
-theorem dlist_LoopSnoc :
-    equiv[ True ==> §z{1} = §z{2} ]
-      { var z : List Bool;
-        z <$ dlist dbool size_out; } ~
-      { var z : List Bool;
-        z <- call
-          GaudisCrypt.SHA3.SHA3OSecurity.PBool.LoopSnoc.sample (size_out); } := by
-  refine GaudisCrypt.SHA3.SHA3OSecurity.PBool.prhlStmt_dlist_left _
-    { get := fun _ => size_out } (fun _ => rfl) ?_
-  equiv_call (_ : ={arg} ==> ={res})
-  · equiv_proc; sim
-  · ec_auto
-
 /-- EC's `local equiv rw_RF_List_While :
 RFList.get ~ RFWhile.get : ={arg, glob RFList} ==> ={res, glob RFWhile}`. -/
 theorem rw_RF_List_While :
@@ -667,24 +649,35 @@ theorem rw_RF_List_While :
   -- EC: conseq(:_==> z{1} = l{2})=> />.
   equiv_conseq (: _ ==> §z{1} = §l{2})
   · ec_close
-  -- EC: transitivity{1} { z <@ Sample.sample(size_out); } (true ==> ={z}) (true ==> z{1} = l{2})
-  --     … transitivity{1} { z <@ LoopSnoc.sample(size_out); } (true ==> ={z})
-  --       (true ==> z{1} = l{2})=>/>; last first.
-  --     (one step: EC's module `Sample` is not ported, `dlist_LoopSnoc`)
+  -- EC: transitivity{1} { z <@ Sample.sample(size_out); } (true ==> ={z})
+  --       (true ==> z{1} = l{2})=>/>.
   equiv_trans{1} {
-      z <- call GaudisCrypt.SHA3.SHA3OSecurity.PBool.LoopSnoc.sample (size_out); }
+      z <- call PBool.Sample.sample (size_out); }
     (True ==> §z{1} = §z{2}) (True ==> §z{1} = §l{2})
   · intro σ₁ σ₂ _
     exact ⟨σ₁, trivial⟩
   · intro τ₁ τ τ₂ h₁ h₂
     exact h₁.trans h₂
-  -- EC: by call(Sample_LoopSnoc_eq); auto.
-  · exact dlist_LoopSnoc
+  -- EC: + by inline*; auto.
+  · stmt_inline*
+    ec_auto
+  -- EC: transitivity{1} { z <@ LoopSnoc.sample(size_out); } (true ==> ={z})
+  --       (true ==> z{1} = l{2})=>/>; last first.
+  equiv_trans{1} {
+      z <- call PBool.LoopSnoc.sample (size_out); }
+    (True ==> §z{1} = §z{2}) (True ==> §z{1} = §l{2})
+  · intros; exact ⟨‹ProgramState›, trivial⟩
+  · intro τ₁ τ τ₂ h₁ h₂
+    exact h₁.trans h₂
+  rotate_left
   -- EC: + inline*; auto; sim.
   --       by while(={l, i} /\ n{1} = size_out); auto; smt(cats1).
   · stmt_inline*; stmt_wp
     equiv_while (={i} ∧ §l0{1} = §l{2} ∧ §n{1} = size_out)
     · ec_auto; ec_close
+    ec_auto
+  -- EC: by call(Sample_LoopSnoc_eq); auto.
+  · equiv_call PBool.Sample_LoopSnoc_eq
     ec_auto
 
 -- EC's `op inv` (l. 331) is the first port's
