@@ -793,9 +793,17 @@ Document each in the docstring when it applies.
   `Params.to_list`, the goal about the operator `to_list`): the pattern is not found; state the
   fact first at the operators (`have ht : take size_out (to_list r) = to_list r :=
   take_oversize _ _ (le_of_eq (Params.spec_dout r))`) and rewrite with `ht`.
-* **`Sample.sample` / `LoopSnoc.sample` of EC's theory `Program`**: not modules here.  A
-  `transitivity` through them is one `equiv_trans{1}` through the first port's
-  `Prog.LoopSnoc.sample` call, first leg `SHA3Security.Preimage.dout_LoopSnoc` (E12).
+* **`Sample.sample` / `LoopSnoc.sample` of EC's theory `Program`** are modules of
+  `DList.Program` (`Lib/EC/DList.lean`), with `Sample_LoopSnoc_eq` (`Lib/EC/DListSample.lean`,
+  to be imported *before* the `clone`: a clone has the lemmas of the files imported when it is
+  made).  EC's two `transitivity{1}` steps are `equiv_trans{1} { l <- call Prog.Sample.sample
+  (n); … }` and `equiv_trans{1} { l <- call Prog.LoopSnoc.sample (n); }`; the first leg is EC's
+  (`inline*; auto`, or `rnd f g` with EC's conditions as side goals), the second `equiv_call
+  Prog.Sample_LoopSnoc_eq; ec_auto`.  For that call the middle relation is EC's
+  (`={glob SRO.RO.RO} ==> ={glob SRO.RO.RO, l}`), not the whole memory: the call's frame is by
+  variables, and it needs the two procedures' footprints (`@[fp_bound] theorem … : FVP.fvP
+  Prog.Sample.sample ≤ ⊥ := by fp_module`).  The side conditions of `equiv_trans` come with the
+  states introduced or not: `intros; exact ⟨‹ProgramState›, trivial⟩` works for both.
 * **A theory's lemma applied to concrete modules** (`SHA3Security.ec`:
   `rewrite (preimage_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m ha init_ha)`,
   `exists (SimSetSize(Simulator))`): give each concrete module its globals once, at the module

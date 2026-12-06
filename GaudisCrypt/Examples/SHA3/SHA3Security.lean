@@ -7,6 +7,8 @@ import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.ExpectationCall
 import GaudisCrypt.Logic.EqualOutside
 import GaudisCrypt.Lib.EC.DList
+import GaudisCrypt.Lib.EC.DListSample
+import GaudisCrypt.Logic.ECRnd
 import GaudisCrypt.Lib.EC.ListRange
 import GaudisCrypt.Logic.PRHLTransitivity
 import GaudisCrypt.Logic.PRHLFrame
@@ -37,12 +39,11 @@ Translation:
   first port's (`SHA3Security.Preimage.*`).  EC states and proves them, and the local
   `equiv_sponge_perm`, `equiv_ro_iro`, again in each section, word for word: here once, in
   `Preimage`, and opened in `SecondPreimage` and `Collision`.
-* EC's theory `Program` (`Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is not ported as modules:
-  the first port has `LoopSnoc.sample` and its run (`LoopSnoc.sample_denotation`).  EC's two
-  `transitivity` steps of `equiv_ro_iro`, through `Sample.sample` and through `LoopSnoc.sample`,
-  are one step through `LoopSnoc.sample`, with the lemma `dout_LoopSnoc` as its first leg
-  (as in exception E12: a sampling against the call of `LoopSnoc.sample`, by the first port's
-  rule `prhlStmt_seq_sample_run_map_right`; the only lemma of the file not in EC's script).
+* EC's theory `Program` (`Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is `DList.Program`
+  (`Lib/EC/DList.lean`, `DListSample.lean`); `equiv_ro_iro` goes through `Sample.sample` (EC's
+  `rnd to_list (fun x => oget (of_list x))`) and `LoopSnoc.sample` by EC's two `transitivity`
+  steps (since 2026-12-06; the first relation is over all globals where EC's is `={glob
+  SRO.RO.RO, x}`).
 
 Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 1 (closed 2026-11-17): `inline*` opens `Perm.f` behind the first port's views.
@@ -185,17 +186,6 @@ theorem to_list_oget_of_list (l : List Bool) (h : size l = size_out) :
   have := (Params.to_listK v l).mpr hv
   simp only [of_list, to_list, hv, oget, Option.getD_some]
   exact this
-
-/-- `dout` is `dlist dbool size_out` read back by `of_list` (`dout_equal_dlist`, `to_listK`). -/
-theorem dout_dlist : dout = (dlist dbool size_out).hbind fun l => pure (oget (of_list l)) := by
-  refine SubProbability.ext_of_expected fun F => ?_
-  rw [SubProbability.expected_hbind]
-  change _ = (dlist dbool Params.size_out).expected _
-  rw [← Params.dout_equal_dlist, SubProbability.expected_bind]
-  simp only [expected_pure]
-  refine congrArg (Params.dout.expected) (funext fun x => ?_)
-  have := (Params.to_listK x (Params.to_list x)).mp rfl
-  simp only [of_list, this, oget, Option.getD_some]
 
 /-! ### The real side of the sections' first `have`
 
@@ -556,37 +546,32 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
     ec_auto
   ec_auto
 
-/-- EC's `Sample_LoopSnoc_eq` (theory `Program`) under `rnd to_list (fun x => oget (of_list x))`:
-sampling `dout` is running `LoopSnoc.sample(size_out)` and reading the list back.  EC's module
-`Sample` is not ported (the first port has `LoopSnoc` and its run, `LoopSnoc.sample_denotation`):
-EC's two `transitivity` steps of `equiv_ro_iro` through `Sample.sample` and `LoopSnoc.sample`
-are one, with this as its first leg, proved by the first port's rule. -/
-theorem dout_LoopSnoc :
-    equiv[ §allGlobals{1} = §allGlobals{2} ==>
-        §allGlobals{1} = §allGlobals{2} ∧
-          §(localVarLens "r" f_out){1} = §(localVarLens "r" f_out){2} ]
-      { var l : List Bool;
-        l <- [];
-        (localVarLens "r" f_out) <$ dout; } ~
-      { var l : List Bool;
-        l <- call
-          GaudisCrypt.SHA3.SHA3Security.Preimage.Prog.LoopSnoc.sample (size_out);
-        (localVarLens "r" f_out) <- oget (of_list §l); } := by
-  stmt_wp; stmt_sp
-  stmt_split{1} 1
-  stmt_split{2} 1
-  refine prhlStmt_seq_sample_run_map_right (x₂ := liftLens (localVarLens "l" (List Bool)))
-    (fun _ _ => dlist dbool size_out) (fun l => oget (of_list l)) ?_
-  equiv_skip
-  intro τ₁ τ₂ hP
-  refine ⟨?_, GaudisCrypt.SHA3.SHA3Security.dout_dlist, fun _ _ => ?_⟩
-  · refine (programDenotation_call_apply _ _ _ τ₂).trans ?_
-    erw [DList.Program.LoopSnoc.sample_denotation]
-    refine SubProbability.ext_of_expected fun F => ?_
-    simp only [SubProbability.expected_hbind, expected_pure]
-    rw [show ProgramState.globalL.set τ₂.globals τ₂ = τ₂ from ProgramState.globalL.get_set τ₂]
-  · simp_reads
-    exact hP.1
+omit [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params] in
+/-- EC's `supp_dlist` at `dbool`, `size_out` (one direction): a list `dlist` gives has `size_out`
+bits.  For the conditions of `rnd to_list (fun x => oget (of_list x))` in `equiv_ro_iro`. -/
+theorem size_of_supp_dlist {b : List Bool} (hb : b ∈ (dlist dbool size_out).support) :
+    size b = size_out := by
+  by_contra hne
+  have h0 := dlist_supp dbool size_out b (by
+    have := Params.size_out_gt0
+    simp only [size, size_out] at hne ⊢
+    omega)
+  refine hb ?_
+  change ((dlist dbool size_out).1 {b}).toNNReal = 0
+  rw [h0]; rfl
+
+omit [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params] in
+/-- EC's `dout_equal_dlist` with `dmap1E`, at an image point: `to_list a` has `a`'s mass. -/
+theorem dlist_to_list (a : f_out) : (dlist dbool size_out).1 {to_list a} = dout.1 {a} := by
+  rw [← map_mu1_inj dout (f := to_list) Params.to_list_inj a]
+  exact congrArg (fun μ : SubProbability (List Bool) => μ.1 {to_list a})
+    Params.dout_equal_dlist.symm
+
+/-- `Sample.sample` and `LoopSnoc.sample` have no variables (EC reads it off the code): the frame
+of `call Sample_LoopSnoc_eq`. -/
+@[fp_bound] theorem fvP_Prog_Sample_sample : FVP.fvP Prog.Sample.sample ≤ ⊥ := by fp_module
+
+@[fp_bound] theorem fvP_Prog_LoopSnoc_sample : FVP.fvP Prog.LoopSnoc.sample ≤ ⊥ := by fp_module
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: both cases of the oracle, each with a loop
@@ -721,12 +706,11 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
             (le_of_eq (GaudisCrypt.SHA3.SHA3Security.Params.spec_dout r₁))).symm.trans ‹_›
     -- EC: alias{1} 1 l = [<:bool>].
     stmt_alias{1} 1 l = ([] : List Bool)
-    -- EC: transitivity {1} { l <@ Sample.sample(size_out); r <- oget (of_list l); } (…) (…)
-    --     … transitivity{1} { l <@ LoopSnoc.sample(size_out); } (…) (…)
-    --     (one step: EC's module `Sample` is not ported, `dout_LoopSnoc`)
+    -- EC: transitivity {1} { l <@ Sample.sample(size_out); r <- oget (of_list l); }
+    --       (={glob SRO.RO.RO, x} ==> ={glob SRO.RO.RO, r}) (… ==> …); progress.
+    --     + smt().
     equiv_trans{1} {
-        l <- call
-          GaudisCrypt.SHA3.SHA3Security.Preimage.Prog.LoopSnoc.sample (size_out);
+        l <- call Prog.Sample.sample (size_out);
         (localVarLens "r" f_out) <- oget (of_list §l); }
       (§allGlobals{1} = §allGlobals{2} ==>
         §allGlobals{1} = §allGlobals{2} ∧
@@ -747,98 +731,157 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     · rintro τ₁ τ τ₂ ⟨hg, hr⟩ h
       rw [hg, hr]
       exact h
-    · exact dout_LoopSnoc
-    -- EC: inline*; sp; wp.
+    -- EC: + inline*; sp; wp.
+    --       rnd to_list (fun x => oget (of_list x)); auto; progress.
     · stmt_inline*; stmt_sp; stmt_wp
-      -- EC: conseq(:_==> i{2} = size_out /\ size l0{1} = i{2} /\ … ); progress.
-      equiv_conseq (: _ ==> §i{2} = size_out ∧ size §l0{1} = §i{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
-        ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
+      equiv_rnd (to_list) (fun x => oget (of_list x))
+      ec_auto; ec_progress
+      -- EC: - smt(spec_dout supp_dlist to_listK spec2_dout size_out_gt0).
+      · exact (GaudisCrypt.SHA3.SHA3Security.to_list_oget_of_list b
+          (size_of_supp_dlist ‹_›)).symm
+      -- EC: - rewrite -dout_equal_dlist dmap1E; apply mu_eq=> x/=. smt(to_listK).
+      · have h1 := GaudisCrypt.SHA3.SHA3Security.to_list_oget_of_list b
+          (size_of_supp_dlist ‹_›)
+        have key := dlist_to_list (oget (of_list b))
+        rw [h1] at key
+        simp only [mu1, key]
+      -- EC: - rewrite-dout_equal_dlist supp_dmap; smt(dout_full).
+      · have h0 : (dlist dbool size_out).ofEvent {to_list a} = 0 := ‹_›
+        rw [SubProbability.ofEvent, dlist_to_list] at h0
+        exact (‹a ∈ dout.support› : _) h0
+      -- EC: smt(to_listK).
+      all_goals
+        have := (Params.to_listK a (Params.to_list a)).mp rfl
+        simp only [of_list, to_list, this, oget, Option.getD_some]
+    -- EC: wp=>/=.
+    stmt_wp
+    -- EC: conseq(:_==> i{2} = size_out /\ size l{1} = size_out /\ …); progress.
+    equiv_conseq (: _ ==> §i{2} = size_out ∧ size §l{1} = size_out ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
+      (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
+      (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
+      take §i{2} §l{1} = §bs0{2} ∧
+      take §i{2} §l{1} =
+        List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
+    --     + have[]//=h h1:=to_listK (oget (of_list l_L)) l_L; rewrite h1//==> {h1 h}.
+    --       smt(spec2_dout).   (twice)
+    · ec_progress
+      all_goals rw [GaudisCrypt.SHA3.SHA3Security.to_list_oget_of_list _ ‹_›]
+      assumption
+    -- EC: transitivity{1} { l <@ LoopSnoc.sample(size_out); }
+    --       (={glob SRO.RO.RO} ==> ={glob SRO.RO.RO, l}) (… ==> …); progress.
+    equiv_trans{1} {
+        l <- call Prog.LoopSnoc.sample (size_out); }
+      (={glob SRO.RO.RO} ==> ={glob SRO.RO.RO, l})
+      (§x{1} = §x1{2} ∧ §i{2} = 0 ∧ §n0{2} = size_out ∧ mp = §IRO.mp{2} ∧
+          same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧ §bs0{2} = [] ==>
+        §i{2} = size_out ∧ size §l{1} = size_out ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
         (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
         (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
         (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
-        §l0{1} = §bs0{2} ∧
-        §bs0{2} = List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
-      --     + smt(take_oversize).
-      --     + smt(take_oversize).
-      --     (EC's first `conseq` after `Sample` is folded in: `to_list (oget (of_list l)) = l`
-      --     for `size l = size_out`, the first port's `to_list_oget_of_list`)
-      · ec_progress
-        all_goals
-          rw [GaudisCrypt.SHA3.SHA3Security.to_list_oget_of_list _ ‹_›]
-          exact take_oversize _ _ (le_of_eq ‹_›)
-      -- EC: while(0 <= i{2} <= size_out /\ size l0{1} = i{2} /\ n0{2} = size_out /\ ={i} /\
-      --       n{1} = n0{2} /\ … ).
-      equiv_while (0 ≤ §i{2} ∧ §i{2} ≤ size_out ∧ size §l0{1} = §i{2} ∧ §n0{2} = size_out ∧
-        §i0{1} = §i{2} ∧ §n{1} = §n0{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
-        ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
-        (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
-        (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
-        (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
-        (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
-        §l0{1} = §bs0{2} ∧
-        §bs0{2} = List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
-      -- EC: + sp; wp=> //=.
-      --       rcondt{2} 1; 1:auto; progress.
-      · stmt_sp; stmt_wp
-        stmt_rcondt{2} 1
-        · intro σ₁
-          ec_auto
-          --     - have[]h1 [] h2 h3 := H1.
-          --       have:=h2 x0{hr}; rewrite H2/= negb_exists/= =>/(_ (size bs0{hr})).
-          --       rewrite size_ge0 H9/=; apply absurd =>/= h.
-          --       by have //=:= H5 _ _ h.
-          rintro i n0 x1 IRO_mp bs0 x2 n1
-            ⟨⟨⟨h0, -, -, rfl, -, -, hs, hnd, -, -, h5, -, -, -⟩, -, hlt⟩, hx⟩
-          have e := Prod.mk.inj hx
-          rw [e.1, e.2]
-          simp only [Bool.not_eq_true', decide_eq_false_iff_not]
-          intro hd
-          rcases h5 _ _ hd with h | ⟨-, -, h⟩
-          · exact hnd (hs.2.1 _ ⟨i, h0, of_decide_eq_true hlt, h⟩)
-          · exact lt_irrefl _ h
-        -- EC: wp; rnd; auto; progress.
-        --     - smt(size_ge0).
-        --     - smt().
-        stmt_wp; equiv_rnd; ec_auto; ec_progress
-        -- EC: - by rewrite size_cat/=.
-        · rw [size_cat]; rfl
-        -- EC: - by rewrite mem_set; left; rewrite H3.
-        · rw [FMap.mem_set]; left; exact ‹∀ l j, mp.dom (l, j) → mp₂.dom (l, j)› _ _ ‹_›
-        -- EC: - rewrite get_setE (H4 _ _ H11). have/#: !(l1, j) = (x0{2}, size bs0{2}). …
-        · have hne : (l, j) ≠ (x2₂, size bs0₂) := by
-            rintro e
-            obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
-            exact ‹¬m₁.dom _› ((‹same_ro m₁ mp›).2.1 _
-              ⟨_, ‹0 ≤ size bs0₂›, ‹size bs0₂ < size_out›, ‹mp.dom _›⟩)
-          rw [FMap.get_set_neqE _ _ _ _ hne]
-          exact ‹∀ l j, mp.dom (l, j) → mp₂.get (l, j) = mp.get (l, j)› _ _ ‹_›
-        -- EC: - move:H11; rewrite mem_set. case((l1, j) \in BIRO.IRO.mp{2})=>//= h; 1: smt(). …
-        · rcases (FMap.mem_set _ _ _ _).mp ‹_› with h | h
-          · rcases ‹∀ l j, mp₂.dom (l, j) → _› _ _ h with h | ⟨h1, h2, h3⟩
-            · exact Or.inl h
-            · exact Or.inr ⟨h1, h2, by omega⟩
-          · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
-            exact Or.inr ⟨rfl, ‹0 ≤ size bs0₂›, by omega⟩
-        -- EC: - rewrite mem_set. case(j = size bs0{2})=>//=. … by apply H6.
-        · rw [FMap.mem_set]
-          by_cases hj : j = size bs0₂
-          · right; rw [hj]
-          · left; exact ‹∀ j, 0 ≤ j ∧ j < size bs0₂ → mp₂.dom (x2₂, j)› j ⟨‹0 ≤ j›, by omega⟩
-        -- EC: - by rewrite cats1 get_set_sameE oget_some.
-        · rw [FMap.get_set_sameE]; rfl
-        -- EC: - rewrite get_set_sameE oget_some H7 rangeSr. … by rewrite get_set_neqE //=; smt().
-        · rw [FMap.get_set_sameE, rangeSr 0 _ ‹0 ≤ size bs0₂›]
-          simp only [rcons, List.map_append, List.map_cons, List.map_nil, FMap.get_set_sameE]
-          congr 1
-          refine Eq.trans (b := List.map (fun j => oget (mp₂.get (x2₂, j))) (range 0 (size bs0₂)))
-            ‹_› (List.map_congr_left fun j hj => ?_)
-          have hj' := (mem_range 0 _ j).mp hj
-          rw [FMap.get_set_neqE _ _ _ _ (fun e => by obtain ⟨-, e⟩ := Prod.mk.inj e; omega)]
-      -- EC: auto; progress.  (… smt(size_out_gt0) …)
+        take §i{2} §l{1} = §bs0{2} ∧
+        take §i{2} §l{1} =
+          List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
+    --     + smt().
+    · intro σ₁ σ₂ h
+      refine ⟨σ₁, rfl, ?_⟩
+      ec_close
+    · rintro τ₁ τ τ₂ ⟨-, hl⟩ h
+      rw [hl]
+      exact h
+    -- EC: + by call Sample_LoopSnoc_eq; auto.
+    · equiv_call Prog.Sample_LoopSnoc_eq
       ec_auto
-      ec_progress
-      exact GaudisCrypt.SHA3.SHA3Security.Params.size_out_gt0.le
+    -- EC: inline*; sp; wp.
+    stmt_inline*; stmt_sp; stmt_wp
+    -- EC: conseq(:_==> i{2} = size_out /\ size l0{1} = i{2} /\ … ); progress.
+    equiv_conseq (: _ ==> §i{2} = size_out ∧ size §l0{1} = §i{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
+      ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
+      (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
+      (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
+      §l0{1} = §bs0{2} ∧
+      §bs0{2} = List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
+    --     + smt(take_oversize).
+    --     + smt(take_oversize).
+    · ec_progress
+      all_goals exact take_oversize _ _ (le_of_eq ‹_›)
+    -- EC: while(0 <= i{2} <= size_out /\ size l0{1} = i{2} /\ n0{2} = size_out /\ ={i} /\
+    --       n{1} = n0{2} /\ … ).
+    equiv_while (0 ≤ §i{2} ∧ §i{2} ≤ size_out ∧ size §l0{1} = §i{2} ∧ §n0{2} = size_out ∧
+      §i0{1} = §i{2} ∧ §n{1} = §n0{2} ∧ same_ro §SRO.RO.RO.m{1} mp ∧
+      ¬ FMap.dom §SRO.RO.RO.m{1} §x1{2} ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.dom §IRO.mp{2} (l, j)) ∧
+      (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
+      (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
+      (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
+      §l0{1} = §bs0{2} ∧
+      §bs0{2} = List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
+    -- EC: + sp; wp=> //=.
+    --       rcondt{2} 1; 1:auto; progress.
+    · stmt_sp; stmt_wp
+      stmt_rcondt{2} 1
+      · intro σ₁
+        ec_auto
+        --     - have[]h1 [] h2 h3 := H1.
+        --       have:=h2 x0{hr}; rewrite H2/= negb_exists/= =>/(_ (size bs0{hr})).
+        --       rewrite size_ge0 H9/=; apply absurd =>/= h.
+        --       by have //=:= H5 _ _ h.
+        rintro i n0 x1 IRO_mp bs0 x2 n1
+          ⟨⟨⟨h0, -, -, rfl, -, -, hs, hnd, -, -, h5, -, -, -⟩, -, hlt⟩, hx⟩
+        have e := Prod.mk.inj hx
+        rw [e.1, e.2]
+        simp only [Bool.not_eq_true', decide_eq_false_iff_not]
+        intro hd
+        rcases h5 _ _ hd with h | ⟨-, -, h⟩
+        · exact hnd (hs.2.1 _ ⟨i, h0, of_decide_eq_true hlt, h⟩)
+        · exact lt_irrefl _ h
+      -- EC: wp; rnd; auto; progress.
+      --     - smt(size_ge0).
+      --     - smt().
+      stmt_wp; equiv_rnd; ec_auto; ec_progress
+      -- EC: - by rewrite size_cat/=.
+      · rw [size_cat]; rfl
+      -- EC: - by rewrite mem_set; left; rewrite H3.
+      · rw [FMap.mem_set]; left; exact ‹∀ l j, mp.dom (l, j) → mp₂.dom (l, j)› _ _ ‹_›
+      -- EC: - rewrite get_setE (H4 _ _ H11). have/#: !(l1, j) = (x0{2}, size bs0{2}). …
+      · have hne : (l, j) ≠ (x2₂, size bs0₂) := by
+          rintro e
+          obtain ⟨rfl, rfl⟩ := Prod.mk.inj e
+          exact ‹¬m₁.dom _› ((‹same_ro m₁ mp›).2.1 _
+            ⟨_, ‹0 ≤ size bs0₂›, ‹size bs0₂ < size_out›, ‹mp.dom _›⟩)
+        rw [FMap.get_set_neqE _ _ _ _ hne]
+        exact ‹∀ l j, mp.dom (l, j) → mp₂.get (l, j) = mp.get (l, j)› _ _ ‹_›
+      -- EC: - move:H11; rewrite mem_set. case((l1, j) \in BIRO.IRO.mp{2})=>//= h; 1: smt(). …
+      · rcases (FMap.mem_set _ _ _ _).mp ‹_› with h | h
+        · rcases ‹∀ l j, mp₂.dom (l, j) → _› _ _ h with h | ⟨h1, h2, h3⟩
+          · exact Or.inl h
+          · exact Or.inr ⟨h1, h2, by omega⟩
+        · obtain ⟨rfl, rfl⟩ := Prod.mk.inj h
+          exact Or.inr ⟨rfl, ‹0 ≤ size bs0₂›, by omega⟩
+      -- EC: - rewrite mem_set. case(j = size bs0{2})=>//=. … by apply H6.
+      · rw [FMap.mem_set]
+        by_cases hj : j = size bs0₂
+        · right; rw [hj]
+        · left; exact ‹∀ j, 0 ≤ j ∧ j < size bs0₂ → mp₂.dom (x2₂, j)› j ⟨‹0 ≤ j›, by omega⟩
+      -- EC: - by rewrite cats1 get_set_sameE oget_some.
+      · rw [FMap.get_set_sameE]; rfl
+      -- EC: - rewrite get_set_sameE oget_some H7 rangeSr. … by rewrite get_set_neqE //=; smt().
+      · rw [FMap.get_set_sameE, rangeSr 0 _ ‹0 ≤ size bs0₂›]
+        simp only [rcons, List.map_append, List.map_cons, List.map_nil, FMap.get_set_sameE]
+        congr 1
+        refine Eq.trans (b := List.map (fun j => oget (mp₂.get (x2₂, j))) (range 0 (size bs0₂)))
+          ‹_› (List.map_congr_left fun j hj => ?_)
+        have hj' := (mem_range 0 _ j).mp hj
+        rw [FMap.get_set_neqE _ _ _ _ (fun e => by obtain ⟨-, e⟩ := Prod.mk.inj e; omega)]
+    -- EC: auto; progress.  (… smt(size_out_gt0) …)
+    ec_auto
+    ec_progress
+    exact GaudisCrypt.SHA3.SHA3Security.Params.size_out_gt0.le
+
 
 section
 
