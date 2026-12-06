@@ -24,4 +24,20 @@ example : equiv[ ={y} ==> ={y} ] {
   · equiv_auto
   · equiv_auto
 
+/-- A name with one type on the left and another on the right (`b`): in the relation with the
+middle code, which is over the left side's variables, `b{2}` is the middle code's `b`; in the
+relation with the right side it is the right side's. -/
+example : equiv[ True ==> (§b{1} = true ↔ §b{2} = 1) ] {
+      var b : Bool;
+      b <- true;
+    } ~ {
+      var b : ℕ;
+      b <- 1;
+    } := by
+  equiv_trans{1} { b <- !false; } (True ==> §b{1} = §b{2}) (True ==> (§b{1} = true ↔ §b{2} = 1))
+  · intros; exact ⟨‹ProgramState›, trivial⟩
+  · intro τ₁ τ τ₂ h₁ h₂; rw [h₁]; exact h₂
+  · equiv_auto
+  · equiv_auto
+
 end GaudisCrypt.ECTransTest

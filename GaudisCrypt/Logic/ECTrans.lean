@@ -79,10 +79,19 @@ elab_rules (kind := equivTrans) : tactic
     -- the conditions, about `c₁` and `code`, and `code` and `c₂`
     let t₁ := mkAppN (mkConst ``prhlStmt) #[A, c₁, m, B]
     let t₂ := mkAppN (mkConst ``prhlStmt) #[A, m, c₂, B]
-    let P₁e ← elabRelCond t₁ P₁
-    let Q₁e ← elabRelCond t₁ Q₁
-    let P₂e ← elabRelCond t₂ P₂
-    let Q₂e ← elabRelCond t₂ Q₂
+    -- their variables: each relation's two programs', and what the goal's conditions read on
+    -- the side a program is on — the middle code on side `side` (not the goal's two sides':
+    -- a name of one type in the middle code and another on the goal's other side, `bs`, would
+    -- be no name in a relation with the middle code)
+    let (_, e₁, e₂) ← relSideParts ty
+    let (r₁, r₂) := (e₁.extract 1 e₁.size, e₂.extract 1 e₂.size)
+    let rm := if side == 1 then r₁ else r₂
+    let parts₁ := (#[c₁, m] ++ r₁ ++ rm, #[c₁] ++ r₁, #[m] ++ rm)
+    let parts₂ := (#[m, c₂] ++ rm ++ r₂, #[m] ++ rm, #[c₂] ++ r₂)
+    let P₁e ← elabRelCond t₁ P₁ (some parts₁)
+    let Q₁e ← elabRelCond t₁ Q₁ (some parts₁)
+    let P₂e ← elabRelCond t₂ P₂ (some parts₂)
+    let Q₂e ← elabRelCond t₂ Q₂ (some parts₂)
     let mS ← Term.exprToSyntax m
     let (p₁, q₁, p₂, q₂) := (← Term.exprToSyntax P₁e, ← Term.exprToSyntax Q₁e,
       ← Term.exprToSyntax P₂e, ← Term.exprToSyntax Q₂e)

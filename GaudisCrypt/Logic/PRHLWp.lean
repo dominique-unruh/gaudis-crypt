@@ -205,12 +205,18 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
 /-! ## Relational conditions in tactics -/
 
 /-- Elaborate the relational term `t` (`§x{1}`, `§x{2}`, `={x}` over the program variables of the
-goal `goalTy`) at type `T`, as a function `ProgramState → ProgramState → T`. -/
-def elabRelTerm (goalTy : Lean.Expr) (t : Term) (T : Lean.Expr) : TacticM Lean.Expr := do
+goal `goalTy`) at type `T`, as a function `ProgramState → ProgramState → T`.  `parts?`: the
+terms the variables are read off, all of them and by side, instead of the goal's
+(`relSideParts`): for a relation between other programs than the goal's (`equiv_trans`). -/
+def elabRelTerm (goalTy : Lean.Expr) (t : Term) (T : Lean.Expr)
+    (parts? : Option (Array Lean.Expr × Array Lean.Expr × Array Lean.Expr) := none) :
+    TacticM Lean.Expr := do
   -- a name with one type on the left and another on the right (after inlining) is a variable
   -- per side: `§x{i}` means side `i`'s
   let (all, sided) ← (do
-    if goalTy.isAppOfArity ``prhlStmt 4 then
+    if let some (es, es₁, es₂) := parts? then
+      ProgramSyntax.frameVarsSided es es₁ es₂
+    else if goalTy.isAppOfArity ``prhlStmt 4 then
       let (es, es₁, es₂) ← relSideParts goalTy
       ProgramSyntax.frameVarsSided es es₁ es₂
     else return (← ProgramSyntax.frameVars goalTy.getAppArgs #[], #[]))
@@ -252,8 +258,10 @@ def elabRelTerm (goalTy : Lean.Expr) (t : Term) (T : Lean.Expr) : TacticM Lean.E
   instantiateMVars e
 
 /-- A relational condition (`Prop`-valued). -/
-def elabRelCond (goalTy : Lean.Expr) (t : Term) : TacticM Lean.Expr :=
-  elabRelTerm goalTy t (mkSort 0)
+def elabRelCond (goalTy : Lean.Expr) (t : Term)
+    (parts? : Option (Array Lean.Expr × Array Lean.Expr × Array Lean.Expr) := none) :
+    TacticM Lean.Expr :=
+  elabRelTerm goalTy t (mkSort 0) parts?
 
 /-- `generalizeReadsRel`, for the tactic `tac`: if it fails, the goal stays about the two states,
 and `tac` says so (`ECReport.fallback`). -/

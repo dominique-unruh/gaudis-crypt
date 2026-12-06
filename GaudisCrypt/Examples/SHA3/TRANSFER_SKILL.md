@@ -969,8 +969,9 @@ Document each in the docstring when it applies.
   right; a callee's local whose name the other side or the precondition has at another type)
   is read by its name with its side, `§bs{1}`, `§bs{2}`, as in EC (checked 2026-12-06: the
   lens spellings `§(localVarLens "bs" (List Bool)){1}` in the ports were stale, 160 reads).
-  The lens is still needed for a read at the *other* side's type (the middle program of
-  `equiv_trans`, Sponge GAP 11).  A name that is also a constant (`r` the rate, `b0`, `c`):
+  So too in the relations of `equiv_trans`, where the middle code is over the variables of
+  the side it stands for (since 2026-12-06: each relation reads the names of its own two
+  programs, Sponge GAP 11).  A name that is also a constant (`r` the rate, `b0`, `c`):
   the read with its side is the program variable, the bare name the constant (`§r{2} = …
   i * r`), since 2026-12-06 in the conditions of the relational tactics; in program text
   (`equiv_trans{1} { … }`) and one-sided conditions it is still `(localVarLens "r" T)`, and
