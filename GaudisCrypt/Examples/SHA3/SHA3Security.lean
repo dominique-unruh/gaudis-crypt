@@ -673,8 +673,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
       (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
       (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
-      take §i{2} (to_list §(localVarLens "r" f_out){1}) = §bs0{2} ∧
-      take §i{2} (to_list §(localVarLens "r" f_out){1}) =
+      take §i{2} (to_list §r{1}) = §bs0{2} ∧
+      take §i{2} (to_list §r{1}) =
         List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
     · ec_progress
       -- EC: + by rewrite get_set_sameE /= oget_some; have[]//=h h1:=to_listK …; smt(…spec_dout).
@@ -714,7 +714,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         (localVarLens "r" f_out) <- oget (of_list §l); }
       (§allGlobals{1} = §allGlobals{2} ==>
         §allGlobals{1} = §allGlobals{2} ∧
-          §(localVarLens "r" f_out){1} = §(localVarLens "r" f_out){2})
+          §r{1} = §r{2})
       (§x{1} = §x1{2} ∧ §i{2} = 0 ∧ §n0{2} = size_out ∧ mp = §IRO.mp{2} ∧
           same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ ¬ FMap.dom §SRO.RO.RO.m{1} §x{1} ∧ §bs0{2} = [] ==>
         same_ro §SRO.RO.RO.m{1} mp ∧ §i{2} = size_out ∧
@@ -722,8 +722,8 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         (∀ l j, FMap.dom mp (l, j) → FMap.get §IRO.mp{2} (l, j) = FMap.get mp (l, j)) ∧
         (∀ l j, FMap.dom §IRO.mp{2} (l, j) → FMap.dom mp (l, j) ∨ l = §x1{2} ∧ 0 ≤ j ∧ j < §i{2}) ∧
         (∀ j, 0 ≤ j ∧ j < §i{2} → FMap.dom §IRO.mp{2} (§x1{2}, j)) ∧
-        take §i{2} (to_list §(localVarLens "r" f_out){1}) = §bs0{2} ∧
-        take §i{2} (to_list §(localVarLens "r" f_out){1}) =
+        take §i{2} (to_list §r{1}) = §bs0{2} ∧
+        take §i{2} (to_list §r{1}) =
           List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
     · intro σ₁ σ₂ h
       refine ⟨σ₁, rfl, ?_⟩

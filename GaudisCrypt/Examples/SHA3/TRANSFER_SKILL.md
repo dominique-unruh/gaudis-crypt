@@ -970,7 +970,11 @@ Document each in the docstring when it applies.
   is read by its name with its side, `§bs{1}`, `§bs{2}`, as in EC (checked 2026-12-06: the
   lens spellings `§(localVarLens "bs" (List Bool)){1}` in the ports were stale, 160 reads).
   The lens is still needed for a read at the *other* side's type (the middle program of
-  `equiv_trans`, Sponge GAP 11), and for a name that is also a constant (`r` the rate, `b0`).
+  `equiv_trans`, Sponge GAP 11).  A name that is also a constant (`r` the rate, `b0`, `c`):
+  the read with its side is the program variable, the bare name the constant (`§r{2} = …
+  i * r`), since 2026-12-06 in the conditions of the relational tactics; in program text
+  (`equiv_trans{1} { … }`) and one-sided conditions it is still `(localVarLens "r" T)`, and
+  goals print it so.
   `splitwhile`'s condition reads the variables of the goal's conditions too (`§i < §k` with
   `k` a parameter the code left no longer mentions).
 * **An adversary of one clone given a module of another's module type** (EC's module types are

@@ -215,12 +215,22 @@ def elabRelTerm (goalTy : Lean.Expr) (t : Term) (T : Lean.Expr) : TacticM Lean.E
       ProgramSyntax.frameVarsSided es es₁ es₂
     else return (← ProgramSyntax.frameVars goalTy.getAppArgs #[], #[]))
   let vars := all.filter (·.nameable)
+  -- a variable whose name is also a constant's (`r` the rate, `b0`): the bare name is the
+  -- constant, the read with its side the variable (EC: `r{2}` is the program variable)
+  let constClash (v : ProgramSyntax.FrameVar) : Bool :=
+    !v.nameable && !v.typeClash && !v.name.isEmpty && !v.name.contains '»'
   let mut sidedIds : Array (Nat × String × Ident × Lean.Expr) := #[]
   for (k, v) in sided do
-    if v.nameable then
+    if v.nameable || constClash v then
       if let some slot := v.slots[0]? then
         sidedIds := sidedIds.push
           (k, v.name, mkIdent (← mkFreshUserName (.mkSimple s!"{v.name}_{k}")), slot)
+  for v in all do
+    if constClash v then
+      if let some slot := v.slots[0]? then
+        for k in [1, 2] do
+          sidedIds := sidedIds.push
+            (k, v.name, mkIdent (← mkFreshUserName (.mkSimple s!"{v.name}_{k}")), slot)
   let param (k : Nat) (n : Name) : Option Term :=
     (sidedIds.find? fun (k', n', _, _) => k' == k && Name.mkSimple n' == n).map
       fun (_, _, i, _) => ⟨i.raw⟩

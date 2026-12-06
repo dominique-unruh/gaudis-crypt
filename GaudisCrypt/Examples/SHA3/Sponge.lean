@@ -111,7 +111,7 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   at the plain types (`rintro ⟨xs, (n : ℤ)⟩ … (r₁ : List Bool)`), restate the hypotheses by
   `replace`, and `change` the goal, before `rw` or `omega`.
 * EC's `alias{2} 1 with w` is not needed: the sampled block is the inlined callee's local `r`
-  (`r`, also the name of the rate, is read as `§(localVarLens "r" block){2}`).
+  (`r` is also the name of the rate: `§r{2}` is the variable, the bare `r` the rate).
 * A statement that names `HIRO(…).f`'s parameters `(xs, n)` as EC does gets a warning: the module
   type `HYBRID_IRO` declares them `(x, n)`.
 * GAP 14 (exception E2): EC's module type `SIMULATOR` lists the oracles of each procedure
@@ -1905,12 +1905,12 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
     --     (EC's `w` names the sampled block; here it is the callee's local `r`)
     equiv_seq 3 1 : (§xs{1} = §x0{2} ∧ §n{2} = i2 ∧ §i{2} = i2 ∧ 0 ≤ i2 ∧ §i{1} = i2 * r ∧
       §m{1} - §i{1} = r ∧ size §bs{2} = i2 ∧ size §cs{1} = r ∧
-      mkblock §cs{1} = §(localVarLens "r" block){2} ∧
+      mkblock §cs{1} = §r{2} ∧
       §bs{1} = blocks2bits §bs{2} ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     -- EC: conseq (_ : true ==> cs{1} = ofblock w{2}); first
     --       progress; [by rewrite size_block | by rewrite mkblockK].
-    · equiv_conseq (: True ==> §cs{1} = ofblock §(localVarLens "r" block){2})
+    · equiv_conseq (: True ==> §cs{1} = ofblock §r{2})
       case pre => ec_close
       case post =>
         ec_prep
@@ -1920,7 +1920,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --       (true ==> cs{1} = ofblock w{2})
       --       (true ==> ={w})=> //.
       equiv_trans{2} { var w : block; w <- call BlockGen.loop (); }
-        (True ==> §cs{1} = ofblock §w{2}) (True ==> §w{1} = §(localVarLens "r" block){2})
+        (True ==> §cs{1} = ofblock §w{2}) (True ==> §w{1} = §r{2})
       · exact fun σ _ => ⟨σ, trivial⟩
       · intro τ₁ τ τ₂ h1 h2; rw [h1, h2]
       -- EC: inline BlockGen.loop; sp; wp.
@@ -1950,7 +1950,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --     call BlockGen_loop_direct; auto.
       --     inline BlockGen.direct; sim.
       · equiv_trans{2} { var w : block; w <- call BlockGen.direct (); }
-          (True ==> ={w}) (True ==> §w{1} = §(localVarLens "r" block){2})
+          (True ==> ={w}) (True ==> §w{1} = §r{2})
         · exact fun σ _ => ⟨σ, trivial⟩
         · intro τ₁ τ τ₂ h1 h2; rw [h1, h2]
         · equiv_call (_ : True ==> ={res})
@@ -1976,16 +1976,16 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       equiv_conseq (: §xs{1} = §x0{2} ∧ 0 ≤ i2 ∧ §i{1} = i1 ∧ i1 = i2 * r ∧ §m{1} - i1 = r ∧
           §bs{1} =
             blocks2bits §bs{2} ++
-              ofblock §(localVarLens "r" block){2} ∧
+              ofblock §r{2} ∧
           size §bs{2} = i2 ∧
           size §bs{1} = i1 + r ∧ mp1 = §HybridIROEager.mp{1} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
           §bs{1} =
             blocks2bits §bs{2} ++
-              ofblock §(localVarLens "r" block){2} ∧
+              ofblock §r{2} ∧
           §i{1} = (i2 + 1) * r ∧
           eager_invar (FMap.set §BlockSponge.BIRO.IRO.mp{2} (§x0{2}, i2)
-            §(localVarLens "r" block){2}) §HybridIROEager.mp{1})
+            §r{2}) §HybridIROEager.mp{1})
       -- EC: progress;
       --       [by rewrite ofblockK | rewrite size_cat size_blocks2bits /#].
       case pre =>

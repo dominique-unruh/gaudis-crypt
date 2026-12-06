@@ -403,11 +403,11 @@ theorem SHA3OIndiff (m : VariableAssignment) :
         stmt_wp; stmt_sp
         -- EC: conseq(:_==> ={glob Perm} /\ n{1} = n0{2} /\ z0{1} = z1{2})=> />; sim.
         equiv_conseq (: _ ==> ={glob Perm} ∧ §n{1} = §n0{2} ∧
-          §z0{1} = §(localVarLens "z1" (List Bool)){2})
+          §z0{1} = §z1{2})
         · ec_close
         -- EC: while(={glob Perm, sa, sc, i} /\ (n,z0){1} = (n0,z1){2}); auto.
         equiv_while (={Perm.m, Perm.mi, sa, sc, i} ∧ §n{1} = §n0{2} ∧
-          §z0{1} = §(localVarLens "z1" (List Bool)){2})
+          §z0{1} = §z1{2})
         -- EC: - by sp; if; auto; sp; if; auto.
         · stmt_sp; stmt_if
           · ec_close

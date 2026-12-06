@@ -426,7 +426,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
             G1.chandle, G1.mh, FRO.m, C.c, C.queries} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
             ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} ∧
             §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size ∧
-            FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §(localVarLens "c" capacity){2})
+            FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §c{2})
         · stmt_inline*; equiv_auto
         -- EC: sp 1 4;if;auto;progress.
         --     + by have->:=(H H6).
@@ -457,7 +457,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
             G1.chandle, G1.mh, FRO.m, C.c, C.queries} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
             ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} ∧
             §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size ∧
-            ¬ FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §(localVarLens "c" capacity){2})
+            ¬ FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §c{2})
         · equiv_auto
         -- EC: sp 1 4;if;auto;progress.  (the four bullets as above)
         stmt_sp 1 4; stmt_if <;> equiv_auto

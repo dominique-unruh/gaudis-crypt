@@ -4663,7 +4663,7 @@ theorem neg_D_concl (m : VariableAssignment) :
       Pr[ Neg_main(IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))).main () @ &m :
         §res ] := by
     byequiv; equiv_proc; stmt_inline*; ec_auto
-    equiv_conseq (: _ ==> §(localVarLens "b0" Bool){1} = §b2{2})
+    equiv_conseq (: _ ==> §b0{1} = §b2{2})
     case post => ec_progress
     sim
   rw [eI]
@@ -4677,7 +4677,7 @@ theorem neg_D_concl (m : VariableAssignment) :
   have eR : Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] =
       Pr[ Neg_main(RealIndif(Sponge, Perm, DRestr(Neg_D(D)))).main () @ &m : §res ] := by
     byequiv; equiv_proc; stmt_inline*; ec_auto
-    equiv_conseq (: _ ==> §(localVarLens "b0" Bool){1} = §b2{2})
+    equiv_conseq (: _ ==> §b0{1} = §b2{2})
     case post => ec_progress
     sim
   rw [eR]

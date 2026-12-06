@@ -151,4 +151,29 @@ example : phoare[ CondFlip.run : True ==> §res = true ] = (1 / 4) := by
   rw [ENNReal.div_eq_inv_mul, ← ENNReal.mul_inv (by norm_num) (by norm_num)]
   norm_num
 
+/-! ### A variable whose name is also a constant's
+
+The bare name is the constant; the read with its side is the program variable, as in EC
+(`rate{1}` against the operator `rate`). -/
+
+def rate : ℕ := 8
+
+example : equiv[ True ==>
+      §(localVarLens "rate" ℕ){1} = rate ∧ §(localVarLens "rate" ℕ){2} = rate ] {
+      var x : ℕ;
+      (localVarLens "rate" ℕ) <- rate;
+      x <- 1;
+    } ~ {
+      var x : ℕ;
+      (localVarLens "rate" ℕ) <- rate;
+      x <- 1;
+    } := by
+  equiv_seq_last 1 1 : §rate{1} = rate ∧ §rate{2} = rate
+  · stmt_wp
+    equiv_skip
+    simp
+  · stmt_wp
+    equiv_skip
+    simp
+
 end GaudisCrypt.PRHLWpTest
