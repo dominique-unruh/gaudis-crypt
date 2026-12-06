@@ -894,7 +894,7 @@ def sample? (s : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
 /-- A proof of `(a; b).Equiv (b; a)`: one of them deterministic and the other commuting with its
 update, or one of them a sampling from a constant distribution and the other commuting with
 writes to its variable. -/
-def swapPair (a b : Lean.Expr) : MetaM Lean.Expr := do
+def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
   let detSwap (d s : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let some (u, hd) ← detOf? d | return none
     let d' ← openStmt (stripLets d)
@@ -978,6 +978,25 @@ def swapPair (a b : Lean.Expr) : MetaM Lean.Expr := do
       if err.isNone then err := some e.toMessageData
   throwError "stmt_swap: cannot swap{indentExpr a}\nwith{indentExpr b}\n{err.getD m!"(neither \
     is deterministic or a sampling)"}"
+
+/-- Further rules for `(a; b).Equiv (b; a)`, tried where `swapPairBasic` has none: two
+probabilistic statements (`Logic/StmtSwapCall.lean`, which needs the frames of
+`Logic/ECConseqFrame.lean`). -/
+initialize swapPairHook : IO.Ref (Lean.Expr → Lean.Expr → MetaM (Option Lean.Expr)) ←
+  IO.mkRef fun _ _ => pure none
+
+/-- A proof of `(a; b).Equiv (b; a)`: `swapPairBasic`, else the rules of `swapPairHook`. -/
+def swapPair (a b : Lean.Expr) : MetaM Lean.Expr := do
+  let st ← saveState
+  try swapPairBasic a b
+  catch e =>
+    st.restore
+    -- (the further rules' own reason, when they have one, after the basic rules')
+    let r? ← try (← swapPairHook.get) a b
+      catch e' => st.restore; throwError "{e.toMessageData}\n{e'.toMessageData}"
+    match r? with
+    | some pf => return pf
+    | none => st.restore; throw e
 
 /-- Swap the statements at positions `p` and `p + 1` (from 0) of the right-nested sequence `s`;
 the result and the proof of `s.Equiv result`. -/

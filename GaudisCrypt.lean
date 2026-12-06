@@ -183,6 +183,8 @@ import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.ECConseqTest
 import GaudisCrypt.Logic.ECConseqAuto
 import GaudisCrypt.Logic.ECConseqAutoTest
+import GaudisCrypt.Logic.StmtSwapCall
+import GaudisCrypt.Logic.StmtSwapCallTest
 import GaudisCrypt.Logic.ECWhileHoare
 import GaudisCrypt.Logic.ECWhileHoareTest
 import GaudisCrypt.Logic.ECProcViewsTest

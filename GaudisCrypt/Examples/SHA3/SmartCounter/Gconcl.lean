@@ -1,4 +1,5 @@
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gext
+import GaudisCrypt.Logic.StmtSwapCall
 
 /-!
 # Conclusion of the squeezeless sponge proof (EasyCrypt `proof/smart_counter/Gconcl.ec`) —
@@ -268,11 +269,11 @@ set_option ec.strict true
   by `auto_close`.)
 * (GAP 3, fixed as Gext's GAP 4: a procedure's parameter, `x` of `G3.S.f`, is a name of the
   conditions after `proc`.)
-* (closed, was GAP 4) EC's `swap{1} [3..7] -2;swap{2} [4..8] -3` in `G2_G3`'s `S.f` moves `RRO`'s
-  calls past the conditional calling `F.RO.get`; footprint disjointness does not apply (both
-  read `x`).  EC's later `inline *` comes first here: what the block moves past is then
-  deterministic code, which our `swap` commutes with it (`StmtSwap.discharge`), at EC's positions
-  after the inlining; the rest of EC's script with its `seq`s at the inlined positions.
+* (GAP 4, closed 2026-12-06) EC's `swap{1} [3..7] -2;swap{2} [4..8] -3` in `G2_G3`'s `S.f` moves
+  `RRO`'s calls past the conditional calling `F.RO.get`, both reading `x`: `stmt_swap` exchanges
+  two calls of modules with disjoint footprints, and a statement with a conditional whose guard
+  it keeps (`Logic/StmtSwapCall.lean`); EC's script as it stands, its `seq`s at EC's positions.
+  (Until then EC's later `inline *` came first, and the positions were the inlined code's.)
 * (GAP 5, fixed: `sim` through two loops whose relation after them reads what they change: EC's
   equality set as the invariant.)
 * (GAP 2, fixed: the one-sided `equiv_while{i}` keeps EC's frame, its exit in the precondition
@@ -315,17 +316,11 @@ theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
     · auto_close
     on_goals 2 => sim
     -- EC: swap{1} [3..7] -2;swap{2} [4..8] -3.
-    --     (EC's later `inline *` first, for `RRO`'s calls and `F.RO.get`: what the block moves
-    --     past is then deterministic code, which our `swap` commutes with the block although both
-    --     read `x`; EC's positions after the inlining)
-    stmt_inline{1} 4; stmt_inline{1} 3; stmt_inline{1} 2; stmt_inline{1} 1; stmt_inline{1} 0
-    stmt_inline{2} 4; stmt_inline{2} 3; stmt_inline{2} 2; stmt_inline{2} 1; stmt_inline{2} 0
-    stmt_swap{1} [3..8] -2; stmt_swap{2} [4..9] -3
+    stmt_swap{1} [3..7] -2; stmt_swap{2} [4..8] -3
     -- EC: seq 5 5:(={hx2,t,x,FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,
     --              C.queries} /\ (t = in_dom_with FRO.m (oget G1.mh.[(x.`1, hx2)]).`2 Unknown){1});
     --       1:by inline *;auto.
-    --     (`RRO.in_dom` inlined: two statements)
-    equiv_seq 6 6 : (={hx2, t, x, FRO.m, F.RO.m, G1.m, G1.mi,
+    equiv_seq 5 5 : (={hx2, t, x, FRO.m, F.RO.m, G1.m, G1.mi,
         G1.mh, G1.mhi, G1.chandle, G1.paths, C.c, C.queries} ∧
       §t{1} = decide (FMap.in_dom_with §FRO.m{1}
         (oget (FMap.get §G1.mh{1} ((§x{1}).1, §hx2{1}))).2 Unknown))
@@ -341,8 +336,7 @@ theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
     -- EC: + seq 2 2:(={y1,hx2,t,x,FRO.m,…} /\ (t = in_dom_with FRO.m (oget G1.mh.[(x.`1, hx2)]).`2
     --                Unknown){1}).
     --       + by inline *;auto=> /> ? _;rewrite Block.DWord.bdistr_ll.
-    --     (`F.RO.get` inlined: five statements)
-    · equiv_seq 5 5 : (={y1, hx2, t, x, FRO.m, F.RO.m, G1.m,
+    · equiv_seq 2 2 : (={y1, hx2, t, x, FRO.m, F.RO.m, G1.m,
           G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c, C.queries} ∧
         §t{1} = decide (FMap.in_dom_with §FRO.m{1}
           (oget (FMap.get §G1.mh{1} ((§x{1}).1, §hx2{1}))).2
