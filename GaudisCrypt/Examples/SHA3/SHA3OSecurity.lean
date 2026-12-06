@@ -56,10 +56,9 @@ Translation:
   is EC's `conseq (: _ ==> true)` and `while I`, with EC's frame;)
 * `clone import FullRO as Eager with …` is the first port's `clone` of `PROM.FullRO`
   (`SHA3OSecurity.Eager`), its names re-exported under `Eager`;
-* a variable of an inlined callee whose name is also one of the other side, or of the
-  precondition at another type (`x1`{1}, `x0`{2}), is written with its lens,
-  `§(localVarLens "x0" (List Bool)){2}` (GAP 2; a variable the statement no longer mentions,
-  `k` after `wp` in `splitwhile`'s condition, is read by its name since 2026-12-06);
+* (GAP 2, closed, found stale 2026-12-06: a variable of an inlined callee whose name is also
+  one of the other side or of the precondition at another type (`x1`{1}, `x0`{2}), and one the
+  statement no longer mentions (`k` after `wp`), are read by their names, `§x1{1}`, `§k`;)
 * GAP 3 (closed): the first port's `ODRestr` hands the adversary its primitive built with the
   first port's module type constructor, which the clone `SH`'s projections did not see through;
   `proc` and `inline*` open it since 2026-11-17 (procedures across clones' module types), and the
@@ -932,7 +931,7 @@ theorem eq_extend :
     -- EC: while(={k, bs, n, x2} /\ i{1} = i0{2} /\ n{1} = size_out /\
     --       0 <= i{1} <= n{1} /\ size bs{1} = i{1} /\
     --       eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2}).
-    equiv_while (={k, bs, n} ∧ §(localVarLens "x1" (List Bool)){1} = §x2{2} ∧ §i{1} = §i0{2} ∧
+    equiv_while (={k, bs, n} ∧ §x1{1} = §x2{2} ∧ §i{1} = §i0{2} ∧
       §n{1} = size_out ∧ 0 ≤ §i{1} ∧ §i{1} ≤ §n{1} ∧ size §bs{1} = §i{1} ∧
       eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
     -- EC: - by sp; if; auto=> />; smt(domE get_setE size_rcons).
@@ -1142,8 +1141,7 @@ theorem eq_eager_ideal2 :
     stmt_rcondt{1} 1
     · hoare_auto
     stmt_wp
-    --     (`x1`{1}, `x0`{2} are also names of the other side or of the precondition at another
-    --     type: written with their lenses below, GAP 2; EC's `x2`{1} is `x1`)
+    --     (EC's `x2`{1} is `x1`)
     -- EC: conseq(:_==> take k{1} bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}).
     equiv_conseq (: _ ==> take §k{1} §bs{1} = §l{2} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     --     * by move=> /> /#.
@@ -1158,13 +1156,13 @@ theorem eq_eager_ideal2 :
       -- EC: conseq(:_==> BIRO.IRO.mp{1} = RO.m{2} /\ ={i} /\ n{1} = size_out /\
       --       x2{1} = x0{2})=> />.
       equiv_conseq (: _ ==> §IRO.mp{1} = §Eager.RO.m{2} ∧ ={i} ∧ §n{1} = size_out ∧
-        §(localVarLens "x1" (List Bool)){1} = §(localVarLens "x0" (List Bool)){2})
+        §x1{1} = §x0{2})
       --     - smt(take_le0).
       · ec_progress
         exact take_le0 _ _ (le_of_lt ‹xn₂.2 < 0›)
       -- EC: while(={i} /\ x2{1} = x0{2} /\ n{1} = size_out /\ BIRO.IRO.mp{1} = RO.m{2}).
       equiv_while (={i} ∧
-        §(localVarLens "x1" (List Bool)){1} = §(localVarLens "x0" (List Bool)){2} ∧
+        §x1{1} = §x0{2} ∧
         §n{1} = size_out ∧ §IRO.mp{1} = §Eager.RO.m{2})
       -- EC: - sp; if{1}.
       · stmt_sp
@@ -1187,7 +1185,7 @@ theorem eq_eager_ideal2 :
     -- EC: while(={i} /\ n{1} = size_out /\ x2{1} = x0{2} /\  BIRO.IRO.mp{1} = RO.m{2} /\
     --       take k{1} bs{1} = l{2} /\ size bs{1} = i{1} /\ k{1} <= i{1} <= size_out).
     equiv_while (={i} ∧ §n{1} = size_out ∧
-      §(localVarLens "x1" (List Bool)){1} = §(localVarLens "x0" (List Bool)){2} ∧
+      §x1{1} = §x0{2} ∧
       §IRO.mp{1} = §Eager.RO.m{2} ∧ take §k{1} §bs{1} = §l{2} ∧ size §bs{1} = §i{1} ∧
       §k{1} ≤ §i{1} ∧ §i{1} ≤ size_out)
     -- EC: * sp; if{1}.
@@ -1211,7 +1209,7 @@ theorem eq_eager_ideal2 :
     -- EC: conseq(:_==> ={i} /\ n{1} = size_out /\ x2{1} = x0{2} /\  BIRO.IRO.mp{1} = RO.m{2} /\
     --       bs{1} = l{2} /\ size bs{1} = i{1} /\ k{1} = i{1}).
     equiv_conseq (: _ ==> ={i} ∧ §n{1} = size_out ∧
-      §(localVarLens "x1" (List Bool)){1} = §(localVarLens "x0" (List Bool)){2} ∧
+      §x1{1} = §x0{2} ∧
       §IRO.mp{1} = §Eager.RO.m{2} ∧ §bs{1} = §l{2} ∧ size §bs{1} = §i{1} ∧ §k{1} = §i{1})
     --     + smt(take_size).
     · ec_progress
@@ -1220,7 +1218,7 @@ theorem eq_eager_ideal2 :
     --       0 <= i{1} <= k{1} <= size_out /\ bs{1} = l{2} /\ size bs{1} = i{1} /\
     --       BIRO.IRO.mp{1} = RO.m{2}).
     equiv_while (={i} ∧
-      §(localVarLens "x1" (List Bool)){1} = §(localVarLens "x0" (List Bool)){2} ∧
+      §x1{1} = §x0{2} ∧
       §n{1} = size_out ∧ §k{1} = §n{2} ∧ 0 ≤ §i{1} ∧ §i{1} ≤ §k{1} ∧ §k{1} ≤ size_out ∧
       §bs{1} = §l{2} ∧ size §bs{1} = §i{1} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: + sp; if{1}.

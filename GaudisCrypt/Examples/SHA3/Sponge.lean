@@ -85,9 +85,11 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   port's restated by a rewrite.
 * GAP 10: after a loop, the guard's read of a local and the invariant's read of it can be
   different atoms for `omega` (equal by `rfl`): `le_antisymm` on the two hypotheses instead.
-* GAP 11: `={bs}` in a condition of `equiv_trans` is not resolved when the two sides of the
-  goal have a `bs` of different types, although the middle program's is the left one's:
-  `§(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2}`.
+* GAP 11: in a condition of `equiv_trans`, the middle program's `bs` is read at the type of
+  the goal's side whose number it has, so a read at the other side's type is written with its
+  lens: `§bs{1} = §(localVarLens "bs" (List Bool)){2}` (22 reads).  Elsewhere `bs`, of
+  different types on the two sides, is `§bs{1}`, `§bs{2}` as in EC (found stale 2026-12-06:
+  140 reads had the lens).
 * `call (_ : ={HybridIROEager.mp})` on the concrete `fill_in` needs its footprint, which EC reads
   off the code: `fvP_HybridIROEager_fill_in`, `fvP_BIRO_IRO_fill_in` (`@[fp_bound]`).  The
   callee's goal (EC: `if=> //; wp; rnd; auto`) is then closed by the tactic.
@@ -109,8 +111,7 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   at the plain types (`rintro ⟨xs, (n : ℤ)⟩ … (r₁ : List Bool)`), restate the hypotheses by
   `replace`, and `change` the goal, before `rw` or `omega`.
 * EC's `alias{2} 1 with w` is not needed: the sampled block is the inlined callee's local `r`
-  (two locals `bs`, `r` of different types on the two sides are read as
-  `§(localVarLens "bs" (List Bool)){1}`).
+  (`r`, also the name of the rate, is read as `§(localVarLens "r" block){2}`).
 * A statement that names `HIRO(…).f`'s parameters `(xs, n)` as EC does gets a warning: the module
   type `HYBRID_IRO` declares them `(x, n)`.
 * GAP 14 (exception E2): EC's module type `SIMULATOR` lists the oracles of each procedure
@@ -1070,7 +1071,7 @@ theorem IRO_RaiseHybridIRO_HybridIROLazy_f :
   --       (={i, n} /\ n{1} = n0{2} /\ xs{2} = pad2blocks x{1} /\ bs{1} = bs0{2} /\
   --        lazy_invar IRO.mp{1} HybridIROLazy.mp{2}).
   stmt_wp
-  equiv_while (={i, n} ∧ §n{1} = §n0{2} ∧ §xs{2} = pad2blocks §(localVarLens "x" (List Bool)){1} ∧
+  equiv_while (={i, n} ∧ §n{1} = §n0{2} ∧ §xs{2} = pad2blocks §x{1} ∧
     §bs{1} = §bs0{2} ∧ lazy_invar §IRO.mp{1} §HybridIROLazy.mp{2})
   -- EC: wp; sp.
   --     if.
@@ -1479,8 +1480,8 @@ theorem HybridIROEagerTrans_next_block_split :
     --        eager_eq_except xs{1} i' (i' + r) HybridIROEager.mp{1} HybridIROEager.mp{2}).
     · stmt_wp
       equiv_while (={m, xs} ∧ §i{2} = i' ∧ §m{1} = i' + r ∧ i' ≤ §i{1} ∧ §i{1} ≤ i' + r ∧
-        0 ≤ §(localVarLens "j" ℤ){2} ∧ §(localVarLens "j" ℤ){2} ≤ r ∧
-        §i{1} - i' = §(localVarLens "j" ℤ){2} ∧
+        0 ≤ §j{2} ∧ §j{2} ≤ r ∧
+        §i{1} - i' = §j{2} ∧
         size §bs{1} = §i{1} ∧ §bs{1} = §bs{2} ++ §cs{2} ∧
         (∀ k : ℤ, i' ≤ k ∧ k < §i{1} →
           FMap.get §HybridIROEager.mp{1} (§xs{1}, k) = some (nth true §bs{1} k)) ∧
@@ -1803,7 +1804,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
     · intro σ₂; ec_auto; ec_prep
       exact eager_inv_mem_dom1 _ _ _ _ ‹_› ‹_› _ ⟨le_rfl, by have := gt0_r; omega⟩
     -- EC: simplify; exists* i{1}; elim*=> i1; exists* bs{1}; elim*=> bs1.
-    equiv_exists* §i{1}, §(localVarLens "bs" (List Bool)){1}
+    equiv_exists* §i{1}, §bs{1}
     intro i1 bs1
     -- EC: conseq
     --       (_ :
@@ -1818,15 +1819,15 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
     --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1});
     --       [progress; smt(size_blocks2bits) | progress; by rewrite size_rcons | idtac].
     equiv_conseq (: i1 = §i{1} ∧ 0 ≤ i2 ∧ i1 = i2 * r ∧ §m{1} - i1 = r ∧
-      bs1 = §(localVarLens "bs" (List Bool)){1} ∧
-      size §(localVarLens "bs" (List block)){2} = i2 ∧ size bs1 = i1 ∧
-      bs1 = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+      bs1 = §bs{1} ∧
+      size §bs{2} = i2 ∧ size bs1 = i1 ∧
+      bs1 = blocks2bits §bs{2} ∧
       FMap.dom §BlockSponge.BIRO.IRO.mp{2} (§xs{1}, i2) ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §(localVarLens "bs" (List Bool)){1} = blocks2bits (rcons §(localVarLens "bs" (List block)){2}
+      §bs{1} = blocks2bits (rcons §bs{2}
         (oget (FMap.get §BlockSponge.BIRO.IRO.mp{2} (§xs{1}, i2)))) ∧
-      §i{1} = (i2 + 1) * r ∧ size §(localVarLens "bs" (List block)){2} = i2 ∧
-      size §(localVarLens "bs" (List Bool)){1} = (i2 + 1) * r ∧
+      §i{1} = (i2 + 1) * r ∧ size §bs{2} = i2 ∧
+      size §bs{1} = (i2 + 1) * r ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     case pre =>
       ec_prep
@@ -1844,8 +1845,8 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
     --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1})
     --       (m{1} - i{1}).
     equiv_while{1} (i1 ≤ §i{1} ∧ §i{1} ≤ §m{1} ∧ i1 = i2 * r ∧
-      size §(localVarLens "bs" (List Bool)){1} = §i{1} ∧ §m{1} - i1 = r ∧
-      §(localVarLens "bs" (List Bool)){1} = bs1 ++ take (§i{1} - i1)
+      size §bs{1} = §i{1} ∧ §m{1} - i1 = r ∧
+      §bs{1} = bs1 ++ take (§i{1} - i1)
         (ofblock (oget (FMap.get §BlockSponge.BIRO.IRO.mp{2} (§xs{1}, i2)))) ∧
       FMap.dom §BlockSponge.BIRO.IRO.mp{2} (§xs{1}, i2) ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
@@ -1903,9 +1904,9 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
     --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1}).
     --     (EC's `w` names the sampled block; here it is the callee's local `r`)
     equiv_seq 3 1 : (§xs{1} = §x0{2} ∧ §n{2} = i2 ∧ §i{2} = i2 ∧ 0 ≤ i2 ∧ §i{1} = i2 * r ∧
-      §m{1} - §i{1} = r ∧ size §(localVarLens "bs" (List block)){2} = i2 ∧ size §cs{1} = r ∧
+      §m{1} - §i{1} = r ∧ size §bs{2} = i2 ∧ size §cs{1} = r ∧
       mkblock §cs{1} = §(localVarLens "r" block){2} ∧
-      §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+      §bs{1} = blocks2bits §bs{2} ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     -- EC: conseq (_ : true ==> cs{1} = ofblock w{2}); first
     --       progress; [by rewrite size_block | by rewrite mkblockK].
@@ -1973,14 +1974,14 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --        eager_invar BlockSponge.BIRO.IRO.mp{2}.[(x0{2}, i2) <- w{2}]
       --                    HybridIROEager.mp{1}).
       equiv_conseq (: §xs{1} = §x0{2} ∧ 0 ≤ i2 ∧ §i{1} = i1 ∧ i1 = i2 * r ∧ §m{1} - i1 = r ∧
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ++
+          §bs{1} =
+            blocks2bits §bs{2} ++
               ofblock §(localVarLens "r" block){2} ∧
-          size §(localVarLens "bs" (List block)){2} = i2 ∧
-          size §(localVarLens "bs" (List Bool)){1} = i1 + r ∧ mp1 = §HybridIROEager.mp{1} ∧
+          size §bs{2} = i2 ∧
+          size §bs{1} = i1 + r ∧ mp1 = §HybridIROEager.mp{1} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ++
+          §bs{1} =
+            blocks2bits §bs{2} ++
               ofblock §(localVarLens "r" block){2} ∧
           §i{1} = (i2 + 1) * r ∧
           eager_invar (FMap.set §BlockSponge.BIRO.IRO.mp{2} (§x0{2}, i2)
@@ -2009,10 +2010,10 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --         HybridIROEager.mp{1}.[(xs{1}, j)] = Some(nth false bs{1} j)))
       --       (m{1} - i{1}).
       equiv_while{1} (0 ≤ i1 ∧ §m{1} - i1 = r ∧
-        size §(localVarLens "bs" (List Bool)){1} = i1 + r ∧ i1 ≤ §i{1} ∧ §i{1} ≤ §m{1} ∧
+        size §bs{1} = i1 + r ∧ i1 ≤ §i{1} ∧ §i{1} ≤ §m{1} ∧
         eager_eq_except §xs{1} i1 (i1 + r) mp1 §HybridIROEager.mp{1} ∧
         (∀ j : ℤ, i1 ≤ j ∧ j < §i{1} → FMap.get §HybridIROEager.mp{1} (§xs{1}, j) =
-          some (nth false §(localVarLens "bs" (List Bool)){1} j)))
+          some (nth false §bs{1} j)))
         ((§m{1} - §i{1}).toNat)
       -- EC: progress; auto.
       · while_ll_phoare
@@ -2213,8 +2214,8 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
     --        size bs{2} = n' /\ bs{1} = blocks2bits bs{2} /\
     --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1}).
     equiv_seq 3 3 : (={xs, n} ∧ §n{1} = n' + 1 ∧ §i{1} = n' * r ∧ §i{2} = n' ∧
-      size §(localVarLens "bs" (List block)){2} = n' ∧
-      §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+      size §bs{2} = n' ∧
+      §bs{1} = blocks2bits §bs{2} ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     -- EC: conseq
     --       (_ :
@@ -2225,9 +2226,9 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
     --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1})=> //.
     · equiv_conseq (: ={xs, n} ∧ n' + 1 = §n{1} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §i{1} = n' * r ∧ §i{2} = n' ∧ size §(localVarLens "bs" (List block)){2} = n' ∧
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §i{1} = n' * r ∧ §i{2} = n' ∧ size §bs{2} = n' ∧
+          §bs{1} =
+            blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
       case pre => ec_close
       case post => ec_close
@@ -2254,13 +2255,13 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
             i <- $i + 1;
           } }
         (={xs, HybridIROEager.mp} ∧ §n{1} = n' + 1 ∧ §n{2} = n' ==>
-          §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ∧
+          §bs{1} = §(localVarLens "bs" (List Bool)){2} ∧
           ={i, HybridIROEager.mp})
         (={xs} ∧ §n{1} = n' ∧ §n{2} = n' + 1 ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §i{1} = n' * r ∧ §i{2} = n' ∧ size §(localVarLens "bs" (List block)){2} = n' ∧
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §i{1} = n' * r ∧ §i{2} = n' ∧ size §bs{2} = n' ∧
+          §bs{1} =
+            blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
       -- EC: progress; exists HybridIROEager.mp{1} n' xs{2}=> //.
       · rintro σ₁ σ₂ ⟨⟨hxs, hn⟩, hn', ei⟩
@@ -2311,12 +2312,12 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
             } }
           (={xs, n} ∧ §n{1} = n' ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-            §i{1} = n' * r ∧ §i{2} = n' ∧ size §(localVarLens "bs" (List block)){2} = n' ∧
-            §(localVarLens "bs" (List Bool)){1} =
-              blocks2bits §(localVarLens "bs" (List block)){2} ∧
+            §i{1} = n' * r ∧ §i{2} = n' ∧ size §bs{2} = n' ∧
+            §bs{1} =
+              blocks2bits §bs{2} ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
           (={xs, BlockSponge.BIRO.IRO.mp} ∧ §n{1} = n' ∧ §n{2} = n' + 1 ==>
-            §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ∧
+            §(localVarLens "bs" (List block)){1} = §bs{2} ∧
             ={i, BlockSponge.BIRO.IRO.mp})
         -- EC: progress; exists BlockSponge.BIRO.IRO.mp{2} n{1} xs{2}=> //.
         · rintro σ₁ σ₂ ⟨hxs, hn, hn', ei⟩
@@ -2334,7 +2335,7 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
         --     auto; smt().
         · clear IH
           equiv_while (={xs, i, BlockSponge.BIRO.IRO.mp} ∧
-            §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ∧
+            §(localVarLens "bs" (List block)){1} = §bs{2} ∧
             §n{1} = n' ∧ §n{2} = n' + 1)
           · stmt_wp
             equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
@@ -2365,16 +2366,16 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
     equiv_trans{1} {
         bs, i <- call HybridIROEagerTrans.next_block ($xs, $i, (n' + 1) * r, $bs); }
       (={xs, i, HybridIROEager.mp} ∧
-        §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ∧
+        §bs{1} = §(localVarLens "bs" (List Bool)){2} ∧
         §n{1} = n' + 1 ==>
         ={i, HybridIROEager.mp} ∧
-        §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2})
-      (={xs} ∧ §i{1} = n' * r ∧ §i{2} = n' ∧ size §(localVarLens "bs" (List block)){2} = n' ∧
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        §bs{1} = §(localVarLens "bs" (List Bool)){2})
+      (={xs} ∧ §i{1} = n' * r ∧ §i{2} = n' ∧ size §bs{2} = n' ∧
+        §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
         §i{1} = (n' + 1) * r ∧ §i{2} = n' + 1 ∧
-        size §(localVarLens "bs" (List block)){2} = n' + 1 ∧
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        size §bs{2} = n' + 1 ∧
+        §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     -- EC: progress;
     --       exists HybridIROEager.mp{1} (blocks2bits bs{2}) (size bs{2} * r) xs{2}=> //.
@@ -2391,7 +2392,7 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
     --     auto. auto.
     · stmt_inline{2} (HybridIROEagerTrans.next_block); stmt_sp; stmt_wp
       equiv_while (§xs{1} = §xs0{2} ∧ §i{1} = §i0{2} ∧ §n{1} = n' + 1 ∧ §m{2} = (n' + 1) * r ∧
-        §(localVarLens "bs" (List Bool)){1} = §bs0{2} ∧ ={HybridIROEager.mp})
+        §bs{1} = §bs0{2} ∧ ={HybridIROEager.mp})
       · stmt_wp
         equiv_call (_ : ={HybridIROEager.mp})
         ec_auto
@@ -2408,19 +2409,19 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
     --        ={xs, bs, i, BlockSponge.BIRO.IRO.mp})=> //.
     · equiv_trans{2} {
           bs, i <- call BlockSpongeTrans.next_block ($xs, $i, $bs); }
-        (={xs} ∧ §i{1} = n' * r ∧ §i{2} = n' ∧ size §(localVarLens "bs" (List block)){2} = n' ∧
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        (={xs} ∧ §i{1} = n' * r ∧ §i{2} = n' ∧ size §bs{2} = n' ∧
+          §bs{1} =
+            blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
           §i{1} = (n' + 1) * r ∧ §i{2} = n' + 1 ∧
-          size §(localVarLens "bs" (List block)){2} = n' + 1 ∧
-          §(localVarLens "bs" (List Bool)){1} =
-            blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          size §bs{2} = n' + 1 ∧
+          §bs{1} =
+            blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
         (={xs, i, BlockSponge.BIRO.IRO.mp} ∧
-          §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ==>
+          §(localVarLens "bs" (List block)){1} = §bs{2} ==>
           ={xs, i, BlockSponge.BIRO.IRO.mp} ∧
-          §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2})
+          §(localVarLens "bs" (List block)){1} = §bs{2})
       -- EC: progress; exists BlockSponge.BIRO.IRO.mp{2} bs{2} (size bs{2}) xs{2}=> //.
       · rintro σ₁ σ₂ ⟨hxs, hi1, hi2, hsz, hbs, ei⟩
         exact ⟨σ₂, ⟨hxs, hi1, hi2, hsz, hbs, ei⟩, ⟨rfl, rfl, rfl⟩, rfl⟩
@@ -2501,8 +2502,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --     auto; progress.
   --     (the right procedure's one parameter `xn` is assigned to `x`, `n` first: `seq 3 3`)
   equiv_seq 3 3 : (n1 = §n{1} ∧ §xs{1} = §x{2} ∧ x2 = §x{2} ∧ §n{2} = (§n{1} + r - 1) / r ∧
-    §n{2} * r = §m{1} ∧ §i{1} = 0 ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List Bool)){1} = [] ∧
-    §(localVarLens "bs" (List block)){2} = [] ∧
+    §n{2} * r = §m{1} ∧ §i{1} = 0 ∧ §i{2} = 0 ∧ §bs{1} = [] ∧
+    §bs{2} = [] ∧
     eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   · ec_auto
   -- EC: if=> //.
@@ -2552,11 +2553,11 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --       smt(size_eq0 needed_blocks0 take0).
   equiv_conseq (: §xs{1} = §x{2} ∧ n1 = §n{1} ∧ 0 ≤ n1 ∧ §n{2} = (§n{1} + r - 1) / r ∧
       §n{2} * r = §m{1} ∧ §n{1} ≤ §m{1} ∧ §i{1} = 0 ∧ §i{2} = 0 ∧
-      §(localVarLens "bs" (List Bool)){1} = [] ∧ §(localVarLens "bs" (List block)){2} = [] ∧
+      §bs{1} = [] ∧ §bs{2} = [] ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §(localVarLens "bs" (List Bool)){1} =
-        take n1 (blocks2bits §(localVarLens "bs" (List block)){2}) ∧
-      size §(localVarLens "bs" (List block)){2} = (n1 + r - 1) / r ∧
+      §bs{1} =
+        take n1 (blocks2bits §bs{2}) ∧
+      size §bs{2} = (n1 + r - 1) / r ∧
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   case pre =>
     ec_prep
@@ -2580,8 +2581,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1}).
   equiv_seq 1 1 : (§xs{1} = §x{2} ∧ n1 = §n{1} ∧ 0 ≤ n1 ∧ §n{2} = (n1 + r - 1) / r ∧
     §n{2} * r = §m{1} ∧ §n{1} ≤ §m{1} ∧ §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧
-    size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-    §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+    size §bs{2} = §i{2} ∧
+    §bs{1} = blocks2bits §bs{2} ∧
     eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   -- EC: conseq
   --       (_ :
@@ -2592,11 +2593,11 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --        size bs{2} = i{2} /\ bs{1} = blocks2bits bs{2} /\
   --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1})=> //.
   · equiv_conseq (: §xs{1} = §x{2} ∧ n1 = §n{1} ∧ 0 ≤ n1 ∧ §n{2} = (n1 + r - 1) / r ∧
-        §i{1} = 0 ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List Bool)){1} = [] ∧
-          §(localVarLens "bs" (List block)){2} = [] ∧
+        §i{1} = 0 ∧ §i{2} = 0 ∧ §bs{1} = [] ∧
+          §bs{2} = [] ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-        §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §bs{2} = §i{2} ∧
+        §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     case pre => ec_close
     case post => ec_close
@@ -2622,16 +2623,16 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
           i <- $i + 1;
         } }
       (={i, xs, HybridIROEager.mp} ∧
-        §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
+        §bs{1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
         0 ≤ n1 ==>
         ={i, xs, HybridIROEager.mp} ∧
-          §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2})
+          §bs{1} = §(localVarLens "bs" (List Bool)){2})
       (§xs{1} = §x{2} ∧ n1 = §n{1} ∧ 0 ≤ n1 ∧ §n{2} = (n1 + r - 1) / r ∧
-        §i{1} = 0 ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List Bool)){1} = [] ∧
-          §(localVarLens "bs" (List block)){2} = [] ∧
+        §i{1} = 0 ∧ §i{2} = 0 ∧ §bs{1} = [] ∧
+          §bs{2} = [] ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-        §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §bs{2} = §i{2} ∧
+        §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     -- EC: progress; exists HybridIROEager.mp{1} [] 0 n{1} x{2}=> //.
     · rintro σ₁ σ₂ ⟨hxs, hn, h0, hn2, hi1, hi2, hb1, hb2, ei⟩
@@ -2643,7 +2644,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
     --     auto; progress; smt(leq_trunc_div ge0_r).
     --     auto; progress; smt(leq_trunc_div ge0_r).
     · equiv_while (={i, xs, HybridIROEager.mp} ∧
-      §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
+      §bs{1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
         0 ≤ n1)
       · stmt_wp
         equiv_call (_ : ={HybridIROEager.mp})
@@ -2681,17 +2682,17 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
             i <- $i + 1;
           } }
         (§xs{1} = §x{2} ∧ n1 = §n{1} ∧ 0 ≤ n1 ∧ §n{2} = (n1 + r - 1) / r ∧
-          §i{1} = 0 ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List Bool)){1} = [] ∧
-            §(localVarLens "bs" (List block)){2} = [] ∧
+          §i{1} = 0 ∧ §i{2} = 0 ∧ §bs{1} = [] ∧
+            §bs{2} = [] ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §bs{2} = §i{2} ∧
+          §bs{1} = blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
         (={i, x, BlockSponge.BIRO.IRO.mp} ∧
-          §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ∧
+          §(localVarLens "bs" (List block)){1} = §bs{2} ∧
           §n{2} = (n1 + r - 1) / r ==>
           ={i, x, BlockSponge.BIRO.IRO.mp} ∧
-            §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2})
+            §(localVarLens "bs" (List block)){1} = §bs{2})
       · rintro σ₁ σ₂ ⟨hxs, hn, h0, hn2, hi1, hi2, hb1, hb2, ei⟩
         exact ⟨σ₂, ⟨hxs, hn, h0, hn2, hi1, hi2, hb1, hb2, ei⟩, ⟨rfl, rfl, rfl⟩, rfl, hn2⟩
       · rintro τ₁ τ τ₂ ⟨k1, k2, k3, k4, k5⟩ ⟨⟨h1, -, h3⟩, h4⟩
@@ -2708,7 +2709,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       --       have /# : n1 %/ r <= (n1 + r - 1) %/ r
       --         by rewrite leq_div2r; smt(gt0_r).
       · equiv_while (={i, x, BlockSponge.BIRO.IRO.mp} ∧
-        §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ∧
+        §(localVarLens "bs" (List block)){1} = §bs{2} ∧
           §n{2} = (n1 + r - 1) / r)
         · stmt_wp
           equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
@@ -2730,10 +2731,10 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       --        size bs{2} = n1 %/ r /\ bs{1} = blocks2bits bs{2} /\
       --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1})=> //.
       equiv_conseq (: §xs{1} = §x{2} ∧ 0 ≤ n1 ∧ §i{1} = 0 ∧ §i{2} = 0 ∧
-          §(localVarLens "bs" (List Bool)){1} = [] ∧ §(localVarLens "bs" (List block)){2} = [] ∧
+          §bs{1} = [] ∧ §bs{2} = [] ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §(localVarLens "bs" (List block)){2} = n1 / r ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §bs{2} = n1 / r ∧
+          §bs{1} = blocks2bits §bs{2} ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
       case pre => ec_close
       case post => ec_close
@@ -2748,13 +2749,13 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       --        eager_invar BlockSponge.BIRO.IRO.mp{2} HybridIROEager.mp{1})=> //.
       equiv_trans{1} {
           i, bs <- call HybridIROEagerTrans.loop (n1 / r, $xs); }
-        (={xs, HybridIROEager.mp} ∧ §i{1} = 0 ∧ §(localVarLens "bs" (List Bool)){1} = [] ==>
+        (={xs, HybridIROEager.mp} ∧ §i{1} = 0 ∧ §bs{1} = [] ==>
           ={i, xs, HybridIROEager.mp} ∧
-            §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2})
-        (§xs{1} = §x{2} ∧ 0 ≤ n1 ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List block)){2} = [] ∧
+            §bs{1} = §(localVarLens "bs" (List Bool)){2})
+        (§xs{1} = §x{2} ∧ 0 ≤ n1 ∧ §i{2} = 0 ∧ §bs{2} = [] ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §(localVarLens "bs" (List block)){2} = n1 / r ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧ size §bs{2} = n1 / r ∧
+          §bs{1} = blocks2bits §bs{2} ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
       -- EC: progress; exists HybridIROEager.mp{1} (n1 %/ r) x{2}=> //.
       · rintro σ₁ σ₂ ⟨hxs, h0, hi1, hi2, hb1, hb2, ei⟩
@@ -2770,7 +2771,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       · stmt_inline{2} (HybridIROEagerTrans.loop); stmt_sp; stmt_wp
         --     (EC's `n0` is `n` here: the middle program does not read the caller's `n`)
         equiv_while (={HybridIROEager.mp} ∧ §i{1} = §i0{2} ∧
-          §(localVarLens "bs" (List Bool)){1} = §bs0{2} ∧
+          §bs{1} = §bs0{2} ∧
           §xs{1} = §xs0{2} ∧ §n{2} = n1 / r)
         · stmt_wp
           equiv_call (_ : ={HybridIROEager.mp})
@@ -2792,12 +2793,12 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
           (§xs{1} = §x{2} ∧ 0 ≤ n1 ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
             §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧
-              size §(localVarLens "bs" (List block)){2} = n1 / r ∧
-            §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+              size §bs{2} = n1 / r ∧
+            §bs{1} = blocks2bits §bs{2} ∧
               eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
-          (={x, BlockSponge.BIRO.IRO.mp} ∧ §i{2} = 0 ∧ §(localVarLens "bs" (List block)){2} = [] ==>
+          (={x, BlockSponge.BIRO.IRO.mp} ∧ §i{2} = 0 ∧ §bs{2} = [] ==>
             ={i, x, BlockSponge.BIRO.IRO.mp} ∧
-              §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2})
+              §(localVarLens "bs" (List block)){1} = §bs{2})
         · rintro σ₁ σ₂ ⟨hxs, h0, hi2, hb2, ei⟩
           exact ⟨σ₂, ⟨hxs, h0, ei⟩, ⟨rfl, rfl⟩, hi2, hb2⟩
         · rintro τ₁ τ τ₂ ⟨k1, k2, k3, k4, k5⟩ ⟨⟨h1, -, h3⟩, h4⟩
@@ -2813,7 +2814,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         · stmt_inline{1} (BlockSpongeTrans.loop); stmt_sp; stmt_wp
           --     (EC's `n0` is `n` here, as above)
           equiv_while (={BlockSponge.BIRO.IRO.mp} ∧ §i0{1} = §i{2} ∧ §n{1} = n1 / r ∧
-            §xs{1} = §x{2} ∧ §bs0{1} = §(localVarLens "bs" (List block)){2})
+            §xs{1} = §x{2} ∧ §bs0{1} = §bs{2})
           · stmt_wp
             equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
             ec_auto
@@ -2838,13 +2839,13 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --     progress; by apply/needed_blocks_rel_div_r.
   equiv_conseq (: n1 = §n{1} ∧ 0 ≤ n1 ∧ §xs{1} = §x{2} ∧ §n{2} = (n1 + r - 1) / r ∧
       §n{2} * r = §m{1} ∧ §n{1} ≤ §m{1} ∧ §i{1} = n1 / r * r ∧ §i{2} = n1 / r ∧
-      size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+      size §bs{2} = §i{2} ∧
+        §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ∧
       (§i{2} = §n{2} ∨ §i{2} + 1 = §n{2}) ==>
-      §(localVarLens "bs" (List Bool)){1} =
-        take n1 (blocks2bits §(localVarLens "bs" (List block)){2}) ∧
-        size §(localVarLens "bs" (List block)){2} = §n{2} ∧
+      §bs{1} =
+        take n1 (blocks2bits §bs{2}) ∧
+        size §bs{2} = §n{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   case pre =>
     ec_prep
@@ -2905,15 +2906,15 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --     wp. call (_ : true). auto. skip; smt(size_rcons).
   equiv_conseq (: n1 = §n{1} ∧ 0 ≤ n1 ∧ §xs{1} = §x{2} ∧ 0 ≤ §i{2} ∧ §i{1} = §i{2} * r ∧
       §n{1} ≤ §m{1} ∧ §m{1} - §i{1} = r ∧ §i{1} ≤ §n{1} ∧
-      §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
-        size §(localVarLens "bs" (List Bool)){1} = §i{1} ∧
-      size §(localVarLens "bs" (List block)){2} = §i{2} ∧
+      §bs{1} = blocks2bits §bs{2} ∧
+        size §bs{1} = §i{1} ∧
+      size §bs{2} = §i{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §(localVarLens "bs" (List Bool)){1} =
-        take n1 (blocks2bits §(localVarLens "bs" (List block)){2}) ∧
+      §bs{1} =
+        take n1 (blocks2bits §bs{2}) ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
-    _ (: size §(localVarLens "bs" (List block)){2} = §n{2} - 1 ==>
-      size §(localVarLens "bs" (List block)){2} = §n{2})
+    _ (: size §bs{2} = §n{2} - 1 ==>
+      size §bs{2} = §n{2})
   case pre =>
     ec_prep
     · rename_i h; exact absurd trivial h
@@ -2955,16 +2956,16 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         i <- $i + 1;
       } }
     (={m, i, xs, HybridIROEager.mp} ∧
-      §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
+      §bs{1} = §(localVarLens "bs" (List Bool)){2} ∧ n1 = §n{1} ∧
       §i{1} ≤ n1 ∧
-      n1 ≤ §m{1} ∧ size §(localVarLens "bs" (List Bool)){1} = §i{1} ==>
+      n1 ≤ §m{1} ∧ size §bs{1} = §i{1} ==>
       ={HybridIROEager.mp} ∧
-        §(localVarLens "bs" (List Bool)){1} = take n1 §(localVarLens "bs" (List Bool)){2})
+        §bs{1} = take n1 §(localVarLens "bs" (List Bool)){2})
     (§xs{1} = §x{2} ∧ 0 ≤ §i{2} ∧ §i{1} = §i{2} * r ∧ §m{1} - §i{1} = r ∧
-        size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        size §bs{2} = §i{2} ∧
+          §bs{1} = blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-      §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+      §bs{1} = blocks2bits §bs{2} ∧
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   · rintro σ₁ σ₂ ⟨hn, h0, hxs, hi0, hi, hnm, hm, hin, hbs, hsz1, hsz2, ei⟩
     exact ⟨σ₁, ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, hn, by rw [hn]; exact hin, by rw [hn]; exact hnm,
@@ -3052,14 +3053,14 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   · equiv_trans{1} {
         bs, i <- call HybridIROEagerTrans.next_block ($xs, $i, $m, $bs); }
       (={i, m, xs, HybridIROEager.mp} ∧
-        §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2} ==>
+        §bs{1} = §(localVarLens "bs" (List Bool)){2} ==>
         ={i, m, xs, HybridIROEager.mp} ∧
-          §(localVarLens "bs" (List Bool)){1} = §(localVarLens "bs" (List Bool)){2})
+          §bs{1} = §(localVarLens "bs" (List Bool)){2})
       (§xs{1} = §x{2} ∧ 0 ≤ §i{2} ∧ §i{1} = §i{2} * r ∧ §m{1} - §i{1} = r ∧
-        size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        size §bs{2} = §i{2} ∧
+          §bs{1} = blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-        §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        §bs{1} = blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
     · rintro σ₁ σ₂ h
       exact ⟨σ₁, ⟨⟨rfl, rfl, rfl, rfl⟩, rfl⟩, h⟩
@@ -3084,15 +3085,15 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
     · equiv_trans{2} {
           bs, i <- call BlockSpongeTrans.next_block ($x, $i, $bs); }
         (§xs{1} = §x{2} ∧ 0 ≤ §i{2} ∧ §i{1} = §i{2} * r ∧ §m{1} - §i{1} = r ∧
-        size §(localVarLens "bs" (List block)){2} = §i{2} ∧
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+        size §bs{2} = §i{2} ∧
+          §bs{1} = blocks2bits §bs{2} ∧
           eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1} ==>
-          §(localVarLens "bs" (List Bool)){1} = blocks2bits §(localVarLens "bs" (List block)){2} ∧
+          §bs{1} = blocks2bits §bs{2} ∧
             eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
         (={i, x, BlockSponge.BIRO.IRO.mp} ∧
-          §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2} ==>
+          §(localVarLens "bs" (List block)){1} = §bs{2} ==>
           ={i, x, BlockSponge.BIRO.IRO.mp} ∧
-            §(localVarLens "bs" (List block)){1} = §(localVarLens "bs" (List block)){2})
+            §(localVarLens "bs" (List block)){1} = §bs{2})
       · rintro σ₁ σ₂ h
         exact ⟨σ₂, h, ⟨rfl, rfl, rfl⟩, rfl⟩
       · rintro τ₁ τ τ₂ ⟨kbs, kei⟩ ⟨⟨-, -, hmp⟩, hbs⟩

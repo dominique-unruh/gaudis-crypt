@@ -1991,8 +1991,8 @@ theorem equiv_L3_L4 :
     --       last by conseq(:_==> ={F.RO.m});progress;sim.
     --     (the left's `x0`, a `List block`, is written with its type: the right has an `x0` of
     --     another type)
-    equiv_seq 3 3 : (={SLCommon.F.RO.m, i} ∧ §(localVarLens "x0" (List block)){1} = §x3{2} ∧
-      §(localVarLens "x0" (List block)){1} = §p{2})
+    equiv_seq 3 3 : (={SLCommon.F.RO.m, i} ∧ §x0{1} = §x3{2} ∧
+      §x0{1} = §p{2})
     rotate_left
     · equiv_conseq (: _ ==> ={SLCommon.F.RO.m})
       case post => ec_progress
@@ -2391,7 +2391,7 @@ theorem equiv_L4_ideal :
   --     (the right's `x`, a `List block`, is written with its type: there is an `x` of another
   --     type)
   equiv_while (§lres{1} = §bs{2} ∧ ={i} ∧ §n0{1} = §n{2} ∧
-    §(localVarLens "x" (List block)){2} = §p0{1} ∧ valid §p0{1} ∧ 0 ≤ §i{1} ∧
+    §x{2} = §p0{1} ∧ valid §p0{1} ∧ 0 ≤ §i{1} ∧
     INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2})
   -- EC: sp;if{2}.
   · stmt_sp; stmt_if{2}
@@ -5037,7 +5037,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   --     (GAP 15: EC's `conseq=> />` keeps what the loops do not write; here the invariant
   --     carries it, with `0 < k`.  EC's `n0`, `x1` on the left are our `n1`, `x3`.)
   equiv_while (0 < §k{2} ∧ §i{2} ≤ §k{2} ∧ §n1{1} = §k{2} ∧ §i0{1} = §i{2} ∧
-    §(localVarLens "x3" (List block)){1} = §q{2} ∧
+    §x3{1} = §q{2} ∧
     (0 < §i{2} → last b0 §bs0{1} = oget (FMap.get §IRO2.RO.m{2} (§q{2}, §i{2} - 1))) ∧
     §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
     SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1} ∧

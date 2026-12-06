@@ -965,13 +965,14 @@ Document each in the docstring when it applies.
 * **`omega` after a loop fails with two atoms that print the same** (the guard's read of a
   local and the invariant's): combine the two hypotheses by a lemma instead
   (`le_antisymm t2 hg`), which works up to `rfl`.
-* **A name that is not a variable of the side** (`SHA3OSecurity` `eq_eager_ideal2`): the
-  tactics resolve `§x{i}` from the statement and the conditions; a callee's local whose name is
-  also a variable of the other side or of the precondition at another type (`x1`{1}, `x0`{2}
-  after `inline*; sp`) gives "Unknown identifier".  Write it with its lens:
-  `§(localVarLens "x0" (List Bool)){2}`.  (`splitwhile`'s condition reads the variables of the
-  goal's conditions too since 2026-12-06: `splitwhile{1} 1 : i < k` with `k` a parameter the
-  code left no longer mentions is `stmt_splitwhile{1} 1 : §i < §k`.)
+* **A name with different types on the two sides** (`bs`: bits on the left, blocks on the
+  right; a callee's local whose name the other side or the precondition has at another type)
+  is read by its name with its side, `§bs{1}`, `§bs{2}`, as in EC (checked 2026-12-06: the
+  lens spellings `§(localVarLens "bs" (List Bool)){1}` in the ports were stale, 160 reads).
+  The lens is still needed for a read at the *other* side's type (the middle program of
+  `equiv_trans`, Sponge GAP 11), and for a name that is also a constant (`r` the rate, `b0`).
+  `splitwhile`'s condition reads the variables of the goal's conditions too (`§i < §k` with
+  `k` a parameter the code left no longer mentions).
 * **An adversary of one clone given a module of another's module type** (EC's module types are
   structural; `SH.AdvPreimage` given the sponge's primitive by the first port's `ODRestr`):
   `equiv_proc` on the oracle says "no concrete procedure body: nothing to unfold at the head of
