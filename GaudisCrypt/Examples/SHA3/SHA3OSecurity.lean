@@ -10,6 +10,7 @@ import GaudisCrypt.Lib.EC.DListSample
 import GaudisCrypt.Logic.FootprintUpper
 import GaudisCrypt.Logic.PRHLFrame
 import GaudisCrypt.Logic.ECWhileHoare
+import GaudisCrypt.Logic.ECConseqAuto
 
 /-!
 # Top-level proof of SHA-3 security, with failing oracles (EasyCrypt `proof/SHA3OSecurity.ec`) —
@@ -1737,7 +1738,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             · ec_close
             · stmt_wp; equiv_rnd; stmt_wp
               equiv_call eq_extend; ec_auto; ec_close
-            · sim; ec_close
+            -- EC: - by conseq=> />; sim=> /> &1 &2 <- /> <- />.
+            · equiv_conseq />; sim; ec_close
           · ec_auto
         · ec_auto
       · ec_auto
@@ -2923,7 +2925,8 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
             · ec_close
             · stmt_wp; equiv_rnd; stmt_wp
               equiv_call eq_extend; ec_auto; ec_close
-            · sim; ec_close
+            -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
+            · equiv_conseq />; sim; ec_close
           · ec_auto
         · ec_auto
       · ec_auto
@@ -4088,7 +4091,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             · ec_close
             · stmt_wp; equiv_rnd; stmt_wp
               equiv_call eq_extend; ec_auto; ec_close
-            · sim; ec_close
+            -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
+            · equiv_conseq />; sim; ec_close
           · ec_auto
         · ec_auto
       · ec_auto

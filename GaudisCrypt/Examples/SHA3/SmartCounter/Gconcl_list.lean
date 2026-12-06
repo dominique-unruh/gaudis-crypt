@@ -8,6 +8,7 @@ import GaudisCrypt.Logic.WritesKeepFrame
 import GaudisCrypt.Logic.LoopTransform
 import GaudisCrypt.Lib.EC.DexceptedSupport
 import GaudisCrypt.Logic.ECWhileHoare
+import GaudisCrypt.Logic.ECConseqAuto
 
 /-!
 # From the squeezeless sponge to the block sponge (EasyCrypt `proof/smart_counter/Gconcl_list.ec`)
@@ -244,9 +245,9 @@ set_option ec.strict true
 * GAP 14 (closed 2026-11-21): after `auto`'s `skip`, `glob D` read past initializations outside
   `D` was not rewritten (`sp` does it); the strict `auto` rewrites it now
   (`touched_set_of_le_compl` by `fp_disjoint`).
-* GAP 15: EC's `conseq` without a specification (`conseq=> />`: the postcondition without what
-  the precondition gives on unwritten variables) has no automatic form: the postcondition is
-  written out.
+* GAP 15 (closed 2026-12-06): EC's `conseq` without a specification (`conseq=> />`: the
+  postcondition simplified with what the precondition gives on unwritten variables) is
+  `equiv_conseq />` (`Logic/ECConseqAuto.lean`); the `sim` after it needs no invariant.
 * GAP 16 (closed 2026-11-21): inlining names the two sides' locals differently (`i`/`i0`), as
   EC's does; `sim` relates them by position (EC's equality set of pairs).
 * GAP 17 (closed 2026-11-20): EC's theory `AdvAbsVal` is `Lib/EC/AdvAbsVal.lean`; `neg_D_concl`
@@ -4902,8 +4903,7 @@ parsed on the left formats back to the list parsed on the right) is `parse_forma
 In the invalid query, EC shows that the last query is already sampled by splitting off the
 loop's last iteration (`splitwhile`, `rcondt`, `rcondf`, `seq` on a Hoare triple); there is no
 `seq` on a Hoare triple here (GAP 9), and the loop is given the invariant "the query before `i`
-is sampled" directly.
-The invariant of the main loop carries what the loops do not write (GAP 15). -/
+is sampled" directly. -/
 theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m}), ∀ m : VariableAssignment,
     Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
@@ -4919,18 +4919,9 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
   rotate_left
   -- EC: + by proc; inline*; conseq=>/>; sim.
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
-    rotate_left
-    · ec_auto
-    ec_auto; stmt_sp; stmt_if
-    · ec_close
-    all_goals ec_auto
+  · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by proc; inline*; conseq=>/>; sim.
-  · equiv_proc; stmt_inline*
-    sim (_ : §S.m{1} = §Simulator.m{2} ∧ §S.mi{1} = §Simulator.mi{2} ∧
-      §S.paths{1} = §Simulator.paths{2} ∧ §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
-      SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
+  · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by auto.
   · ec_auto; ec_close
   -- EC: proc; sp; if; auto.
@@ -4962,7 +4953,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
   rotate_left
   -- EC: - by conseq=>/>; auto.
-  · ec_auto
+  · equiv_conseq />; ec_auto
   -- EC: if; 1,3: by auto.
   stmt_if
   · ec_close
@@ -5026,43 +5017,42 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
       split_ifs <;> simp_all [FMap.mem_set]
     · ec_auto; smt_close
   -- EC: wp; rnd{2}; wp=> /=; conseq=> />.
-  stmt_wp; equiv_rnd{2}; stmt_wp
+  stmt_wp; equiv_rnd{2}; stmt_wp; equiv_conseq />
   -- EC: conseq(:_==> i{2} = k{2} /\
   --       (0 < i{2} => last Block.b0 bs0{1} = oget RO.m{2}.[(q{2}, i{2} -1)]) /\
   --       BIRO2.IRO.mp{1} = RO.m{2} /\ incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}) =>/>.
   --     + smt(DBlock.dunifin_ll).
-  --     while (i{2} <= k{2} /\ n0{1} = k{2} /\ i0{1} = i{2} /\ x1{1} = q{2} /\ ={k} /\
-  --       (0 < i{2} => last Block.b0 bs0{1} = oget RO.m{2}.[(q{2}, i{2} - 1)]) /\
-  --       BIRO2.IRO.mp{1} = RO.m{2} /\ incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}).
-  --     (GAP 15: EC's `conseq=> />` keeps what the loops do not write; here the invariant
-  --     carries it, with `0 < k`.  EC's `n0`, `x1` on the left are our `n1`, `x3`.)
-  equiv_while (0 < §k{2} ∧ §i{2} ≤ §k{2} ∧ §n1{1} = §k{2} ∧ §i0{1} = §i{2} ∧
-    §x3{1} = §q{2} ∧
+  equiv_conseq (: _ ==> §i{2} = §k{2} ∧
     (0 < §i{2} → last b0 §bs0{1} = oget (FMap.get §IRO2.RO.m{2} (§q{2}, §i{2} - 1))) ∧
     §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
-    SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1} ∧
-    ={BIRO.IRO.mp} ∧ §x{1} = §x{2} ∧ §S.m{1} = §Simulator.m{2} ∧ §S.mi{1} = §Simulator.mi{2} ∧
-    §S.paths{1} = §Simulator.paths{2})
+    SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
+  case post => ec_close
+  -- EC: while (i{2} <= k{2} /\ n0{1} = k{2} /\ i0{1} = i{2} /\ x1{1} = q{2} /\ ={k} /\
+  --       (0 < i{2} => last Block.b0 bs0{1} = oget RO.m{2}.[(q{2}, i{2} - 1)]) /\
+  --       BIRO2.IRO.mp{1} = RO.m{2} /\ incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}).
+  --     (EC's `n0`, `x1` on the left are our `n1`, `x3`.)
+  equiv_while (§i{2} ≤ §k{2} ∧ §n1{1} = §k{2} ∧ §i0{1} = §i{2} ∧ §x3{1} = §q{2} ∧ ={k} ∧
+    (0 < §i{2} → last b0 §bs0{1} = oget (FMap.get §IRO2.RO.m{2} (§q{2}, §i{2} - 1))) ∧
+    §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
+    SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
   -- EC: + sp; wp 2 2=> /=; conseq=> />.
-  --       conseq(:_==> b0{1} = oget RO.m{2}.[(q{2}, i{2})] /\ BIRO2.IRO.mp{1} = RO.m{2} /\
-  --         incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}); 1: smt(last_rcons).
-  --       if{1}; 2: rcondf{2} 2; 1: rcondt{2} 2; 1,3: auto.
-  --       - by auto=> />; smt(incl_upd_nin).
-  --       by  auto; smt(DBlock.dunifin_ll).
-  · stmt_sp; stmt_if{1}
+  · stmt_sp; stmt_wp 2 2; equiv_conseq />
+    -- EC: conseq(:_==> b0{1} = oget RO.m{2}.[(q{2}, i{2})] /\ BIRO2.IRO.mp{1} = RO.m{2} /\
+    --       incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}); 1: smt(last_rcons).
+    equiv_conseq (: _ ==> §b0{1} = oget (FMap.get §IRO2.RO.m{2} (§q{2}, §i{2})) ∧
+      §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
+      SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
+    case post => smt_close [last_rcons]
+    -- EC: if{1}; 2: rcondf{2} 2; 1: rcondt{2} 2; 1,3: auto.
+    stmt_if{1}
     · stmt_rcondt{2} 2
       · intro σ₁; ec_auto
-      ec_auto
-      ec_prep
-      refine ⟨‹_›, by omega, fun _ => ?_, rfl,
-        GaudisCrypt.SHA3.Handle.incl_upd_nin _ _ _ _ ‹SLCommon.incl _ _› ‹¬_›⟩
-      simp only [Int.add_sub_cancel, last_rcons, Prod.mk.eta]
+      -- EC: - by auto=> />; smt(incl_upd_nin).
+      ec_auto; smt_close [GaudisCrypt.SHA3.Handle.incl_upd_nin]
     · stmt_rcondf{2} 2
       · intro σ₁; ec_auto
+      -- EC: by auto; smt(DBlock.dunifin_ll).
       ec_auto
-      ec_prep
-      refine ⟨‹_›, by omega, fun _ => ?_, ‹_›⟩
-      simp only [Int.add_sub_cancel, last_rcons]
   -- EC: auto=> /> &1 &2 h1 h2 [#] q_L k_L h3 h4 h5 h6 h7 h8 h9 h10;split.
   --     + have:= h1; rewrite -h3 => [#] />; have:= h4; rewrite -h2 => [#] />.
   --       have:= h5.
@@ -5076,13 +5066,8 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   have h1 := ‹(_ : List block) = (parse (format _ _)).1›
   have h3 := ‹(_ : ℤ) = (parse (format _ _)).2›
   rw [h] at h1 h3
-  refine ⟨⟨⟨‹_›, le_of_lt ‹_›, h3, h1, fun h0 => absurd h0 (lt_irrefl 0), ‹SLCommon.incl _ _›⟩,
-    by rw [h3]⟩, fun τ₁ τ₂ _ _ hI _ hk => ?_⟩
-  obtain ⟨hk0, hik, -, -, -, hl, hmp, hincl, hb, hx, hm, hmi, hp⟩ := hI
-  have e : (localVarLens "i" ℤ).get τ₂ = (localVarLens "k" ℤ).get τ₂ := le_antisymm hik hk
-  refine fun a _ => ⟨⟨hb, ?_, hx⟩, hm, hmi, hp, hmp, hincl⟩
-  rw [← e]
-  exact hl (by rw [e]; exact hk0)
+  exact ⟨⟨⟨le_of_lt ‹_›, h3, h1, h3, fun h0 => absurd h0 (lt_irrefl 0), ‹SLCommon.incl _ _›⟩,
+    by rw [h3]⟩, fun τ₁ τ₂ _ _ hI _ hk => ⟨le_antisymm hI.1 hk, hI.2.2.2.2.2⟩⟩
 
 -- the simulator's `f` over the inlined oracles
 set_option maxHeartbeats 4000000 in
@@ -5090,7 +5075,7 @@ set_option maxHeartbeats 4000000 in
 res ] = Pr [ L(IRO2.LRO).distinguish() @ &m : res ]`.
 
 The section's `D` with the local clone's variable in its restriction (fresh in EC).
-Deviations: GAPs 5, 14, 15, 16 of the file header. -/
+Deviations: GAPs 5, 14, 16 of the file header. -/
 theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m}), ∀ m : VariableAssignment,
     Pr[ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main () @ &m : §res ] =
@@ -5104,11 +5089,9 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
   rotate_left
   -- EC: + by proc; inline*; conseq=> />; sim.
-  · equiv_proc; stmt_inline*
-    sim (_ : §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
+  · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by proc; inline*; conseq=> />; sim.
-  · equiv_proc; stmt_inline*
-    sim (_ : §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
+  · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by auto=> />.
   · ec_auto
   -- EC: proc; sp; if; auto.
@@ -5134,7 +5117,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   equiv_seq 1 1 : (={y1, x, BIRO.IRO.mp, Simulator.m, Simulator.mi, Simulator.paths} ∧
     §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
   rotate_left
-  · sim (_ : §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
+  · equiv_conseq />; sim
   -- EC: if; 1,3: auto; sp.
   stmt_if
   · ec_close
@@ -5144,11 +5127,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: conseq=> />.
   --     conseq(: ={q, k, BIRO.IRO.mp} /\ Simulator.unvalid_map{1} = RO.m{2} ==> _)=> />.
   --     + by move=> &1 &2 <- |> <- |>.
-  --     (GAP 15: EC's `conseq` without a specification drops from the postcondition what the
-  --     precondition gives on the variables the code does not write; here that postcondition
-  --     is written out)
-  equiv_conseq (: _ ==> ={y1, BIRO.IRO.mp} ∧ §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
-  case post => ec_close
+  equiv_conseq />
   equiv_conseq (: ={q, k, BIRO.IRO.mp} ∧ §Simulator.unvalid_map{1} = §IRO2.RO.m{2} ==> _)
   case pre => ec_close
   -- EC: inline*; if; 1: auto; 1: sim.
