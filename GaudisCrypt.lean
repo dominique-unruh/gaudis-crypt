@@ -306,3 +306,9 @@ import GaudisCrypt.Examples.SHA3.SmartCounter.Handle
 import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
 import GaudisCrypt.Examples.SHA3.Sponge
 import GaudisCrypt.PilotCheck
+import GaudisCrypt.Lib.Jasmin.JWord
+import GaudisCrypt.Lib.Jasmin.JMemory
+import GaudisCrypt.Lib.Jasmin.JByteArray
+import GaudisCrypt.Lib.Jasmin.JModel_x86
+import GaudisCrypt.Examples.Jasmin.Ex1
+import GaudisCrypt.Examples.Jasmin.Ex1Proofs
