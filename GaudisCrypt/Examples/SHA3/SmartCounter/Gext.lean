@@ -214,7 +214,7 @@ theorem fvP_G2 (D : DISTINGUISHER) :
         (Lens.pair G1.paths G1.bext)))))))))
 
 -- `clone include EagerCore` (of `ROhandle`'s `FullEager`)
-export GaudisCrypt.SHA3.Handle.ROhandle.FullEager (Eager Eager.main1 Eager.main2 RRO)
+export GaudisCrypt.SHA3.Handle.ROhandle.FullEager (Eager Eager.main1 Eager.main2 RRO Iter)
 noncomputable abbrev RRO.resample := ROhandle.FullEager.RRO.own.resample
 
 /-! ## The first section: `G1` and the lazy `G2` -/
@@ -691,7 +691,7 @@ module ReSample {
 -- EC's `Gext.resample`
 module Gext.resample {
   proc resample () : Unit {
-    _ <- call IterProc.Iter(handle, ReSample).iter
+    _ <- call Iter(ReSample).iter
       ((FMap.fdom (FMap.restr Unknown ($FRO.m : FMap handle (capacity × flag)))).toList);
     return ()
   };

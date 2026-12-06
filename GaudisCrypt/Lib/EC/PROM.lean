@@ -572,6 +572,9 @@ section RRO
 
 variable [DecidableEq in_t] [Inhabited in_t] [Inhabited out_t]
 
+/-- EC's `clone include IterProc with type t <- in_t`: its `Iter`, at `in_t`. -/
+noncomputable abbrev Iter := IterProc.Iter in_t
+
 -- EC's `RRO.I`
 module RRO.I {
   proc f (x : in_t) : Unit {

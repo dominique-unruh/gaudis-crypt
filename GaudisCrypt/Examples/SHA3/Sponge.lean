@@ -63,8 +63,9 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 1 (closed 2026-11-17): a procedure of a module of one clone's module type, read at
   another clone's (`LowerDist(Dist)` hands `BlockSponge`'s primitive to the bit sponge's
   `Dist`), is opened by `equiv_proc` as EC's `proc` does.
-* GAP 2: inside the library's `RO.sample` the callee is the library's `RO.get` itself, not the
-  procedure of the module `ERO.RO`, so EC's `inline ERO.RO.get` does not name it: by index.
+* GAP 2 (closed, found stale 2026-12-06): inside the library's `RO.sample` the callee is the
+  library's `RO.get` itself, not the procedure of the module `ERO.RO`; `stmt_inline
+  (ERO.RO.get)` names it since the inliner compares callees through the module steps.
 * GAP 3 (closed 2026-11-21): after a call whose result is discarded, the strict `auto` did not
   read through the discarding write (`Setter.throwaway_set` is now among the reads' lemmas).
 * GAP 4: the abstract call asks all of `HYBRID_IRO`'s procedures, where EC's `{HI.f}` restricts
@@ -713,9 +714,7 @@ theorem RO_sample_HybridIROEager_fill_in :
       §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc=> /=; inline ERO.RO.get; sp.
   --     case (dom HybridIROEager.mp{2} (xs{2}, i{2})).
-  --     (GAP 2: inside the library's `RO.sample` the callee is the library's `RO.get` itself,
-  --     not `ERO.RO`'s procedure, so EC's path does not name it: inlined by index)
-  equiv_proc; stmt_inline{1} 0; stmt_sp
+  equiv_proc; stmt_inline{1} (ERO.RO.get); stmt_sp
   equiv_case (FMap.dom §HybridIROEager.mp{2} (§xs{2}, §i{2}))
   -- EC: rcondf{1} 2; first auto. rcondf{2} 1; first auto.
   --     rnd{1}; auto; progress; apply dbool_ll.
