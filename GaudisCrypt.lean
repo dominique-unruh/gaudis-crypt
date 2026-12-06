@@ -163,6 +163,7 @@ import GaudisCrypt.Logic.ECSimAbstractTest
 import GaudisCrypt.Logic.ECAlias
 import GaudisCrypt.Logic.ECAliasTest
 import GaudisCrypt.Logic.ECModuleBinders
+import GaudisCrypt.Logic.ECModuleBindersTest
 import GaudisCrypt.Logic.ECCallOneSided
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallUpto

@@ -28,8 +28,10 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 3: EC's `sim n m` and `sp` at the start of the two games are positions in EC's inlined
   code; ours has the inliner's `reset_vars` statements: `wp` for the last assignments, and the
   initializations stay before the call (EC's `auto` after it takes them).
-* GAP 4: the first port's `OD(D, F, P)` passes the oracles on as records of their procedures:
-  the hypothesis on `Dist` is applied at those records (as GAP 6 of `SHA3Indiff.lean`).
+* GAP 4 (closed 2026-12-06): EC's `call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _)` is
+  `phoare_call (h(OFC(DFSome(F)), OPC(DPSome(P))) ?_ ?_ ?_)`: a lemma applied to modules takes
+  each at its binder's module type, as a module application does (`Logic/ECModuleBinders.lean`),
+  so its callee is the call's as written.
 -/
 
 /-!
@@ -522,36 +524,21 @@ theorem SHA3OIndiff (m : VariableAssignment) :
   refine SHA3Indiff.security(OD(Dist), (R ⊔ Counter.c.footprint)) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
+  phoare_proc; phoare_inline*; stmt_sp
+  -- EC: call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _); auto.
+  phoare_call (h(OFC(DFSome(F)), OPC(DPSome(P))) ?_ ?_ ?_); phoare_auto
   -- EC: + by proc; inline*; sp; if; auto; call hp; auto.
-  have hp' : islossless OPC(DPSome(P)).f := by
-    phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
     · phoare_auto; phoare_call hp; phoare_auto
     · phoare_auto
   -- EC: + by proc; inline*; sp; if; auto; call hpi; auto.
-  have hpi' : islossless OPC(DPSome(P)).fi := by
-    phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
     · phoare_auto; phoare_call hpi; phoare_auto
     · phoare_auto
   -- EC: by proc; inline*; sp; if; auto; call hf; auto.
-  have hf' : islossless OFC(DFSome(F)).f := by
-    phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
     · phoare_auto; phoare_call hf; phoare_auto
     · phoare_auto
-  -- EC: call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _); auto.
-  --     (GAP 4: `OD` passes the oracles on as the records of their procedures; EC's three goals
-  --     are the facts above.  Tried 2026-11-30, with `OIndif` a clone: `h` at the modules
-  --     themselves, the subtyping coercions making the records, is not found equal to the call
-  --     in time (`whnf` over the heartbeats).  Again 2026-12-05, as
-  --     `h(OFC(DFSome(F)), OPC(DPSome(P)))`: past ten minutes)
-  phoare_proc
-  phoare_call (h
-    (ODFUNCTIONALITY.mk { f := OFUNCTIONALITY.f (OFC(DFSome(F))) })
-    (ODPRIMITIVE.mk
-      { f := OPRIMITIVE.f (OPC(DPSome(P))), fi := OPRIMITIVE.fi (OPC(DPSome(P))) })
-    (by simpa only [ODPRIMITIVE.f.mk_simp] using hp')
-    (by simpa only [ODPRIMITIVE.fi.mk_simp] using hpi')
-    (by simpa only [ODFUNCTIONALITY.f.mk_simp] using hf'))
-  phoare_inline*; phoare_auto
 
 end
 

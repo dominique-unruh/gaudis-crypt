@@ -284,6 +284,12 @@ call to them).
   implicit): `SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)), (R ⊔ X.footprint)) m ?_`,
   `Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m`; its `ECGlob` and `Restricted` instances are
   found or shown likewise.
+  Each module is taken at its binder's module type by EC's subtyping, as an argument of a
+  module application is (2026-12-06): for `h : ∀ (F <: ODFUNCTIONALITY) (P <: ODPRIMITIVE), …`,
+  EC's `call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _)` is
+  `phoare_call (h(OFC(DFSome(F)), OPC(DPSome(P))) ?_ ?_ ?_)`, the three goals after the call's
+  as in EC; the callee is then the call's as written (no record `T.mk { f := … }` by hand, and
+  no `have`s stated beforehand to fit the lemma's spelling).
 * Variables: EC's `x{1}` is `§x{1}`; module variables `§G1.bcol{2}`; `={x, y}`, `={res}`,
   `={arg}`, `={glob A}`, `={glob A, glob B}` (one region, the join — don't split it).
 * `glob C` of a **concrete** module = its variables (`C.c`, `C.queries`); of a declared/abstract

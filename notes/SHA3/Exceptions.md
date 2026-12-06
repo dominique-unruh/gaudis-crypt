@@ -170,6 +170,12 @@ and shifted the inlined locals' names back to EC's.)
 **How to remove it.** A module-level alias (`module X = expr`, the module expression itself), or
 `Module.comp` where the module types agree (`BlockSponge.Sim`).
 
+**Checked 2026-12-06.** `D5`, `D6` do elaborate with EC's `PC(S(Last(…)))` (the argument is taken at
+`PC`'s parameter type).  But `L4`'s simulator is `S2`, and the call of `D(…, PC(S2(…)))` in `L4` is
+then not recognised as `D5(D)`'s (`equiv_call (F.FullEager.RO_LRO_D (D5(D)) _)` fails): the two
+are equal only through `S2`'s three procedure aliases.  So `S2` stays in `D5`, `D6` until `S2` is
+the module expression itself.
+
 ## E6: variables of local clones and local modules are lens parameters, fresh by hypothesis
 
 **Rule broken.** A Lean statement has the EasyCrypt statement's hypotheses, no more.

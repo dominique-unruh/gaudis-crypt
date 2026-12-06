@@ -249,10 +249,9 @@ set_option ec.strict true
 * GAP 4 (closed 2026-11-23): after `byequiv` (all globals equal) and `sp` over the
   initializations, the two memories' equation (`X.set v (…σ₁.globals) = Y.set w (…σ₂.globals)`)
   was not used for `glob D`'s equality; the closer's `mem_eq_reads` reads it off now.
-* GAP 5: `RaiseSim(S)` views `S`'s block-level procedures at the bit level (`PRIMITIVE`'s
-  parameters spelled differently): the inliner applies `SimLast`'s `apply_simp` there only at
-  default transparency, by `set_option inline.defEqApply true` (always on, it inlines further than
-  the first port's proofs expect).
+* GAP 5 (closed, found stale 2026-12-06): `RaiseSim(S)` views `S`'s block-level procedures at
+  the bit level; `inline*` opens `SimLast`'s procedures there as it stands (the three lemmas had
+  `set_option inline.defEqApply true in`).
 * GAP 2 (closed 2026-11-21): our inliner renames a callee's locals per side (`x2, n0` against
   `x0, n` in `equiv_sim_f`'s IRO loops), as EC's does; `sim` relates them by position (EC's
   equality set of pairs), so `equiv_sim_f` is EC's `last sim; smt(…)`.
@@ -441,8 +440,6 @@ theorem drestr_commute2 (m : VariableAssignment) :
 def wit_pair : block × capacity := default
 
 set_option maxHeartbeats 4000000 in
--- (GAP 5: `RaiseSim(S)`'s bit-level view of `S`'s block-level procedures)
-set_option inline.defEqApply true in
 /-- EC's `local equiv equiv_sim_f (F <: DFUNCTIONALITY{-Gconcl.S, -Simulator}) :
 RaiseSim(Gconcl_list.SimLast(Gconcl.S),F).f ~ Simulator(F).f : ={arg, glob F, glob
 Gconcl_list.BIRO2.IRO} /\ ={m, mi, paths}(Gconcl.S,Simulator) ==> ={res, glob F, glob
@@ -491,8 +488,6 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   smt_close [BlockSponge.parseK, BlockSponge.formatK]
 
 set_option maxHeartbeats 4000000 in
--- (GAP 5: `RaiseSim(S)`'s bit-level view of `S`'s block-level procedures)
-set_option inline.defEqApply true in
 /-- EC's `local equiv equiv_sim_fi (F <: DFUNCTIONALITY{-Gconcl.S, -Simulator}) :
 RaiseSim(Gconcl_list.SimLast(Gconcl.S),F).fi ~ Simulator(F).fi : ={arg, glob F, glob
 Gconcl_list.BIRO2.IRO} /\ ={m, mi, paths}(Gconcl.S,Simulator) ==> ={res, glob F, glob
@@ -510,8 +505,6 @@ theorem equiv_sim_fi : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   all_goals (equiv_auto; try auto_close)
 
 set_option maxHeartbeats 4000000 in
--- (GAP 5)
-set_option inline.defEqApply true in
 /-- EC's `local lemma replace_simulator &m`. -/
 theorem replace_simulator (m : VariableAssignment) :
     Pr[ IdealIndif(IRO, RaiseSim(Gconcl_list.SimLast(Gconcl.S)), DRestr(Dist)).main ()

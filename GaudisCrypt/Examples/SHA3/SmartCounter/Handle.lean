@@ -24,19 +24,19 @@ import GaudisCrypt.Logic.LoopTransform
 import GaudisCrypt.Lib.EC.BitWordRing
 
 /-!
-# `Handle.eca`'s `CF_G1` in EC's form — the tactic experiment
+# `Handle.eca`'s `CF_G1` in EC's form
 
 EC's `CF_G1` (the game-level equivalence of `CF` and `G1` up to the bad events, through EC's
 up-to-bad `call (_: bad, inv, inv')` over the distinguisher's three oracle procedures), stated and
-proven as EC does, over the old port's declarations.  It drove the
+proven as EC does.  It drove the
 tactics the SmartCounter files need (`notes/SHA3/Refactor.md`, phase 3): `equiv_call (_ : bad, I,
 J)`, `glob D` in conditions, `equiv_conseq H`, `phoare_while I V`, `sp` keeping the precondition,
-`glob_simp`.  The declarations move to EC's form with the port of `SLCommon`, `ConcreteF`,
-`Handle`.
+`glob_simp`.
 
 Deviations from EC's proof:
-* the oracles' steps `eq_f`, `eq_fi`, `PFf_Cf` are the old port's (with its footprint hypothesis
-  for `D`, discharged by `fp_disjoint`), and so is `INV_CF_G1_init` (EC's 18 `smt` calls);
+* the oracles' steps `eq_f`, `eq_fi`, `PFf_Cf` follow EC's scripts, with the deviations their
+  docstrings list (EC's long inline closers are lemmas of their own); `INV_CF_G1_init` is a
+  lemma (EC proves it inline in `CF_G1`, by `smt`);
 * the right oracles' losslessness is one more goal each (exception E11);
 * EC splits the right `C.f`'s judgment in a `hoare` (bad kept) and a lossless `phoare` (`conseq
   (: _ ==> true) (: _ ==> G1.bcol \/ G1.bext)`): here one `phoare_while` with the bad event and
@@ -3506,9 +3506,10 @@ theorem PFf_Cf_dom_next (hs : handles) (ch : handle) (Pm Pmi Gm Gmi : smap) (mh 
 /-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 2 (closed 2026-11-23): the second loop used the older `equiv_while_raw` (four goals, no
   frame); both loops are now EC's `while I` (`equiv_while`) with EC's `auto; progress`.
-* GAP 5: the pilot's oracle lemmas (`eq_f`, `eq_fi`, `PFf_Cf`, in EC's paths through
-  `module_subtype` coercions) match `CF_G1`'s oracles (the old port's `CF`/`G1` views) only by
-  heavy unfolding (~2M heartbeats per `conseq`): goes away with EC-form `CF`/`G1` declarations.
+* GAP 5 (closed, found stale 2026-12-06): `conseq (eq_f D)`, `conseq (eq_fi D)`,
+  `conseq (PFf_Cf D)` in `CF_G1` matched the oracles only by heavy unfolding (~2M heartbeats
+  each) while `CF`, `G1` were the first port's views; with the declarations in EC's form each
+  takes half a second (11k heartbeats, measured).
 -/
 
 set_option maxHeartbeats 8000000 in
@@ -4029,8 +4030,7 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 8000000 in
--- one declaration: EC's call over three oracles, with their twelve goals; each `conseq` with a
--- pilot oracle lemma (EC's paths) matches the old declarations' views at ~2M (gap list)
+-- one declaration: EC's call over three oracles, with their twelve goals
 include D_ll in
 /-- EC's `equiv CF_G1 : CF(DRestr(D)).main ~ G1(DRestr(D)).main : ={glob D} ==>
 !(G1.bcol \/ G1.bext){2} => ={res}`, its proof EC's (see the module docstring). -/

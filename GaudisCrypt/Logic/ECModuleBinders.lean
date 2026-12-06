@@ -48,9 +48,11 @@ elab_rules : term
 
 /-- **A lemma about declared modules applied to modules**, `L(M₁, …, Mₙ)` (EC's
 `L (M₁) … (Mₙ)`): `L` a theorem or a hypothesis `∀ (F <: T {-X}) …, P`.  The modules are its
-first explicit arguments; each `Module.Declared Mᵢ R` it asks for is found among the instances
-(a declared module) or shown (`fp_finite`, `fp_disjoint`: a concrete one, EC's check of the
-restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further arguments follow as usual,
+first explicit arguments, each taken at its binder's module type as EC's subtyping takes it
+(`L(OPC(P))` for a binder `P <: DPRIMITIVE`); each `Module.Declared Mᵢ R` it asks for is found
+among the instances (a declared module) or shown (`fp_finite`, `fp_disjoint`: a concrete one,
+EC's check of the restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further
+arguments follow as usual,
 `L(M₁, M₂) h &m`.  A lemma of a section with `declare module D … with glob R` takes the region
 next, in the list too: `L(M, (R ⊔ X.footprint)) &m`, its `ECGlob` and `Restricted` found or
 shown likewise. -/
@@ -86,8 +88,17 @@ shown likewise. -/
           match rest with
           | a :: as =>
             let t ← ModuleApplication.ecModTerm a
-            let view? ← ModuleApplication.structuralView? t (← instantiateMVars dty)
-            out := out.push (view?.getD t)
+            let dty ← instantiateMVars dty
+            let view? ← ModuleApplication.structuralView? t dty
+            -- at the binder's module type, as an argument of a module application is taken at
+            -- its parameter's: by EC's subtyping (a declared coercion), the argument elaborated
+            -- on its own first (`OPC(P)`, a `PRIMITIVE`, for a binder `P <: DPRIMITIVE`)
+            let isModTy ← if dty.hasExprMVar then pure false else
+              try discard <| synthInstance (← mkAppM ``IsModule #[dty]); pure true
+              catch _ => pure false
+            out := out.push (← match view? with
+              | some v => pure v
+              | none => if isModTy then do `((($t :) : $(← exprToSyntax dty))) else pure t)
             let lctx ← getLCtx
             lastLocal := match a with
               | `(ec_mod| $x:ident) => (lctx.findFromUserName? x.getId).isSome
