@@ -100,7 +100,8 @@ end JWord
 set_option hygiene false in
 open Lean in
 /-- `jasmin_word_lemmas W64 64`: the lemmas of the words of that size about their unsigned
-values, under EasyCrypt's names (`W64.to_uint_cmp`, `W64.to_uintD_small`, `W64.ultE`, …). -/
+values, under EasyCrypt's names (`W64.to_uint_cmp`, `W64.to_uintD_small`, `W64.to_uintM`,
+`W64.to_uintB`, `W64.ultE`, `W64.shr_div`, …). -/
 macro "jasmin_word_lemmas " W:ident n:num : command =>
   `(namespace $W
     theorem to_uint_cmp (x : t) : 0 ≤ to_uint x ∧ to_uint x < 2 ^ $n := by
@@ -120,6 +121,29 @@ macro "jasmin_word_lemmas " W:ident n:num : command =>
       simp [to_uint, BitVec.ult]
     theorem uleE (x y : t) : JWord.ule x y = decide (to_uint x ≤ to_uint y) := by
       simp [to_uint, BitVec.ule]
+    theorem uleNgt (x y : t) : JWord.ule x y = !JWord.ult y x := by
+      simp only [JWord.ule, JWord.ult, BitVec.ule, BitVec.ult]
+      by_cases h : x.toNat ≤ y.toNat <;> simp [h]; omega
+    theorem ultNge (x y : t) : JWord.ult x y = !JWord.ule y x := by
+      rw [uleNgt, Bool.not_not]
+    theorem to_uintM (x y : t) : to_uint (x * y) = (to_uint x * to_uint y) % 2 ^ $n := by
+      simp only [to_uint, BitVec.toNat_mul]; push_cast; rfl
+    theorem to_uintM_small (x y : t) (h : to_uint x * to_uint y < 2 ^ $n) :
+        to_uint (x * y) = to_uint x * to_uint y := by
+      rw [to_uintM, Int.emod_eq_of_lt (mul_nonneg (to_uint_cmp x).1 (to_uint_cmp y).1) h]
+    theorem to_uintB (x y : t) (h : JWord.ule y x = true) :
+        to_uint (x - y) = to_uint x - to_uint y := by
+      simp only [to_uint, JWord.ule, BitVec.ule, decide_eq_true_eq] at *; bv_omega
+    /-- EasyCrypt's `shr_div` (and `to_uint_shr`): a shift to the right divides. -/
+    theorem shr_div (w : t) (c : BitVec 8) :
+        to_uint (JWord.shr w c) = to_uint w / 2 ^ c.toNat := by
+      simp only [to_uint, JWord.shr, BitVec.toNat_ushiftRight, Nat.shiftRight_eq_div_pow]
+      push_cast; rfl
+    /-- EasyCrypt's `to_uint_shl`: a shift to the left multiplies, modulo the size. -/
+    theorem to_uint_shl (w : t) (c : BitVec 8) :
+        to_uint (JWord.shl w c) = (to_uint w * 2 ^ c.toNat) % 2 ^ $n := by
+      simp only [to_uint, JWord.shl, BitVec.toNat_shiftLeft, Nat.shiftLeft_eq]
+      push_cast; rfl
     end $W)
 
 jasmin_word_lemmas W8 8

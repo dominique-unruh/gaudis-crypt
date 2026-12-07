@@ -109,6 +109,41 @@ theorem ofBytes_congr {k : ℕ} {f g : ℕ → BitVec 8} (h : ∀ j < k, f j = g
   intro b hb
   rw [getLsbD_ofBytes, getLsbD_ofBytes, h (b / 8) (by omega)]
 
+/-- The word of one byte is that byte. -/
+theorem ofBytes_one (f : ℕ → BitVec 8) : ofBytes 1 f = f 0 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro b hb
+  rw [getLsbD_ofBytes]
+  have h1 : b / 8 = 0 := by omega
+  have h2 : b % 8 = b := by omega
+  simp [hb, h1, h2]
+
+theorem ofBytes_zero (k : ℕ) : ofBytes k (fun _ => 0) = 0 := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro b hb
+  simp [getLsbD_ofBytes]
+
+/-- The word of the bytewise exclusive or. -/
+theorem ofBytes_xor (k : ℕ) (f g : ℕ → BitVec 8) :
+    ofBytes k (fun j => f j ^^^ g j) = ofBytes k f ^^^ ofBytes k g := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro b hb
+  rw [BitVec.getLsbD_xor, getLsbD_ofBytes, getLsbD_ofBytes, getLsbD_ofBytes, BitVec.getLsbD_xor]
+  simp [hb]
+
+theorem byte_xor (x y : BitVec n) (j : ℕ) : byte (x ^^^ y) j = byte x j ^^^ byte y j := by
+  apply BitVec.eq_of_getLsbD_eq
+  intro b hb
+  rw [BitVec.getLsbD_xor, getLsbD_byte, getLsbD_byte, getLsbD_byte, BitVec.getLsbD_xor]
+  simp [hb]
+
+theorem byte_zero (j : ℕ) : byte (0 : BitVec n) j = 0 := by simp [byte]
+
+theorem xor_zero (x : BitVec n) : x ^^^ 0 = x := by simp
+
+/-- The only byte of a byte. -/
+theorem byte_self (w : BitVec 8) : byte w 0 = w := by simp [byte]
+
 end JWord
 
 -- (the names `t`, `of_int`, … are those of the theory, not the macro's own)

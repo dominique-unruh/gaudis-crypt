@@ -1348,6 +1348,32 @@ Document each in the docstring when it applies.
   through (`valid` for `valid p = true` against `valid_block p`); `rw` cannot rewrite a `dom`
   under an `if` (its `Decidable` instance): `simp only [FMap.mem_set]`.
 
+* **Proofs about an extracted Jasmin program (2026-12-07, `Examples/SHA3/Impl`)**, EC files
+  over `jasmin2ec`'s output (`keccak_1600_corr.ec`):
+  * The state of today's extraction is a byte array (`BArray200.t`) where the 2019 proofs have
+    an array of words with a byte view; take the extracted type as the specification's type and
+    read it with the array theory's `get64`/`get8`: the conversion lemmas between the views go.
+  * A library operator EC defines through `chunk`/`chunkfill` and then characterises
+    (`size_…`, `nth_…`) is defined here by the characterisation (`w8L2w64L`), the lemmas kept
+    under EC's names.  New `List.ec` lemmas go to `Lib/EC/ListMkseq.lean` (not `ListLemmas.lean`:
+    the security proof imports it).
+  * A tuple result is `(§res).1`, `(§res).2.1`; a type named `state` is ambiguous outside its
+    namespace (`Spec1600.state`).
+  * `have Wbnds := W64.to_uint_cmp.` before `proc`: a quantified fact in the context makes
+    `stmt_sp` and `hoare_auto` reach the recursion limit (GAP 2 of `Keccak_1600_corr.lean`);
+    state the bound where it is used.
+  * `progress` and its numbered hypotheses: `rintro` the conditions by name, `subst` the
+    equations between variables, then one step per EC bullet with EC's `rewrite` chain
+    (`rw [take_memread …, ← addstate64_w8L, ← memread64E, memread64S …]`).  After `hoare_while`
+    the exit goal has the frame as equations `(localVarLens "x" T).get τ = x`: `obtain` them and
+    rewrite with them.
+  * `rw` does not unfold an `abbrev` (`addstate64 st l` is not seen as `addstate st (w64L2state
+    l)`): `change` first.  `x ^^^ 0` at a word type is closed by `JWord.xor_zero`
+    (`BitVec.xor_zero` does not match the literal).
+  * Word facts under EC's names are in `Lib/Jasmin/JWordLemmas.lean` (`to_uintD_small`,
+    `to_uintM_small`, `to_uintB`, `ultE`, `uleNgt`, `shr_div` for `to_uint_shr` on a shift by a
+    byte); a constant's value is `W64.to_uint_small 8 (by norm_num) (by norm_num)`.
+
 ## 8. Infrastructure pitfalls (when fixing a gap)
 
 * Off-limits: `GaudisCrypt/Language/` (Dominique), `OneWayness.lean`, `QueryHit.lean`.  A change in

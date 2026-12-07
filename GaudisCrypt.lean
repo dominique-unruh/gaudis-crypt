@@ -58,6 +58,7 @@ import GaudisCrypt.Lib.EC.Int
 import GaudisCrypt.Lib.EC.IterProc
 import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Lib.EC.ListLemmas
+import GaudisCrypt.Lib.EC.ListMkseq
 import GaudisCrypt.Lib.EC.ListRange
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.PRP
@@ -319,6 +320,9 @@ import GaudisCrypt.Lib.Jasmin.JArith
 import GaudisCrypt.Lib.Jasmin.JBigNum
 import GaudisCrypt.Lib.Jasmin.JTactics
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref
+import GaudisCrypt.Examples.SHA3.Impl.EclibExtra
+import GaudisCrypt.Examples.SHA3.Impl.JWordList
+import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
 import GaudisCrypt.Examples.SHA3.Impl.Spec1600
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
 import GaudisCrypt.Examples.Jasmin.Ex1

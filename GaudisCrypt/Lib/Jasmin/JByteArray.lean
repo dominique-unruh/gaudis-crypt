@@ -1,4 +1,5 @@
 import GaudisCrypt.Lib.Jasmin.JWord
+import GaudisCrypt.Lib.EC.List
 
 /-!
 # Jasmin's byte arrays (EasyCrypt `eclib/JByte_array.ec`), first slice
@@ -128,6 +129,49 @@ theorem ext_getW (k m : ℕ) (hn : n = k * m) (a b : BArray n)
 @[irreducible] def ofList (k : ℕ) (l : List (BitVec (8 * k))) : BArray n :=
   fun j => JWord.byte (l.getD ((j : ℕ) / k) 0) ((j : ℕ) % k)
 
+/-- A byte outside the array is `0`. -/
+theorem get8_out (a : BArray n) (i : ℤ) (h : ¬(0 ≤ i ∧ i < n)) : a.get8 i = 0 := by
+  unfold get8; rw [dif_neg h]
+
+/-- A word outside the array is `0`. -/
+theorem getW_out (k : ℕ) (a : BArray n) (i : ℤ) (h : i + k ≤ 0 ∨ (n : ℤ) ≤ i) :
+    a.getW k i = 0 := by
+  unfold getW
+  rw [JWord.ofBytes_congr (g := fun _ => 0), JWord.ofBytes_zero]
+  intro j hj
+  exact get8_out a _ (by omega)
+
+/-- A byte of the array of a list of words. -/
+theorem get8_ofList (k : ℕ) (l : List (BitVec (8 * k))) (i : ℤ) (h0 : 0 ≤ i) (hn : i < n) :
+    (ofList k l : BArray n).get8 i = JWord.byte (l.getD (i.toNat / k) 0) (i.toNat % k) := by
+  unfold get8 ofList
+  rw [dif_pos ⟨h0, hn⟩]
+
+/-- A byte of the array of a list of words, the list read as in EasyCrypt. -/
+theorem get8_ofList_nth (k : ℕ) (l : List (BitVec (8 * k))) (i : ℤ) (h0 : 0 ≤ i) (hn : i < n) :
+    (ofList k l : BArray n).get8 i = JWord.byte (EC.nth 0 l (i / k)) (i % k).toNat := by
+  obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le h0
+  rw [get8_ofList k l _ h0 hn]
+  unfold EC.nth
+  rw [if_pos (by positivity), Int.toNat_natCast]
+  norm_cast
+
+/-- A word of the array of a list of words (EasyCrypt's `get_of_list`). -/
+theorem getW_ofList (k : ℕ) (l : List (BitVec (8 * k))) (i : ℤ) (h0 : 0 ≤ i)
+    (hn : k * i + k ≤ n) : (ofList k l : BArray n).getW k (k * i) = EC.nth 0 l i := by
+  obtain ⟨m, rfl⟩ := Int.eq_ofNat_of_zero_le h0
+  have hn' : k * m + k ≤ n := by exact_mod_cast hn
+  unfold getW EC.nth
+  rw [if_pos h0, Int.toNat_natCast,
+    JWord.ofBytes_congr (g := JWord.byte (l.getD m 0)), JWord.ofBytes_byte]
+  intro j hj
+  have e : ((k : ℤ) * (m : ℕ) + j).toNat = k * m + j := by
+    rw [show ((k : ℤ) * (m : ℕ) + j) = ((k * m + j : ℕ) : ℤ) by push_cast; rfl]
+    exact Int.toNat_natCast _
+  have hk : 0 < k := by omega
+  rw [get8_ofList k l _ (by positivity) (by exact_mod_cast (by omega : k * m + j < n)), e,
+    Nat.mul_add_div hk, Nat.div_eq_of_lt hj, add_zero, Nat.mul_add_mod, Nat.mod_eq_of_lt hj]
+
 /-- `darray`: a uniformly random array (what `randombytes` returns). -/
 noncomputable def darray : SubProbability (BArray n) := SubProbability.uniform
 
@@ -136,7 +180,8 @@ end BArray
 open Lean Elab Command in
 /-- `jasmin_theory BArray32`: EasyCrypt's `require import BArray32` (the clone of the byte arrays
 at size 32 that `jasmin2ec` generates): the namespace `BArray32` with `t`, `get64`, `set64`, …,
-the read-after-write lemmas `get64_set64` (`_eq`, `_ne`) and extensionality `ext_eq64`. -/
+the read-after-write lemmas `get64_set64` (`_eq`, `_ne`), the words of the array of a list
+`get64_of_list64` and extensionality `ext_eq64`. -/
 elab "jasmin_theory " T:ident : command => do
   let s := T.getId.toString
   unless s.startsWith "BArray" && (s.drop 6).all Char.isDigit && s.length > 6 do
@@ -174,6 +219,10 @@ elab "jasmin_theory " T:ident : command => do
       exact GaudisCrypt.Jasmin.BArray.getW_setW_disj $kq $kq a _ _ w (by exact_mod_cast h')))
     elabCommand (← `(abbrev $(name "of_list" "") (l : List (BitVec $wn)) : $t :=
       GaudisCrypt.Jasmin.BArray.ofList $kq l))
+    elabCommand (← `(theorem $(name "get" ("_of_list" ++ w)) (l : List (BitVec $wn)) (i : ℤ)
+        (h0 : 0 ≤ i) (hn : $kq * i + $kq ≤ $n) :
+        $(name "get" "") ($(name "of_list" "") l) i = GaudisCrypt.EC.nth 0 l i :=
+      GaudisCrypt.Jasmin.BArray.getW_ofList $kq l i h0 (by exact_mod_cast hn)))
     -- an array that is a whole number of such words is determined by them
     let size := (s.drop 6).toString.toNat!
     if size % k == 0 then

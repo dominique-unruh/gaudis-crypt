@@ -57,6 +57,13 @@ abbrev storeW16 (m : global_mem_t) (a : address) (w : W16.t) : global_mem_t := s
 abbrev storeW32 (m : global_mem_t) (a : address) (w : W32.t) : global_mem_t := storeW 4 m a w
 abbrev storeW64 (m : global_mem_t) (a : address) (w : W64.t) : global_mem_t := storeW 8 m a w
 
+/-- EasyCrypt's `loadW8 m a = m.[a]`. -/
+theorem loadW8E (m : global_mem_t) (a : ℤ) : loadW8 m a = m a := by
+  change loadW 1 m a = m a
+  unfold loadW
+  rw [JWord.ofBytes_one]
+  simp
+
 /-- Loading the 64-bit word that was stored. -/
 theorem loadW64_storeW64_same (m : global_mem_t) (a : ℤ) (w : W64.t) :
     loadW64 (storeW64 m a w) a = w := loadW_storeW_same 8 m a w

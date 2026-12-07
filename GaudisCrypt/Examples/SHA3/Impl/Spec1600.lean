@@ -1,4 +1,6 @@
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref
+import GaudisCrypt.Examples.SHA3.Impl.JWordList
+import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
 
 /-!
 # The byte-level specification of the sponge (EasyCrypt `proof/impl/Spec1600.ec`), first slice
@@ -17,13 +19,22 @@ Translation:
   `BArray200` is the one the extracted file declares (EasyCrypt's `Array25.ec` and
   `WArray200.ec` are files of their own, required by both).
 
-Not ported yet: the bit/byte/block lemmas, `addstate`, the absorb and squeeze operators, the
-module `Spec`, `spec_correct`.
+* `op rate` with its axioms, and `clone import Sponge1600 as Spnge1600 with op rate = rate`: the
+  parameter class of `Sponge1600.lean`, taken here as `[Sponge1600.Params]`.
+* `op addstate = Array25.map2 W64.(\`^\`)`: the exclusive or of the bytes, the same function on
+  this state.  `addstate_getE` holds for every index (a word outside the array is `0` on both
+  sides), so it has no hypothesis here.
+* `w8L2state l = state25 (WArray200.of_list l)` and `w64L2state l = Array25.of_list W64.zero l`
+  are the two readings `BArray200.of_list8` and `BArray200.of_list64` of a list as a state.
+
+Not ported yet: the bit/byte/block lemmas (`state2bits`, `state_r`, `state_c`, `addstate8_r`,
+…), the lemmas on single bytes (`addstate8_get8E`, `addstate8_rcons`), `addfinalbit`, the
+squeeze operators, the module `Spec`, `spec_correct`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Spec1600
 
-open GaudisCrypt GaudisCrypt.Jasmin Keccak_1600_ref
+open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
 
 /-- EasyCrypt's `type state = W64.t Array25.t` (see the file's docstring). -/
 abbrev state := BArray200.t
@@ -40,5 +51,147 @@ theorem st0E (i : ℤ) : BArray200.get64 st0 i = 0 := by
   apply BitVec.eq_of_getLsbD_eq
   intro b hb
   simp [JWord.getLsbD_ofBytes]
+
+/-- `op w8L2state`: the state of a list of bytes. -/
+def w8L2state (l : List W8.t) : state := BArray200.of_list8 l
+
+/-- `op w64L2state`: the state of a list of words. -/
+def w64L2state (l : List W64.t) : state := BArray200.of_list64 l
+
+/-- `lemma w8L2w64L2state`. -/
+theorem w8L2w64L2state (l : List W8.t) : w64L2state (w8L2w64L l) = w8L2state l := by
+  apply BArray.ext_get8
+  intro i h0 hi
+  have hr := Int.emod_nonneg i (show (8 : ℤ) ≠ 0 by norm_num)
+  have hr' := Int.emod_lt_of_pos i (show (0 : ℤ) < 8 by norm_num)
+  unfold w64L2state w8L2state
+  rw [BArray.get8_ofList_nth 8 _ i h0 hi, BArray.get8_ofList_nth 1 _ i h0 hi, nth_w8L2w64L,
+    JWord.byte_ofBytes _ (by omega)]
+  simp only [Nat.cast_one, Int.ediv_one, Int.emod_one, Int.toNat_zero, JWord.byte_self]
+  congr 1
+  push_cast
+  omega
+
+section
+
+variable [Params]
+
+/-! ## The rate in bytes and in words -/
+
+/-- `op rate64`: the rate in 64-bit words. -/
+def rate64 : ℤ := rate / 64
+
+/-- `op rate8`: the rate in bytes. -/
+def rate8 : ℤ := 8 * rate64
+
+/-- `lemma rate64P`. -/
+theorem rate64P : 64 * rate64 = rate := by
+  have := rate_w64
+  unfold rate64; omega
+
+/-- `lemma rate64_bnds`. -/
+theorem rate64_bnds : 0 < rate64 ∧ rate64 < 25 := by
+  have := rate64P
+  have := rate_bnds
+  omega
+
+/-- `lemma rate8P`. -/
+theorem rate8P : 8 * rate8 = rate := by
+  have := rate64P
+  unfold rate8; omega
+
+/-- `lemma rate8_bnds`. -/
+theorem rate8_bnds : 0 < rate8 ∧ rate8 < 200 := by
+  have := rate64_bnds
+  unfold rate8; omega
+
+end
+
+/-! ## State addition -/
+
+/-- `op addstate`: the exclusive or of two states. -/
+def addstate (st1 st2 : state) : state := fun j => st1 j ^^^ st2 j
+
+/-- `addstate8 st l`: the bytes `l` added to the state. -/
+abbrev addstate8 (st : state) (l : List W8.t) : state := addstate st (w8L2state l)
+
+/-- `addstate64 st l`: the words `l` added to the state. -/
+abbrev addstate64 (st : state) (l : List W64.t) : state := addstate st (w64L2state l)
+
+/-- `lemma addstate64_w8L`. -/
+theorem addstate64_w8L (st : state) (l : List W8.t) :
+    addstate64 st (w8L2w64L l) = addstate8 st l := by
+  change addstate st (w64L2state (w8L2w64L l)) = _
+  rw [w8L2w64L2state]
+
+/-- A byte of the sum of two states. -/
+theorem addstate_get8E (st1 st2 : state) (i : ℤ) :
+    BArray.get8 (addstate st1 st2) i = BArray.get8 st1 i ^^^ BArray.get8 st2 i := by
+  unfold BArray.get8 addstate
+  split <;> simp
+
+/-- `lemma addstate_getE` (see the file's docstring). -/
+theorem addstate_getE (st1 st2 : state) (i : ℤ) :
+    BArray200.get64 (addstate st1 st2) i = BArray200.get64 st1 i ^^^ BArray200.get64 st2 i := by
+  unfold BArray200.get64 BArray.getW
+  rw [← JWord.ofBytes_xor]
+  simp only [addstate_get8E]
+
+/-- `lemma addstate64_getE`. -/
+theorem addstate64_getE (st : state) (l : List W64.t) (i : ℤ) (h : 0 ≤ i ∧ i < 25) :
+    BArray200.get64 (addstate64 st l) i = BArray200.get64 st i ^^^ nth 0 l i := by
+  rw [addstate_getE, w64L2state, BArray200.get64_of_list64 l i h.1 (by omega)]
+
+/-- `lemma addstate64_getE_out`. -/
+theorem addstate64_getE_out (st : state) (l : List W64.t) (i : ℤ) (h : size l ≤ i) :
+    BArray200.get64 (addstate64 st l) i = BArray200.get64 st i := by
+  have hs := size_ge0 l
+  by_cases hi : i < 25
+  · rw [addstate64_getE _ _ _ ⟨by omega, hi⟩, nth_out _ _ _ (by omega), JWord.xor_zero]
+  · have h0 : BArray200.get64 (w64L2state l) i = 0 := BArray.getW_out 8 _ _ (by omega)
+    rw [addstate_getE, h0, JWord.xor_zero]
+
+/-- `lemma addstate64_rcons`. -/
+theorem addstate64_rcons (st : state) (l : List W64.t) (x : W64.t) (h : size l < 25) :
+    addstate64 st (rcons l x) =
+      BArray200.set64 (addstate64 st l) (size l) (BArray200.get64 st (size l) ^^^ x) := by
+  have hs := size_ge0 l
+  apply BArray200.ext_eq64
+  intro i h0 hi
+  rw [BArray200.get64_set64 _ _ _ _ hs (by omega), addstate64_getE _ _ _ ⟨h0, hi⟩, nth_rcons]
+  by_cases e : size l = i
+  · rw [if_pos e, if_neg (by omega), if_pos e.symm, e]
+  · rw [if_neg e, addstate64_getE _ _ _ ⟨h0, hi⟩]
+    by_cases h1 : i < size l
+    · rw [if_pos h1]
+    · rw [if_neg h1, if_neg (Ne.symm e), nth_out _ _ _ (by omega)]
+
+/-- `lemma addstate64_rconsE`. -/
+theorem addstate64_rconsE (i : ℤ) (st : state) (l : List W64.t) (x : W64.t) (hi : i = size l)
+    (h : i < 25) :
+    addstate64 st (rcons l x) =
+      BArray200.set64 (addstate64 st l) i (BArray200.get64 st i ^^^ x) := by
+  subst hi; exact addstate64_rcons st l x h
+
+/-- `lemma addstate64_nil`. -/
+theorem addstate64_nil (st : state) : addstate64 st [] = st := by
+  apply BArray200.ext_eq64
+  intro i h0 hi
+  rw [addstate64_getE _ _ _ ⟨h0, hi⟩, nth_out _ _ _ (by simp [size]), JWord.xor_zero]
+
+/-- `lemma addstate8_nil`. -/
+theorem addstate8_nil (st : state) : addstate8 st [] = st := by
+  rw [← addstate64_w8L, w8L2w64L_nil, addstate64_nil]
+
+/-! ## Absorbing -/
+
+section
+
+variable [Params]
+
+/-- `op absorb_split`: the first block of a message and the rest. -/
+def absorb_split (m : List W8.t) : List W8.t × List W8.t := (take rate8 m, drop rate8 m)
+
+end
 
 end GaudisCrypt.SHA3.Impl.Spec1600
