@@ -318,6 +318,9 @@ import GaudisCrypt.Lib.Jasmin.JModel_x86
 import GaudisCrypt.Lib.Jasmin.JArith
 import GaudisCrypt.Lib.Jasmin.JBigNum
 import GaudisCrypt.Lib.Jasmin.JTactics
+import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref
+import GaudisCrypt.Examples.SHA3.Impl.Spec1600
+import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
 import GaudisCrypt.Examples.Jasmin.Ex1
 import GaudisCrypt.Examples.Jasmin.Ex1Proofs
 import GaudisCrypt.Examples.Jasmin.Ex2

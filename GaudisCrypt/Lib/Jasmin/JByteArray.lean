@@ -84,6 +84,45 @@ theorem getW_setW (k : ℕ) (a : BArray n) (i j : ℤ) (w : BitVec (8 * k))
     · right; nlinarith
     · left; nlinarith
 
+/-- Byte `j` of the word at byte `i` is the byte at `i + j`. -/
+theorem byte_getW (k : ℕ) (a : BArray n) (i : ℤ) {j : ℕ} (h : j < k) :
+    JWord.byte (a.getW k i) j = a.get8 (i + j) := by
+  unfold getW; exact JWord.byte_ofBytes _ h
+
+/-- Arrays with the same bytes are equal. -/
+theorem ext_get8 (a b : BArray n) (h : ∀ i : ℤ, 0 ≤ i → i < n → a.get8 i = b.get8 i) :
+    a = b := by
+  funext j
+  have hj : (0 : ℤ) ≤ (j : ℕ) ∧ ((j : ℕ) : ℤ) < n := ⟨by positivity, by exact_mod_cast j.2⟩
+  have := h j hj.1 hj.2
+  unfold get8 at this
+  simpa only [dif_pos hj, Int.toNat_natCast, Fin.eta] using this
+
+/-- Arrays of `m` words of `k` bytes with the same words are equal (EasyCrypt's `ext_eq` of an
+array of words). -/
+theorem ext_getW (k m : ℕ) (hn : n = k * m) (a b : BArray n)
+    (h : ∀ i : ℤ, 0 ≤ i → i < m → a.getW k (k * i) = b.getW k (k * i)) : a = b := by
+  apply ext_get8
+  intro i h0 hi
+  have hk : 0 < k := by
+    rcases Nat.eq_zero_or_pos k with rfl | hk
+    · simp only [zero_mul] at hn; subst hn; simp at hi; omega
+    · exact hk
+  have hkz : (0 : ℤ) < k := by exact_mod_cast hk
+  have hq := h (i / k) (Int.ediv_nonneg h0 hkz.le) (by
+    apply Int.ediv_lt_of_lt_mul hkz
+    subst hn; push_cast at hi; linarith [mul_comm (k : ℤ) m])
+  have hr : (i % k).toNat < k := by
+    have := Int.emod_lt_of_pos i hkz
+    have := Int.emod_nonneg i hkz.ne'
+    omega
+  have hb := congrArg (fun w => JWord.byte w (i % k).toNat) hq
+  simp only [byte_getW _ _ _ hr] at hb
+  have e : (k : ℤ) * (i / k) + ((i % k).toNat : ℤ) = i := by
+    rw [Int.toNat_of_nonneg (Int.emod_nonneg i hkz.ne')]
+    exact Int.mul_ediv_add_emod i k
+  rwa [e] at hb
+
 /-- The array of a list of words of `k` bytes, little endian, the first at byte `0`
 (EasyCrypt's `of_list64`, …; `0` past the end of the list). -/
 @[irreducible] def ofList (k : ℕ) (l : List (BitVec (8 * k))) : BArray n :=
@@ -96,7 +135,8 @@ end BArray
 
 open Lean Elab Command in
 /-- `jasmin_theory BArray32`: EasyCrypt's `require import BArray32` (the clone of the byte arrays
-at size 32 that `jasmin2ec` generates): the namespace `BArray32` with `t`, `get64`, `set64`, … -/
+at size 32 that `jasmin2ec` generates): the namespace `BArray32` with `t`, `get64`, `set64`, …,
+the read-after-write lemmas `get64_set64` (`_eq`, `_ne`) and extensionality `ext_eq64`. -/
 elab "jasmin_theory " T:ident : command => do
   let s := T.getId.toString
   unless s.startsWith "BArray" && (s.drop 6).all Char.isDigit && s.length > 6 do
@@ -134,6 +174,14 @@ elab "jasmin_theory " T:ident : command => do
       exact GaudisCrypt.Jasmin.BArray.getW_setW_disj $kq $kq a _ _ w (by exact_mod_cast h')))
     elabCommand (← `(abbrev $(name "of_list" "") (l : List (BitVec $wn)) : $t :=
       GaudisCrypt.Jasmin.BArray.ofList $kq l))
+    -- an array that is a whole number of such words is determined by them
+    let size := (s.drop 6).toString.toNat!
+    if size % k == 0 then
+      let m := Syntax.mkNumLit (toString (size / k))
+      elabCommand (← `(theorem $(name "ext_eq" "") (a b : $t)
+          (h : ∀ i : ℤ, 0 ≤ i → i < $m → $(name "get" "") a i = $(name "get" "") b i) : a = b :=
+        GaudisCrypt.Jasmin.BArray.ext_getW $kq $m (by norm_num) a b
+          (fun i h0 hi => h i h0 (by exact_mod_cast hi))))
   elabCommand (← `(noncomputable abbrev $(mkIdent `darray) : SubProbability $t :=
     GaudisCrypt.Jasmin.BArray.darray))
   elabCommand (← `(end $T))
