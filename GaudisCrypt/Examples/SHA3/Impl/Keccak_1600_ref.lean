@@ -347,9 +347,9 @@ module M {
       outlen <- $s_outlen;
       rate <- $s_rate;
       out, outlen <- call M.xtr_full_block ($state, $out, $outlen, $rate);
+      s_outlen <- $outlen;
       s_out <- $out;
     }
-    s_outlen <- $outlen;
     state <- call M.__keccak_f1600_ref ($state);
     out <- $s_out;
     outlen <- $s_outlen;

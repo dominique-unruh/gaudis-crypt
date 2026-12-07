@@ -189,6 +189,7 @@ import GaudisCrypt.Logic.StmtSwapCall
 import GaudisCrypt.Logic.StmtSwapCallTest
 import GaudisCrypt.Logic.ECWhileHoare
 import GaudisCrypt.Logic.ECEcall
+import GaudisCrypt.Logic.ECEcallOneSided
 import GaudisCrypt.Logic.ECWhileHoareTest
 import GaudisCrypt.Logic.ECProcViewsTest
 import GaudisCrypt.Logic.ECCallFrame

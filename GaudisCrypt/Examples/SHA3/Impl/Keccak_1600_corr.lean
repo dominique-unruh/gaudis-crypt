@@ -5,6 +5,7 @@ import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PHoareConseqProc
 import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECWhileRel
 
 /-!
 # The Jasmin sponge computes its specification (EasyCrypt `proof/impl/keccak_1600_corr.ec`)
@@ -14,9 +15,9 @@ procedures against the operators of `Spec1600.lean`, as EasyCrypt's does: for ea
 procedure a Hoare triple (`_spec_h`), its termination (`_spec_ll`) and the two together
 (`_spec`), then `spec_correct`, the equivalence of `Spec.f` and `M.__keccak_1600`.
 
-Ported so far: the lemmas of the five leaf procedures `M.st0`, `M.add_full_block`,
-`M.add_final_block`, `M.xtr_full_block`, `M.xtr_bytes` (`_spec_h`, `_spec_ll`, `_spec` each).
-Not yet: `spec_correct`.
+The whole file is ported: the lemmas of the five leaf procedures `M.st0`, `M.add_full_block`,
+`M.add_final_block`, `M.xtr_full_block`, `M.xtr_bytes` (`_spec_h`, `_spec_ll`, `_spec` each) and
+`spec_correct`.
 
 Translation:
 * EasyCrypt's `while (0 <= i <= 25 /\ forall k, 0 <= k < i => state.[k] = W64.zero)` is
@@ -34,6 +35,12 @@ Translation:
 * A variable of the code with the name of a constant (`rate64` in `M.xtr_full_block`): in a
   condition the name is the variable, as in EasyCrypt, and the constant is written with its
   namespace (`W64.to_uint §rate64 = Spec1600.rate64`).
+* `ecall {2} (h e₁ … eₙ)` with `h` a specification `phoare[ f : P ==> Q ] = 1` is
+  `equiv_ecall{2} (h §e₁{2} … §eₙ{2})`, and `call {2} st0_spec` is `equiv_call{2} st0_spec`
+  (`Logic/ECEcallOneSided.lean`).  As in EasyCrypt, the memory is known unchanged after a call
+  of a procedure that does not write it.
+* `axiom permutation_instantiation` (in EasyCrypt's `section`) is a hypothesis of
+  `spec_correct`.
 * `upd8 W8.(\`^\`) st i x` (what the code writes) and `state_xor8 st i x` (the specification)
   are one term here, so `upd8_state_xor8` is no step.
 * `progress` and the goals it numbers (`H3`, …): the conditions are introduced by name
@@ -724,5 +731,187 @@ theorem xtr_bytes_spec (mem : global_mem_t) (st : Spec1600.state) (out_ outlen_ 
         (take (W64.to_uint outlen_) (squeezestate st)) ] = 1 := by
   -- EC: by conseq xtr_bytes_spec_ll (xtr_bytes_spec_h mem st out_ outlen_).
   phoare_conseq xtr_bytes_spec_ll (xtr_bytes_spec_h mem st out_ outlen_)
+
+/-! ## Main result -/
+
+section
+
+variable [SpongePermutation]
+
+-- EC's `axiom permutation_instantiation` of its section: the implementation of Keccak-f
+-- computes the specification's permutation and leaves the memory alone.
+variable (permutation_instantiation : ∀ (mem : global_mem_t) (st : Spec1600.state),
+  phoare[ M.__keccak_f1600_ref (state) : §state = st ∧ §Glob.mem = mem ==>
+    §Glob.mem = mem ∧ §res = sponge_permutation st ] = 1)
+
+set_option maxHeartbeats 4000000 in
+-- PERF: the last `equiv_auto` (the code before the two loops, their frames and invariants
+-- nested in the postcondition) takes 35 s and needs the larger budget.
+include permutation_instantiation in
+/-- EC's `lemma spec_correct`: the Jasmin sponge writes to the memory what the specification
+`Spec.f` returns. -/
+theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
+    equiv[ Spec.f (trail_byte, m, outlen) ~
+        M.__keccak_1600 (s_out, s_outlen, in_0, inlen, s_trail_byte, rate) :
+      §Glob.mem{2} = mem ∧ inv_ptr §in_0{2} §inlen{2} §s_out{2} §s_outlen{2} ∧
+        §m{1} = memread mem (W64.to_uint §in_0{2}) (W64.to_uint §inlen{2}) ∧
+        §s_out{2} = out_ ∧ §outlen{1} = W64.to_uint §s_outlen{2} ∧
+        W64.to_uint §s_trail_byte{2} < 64 ∧
+        W8.to_uint §trail_byte{1} = W64.to_uint §s_trail_byte{2} ∧
+        W64.to_uint §rate{2} = rate8
+      ==> §Glob.mem{2} = stores8 mem (W64.to_uint out_) §res{1} ] := by
+  -- EC: have Rbnds:= rate64_bnds.
+  --     have Wbnds:= W64.to_uint_cmp.
+  --     proc; simplify; wp.
+  --     ecall {2} (xtr_bytes_spec Glob.mem{2} state{2} out{2} outlen{2}); simplify.
+  --     wp; ecall {2} (permutation_instantiation Glob.mem{2} state{2}); simplify.
+  have Rbnds := rate64_bnds
+  have h8 : rate8 = 8 * rate64 := rfl
+  equiv_proc
+  stmt_wp
+  equiv_ecall{2} (xtr_bytes_spec §Glob.mem{2} §state{2} §out{2} §outlen{2})
+  stmt_wp
+  equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
+  -- EC: wp; while (st{1}=state{2} /\ to_uint rate{2}=rate8 /\
+  --            to_uint s_out{2} = to_uint out_ + size result{1} /\
+  --            to_uint outlen{2} = to_uint s_outlen{2} /\
+  --            outlen{1} = to_uint s_outlen{2} /\ good_ptr s_out{2} (to_uint s_outlen{2}) /\
+  --            Glob.mem{2} = stores8 mem (to_uint out_) result{1}).
+  -- (EC's `wp` finds nothing between the loop and the call)
+  equiv_while (§st{1} = §state{2} ∧ W64.to_uint §rate{2} = rate8 ∧
+      W64.to_uint §s_out{2} = W64.to_uint out_ + size §result{1} ∧
+      W64.to_uint §outlen{2} = W64.to_uint §s_outlen{2} ∧
+      §outlen{1} = W64.to_uint §s_outlen{2} ∧
+      good_ptr §s_out{2} (W64.to_uint §s_outlen{2}) ∧
+      §Glob.mem{2} = stores8 mem (W64.to_uint out_) §result{1})
+  -- EC:  wp; ecall {2} (xtr_full_block_spec Glob.mem{2} state{2} out{2} outlen{2}); simplify.
+  --      wp; ecall {2} (permutation_instantiation Glob.mem{2} state{2}); simplify.
+  --      wp; skip; rewrite !ultE; progress; first 2 smt().
+  --      + by rewrite size_cat H8 H0 size_squeezestate /#.
+  --      + smt().
+  --      + smt().
+  --      + by rewrite H0 stores8_cat stores64_stores8 -squeezestateE.
+  --      + by rewrite !ultE /#.
+  --      + by move: H10; rewrite ultE /#.
+  · stmt_wp
+    equiv_ecall{2} (xtr_full_block_spec §Glob.mem{2} §state{2} §out{2} §outlen{2})
+    stmt_wp
+    equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
+    equiv_auto
+    rintro st₁ result₁ outlen₁ state₂ rate₂ s_out₂ outlen₂ s_outlen₂ mem₂
+      ⟨⟨rfl, hrate, hsout, houtlen, rfl, hptr, rfl⟩, hg₁, hg₂⟩ r g hg ⟨-, rfl⟩
+    rw [decide_eq_true_eq] at hg₁
+    rw [W64.ultE, decide_eq_true_eq] at hg₂
+    have hsq := size_squeezestate (sponge_permutation st₁)
+    refine ⟨⟨by omega, hrate, by omega⟩, ?_⟩
+    rintro r₁ g₁ ⟨hm, ho, hol⟩
+    refine ⟨⟨rfl, hrate, by rw [size_cat, hsq]; omega, by omega, by omega, ?_⟩, ?_⟩
+    · rw [hm, hg, stores64_stores8, stores8_cat, squeezestateE, hsout]
+    · rw [W64.ultE, hrate, hol, houtlen]
+  -- EC: wp; ecall {2} (add_final_block_spec state{2} in_0{2} inlen{2} trail_byte{2}); simplify.
+  --     wp; while (st{1}=state{2} /\ to_uint rate{2} = rate8 /\
+  --                m{1} = memread Glob.mem{2} (to_uint in_0{2}) (to_uint inlen{2}) /\
+  --                good_ptr in_0{2} (to_uint inlen{2}) /\
+  --                s_out{2} = out_ /\ outlen{1}=to_uint s_outlen{2} ).
+  stmt_wp
+  equiv_ecall{2} (add_final_block_spec §state{2} §in_0{2} §inlen{2} §trail_byte{2})
+  stmt_wp
+  equiv_while (§st{1} = §state{2} ∧ W64.to_uint §rate{2} = rate8 ∧
+      §m{1} = memread §Glob.mem{2} (W64.to_uint §in_0{2}) (W64.to_uint §inlen{2}) ∧
+      good_ptr §in_0{2} (W64.to_uint §inlen{2}) ∧ §s_out{2} = out_ ∧
+      §outlen{1} = W64.to_uint §s_outlen{2})
+  -- EC:  wp; ecall {2} (permutation_instantiation Glob.mem{2} state{2}); simplify.
+  --      wp; ecall {2} (add_full_block_spec state{2} in_0{2} inlen{2} rate{2}); simplify.
+  --      wp; skip; rewrite uleE; progress; first smt().
+  --      + rewrite H5; congr; congr.
+  --        rewrite /absorb_split /= memread64E -w8L2w64L2state; congr.
+  --        by rewrite take_memread 1:/# min_lel /#.
+  --      + rewrite /absorb_split /= drop_memread 1:/# H6 to_uintD_small ?H 1:/#.
+  --        by rewrite H7 to_uintB ?uleE 1:/# H4.
+  --      + by rewrite H6 H7 to_uintD_small 1:/# to_uintB ?uleE /#.
+  --      + rewrite uleE H7 to_uintB ?uleE 1:/#.
+  --        by move: H8; rewrite size_absorb_split2 size_mkseq /#.
+  --      + move: H8; rewrite H7 uleE to_uintB ?uleE 1:/# => *.
+  --        by rewrite size_absorb_split2 1:/# size_memread /#.
+  · stmt_wp
+    equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
+    stmt_wp
+    equiv_ecall{2} (add_full_block_spec §state{2} §in_0{2} §inlen{2} §rate{2})
+    equiv_auto
+    rintro st₁ m₁ outlen₁ state₂ rate₂ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂
+      ⟨⟨rfl, hrate, rfl, hptr, rfl, rfl⟩, hg₁, hg₂⟩
+    have hil := W64.to_uint_cmp inlen₂
+    rw [decide_eq_true_eq, size_memread _ _ _ hil.1] at hg₁
+    rw [W64.uleE, decide_eq_true_eq] at hg₂
+    refine ⟨⟨by omega, hrate⟩, ?_⟩
+    rintro r g hg ⟨hr1, hr2, hr3⟩ r₁ g₁ hg₁' ⟨-, hr₁⟩
+    have h21 : W64.to_uint r.2.1 = W64.to_uint in_0₂ + rate8 := by
+      rw [hr2, W64.to_uintD_small _ _ (by omega), hrate]
+    have h22 : W64.to_uint r.2.2 = W64.to_uint inlen₂ - rate8 := by
+      rw [hr3, W64.to_uintB _ _ (by rw [W64.uleE, decide_eq_true_eq]; exact hg₂), hrate]
+    refine ⟨⟨?_, hrate, ?_, by omega, rfl, rfl⟩, ?_⟩
+    · rw [hr₁, hr1, hg]
+      congr 1
+      simp only [absorb_split]
+      rw [take_memread _ _ _ _ (by omega), min_eq_left hg₁, memread64E, addstate64_w8L]
+      rfl
+    · simp only [absorb_split]
+      rw [drop_memread _ _ _ _ ⟨by omega, hg₁⟩, hg₁', hg, h21, h22]
+    · rw [W64.uleE, h22, hrate,
+        size_absorb_split2 _ (by rw [size_memread _ _ _ hil.1]; exact hg₁),
+        size_memread _ _ _ hil.1]
+  -- EC: wp; call {2} st0_spec; wp; skip; rewrite /inv_ptr => |> *; progress.
+  --     + move: H4; rewrite size_mkseq uleE /max.
+  --       by case: (0 < to_uint inlen{2}); smt().
+  --     + move: H4; rewrite uleE H3 => ?.
+  --       by rewrite size_memread /#.
+  --     + by move: H5; rewrite uleE /#.
+  --     + rewrite /addfinalblock; congr; congr; congr; congr.
+  --       by apply W8.word_modeqP; rewrite to_uint_truncateu8 modz_mod H2.
+  --     + by rewrite ultE H6.
+  --     + by move: H9; rewrite ultE H6.
+  --     + by move: H10; rewrite ultE H11 /#.
+  --     + by rewrite H12 -stores8_cat.
+  -- (the goal is one statement here: the conditions before the absorb loop, then, under the
+  -- two loops' frames and invariants, those between them and those after the squeeze loop)
+  stmt_wp
+  equiv_call{2} st0_spec
+  equiv_auto
+  rintro m₁ outlen₁ trail_byte₁ rate₁ inlen₁ in_0₁ state₁ s_trail_byte₁ s_out₁ s_outlen₁ out₁
+    outlen₁' mem₁ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂ s_trail_byte₂ rate₂ st₂ trail_byte₂ m₂
+    result₂ outlen₂ out₂ outlen₂'
+    ⟨rfl, ⟨hptr_in, hptr_out⟩, rfl, rfl, rfl, htb64, htb, hrate⟩ r g hg rfl
+  have hil := W64.to_uint_cmp inlen₂
+  have etb : truncateu8 s_trail_byte₂ = trail_byte₁ := by
+    have e : W64.to_uint s_trail_byte₂ = (s_trail_byte₂.toNat : ℤ) := rfl
+    rw [W8.to_uint_eq, to_uint_truncateu8, htb]
+    omega
+  refine ⟨⟨⟨rfl, hrate, by rw [hg], hptr_in, rfl, rfl⟩, ?_⟩, ?_⟩
+  · rw [W64.uleE, size_memread _ _ _ hil.1, hrate]
+  intro τ₁ τ₂ hF₁ hF₂ hI hc₁ hc₂
+  obtain ⟨-, -, -, -, -, -, ftb, -, -, fres, foutlen, -, -, -, -, -, -⟩ := hF₁
+  obtain ⟨fstb, -, -, -, fsout, -, -, fsoutlen, -, -, -, -, fmem⟩ := hF₂
+  obtain ⟨hst, hrate', hm, hptr', -, houtlen⟩ := hI
+  rw [W64.uleE, decide_eq_false_iff_not, hrate'] at hc₂
+  refine ⟨⟨hrate', by omega, hptr'⟩, ?_⟩
+  intro r' g' hg' hr'
+  refine ⟨⟨⟨?_, hrate', ?_, houtlen, ?_, ?_⟩, ?_⟩, ?_⟩
+  · rw [hr', W8.to_uintK, fstb, etb, ftb, hst, hm, hg']
+    rfl
+  · rw [fsout, fres]
+    exact (add_zero _).symm
+  · rw [fsout, fsoutlen]
+    exact hptr_out
+  · rw [fres, stores8_nil, hg', fmem, hg]
+  · rw [W64.ultE, hrate', houtlen]
+  rintro τ₁' τ₂' hF₁' hF₂' hI' hc₁' hc₂' r'' g'' hg'' ⟨-, hr''⟩
+  obtain ⟨hst', hrate'', hsout', houtlen2', houtlen', hptr'', hmem'⟩ := hI'
+  rw [W64.ultE, decide_eq_false_iff_not, hrate''] at hc₂'
+  refine ⟨⟨by omega, hptr''⟩, ?_⟩
+  intro r₁ g₁ hm₁
+  change Glob.mem.get g₁ = _
+  rw [hm₁, hg'', hmem', hr'', hst', stores8_cat, hsout', houtlen']
+
+end
 
 end GaudisCrypt.SHA3.Impl.Keccak_1600_corr

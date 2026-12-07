@@ -1,8 +1,11 @@
 /* The reference implementation of Keccak-1600 (the sponge and the Keccak-f[1600]
    permutation) of "Machine-Checked Proofs for Cryptographic Standards: Indifferentiability
    of Sponge and Secure High-Assurance Implementations of SHA-3" (CCS 2019):
-   code/crypto_hash/keccak1600/ref/keccak_1600.japp of gitlab.com/easycrypt/sha3 (4315ef7),
-   the C-preprocessed form of keccak_1600.jazz.
+   code/crypto_hash/keccak1600/ref/keccak_1600.jazz of gitlab.com/easycrypt/sha3 (4315ef7),
+   with its `#include` of crypto_core/keccakf160064bits/ref/keccak_f1600.jazz expanded.
+   (The file keccak_1600.japp next to it is that expansion with one difference: `s_outlen =
+   outlen` after the squeeze loop instead of at the end of its body.  The EasyCrypt proofs,
+   and the extraction proof/impl/keccak_1600_ref.ec they are about, are those of the .jazz.)
 
    Updated to the syntax of the current Jasmin compiler, and nothing else (29 lines):
      (int) e            ->  (uint) e
@@ -375,10 +378,10 @@ inline fn __keccak_1600(
     rate = s_rate;
 
     out, outlen = xtr_full_block(state, out, outlen, rate);
+    s_outlen = outlen;
     s_out = out;
   }
 
-  s_outlen = outlen;
   state = __keccak_f1600_ref(state);
   out = s_out;
   outlen = s_outlen;

@@ -155,4 +155,11 @@ jasmin_word_lemmas W64 64
 jasmin_word_lemmas W128 128
 jasmin_word_lemmas W256 256
 
+/-- EasyCrypt's `to_uint_truncateu8`: the low byte of a word is its value modulo `256`. -/
+theorem to_uint_truncateu8 {n : ℕ} (w : BitVec n) :
+    W8.to_uint (truncateu8 w) = (w.toNat : ℤ) % 256 := by
+  simp only [W8.to_uint, truncateu8, BitVec.toNat_setWidth]
+  push_cast
+  rfl
+
 end GaudisCrypt.Jasmin

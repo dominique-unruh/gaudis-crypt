@@ -26,11 +26,16 @@ Translation:
   sides), so it has no hypothesis here.
 * `state2w8L st = to_list (state200 st)` and `state2w64L st = to_list st` are the lists of the
   200 bytes and of the 25 words of the state.
+* `op sponge_permutation : state -> state`, an abstract operator, is the field of the parameter
+  class `SpongePermutation`.  The 2019 development has no functional specification of
+  Keccak-f: the security proof's permutation and the implementation's are both assumed to
+  compute this function (`perm_correct` here, `permutation_instantiation` in
+  `Keccak_1600_corr.lean`).
 * `w8L2state l = state25 (WArray200.of_list l)` and `w64L2state l = Array25.of_list W64.zero l`
   are the two readings `BArray200.of_list8` and `BArray200.of_list64` of a list as a state.
 
 Not ported yet: the bit/byte/block lemmas (`state2bits`, `state_r`, `state_c`, `addstate8_r`,
-…), `addfinalbitE` and the lemmas on blocks after it, the module `Spec`, `spec_correct`.
+…), `addfinalbitE` and the lemmas on blocks after it, `spec_correct`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Spec1600
@@ -267,11 +272,22 @@ variable [Params]
 /-- `op absorb_split`: the first block of a message and the rest. -/
 def absorb_split (m : List W8.t) : List W8.t × List W8.t := (take rate8 m, drop rate8 m)
 
+/-- `lemma size_absorb_split2`. -/
+theorem size_absorb_split2 (m : List W8.t) (h : rate8 ≤ size m) :
+    size (absorb_split m).2 = size m - rate8 := by
+  have := rate8_bnds
+  unfold absorb_split drop size at *
+  simp only [List.length_drop]
+  omega
+
 /-- `op absorb_final`: the final block, with the byte that holds the first padding bit. -/
 def absorb_final (lbyte : W8.t) (m : List W8.t) : List W8.t := m ++ [lbyte]
 
 /-- `op addfinalbit`: the last bit of the padding (the "rate" bit) added to the state. -/
 def addfinalbit (st : state) : state := state_xor8 st (rate8 - 1) (W8.of_int 128)
+
+/-- `op addfinalblock`: the final block with its padding added to the state. -/
+def addfinalblock (st : state) (l : List W8.t) : state := addfinalbit (addstate8 st l)
 
 /-! ## Squeezing -/
 
@@ -297,6 +313,51 @@ theorem size_squeezestate64 (st : state) : size (squeezestate64 st) = rate64 := 
 theorem squeezestateE (st : state) : squeezestate st = w64L2w8L (squeezestate64 st) := by
   rw [squeezestate, squeezestate64, state2w8L2w64L, ← take_w64L2w8L]
   rfl
+
+end
+
+/-! ## The sponge permutation and the byte-level specification -/
+
+/-- EasyCrypt's abstract `op sponge_permutation : state -> state`: the bridge between the
+idealized permutation of the security proof and the Keccak-f[1600] of the implementation (see
+the file's docstring). -/
+class SpongePermutation where
+  sponge_permutation : state → state
+
+/-- `op sponge_permutation`. -/
+def sponge_permutation [SpongePermutation] : state → state :=
+  SpongePermutation.sponge_permutation
+
+section
+
+variable [Params] [SpongePermutation]
+
+-- EasyCrypt's `module Spec`: the sponge on bytes, with the permutation as a function.
+module Spec {
+  proc f (trail_byte : W8.t, m : List W8.t, outlen : ℤ) : (List W8.t) {
+    var result : List W8.t, l : List W8.t, st : state;
+    result <- [];
+    st <- st0;
+    -- ABSORB
+    while (rate8 ≤ size $m) {
+      l, m <- absorb_split $m;
+      st <- addstate8 $st $l;
+      st <- sponge_permutation $st;
+    }
+    st <- addfinalblock $st (absorb_final $trail_byte $m);
+    -- SQUEEZE
+    while (rate8 < $outlen) {
+      st <- sponge_permutation $st;
+      l <- squeezestate $st;
+      result <- $result ++ $l;
+      outlen <- $outlen - rate8;
+    }
+    st <- sponge_permutation $st;
+    l <- squeezestate $st;
+    result <- $result ++ take $outlen $l;
+    return $result
+  };
+}
 
 end
 

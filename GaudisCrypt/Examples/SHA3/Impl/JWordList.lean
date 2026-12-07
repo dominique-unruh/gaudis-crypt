@@ -193,6 +193,20 @@ theorem memreadS (mem : global_mem_t) (in_ x : ℤ) (hx : 0 ≤ x) :
     memread mem in_ (x + 1) = rcons (memread mem in_ x) (loadW8 mem (in_ + x)) := by
   rw [memread_add _ _ _ _ hx (by norm_num), memread1, cats1]
 
+/-- `lemma drop_memread`. -/
+theorem drop_memread (n : ℤ) (mem : global_mem_t) (ptr k : ℤ) (h : 0 ≤ n ∧ n ≤ k) :
+    drop n (memread mem ptr k) = memread mem (ptr + n) (k - n) := by
+  have e : memread mem ptr k = memread mem ptr n ++ memread mem (ptr + n) (k - n) := by
+    rw [← memread_add _ _ _ _ h.1 (by omega)]
+    congr 1; omega
+  have hs : (memread mem ptr n).length = n.toNat := by
+    have := size_memread mem ptr n h.1
+    unfold size at this
+    omega
+  rw [e]
+  unfold drop
+  rw [← hs, List.drop_left]
+
 /-- `lemma take_memread`. -/
 theorem take_memread (n : ℤ) (mem : global_mem_t) (ptr k : ℤ) (hn : 0 ≤ n) :
     take n (memread mem ptr k) = memread mem ptr (min n k) := by

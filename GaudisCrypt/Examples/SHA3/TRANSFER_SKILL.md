@@ -343,6 +343,7 @@ the `while` row.
 | pHL `seq n : E p₁ p₂ p₃ p₄ I` (upper bound) | `phoare_seq n : (E) p₁ p₂ p₃ p₄ (I)`; goals tagged `invariant, first_E, second_E, first_notE, second_notE, bound` (bounds `1` closed on the spot), `_` bound allowed. `≤` goals only |
 | pHL `seq n : P` on a lossless goal (`islossless`, `phoare[ … ==> 1 ] = 1`) | `phoare_seq_lossless n : (P)` (`Logic/PHoareSeq.lean`); goals `first` (the first `n` statements reach `P` with probability 1; for `seq n : true`, lossless), `second` |
 | Hoare `seq n : P` (one condition) | `hoare_seq n : (P)` (2026-12-07, `Logic/ECSeqHoare.lean`): goals `first`, `second`, EC's order.  Older ports: `stmt_split k` cuts counting from the end |
+| `ecall {i} (h e₁ … eₙ)` in pRHL with `h : phoare[ f : P ==> Q ] = 1` (a deterministic procedure on one side, used by its specification: the Jasmin procedures against a functional specification); `call {i} h` for such an `h` without logical variables | `equiv_ecall{i} (h §e₁{i} … §eₙ{i})`, `equiv_call{i} h` (2026-12-07, `Logic/ECEcallOneSided.lean`): the arguments are relational terms over the states before the call; the new postcondition is `P` at the call's arguments and the old one after any result and globals `Q` allows.  EC's frame is there: a global variable the postcondition reads and the callee's code never assigns (`StmtWithHoles.WritesKeep`) is unchanged after the call, so a specification need not say that a procedure which only reads the memory keeps it.  Used in `Examples/SHA3/Impl/Keccak_1600_corr.lean` (`spec_correct`) |
 | pHL `conseq f_ll (f_h a b)` on `phoare[ f : P ==> Q ] = 1` (a procedure's specification from its losslessness and its Hoare triple, both lemmas) | `phoare_conseq f_ll (f_h a b)` (2026-12-07, `Logic/PHoareConseqProc.lean`).  On a statement, with the two parts as goals: `phoare_conseq (: _ ==> True) (: _ ==> _)` |
 | `swap{i} n k` / `swap{i} [a..b] k` / `swap k` | `stmt_swap{i} n k` (EC positions) / `stmt_swap{i} [a..b] k` / `stmt_swap{i}? [-]k`.  A call moves past assignments, samplings, and deterministic `if`s/sequences of writes to globals outside the callee whose conditions read what the call keeps; an assignment to a global outside the callee also where its value reads globals that the callee reads and does not write (EC's read and write sets, since 2026-12-05: Gcol's `swap 1` past `M.f`, which reads `C.queries`) (`callDet`, Gcol's `swap{1}[1..2]3`).  Not yet: past an assignment whose value reads a global the callee only *reads* (Gcol GAP 4: inline the call first).  When the moved block and what it moves past are both probabilistic, see the next row (until 2026-12-06 the advice here was to do EC's later `inline *` first; no longer) |
 | `swap` of two probabilistic statements (two calls; a call or a block past an `if` that calls or samples) | the same `stmt_swap` (`Logic/StmtSwapCall.lean`, 2026-12-06; import it): two calls of modules with disjoint footprints swap, each keeping what the other's arguments read (the same local `x`, or a global outside the other callee); a statement swaps with a conditional whose guard it keeps and with whose branches it swaps, and with a sequence part by part. So EC's `swap` *before* `inline *` is written where EC has it (do not inline first to make the code deterministic: that shifts every later position). It refuses when one side writes what the other reads; the error names the pair it has no rule for |
@@ -1374,6 +1375,23 @@ Document each in the docstring when it applies.
   * A function on the memory or on an array that EC defines by a fold (`stores`) is given
     pointwise, and its lemmas (`_rcons`, `_cat`, `_nil`) are `funext; unfold; rw [size_…,
     nth_…]; split_ifs <;> first | omega | rfl | (congr 1; omega)`.
+  * **Which code the proofs are about.**  Before porting proofs over an extraction, compare
+    the extraction the EC proofs `require` (`proof/impl/keccak_1600_ref.ec`, committed) with
+    ours, statement by statement.  The 2019 repository has `keccak_1600.jazz` and a
+    preprocessed `keccak_1600.japp` that differ in one assignment's position; the first port
+    took the `.japp`, and the squeeze loop's invariant of `spec_correct` was unprovable until
+    the source was corrected.  A variable renamed since (`r64` → `rate64`) is harmless.
+  * A two-sided `while` over one-sided calls: `equiv_while (I)`, then in the body `stmt_wp;
+    equiv_ecall{2} (…)` for each call from the last to the first, `equiv_auto`; the goal is
+    then about values, with one `∀ r g, (frame) → (callee's post) → …` per call.  The code
+    before the loops gives ONE goal with the loops' frames and invariants nested (EC's
+    `progress` gives a bullet per conjunct): `rintro` the values, `obtain` the frame
+    equations by position, `refine ⟨⟨…, ?_⟩, ?_⟩` level by level.  Its `equiv_auto` is slow
+    (35 s for two loops and six calls) and needs `set_option maxHeartbeats 4000000 in`.
+  * After `simp only [f]` on a goal `decide (… f x …) = …`, `rw` fails ("motive is not type
+    correct": the `Decidable` instance still mentions `f x`): rewrite with the lemma about
+    `f x` instead (`size_absorb_split2`), which changes both.
+  * `intro` takes no `-` in a pattern (`⟨-, h⟩`): `rintro`.
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts

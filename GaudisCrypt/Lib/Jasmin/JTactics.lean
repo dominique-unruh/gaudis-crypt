@@ -13,11 +13,13 @@ import GaudisCrypt.Logic.ECSp
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ECWhileHoare
 import GaudisCrypt.Logic.ECEcall
+import GaudisCrypt.Logic.ECEcallOneSided
 
 /-!
 # What a proof about an extracted Jasmin program imports
 
 The model of the architecture, multi-limb numbers (`JBigNum`), the judgment tactics
 (`hoare_proc`, `hoare_auto`, `hoare_while`, `hoare_call`, `hoare_ecall`, `hoare_seq`,
-`hoare_conseq`, …) and `jasmin_arith`.
+`hoare_conseq`, …), the one-sided `equiv_ecall{2}` for a procedure's specification, and
+`jasmin_arith`.
 -/
