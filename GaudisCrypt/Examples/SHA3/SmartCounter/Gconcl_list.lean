@@ -9,6 +9,7 @@ import GaudisCrypt.Logic.LoopTransform
 import GaudisCrypt.Lib.EC.DexceptedSupport
 import GaudisCrypt.Logic.ECWhileHoare
 import GaudisCrypt.Logic.ECConseqAuto
+import GaudisCrypt.Logic.ECSeqHoare
 
 /-!
 # From the squeezeless sponge to the block sponge (EasyCrypt `proof/smart_counter/Gconcl_list.ec`)
@@ -231,8 +232,8 @@ set_option ec.strict true
 * GAP 9 (closed 2026-11-23): the closer left the guard of a split loop, `(a && b) = true` or
   `= false` (also `decide p = !false`), as it was; `ec_progress` now takes it apart for `omega`
   where that closes the goal.  (After `auto_prep` the guard is still decoded by hand, which
-  ConcreteF's lemmas over the guard need.)  No `seq` on a Hoare triple: in the `rcond` side
-  goals our `auto` takes the code after the loop first.
+  ConcreteF's lemmas over the guard need.)  EC's `seq` on a Hoare triple is `hoare_seq` since
+  2026-12-07: the `rcondf` side goals (`sponge_last_seq`), `equal1`'s invalid query.
 * GAP 10 (closed 2026-12-06): `splitwhile`'s condition read the variables of the code left
   only; it reads those of the goal's conditions too (`p`, a parameter).
 * GAP 11 (closed 2026-11-17): `inline*` opens the calls of `Perm` behind EC's subtyping
@@ -322,17 +323,29 @@ local macro "sponge_round" : tactic => `(tactic| (
   · ec_auto <;> ec_close))
 
 set_option hygiene false in
-/-- EC's `by auto; while(i1 < size p1);auto;1:if;2:(sp;if);auto;smt(size_cat size_nseq size_ge0)`
-and its variant through `seq 1 : (i1 = size p1 - 1)`, the side goals of the `rcond`s on the last
-block of `format p (i + 1)` in `equiv_sponge`'s squeezing loop: the split loop keeps
-`i1 < size p1`, and `p1` is not empty.  (No `seq` on a Hoare triple, GAP 9: our `auto` takes the
-last round first.  No hygiene: `§i1`, `§p1` are the program's variables.) -/
+/-- EC's `by auto; while(i1 < size p1);auto;1:if;2:(sp;if);auto;smt(size_cat size_nseq size_ge0)`,
+the side goal of the `rcondt`s on the last block of `format p (i + 1)` in `equiv_sponge`'s and
+`squeeze_squeezeless`'s squeezing loops: the split loop keeps `i1 < size p1`, and `p1` is not
+empty.  (No hygiene: `§i1`, `§p1` are the program's variables.) -/
 local macro "sponge_last" : tactic => `(tactic| (
   intro σ
   (try ec_auto)
   hoare_while (§i1 < size §p1)
   · ec_auto <;> ec_close
   · ec_auto <;> smt_close [size_format, size_ge0]))
+
+set_option hygiene false in
+/-- EC's `seq 1 : (i1 = size p1 - 1); 1:(auto; while(i1 < size p1);auto;1:if;2:(sp;if);auto;
+smt(size_cat size_nseq size_ge0)); if;sp;2:if;auto;smt(size_cat size_nseq size_ge0)`, the side
+goal of the `rcondf`s after that last block: the split loop ends at `i1 = size p1 - 1`, and the
+round after it leaves `i1 = size p1`.  (No hygiene, as `sponge_last`.) -/
+local macro "sponge_last_seq" : tactic => `(tactic| (
+  intro σ
+  hoare_seq 1 : (§i1 = size §p1 - 1)
+  · hoare_while (§i1 < size §p1)
+    · ec_auto <;> ec_close
+    · ec_auto <;> smt_close [size_format, size_ge0]
+  · ec_auto <;> ec_close))
 
 set_option hygiene false in
 /-- EC's `by while(i<n);auto;2:smt();sp;if;auto;sp;if;auto.`, the side goal of each `rcond` on the
@@ -3388,8 +3401,8 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --       if;sp;2:if;auto;smt(size_cat size_nseq size_ge0).
     stmt_rcondf{1} 4
     on_goals 2 => stmt_rcondf{2} 4
-    · sponge_last
-    · sponge_last
+    · sponge_last_seq
+    · sponge_last_seq
     -- EC: wp=>//=.
     stmt_wp
     -- EC: wp;conseq(:_==> ={sa0,sc0,glob Redo,glob Perm}
@@ -4059,7 +4072,7 @@ theorem squeeze_squeezeless :
   stmt_rcondt{1} 2
   on_goals 2 => stmt_rcondf{1} 4
   · sponge_last
-  · sponge_last
+  · sponge_last_seq
   -- EC: seq 1 0 : (={i,n,glob P,C.c} /\ x0{2} = (sa{2}, sc{2}) /\ 0 < i{1} < n{1}
   --             /\ p1{1} = format p{1} (i{1} + 1) /\ (sa0,sc0){1} = x0{2}
   --             /\ i1{1} = size p{1} + i{1} - 1 /\ lres{1} = z0{2} /\ valid p{1}
@@ -4901,9 +4914,8 @@ res ] = Pr [ L(IRO2.RO).distinguish() @ &m : res ]`.
 The proof is EC's, with these differences.  The fact EC derives inline three times (the query
 parsed on the left formats back to the list parsed on the right) is `parse_format_of_eq_parse`.
 In the invalid query, EC shows that the last query is already sampled by splitting off the
-loop's last iteration (`splitwhile`, `rcondt`, `rcondf`, `seq` on a Hoare triple); there is no
-`seq` on a Hoare triple here (GAP 9), and the loop is given the invariant "the query before `i`
-is sampled" directly. -/
+loop's last iteration (`splitwhile`, `rcondt`, `rcondf`, `seq` on a Hoare triple), and so does
+the proof here. -/
 theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO, -C, -S,
       -BIRO2.IRO, -IRO2.RO.m}), ∀ m : VariableAssignment,
     Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
@@ -5009,13 +5021,30 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   stmt_rcondf{2} 4
   · intro σ₁
     ec_auto
-    hoare_while (0 < §k ∧ §i ≤ §k ∧ (0 < §i → FMap.dom §IRO2.RO.m (§q, §i - 1)))
+    -- EC: + conseq(:_ ==> (q,k-1) \in RO.m)=> />.
+    hoare_conseq (: _ ==> FMap.dom §IRO2.RO.m (§q, §k - 1))
+    case post => ec_close
+    -- EC: splitwhile 1 : i + 1 < k.
+    stmt_splitwhile 1 : §i + 1 < §k
+    -- EC: rcondt 2; 1:(auto; while (i + 1 <= k); auto; smt()).
+    stmt_rcondt 2
+    · hoare_while (§i + 1 ≤ §k)
+      · ec_auto
+      · ec_auto; smt_close
+    -- EC: rcondf 7; 1:(auto; while (i + 1 <= k); auto; smt()).
+    stmt_rcondf 7
     · ec_auto
-      ec_prep
-      refine ⟨‹_›, by omega, fun _ => ?_⟩
-      simp only [Int.add_sub_cancel]
-      split_ifs <;> simp_all [FMap.mem_set]
-    · ec_auto; smt_close
+      hoare_while (§i + 1 ≤ §k)
+      · ec_auto
+      · ec_auto; smt_close
+    -- EC: seq 1 : (i + 1 = k).
+    --     - by while(i + 1 <= k); auto; smt().
+    hoare_seq 1 : (§i + 1 = §k)
+    · hoare_while (§i + 1 ≤ §k)
+      · ec_auto
+      · ec_auto; smt_close
+    -- EC: by auto=> />; smt(mem_set).
+    · ec_auto; smt_close [FMap.mem_set]
   -- EC: wp; rnd{2}; wp=> /=; conseq=> />.
   stmt_wp; equiv_rnd{2}; stmt_wp; equiv_conseq />
   -- EC: conseq(:_==> i{2} = k{2} /\
