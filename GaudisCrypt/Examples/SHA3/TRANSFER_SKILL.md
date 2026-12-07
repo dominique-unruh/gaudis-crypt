@@ -1437,6 +1437,17 @@ Document each in the docstring when it applies.
     does not assign a `?_` hole.  The callee in a caller's code is `Module.Proc.procedure
     M.f` (printed like the constant `M.f.procedure`, which is another term): state the lemmas
     about it.  `Keccak_f1600_fun.lean` does the whole Keccak-f this way in 3 s.
+  * **Constant time of extracted Jasmin code** (`Impl/Keccak_1600_ref_CT_proof.lean`,
+    2026-12-07): `jasmin2ec -m CT --gaudi` compiles unmodified over `Lib/Jasmin/JLeakage.lean`;
+    the statement per procedure is `equiv[ M.f ~ M.f : ={public args} ==> (§res{1}).1 =
+    (§res{2}).1 ]` (the leakage is the first component of the result; add the public results
+    a caller needs, `(§res{1}).2.2 = …`).  A procedure without calls: `equiv_proc; sim` (with
+    `maxHeartbeats 4000000` for nested loops).  With calls, `sim` stops at the loop (it has no
+    lemma for the callee) and EC's `inline *; sim` is slow (50 s for `rho`): `stmt_wp;
+    equiv_while (={counters, leak, leak_cond, _b, …})`, in the body `stmt_wp; equiv_call
+    callee_ct` per call from the last, `ec_auto`; the code before the first loop by
+    `equiv_auto` (`ec_auto` refuses it: "a state is still used").  `equiv_call` without a
+    lemma needs equal globals, which the memory is not.
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts

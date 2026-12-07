@@ -319,6 +319,7 @@ import GaudisCrypt.Lib.Jasmin.JWordALU
 import GaudisCrypt.Lib.Jasmin.JWordLemmas
 import GaudisCrypt.Lib.Jasmin.JSlh
 import GaudisCrypt.Lib.Jasmin.JMemory
+import GaudisCrypt.Lib.Jasmin.JLeakage
 import GaudisCrypt.Lib.Jasmin.JByteArray
 import GaudisCrypt.Lib.Jasmin.JModel_x86
 import GaudisCrypt.Lib.Jasmin.JArith
@@ -332,6 +333,8 @@ import GaudisCrypt.Examples.SHA3.Impl.Spec1600
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_f1600_fun
 import GaudisCrypt.Examples.SHA3.Impl.Correctness
+import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref_CT
+import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref_CT_proof
 import GaudisCrypt.Examples.Jasmin.Ex1
 import GaudisCrypt.Examples.Jasmin.Ex1Proofs
 import GaudisCrypt.Examples.Jasmin.Ex2
