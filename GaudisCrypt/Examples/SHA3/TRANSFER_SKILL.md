@@ -1426,6 +1426,17 @@ Document each in the docstring when it applies.
     goal's `(n + r - 1) / r` then fails to elaborate in a `have`.  `congr 1` on an equation of
     pairs of blocks can hit the recursion limit (it tries `rfl`): rewrite the components
     instead.
+  * **An axiom "this procedure computes the function `f`" of an EC proof** (`axiom
+    permutation_instantiation`): for extracted code without sampling it can be proven for the
+    function the code itself computes, with no hand-written specification
+    (`Logic/DetFun.lean`, 2026-12-07): `∃ F, Procedure.IsFun (Module.Proc.procedure M.f) F`
+    by `rw [M.f.apply_simp, Module.procedure_proc']; apply Exists.intro; apply
+    Procedure.IsFun.of_body`, then `unfold M.f.procedure; dsimp only; funl_auto`, and per loop
+    `funl_while (variant)` (goals `hV`, a Hoare triple; `hb`, the body), per call `funl_call
+    h`.  Start with `apply`, not `refine … ?_`: the function is found by unification, which
+    does not assign a `?_` hole.  The callee in a caller's code is `Module.Proc.procedure
+    M.f` (printed like the constant `M.f.procedure`, which is another term): state the lemmas
+    about it.  `Keccak_f1600_fun.lean` does the whole Keccak-f this way in 3 s.
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts

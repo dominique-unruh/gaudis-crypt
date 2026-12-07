@@ -176,6 +176,7 @@ import GaudisCrypt.Logic.ECWhileRel
 import GaudisCrypt.Logic.ECWhileRelTest
 import GaudisCrypt.Logic.ECSeq
 import GaudisCrypt.Logic.ECSeqHoare
+import GaudisCrypt.Logic.DetFun
 import GaudisCrypt.Logic.ECInline
 import GaudisCrypt.Logic.ECSimGlob
 import GaudisCrypt.Logic.ECSp
@@ -329,6 +330,7 @@ import GaudisCrypt.Examples.SHA3.Impl.JWordList
 import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
 import GaudisCrypt.Examples.SHA3.Impl.Spec1600
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
+import GaudisCrypt.Examples.SHA3.Impl.Keccak_f1600_fun
 import GaudisCrypt.Examples.SHA3.Impl.Correctness
 import GaudisCrypt.Examples.Jasmin.Ex1
 import GaudisCrypt.Examples.Jasmin.Ex1Proofs
