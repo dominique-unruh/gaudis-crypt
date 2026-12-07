@@ -1,0 +1,62 @@
+// Arithmetic on registers: carries, the wide product, masks.
+
+// The sum of two 128-bit numbers, each given by its low and high limb.
+export fn add2(reg u64 a0 a1 b0 b1) -> reg u64, reg u64 {
+  reg bool cf;
+  cf, a0 += b0;
+  _, a1 += b1 + cf;
+  return a0, a1;
+}
+
+// The difference, and whether it borrowed.
+export fn sub2(reg u64 a0 a1 b0 b1) -> reg u64, reg u64, reg u64 {
+  reg bool cf;
+  reg u64 borrow;
+  cf, a0 -= b0;
+  cf, a1 -= b1 - cf;
+  borrow = 0;
+  _, borrow += 0 + cf;
+  return a0, a1, borrow;
+}
+
+// The 128-bit product of two 64-bit numbers.
+export fn mul1(reg u64 x y) -> reg u64, reg u64 {
+  reg u64 hi lo rdx;
+  rdx = x;
+  hi, lo = #MULX(rdx, y);
+  return hi, lo;
+}
+
+// x + y + z over two limbs, with the two carry chains of ADCX and ADOX.
+export fn add3x(reg u64 x y z) -> reg u64, reg u64 {
+  reg bool cf of;
+  reg u64 lo hi zero;
+  ?{cf, of}, zero = #set0();
+  hi = 0;
+  lo = x;
+  cf, lo = #ADCX(lo, y, cf);
+  cf, hi = #ADCX(hi, zero, cf);
+  of, lo = #ADOX(lo, z, of);
+  of, hi = #ADOX(hi, zero, of);
+  return lo, hi;
+}
+
+// x if the mask is all ones, y if it is zero, in constant time.
+export fn select(reg u64 mask x y) -> reg u64 {
+  reg u64 r nmask;
+  r = x;
+  r &= mask;
+  nmask = mask;
+  nmask = !nmask;
+  y &= nmask;
+  r |= y;
+  return r;
+}
+
+// The minimum of two unsigned numbers, by a conditional move.
+export fn min(reg u64 x y) -> reg u64 {
+  reg u64 r;
+  r = x;
+  r = y if y < x;
+  return r;
+}

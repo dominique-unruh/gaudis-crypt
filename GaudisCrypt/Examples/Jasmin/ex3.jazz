@@ -1,0 +1,72 @@
+// Multi-limb numbers as arrays: loops over the limbs.
+
+param int nlimbs = 4;
+
+// The number zero.
+inline fn bn_set0(stack u64[nlimbs] a) -> stack u64[nlimbs] {
+  inline int i;
+  for i = 0 to nlimbs { a[i] = 0; }
+  return a;
+}
+
+// A copy of a number.
+inline fn bn_copy(stack u64[nlimbs] a) -> stack u64[nlimbs] {
+  inline int i;
+  reg u64 t;
+  stack u64[nlimbs] r;
+  for i = 0 to nlimbs { t = a[i]; r[i] = t; }
+  return r;
+}
+
+// Whether two numbers are equal: 1 if they are, 0 if not, in constant time.
+inline fn bn_eq(stack u64[nlimbs] a b) -> reg u64 {
+  inline int i;
+  reg u64 acc t res one;
+  reg bool zf;
+  acc = 0;
+  for i = 0 to nlimbs {
+    t = a[i];
+    t ^= b[i];
+    acc |= t;
+  }
+  ?{zf}, acc = #AND(acc, acc);
+  res = 0;
+  one = 1;
+  res = one if zf;
+  return res;
+}
+
+// The sum of two numbers, and the carry out.
+inline fn bn_addc(stack u64[nlimbs] a b) -> reg bool, stack u64[nlimbs] {
+  inline int i;
+  reg bool cf;
+  reg u64 t;
+  t = b[0];
+  cf, a[0] += t;
+  for i = 1 to nlimbs {
+    t = b[i];
+    cf, a[i] += t + cf;
+  }
+  return cf, a;
+}
+
+// The same loop with a register counter, as a `while`.
+inline fn bn_set0_while(stack u64[nlimbs] a) -> stack u64[nlimbs] {
+  reg u64 i;
+  i = 0;
+  while (i < nlimbs) { a[i] = 0; i += 1; }
+  return a;
+}
+
+export fn test(reg u64 x) -> reg u64 {
+  stack u64[nlimbs] a b;
+  reg u64 r;
+  reg bool cf;
+  a = bn_set0(a);
+  a[0] = x;
+  b = bn_copy(a);
+  cf, a = bn_addc(a, b);
+  b = bn_set0_while(b);
+  r = bn_eq(a, b);
+  return r;
+}

@@ -10,7 +10,7 @@ jasmin_theory BArray32
 
 module M {
   proc sum4 (a : BArray32.t) : (W64.t) {
-    var s : W64.t, i : int;
+    var s : W64.t, i : ℤ;
     s <- (W64.of_int 0);
     i <- 0;
     while ((decide ($i < 4))) {
@@ -37,7 +37,7 @@ module M {
     return $r
   };
   proc fill (x : W64.t) : (W64.t) {
-    var r : W64.t, i : int, a : BArray32.t;
+    var r : W64.t, i : ℤ, a : BArray32.t;
     a <- witness;
     i <- 0;
     while ((decide ($i < 4))) {
@@ -48,7 +48,7 @@ module M {
     return $r
   };
   proc load (p : W64.t) : (W64.t) {
-    var r : W64.t, cf : bool, c : W64.t, u__ : bool;
+    var r : W64.t, cf : Bool, c : W64.t, u__ : Bool;
     r <- (loadW64 $Glob.mem (W64.to_uint $p));
     cf, r <-
     (adc_64 $r (loadW64 $Glob.mem (W64.to_uint ($p + (W64.of_int 8)))) false);

@@ -19,7 +19,5 @@ theorem add3_spec (a b : W64.t) :
     hoare[ M.add3 (x, y) : §x = a ∧ §y = b ==> §res = a + b + 3 ] := by
   hoare_proc
   hoare_auto
-  rintro x y ⟨rfl, rfl⟩
-  rfl
 
 end Ex1

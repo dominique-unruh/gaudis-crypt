@@ -1,0 +1,32 @@
+// Random bytes, and a constant table.
+
+u64[4] table = { 1, 2, 3, 4 };
+
+// A random 64-bit word.
+export fn random_word() -> reg u64 {
+  stack u8[8] buf;
+  reg ptr u8[8] bufp;
+  reg u64 r;
+  bufp = buf;
+  bufp = #randombytes(bufp);
+  r = bufp[:u64 0];
+  return r;
+}
+
+// An entry of the table.
+export fn lookup(reg u64 i) -> reg u64 {
+  reg ptr u64[4] t;
+  reg u64 r;
+  t = table;
+  i &= 3;
+  r = t[i];
+  return r;
+}
+
+// A random entry of the table.
+export fn random_entry() -> reg u64 {
+  reg u64 i r;
+  i = random_word();
+  r = lookup(i);
+  return r;
+}

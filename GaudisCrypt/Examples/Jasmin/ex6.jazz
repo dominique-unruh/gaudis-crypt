@@ -1,0 +1,17 @@
+// Speculative load hardening: the misspeculation flag guards a load.
+
+export fn guarded_load(reg u64 p n i) -> reg u64 {
+  reg u64 msf r;
+  reg bool b;
+  msf = #init_msf();
+  r = 0;
+  b = i < n;
+  if (b) {
+    msf = #update_msf(b, msf);
+    r = [p + 8*i];
+    r = #protect(r, msf);
+  } else {
+    msf = #update_msf(!b, msf);
+  }
+  return r;
+}

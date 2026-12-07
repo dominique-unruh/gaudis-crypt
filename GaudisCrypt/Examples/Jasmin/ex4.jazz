@@ -1,0 +1,46 @@
+// Memory: numbers read from and written to pointers.
+
+param int nlimbs = 4;
+
+inline fn bn_load(reg u64 p) -> stack u64[nlimbs] {
+  inline int i;
+  reg u64 t;
+  stack u64[nlimbs] a;
+  for i = 0 to nlimbs { t = [p + 8*i]; a[i] = t; }
+  return a;
+}
+
+inline fn bn_store(reg u64 p, stack u64[nlimbs] a) {
+  inline int i;
+  reg u64 t;
+  for i = 0 to nlimbs { t = a[i]; [p + 8*i] = t; }
+}
+
+// Copies a number from one address to another.
+export fn bn_move(reg u64 dst src) {
+  stack u64[nlimbs] a;
+  a = bn_load(src);
+  bn_store(dst, a);
+}
+
+// Swaps two words in memory.
+export fn swap(reg u64 p q) {
+  reg u64 x y;
+  x = [p];
+  y = [q];
+  [p] = y;
+  [q] = x;
+}
+
+// The sum of the bytes at an address.
+export fn sum_bytes(reg u64 p n) -> reg u64 {
+  reg u64 i s t;
+  s = 0;
+  i = 0;
+  while (i < n) {
+    t = (64u) [:u8 p + i];
+    s += t;
+    i += 1;
+  }
+  return s;
+}
