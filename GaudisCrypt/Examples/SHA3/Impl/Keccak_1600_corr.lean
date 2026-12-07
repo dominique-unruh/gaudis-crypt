@@ -14,8 +14,9 @@ procedures against the operators of `Spec1600.lean`, as EasyCrypt's does: for ea
 procedure a Hoare triple (`_spec_h`), its termination (`_spec_ll`) and the two together
 (`_spec`), then `spec_correct`, the equivalence of `Spec.f` and `M.__keccak_1600`.
 
-Ported so far: the lemmas of `M.st0`, `M.add_full_block` and `M.add_final_block` (`_spec_h`,
-`_spec_ll`, `_spec` each).
+Ported so far: the lemmas of the five leaf procedures `M.st0`, `M.add_full_block`,
+`M.add_final_block`, `M.xtr_full_block`, `M.xtr_bytes` (`_spec_h`, `_spec_ll`, `_spec` each).
+Not yet: `spec_correct`.
 
 Translation:
 * EasyCrypt's `while (0 <= i <= 25 /\ forall k, 0 <= k < i => state.[k] = W64.zero)` is
@@ -30,6 +31,9 @@ Translation:
 * The Jasmin code has a variable `state`, and the specification a type `state`.  A condition
   reads a variable by its name, which must not be a constant's that occurs in the goal: the
   type is `Spec1600.state` here (`open Spec1600 hiding state`).
+* A variable of the code with the name of a constant (`rate64` in `M.xtr_full_block`): in a
+  condition the name is the variable, as in EasyCrypt, and the constant is written with its
+  namespace (`W64.to_uint §rate64 = Spec1600.rate64`).
 * `upd8 W8.(\`^\`) st i x` (what the code writes) and `state_xor8 st i x` (the specification)
   are one term here, so `upd8_state_xor8` is no step.
 * `progress` and the goals it numbers (`H3`, …): the conditions are introduced by name
@@ -49,6 +53,7 @@ Gap list:
 namespace GaudisCrypt.SHA3.Impl.Keccak_1600_corr
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
+open EclibExtra
 open Spec1600 hiding state
 
 /-- EC's `abbrev good_ptr`: the bounded memory assumption (established by the safety
@@ -446,5 +451,278 @@ theorem add_final_block_spec (st : Spec1600.state) (in_ inlen_ : W64.t) (trail_b
           (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)))) ] = 1 := by
   -- EC: by conseq add_final_block_spec_ll (add_final_block_spec_h st in_ inlen_ trail_byte_).
   phoare_conseq add_final_block_spec_ll (add_final_block_spec_h st in_ inlen_ trail_byte_)
+
+/-- EC's `lemma xtr_full_block_spec_h`. -/
+theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen_ : W64.t) :
+    hoare[ M.xtr_full_block (state, out, outlen, rate) :
+      §Glob.mem = mem ∧ §state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧
+        rate8 ≤ W64.to_uint §outlen ∧ W64.to_uint §rate = rate8 ∧ good_ptr out_ rate8
+      ==> §Glob.mem = stores64 mem (W64.to_uint out_) (squeezestate64 st) ∧
+        W64.to_uint (§res).1 = W64.to_uint out_ + rate8 ∧
+        W64.to_uint (§res).2 = W64.to_uint outlen_ - rate8 ] := by
+  -- EC: have Rbnds:= rate64_bnds.
+  --     have Wbnds:= W64.to_uint_cmp.
+  --     proc; simplify.
+  --     wp; while (state = st /\ out = out_ /\ outlen = outlen_ /\
+  --                good_ptr out_ rate8 /\ to_uint r64 = rate64 /\
+  --                0 <= to_uint i <= to_uint r64 /\
+  --                Glob.mem = stores64 mem (to_uint out_) (take (to_uint i)
+  --                                    (squeezestate64 st))).
+  -- (the code's variable is `rate64`, which hides the constant: `Spec1600.rate64`)
+  have Rbnds := rate64_bnds
+  have h8 : rate8 = 8 * rate64 := rfl
+  hoare_proc
+  stmt_wp
+  hoare_while (§state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧ good_ptr out_ rate8 ∧
+      W64.to_uint §rate64 = Spec1600.rate64 ∧
+      0 ≤ W64.to_uint §i ∧ W64.to_uint §i ≤ W64.to_uint §rate64 ∧
+      §Glob.mem = stores64 mem (W64.to_uint out_)
+        (take (W64.to_uint §i) (squeezestate64 st)))
+  -- EC:  wp; skip; rewrite ultE => |> *.
+  --      rewrite (to_uintS_lt _ _ H3); progress; first 2 smt().
+  --      rewrite (take_nth W64.zero); first by rewrite size_squeezestate64 /#.
+  --      rewrite stores64_rcons; congr.
+  --       rewrite to_uintD_small to_uintM_small of_uintK modz_small // 1..3:/#.
+  --       by rewrite size_take 1:/# size_squeezestate64 /#.
+  --      rewrite /squeezestate64 nth_take 1,2:/# -get_to_list.
+  --      by apply nth_inside; rewrite size_to_list /#.
+  · hoare_auto
+    rintro state out outlen r64 i Glob_mem ⟨⟨rfl, rfl, rfl, hptr, hr64, hi0, hi, rfl⟩, hlt⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    have hS := to_uintS_lt _ _ hlt
+    refine ⟨rfl, rfl, rfl, hptr, hr64, by omega, by omega, ?_⟩
+    have hn : nth 0 (squeezestate64 state) (W64.to_uint i) =
+        BArray200.get64 state (W64.to_uint i) := by
+      rw [squeezestate64, nth_take _ _ _ _ (by omega) (by omega), state2w64L,
+        nth_mkseq _ _ _ _ ⟨hi0, by omega⟩]
+    have hM : W64.to_uint (W64.of_int 8 * i) = 8 * W64.to_uint i := by
+      have e8 : W64.to_uint (W64.of_int 8) = 8 := W64.to_uint_small 8 (by norm_num) (by norm_num)
+      rw [W64.to_uintM_small _ _ (by rw [e8]; omega), e8]
+    rw [hS, take_nth 0 _ _ ⟨hi0, by rw [size_squeezestate64]; omega⟩, stores64_rcons,
+      size_take _ _ hi0, size_squeezestate64, if_pos (by omega), hn,
+      W64.to_uintD_small _ _ (by rw [hM]; omega), hM]
+  -- EC: wp; skip => |> *; progress.
+  --     + by rewrite to_uint_shr of_uintK modz_small // /#.
+  --     + by rewrite to_uint_shr of_uintK modz_small // /#.
+  --     + by rewrite take0.
+  --     + have ->: to_uint i0 = rate64.
+  --        by move: H2; rewrite -W64.uleNgt uleE to_uint_shr /#.
+  --       by rewrite take_take min_ler //.
+  --     + by rewrite to_uintD_small H0.
+  --     + by rewrite to_uintB ?uleE /#.
+  hoare_auto
+  rintro Glob_mem state out outlen rate ⟨hmem, hst, hout, houtlen, hlen, hrate, hptr⟩
+  subst hmem hst hout houtlen
+  have hshr : W64.to_uint (JWord.shr rate (W8.of_int 3)) = rate64 := by
+    rw [W64.shr_div, hrate, h8]
+    change 8 * rate64 / 8 = rate64
+    omega
+  have h0 : W64.to_uint (W64.of_int 0) = 0 := W64.to_uint_small 0 (by norm_num) (by norm_num)
+  refine ⟨⟨rfl, rfl, rfl, hptr, hshr, by rw [h0, hshr]; omega, ?_⟩, ?_⟩
+  · rw [h0, take0, stores64_nil]
+  · intro τ hF hI hnlt
+    obtain ⟨-, e2, e3, e4, -, -, -, -⟩ := hF
+    obtain ⟨-, -, -, -, hr64, hi0, hi, hmem⟩ := hI
+    rw [W64.ultE, decide_eq_false_iff_not] at hnlt
+    have hi64 : W64.to_uint ((localVarLens "i" W64.t).get τ) = rate64 := by omega
+    have ho := W64.to_uint_cmp out
+    have hol := W64.to_uint_cmp outlen
+    refine ⟨?_, ?_, ?_⟩
+    · rw [hmem, hi64, squeezestate64, take_take, min_self]
+    · rw [e2, e4, W64.to_uintD_small _ _ (by omega), hrate]
+    · rw [e3, e4, W64.to_uintB _ _ (by rw [W64.uleE, decide_eq_true_eq]; omega), hrate]
+
+omit [Params] in
+/-- EC's `lemma xtr_full_block_spec_ll: islossless M.xtr_full_block`. -/
+theorem xtr_full_block_spec_ll : islossless M.xtr_full_block := by
+  -- EC: islossless.
+  --     while true (to_uint r64 - to_uint i).
+  --      move=> ?; wp; skip; progress.
+  --      move: H; rewrite ultE => ?.
+  --      rewrite to_uintD_small of_uintK modz_small // 2:/#.
+  --      by have /# := W64.to_uint_cmp r64{hr}.
+  --     by skip; progress; rewrite ultE /#.
+  phoare_proc
+  stmt_wp
+  phoare_while True ((W64.to_uint §rate64 - W64.to_uint §i).toNat)
+  · intro z
+    phoare_auto
+    rintro i r64 ⟨hlt, rfl⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    rw [to_uintS_lt _ _ hlt]
+    omega
+  · phoare_auto
+
+/-- EC's `lemma xtr_full_block_spec`. -/
+theorem xtr_full_block_spec (mem : global_mem_t) (st : Spec1600.state) (out_ outlen_ : W64.t) :
+    phoare[ M.xtr_full_block (state, out, outlen, rate) :
+      §Glob.mem = mem ∧ §state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧
+        rate8 ≤ W64.to_uint §outlen ∧ W64.to_uint §rate = rate8 ∧ good_ptr out_ rate8
+      ==> §Glob.mem = stores64 mem (W64.to_uint out_) (squeezestate64 st) ∧
+        W64.to_uint (§res).1 = W64.to_uint out_ + rate8 ∧
+        W64.to_uint (§res).2 = W64.to_uint outlen_ - rate8 ] = 1 := by
+  -- EC: by conseq xtr_full_block_spec_ll (xtr_full_block_spec_h mem st out_ outlen_).
+  phoare_conseq xtr_full_block_spec_ll (xtr_full_block_spec_h mem st out_ outlen_)
+
+/-- EC's `lemma xtr_bytes_spec_h`. -/
+theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen_ : W64.t) :
+    hoare[ M.xtr_bytes (state, out, outlen) :
+      §Glob.mem = mem ∧ §state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧
+        W64.to_uint outlen_ ≤ rate8 ∧ good_ptr out_ (W64.to_uint outlen_)
+      ==> §Glob.mem = stores8 mem (W64.to_uint out_)
+        (take (W64.to_uint outlen_) (squeezestate st)) ] := by
+  -- EC: have Rbnds:= rate64_bnds.
+  --     have Wbnds:= W64.to_uint_cmp.
+  --     proc; simplify.
+  --     while (#[2,-2:]pre /\ outlen_ = outlen /\ out_ = out /\
+  --            to_uint outlen_ %/ 8 * 8 <= to_uint i <= to_uint outlen_ /\
+  --            Glob.mem = stores8 mem (to_uint out_) (take (to_uint i)
+  --                                                        (squeezestate st))).
+  have Rbnds := rate64_bnds
+  have h8 : rate8 = 8 * rate64 := rfl
+  hoare_proc
+  hoare_while (§state = st ∧ W64.to_uint outlen_ ≤ rate8 ∧
+      good_ptr out_ (W64.to_uint outlen_) ∧ outlen_ = §outlen ∧ out_ = §out ∧
+      W64.to_uint outlen_ / 8 * 8 ≤ W64.to_uint §i ∧ W64.to_uint §i ≤ W64.to_uint outlen_ ∧
+      §Glob.mem = stores8 mem (W64.to_uint out_) (take (W64.to_uint §i) (squeezestate st)))
+  -- EC:  wp; skip; rewrite !ultE => |> *.
+  --      rewrite (to_uintS_lt _ _ H3); progress; first 2 smt().
+  --      rewrite (take_nth W8.zero) ?size_squeezestate 1:/#.
+  --      rewrite stores8_rcons; congr.
+  --       by rewrite to_uintD_small 1:/# size_take ?size_squeezestate /#.
+  --       by rewrite state_get8P nth_take /#.
+  · hoare_auto
+    rintro state outlen out i Glob_mem ⟨⟨rfl, hlen, hptr, rfl, rfl, hlo, hhi, rfl⟩, hlt⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    have hS := to_uintS_lt _ _ hlt
+    have hi0 := (W64.to_uint_cmp i).1
+    have hsq := size_squeezestate state
+    refine ⟨rfl, hlen, hptr, rfl, rfl, by omega, by omega, ?_⟩
+    have hn : nth 0 (squeezestate state) (W64.to_uint i) =
+        BArray200.get8 state (W64.to_uint i) := by
+      rw [state_get8P _ _ ⟨hi0, by omega⟩, squeezestate, nth_take _ _ _ _ (by omega) (by omega)]
+    rw [hS, take_nth 0 _ _ ⟨hi0, by omega⟩, stores8_rcons, size_take _ _ hi0, if_pos (by omega),
+      hn, W64.to_uintD_small _ _ (by omega)]
+  -- EC: wp; while (#[2:]pre /\ 0 <= to_uint i <= to_uint outlen_ %/ 8 /\ out = out_ /\
+  --                to_uint outlen8 = to_uint outlen %/ 8 /\
+  --                Glob.mem = stores64 mem (to_uint out_) (take (to_uint i)
+  --                                                             (squeezestate64 st))).
+  stmt_wp
+  hoare_while (§state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧ W64.to_uint outlen_ ≤ rate8 ∧
+      good_ptr out_ (W64.to_uint outlen_) ∧
+      0 ≤ W64.to_uint §i ∧ W64.to_uint §i ≤ W64.to_uint outlen_ / 8 ∧ §out = out_ ∧
+      W64.to_uint §outlen8 = W64.to_uint §outlen / 8 ∧
+      §Glob.mem = stores64 mem (W64.to_uint out_) (take (W64.to_uint §i) (squeezestate64 st)))
+  -- EC:  wp; skip; rewrite !ultE => |> *.
+  --      rewrite (to_uintS_lt _ _ H4).
+  --      have ->: to_uint (out{hr} + W64.of_int 8 * i{hr})
+  --               = to_uint out{hr} + 8 * to_uint i{hr}.
+  --       by rewrite to_uintD_small to_uintM_small of_uintK modz_small //= /#.
+  --      progress; first 2 smt().
+  --      + rewrite (take_nth W64.zero) ?size_squeezestate64 1:/#.
+  --        rewrite stores64_rcons; congr.
+  --         by rewrite size_take ?size_squeezestate64 /#.
+  --        rewrite nth_take 1,2:/# -Array25.get_to_list.
+  --        by apply nth_inside; rewrite Array25.size_to_list /#.
+  · hoare_auto
+    rintro state out outlen i outlen8 Glob_mem
+      ⟨⟨rfl, rfl, rfl, hlen, hptr, hi0, hi, -, hout8, rfl⟩, hlt⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    have hS := to_uintS_lt _ _ hlt
+    have hl := W64.to_uint_cmp outlen
+    refine ⟨rfl, rfl, rfl, hlen, hptr, by omega, by omega, rfl, hout8, ?_⟩
+    have hn : nth 0 (squeezestate64 state) (W64.to_uint i) =
+        BArray200.get64 state (W64.to_uint i) := by
+      rw [squeezestate64, nth_take _ _ _ _ (by omega) (by omega), state2w64L,
+        nth_mkseq _ _ _ _ ⟨hi0, by omega⟩]
+    have hM : W64.to_uint (W64.of_int 8 * i) = 8 * W64.to_uint i := by
+      have e8 : W64.to_uint (W64.of_int 8) = 8 := W64.to_uint_small 8 (by norm_num) (by norm_num)
+      rw [W64.to_uintM_small _ _ (by rw [e8]; omega), e8]
+    rw [hS, take_nth 0 _ _ ⟨hi0, by rw [size_squeezestate64]; omega⟩, stores64_rcons,
+      size_take _ _ hi0, size_squeezestate64, if_pos (by omega), hn,
+      W64.to_uintD_small _ _ (by rw [hM]; omega), hM]
+  -- EC: wp; skip => |> *; progress.
+  --     + smt().
+  --     + by rewrite to_uint_shr of_uintK modz_small //.
+  --     + by rewrite take0.
+  --     + move: H1; rewrite ultE to_uint_shr of_uintK modz_small //= => ?.
+  --       by rewrite to_uint_shl of_uintK modz_small //= /#.
+  --     + by rewrite to_uint_shl of_uintK modz_small //= /#.
+  --     + rewrite to_uint_shl of_uintK modz_small //= 1:/#.
+  --       rewrite stores64_stores8; congr.
+  --       have ->: to_uint i0 = to_uint outlen{hr} %/ 8.
+  --        by move: H1; rewrite ultE to_uint_shr of_uintK //= /#.
+  --       by rewrite squeezestateE (mulzC _ 8) take_w64L2w8L.
+  --     + by move: H5; rewrite ultE //= /#.
+  hoare_auto
+  rintro Glob_mem state out outlen ⟨hmem, hst, hout, houtlen, hlen, hptr⟩
+  subst hmem hst hout houtlen
+  have hl := W64.to_uint_cmp outlen
+  have hshr : W64.to_uint (JWord.shr outlen (W8.of_int 3)) = W64.to_uint outlen / 8 := by
+    rw [W64.shr_div]; rfl
+  have h0 : W64.to_uint (W64.of_int 0) = 0 := W64.to_uint_small 0 (by norm_num) (by norm_num)
+  refine ⟨⟨rfl, rfl, rfl, hlen, hptr, by rw [h0]; omega, rfl, hshr, ?_⟩, ?_⟩
+  · rw [h0, take0, stores64_nil]
+  · intro τ hF hI hnlt
+    obtain ⟨c1, c2, c3, -, -, hi0, hi, -, hout8, hmem⟩ := hI
+    rw [W64.ultE, decide_eq_false_iff_not] at hnlt
+    rw [c3] at hout8
+    have hieq : W64.to_uint ((localVarLens "i" W64.t).get τ) = W64.to_uint outlen / 8 := by
+      omega
+    have hshl : W64.to_uint (JWord.shl ((localVarLens "i" W64.t).get τ) (W8.of_int 3)) =
+        8 * (W64.to_uint outlen / 8) := by
+      rw [W64.to_uint_shl, hieq]
+      change W64.to_uint outlen / 8 * 8 % 2 ^ 64 = _
+      omega
+    refine ⟨⟨c1, hlen, hptr, c3.symm, c2.symm, by rw [hshl]; omega, by rw [hshl]; omega, ?_⟩,
+      ?_⟩
+    · rw [hmem, hshl, hieq, stores64_stores8, squeezestateE, take_w64L2w8L]
+    · intro τ' hF' hI' hnlt'
+      obtain ⟨-, -, -, d4, -, hlo, hhi, hmem'⟩ := hI'
+      rw [W64.ultE, decide_eq_false_iff_not, ← d4] at hnlt'
+      have hi' : W64.to_uint ((localVarLens "i" W64.t).get τ') = W64.to_uint outlen := by omega
+      rw [hmem', hi']
+
+omit [Params] in
+/-- EC's `lemma xtr_bytes_spec_ll: islossless M.xtr_bytes`. -/
+theorem xtr_bytes_spec_ll : islossless M.xtr_bytes := by
+  -- EC: islossless.
+  --      while true (to_uint outlen - to_uint i).
+  --       move=> ?; wp; skip => ?; rewrite ultE; progress.
+  --       rewrite to_uintD_small 2:/#.
+  --       move: (W64.to_uint_cmp outlen{hr}); smt().
+  --      by skip; progress; rewrite ultE /#.
+  --     while true (to_uint outlen8 - to_uint i).
+  --       move=> ?; wp; skip => ?; rewrite ultE; progress.
+  --       rewrite to_uintD_small 2:/#.
+  --       move: (W64.to_uint_cmp outlen8{hr}); smt().
+  --     by skip; progress; rewrite ultE /#.
+  phoare_proc
+  phoare_while True ((W64.to_uint §outlen - W64.to_uint §i).toNat)
+  · intro z
+    phoare_auto
+    rintro i outlen ⟨hlt, rfl⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    rw [to_uintS_lt _ _ hlt]
+    omega
+  · stmt_wp
+    phoare_while True ((W64.to_uint §outlen8 - W64.to_uint §i).toNat)
+    · intro z
+      phoare_auto
+      rintro i outlen8 ⟨hlt, rfl⟩
+      rw [W64.ultE, decide_eq_true_eq] at hlt
+      rw [to_uintS_lt _ _ hlt]
+      omega
+    · phoare_auto
+
+/-- EC's `lemma xtr_bytes_spec`. -/
+theorem xtr_bytes_spec (mem : global_mem_t) (st : Spec1600.state) (out_ outlen_ : W64.t) :
+    phoare[ M.xtr_bytes (state, out, outlen) :
+      §Glob.mem = mem ∧ §state = st ∧ §out = out_ ∧ §outlen = outlen_ ∧
+        W64.to_uint outlen_ ≤ rate8 ∧ good_ptr out_ (W64.to_uint outlen_)
+      ==> §Glob.mem = stores8 mem (W64.to_uint out_)
+        (take (W64.to_uint outlen_) (squeezestate st)) ] = 1 := by
+  -- EC: by conseq xtr_bytes_spec_ll (xtr_bytes_spec_h mem st out_ outlen_).
+  phoare_conseq xtr_bytes_spec_ll (xtr_bytes_spec_h mem st out_ outlen_)
 
 end GaudisCrypt.SHA3.Impl.Keccak_1600_corr

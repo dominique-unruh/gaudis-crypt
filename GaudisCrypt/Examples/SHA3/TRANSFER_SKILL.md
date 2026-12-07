@@ -1363,6 +1363,17 @@ Document each in the docstring when it applies.
     tactic's condition (`§state` when the goal mentions the type `Spec1600.state` and that
     namespace is open: "Ambiguous term `state`").  EC has separate name spaces for types and
     variables; here `open Spec1600 hiding state` and the type written `Spec1600.state`.
+  * A local variable of the code with the name of a specification constant (`rate64`): in a
+    tactic's condition the name is the variable, as in EC; write the constant with its
+    namespace (`W64.to_uint §rate64 = Spec1600.rate64`), and do not `rintro` the variable under
+    that name.  (This works while the constant does not occur in the precondition or the code;
+    when it does, the case of `state` above.)
+  * `omega` does not read a comparison stated at `address` (an abbreviation of `ℤ`): a
+    definition that compares addresses takes them as `ℤ` (`stores8`, `stores64`).  Symptom: a
+    "counterexample" that ignores one conjunct of a hypothesis.
+  * A function on the memory or on an array that EC defines by a fold (`stores`) is given
+    pointwise, and its lemmas (`_rcons`, `_cat`, `_nil`) are `funext; unfold; rw [size_…,
+    nth_…]; split_ifs <;> first | omega | rfl | (congr 1; omega)`.
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts

@@ -14,10 +14,11 @@ Translation:
   proves about it (`size_w8L2w64L`, `nth_w8L2w64L`): the list of `(size l - 1) / 8 + 1` words
   whose `i`-th is made of the bytes `8 * i + j` of `l`.  `pack8` of eight bytes is
   `JWord.ofBytes 8`.
+* `w64L2w8L`, `stores8`, `stores64` likewise: by their elements, EasyCrypt's lemmas kept.
 * `m.[a]`, a byte of the memory, is `m a`; `loadW8 m a` is that byte (`loadW8E`).
 
-Not ported yet: the lists of bits (`w8L2bits`, `w64L2bits` and back), `w64L2w8L`, `stores`,
-`stores8`, `stores64`, and the lemmas on `drop`, `cat`, `split`.
+Not ported yet: the lists of bits (`w8L2bits`, `w64L2bits` and back) and the lemmas on `drop`,
+`cat`, `split`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.JWordList
@@ -56,7 +57,111 @@ theorem nth_w8L2w64L (l : List W8.t) (i : ℤ) :
     intro j hj
     exact nth_out _ _ _ (by omega)
 
+/-! ## `W64` lists to `W8` lists -/
+
+/-- `op w64L2w8L (l : W64.t list) = flatten (map W8u8.to_list l)`: the bytes of the words.  As
+`w8L2w64L`, defined by its elements (`size_w64L2w8L`, `nth_w64L2w8L`). -/
+def w64L2w8L (l : List W64.t) : List W8.t :=
+  mkseq (fun i => JWord.byte (nth 0 l (i / 8)) (i % 8).toNat) (8 * size l)
+
+/-- `lemma w64L2w8L_nil`. -/
+theorem w64L2w8L_nil : w64L2w8L [] = [] := by
+  simp [w64L2w8L, size, mkseq, iota_]
+
+/-- `lemma size_w64L2w8L`. -/
+theorem size_w64L2w8L (l : List W64.t) : size (w64L2w8L l) = 8 * size l := by
+  have := size_ge0 l
+  rw [w64L2w8L, size_mkseq]
+  omega
+
+/-- `lemma nth_w64L2w8L`. -/
+theorem nth_w64L2w8L (l : List W64.t) (i : ℤ) :
+    nth 0 (w64L2w8L l) i = JWord.byte (nth 0 l (i / 8)) (i % 8).toNat := by
+  have hs := size_ge0 l
+  by_cases h : 0 ≤ i ∧ i < 8 * size l
+  · rw [w64L2w8L, nth_mkseq _ _ _ _ h]
+  · rw [nth_out _ _ _ (by rw [size_w64L2w8L]; exact h), nth_out _ _ _ (by omega),
+      JWord.byte_zero]
+
+/-- `lemma take_w64L2w8L`. -/
+theorem take_w64L2w8L (n : ℤ) (l : List W64.t) :
+    take (8 * n) (w64L2w8L l) = w64L2w8L (take n l) := by
+  by_cases hn : n ≤ 0
+  · rw [take_le0 _ _ (by omega), take_le0 _ _ hn, w64L2w8L_nil]
+  have hs := size_ge0 l
+  apply eq_from_nth 0
+  · rw [size_take _ _ (by omega), size_w64L2w8L, size_w64L2w8L, size_take _ _ (by omega)]
+    split_ifs <;> omega
+  · intro i h0 hi
+    rw [size_take _ _ (by omega), size_w64L2w8L] at hi
+    have hi' : i < 8 * n := by split_ifs at hi <;> omega
+    rw [nth_take _ _ _ _ (by omega) hi', nth_w64L2w8L, nth_w64L2w8L,
+      nth_take _ _ _ _ (by omega) (by omega)]
+
 /-! ## Memory operations -/
+
+/-- `op stores8 mem out l` (EasyCrypt's `stores` under a name of its own): the memory with the
+bytes `l` at `out`.  EasyCrypt folds `storeW8` over the list; here the memory is given byte by
+byte, and the lemmas are EasyCrypt's.  (The address is written `ℤ`, which `address` abbreviates:
+`omega` does not read a comparison stated at the abbreviation.) -/
+def stores8 (m : global_mem_t) (a : ℤ) (l : List W8.t) : global_mem_t :=
+  fun b => if a ≤ b ∧ b < a + size l then nth 0 l (b - a) else m b
+
+/-- `lemma stores8_nil`. -/
+theorem stores8_nil (mem : global_mem_t) (out : ℤ) : stores8 mem out [] = mem := by
+  have e : size ([] : List W8.t) = 0 := rfl
+  funext b
+  unfold stores8
+  split_ifs <;> first | omega | rfl
+
+/-- `lemma stores8_rcons`. -/
+theorem stores8_rcons (mem : global_mem_t) (out : ℤ) (x : W8.t) (xs : List W8.t) :
+    stores8 mem out (rcons xs x) = storeW8 (stores8 mem out xs) (out + size xs) x := by
+  have hs := size_ge0 xs
+  funext b
+  simp only [storeW8E]
+  unfold stores8
+  rw [size_rcons, nth_rcons]
+  split_ifs <;> first | omega | rfl
+
+/-- `lemma stores8_cat`. -/
+theorem stores8_cat (mem : global_mem_t) (out : ℤ) (l1 l2 : List W8.t) :
+    stores8 mem out (l1 ++ l2) = stores8 (stores8 mem out l1) (out + size l1) l2 := by
+  have hs1 := size_ge0 l1
+  have hs2 := size_ge0 l2
+  funext b
+  unfold stores8
+  rw [size_cat, nth_cat]
+  split_ifs <;> first | omega | rfl | (congr 1; omega)
+
+/-- `op stores64 mem a w`: the memory with the words `w` at `a` (see `stores8`). -/
+def stores64 (m : global_mem_t) (a : ℤ) (w : List W64.t) : global_mem_t :=
+  fun b => if a ≤ b ∧ b < a + 8 * size w then
+    JWord.byte (nth 0 w ((b - a) / 8)) ((b - a) % 8).toNat else m b
+
+/-- `lemma stores64_nil`. -/
+theorem stores64_nil (mem : global_mem_t) (a : ℤ) : stores64 mem a [] = mem := by
+  have e : size ([] : List W64.t) = 0 := rfl
+  funext b
+  unfold stores64
+  split_ifs <;> first | omega | rfl
+
+/-- `lemma stores64_rcons`. -/
+theorem stores64_rcons (mem : global_mem_t) (out : ℤ) (xs : List W64.t) (x : W64.t) :
+    stores64 mem out (rcons xs x) = storeW64 (stores64 mem out xs) (out + 8 * size xs) x := by
+  have hs := size_ge0 xs
+  funext b
+  change _ = storeW 8 (stores64 mem out xs) (out + 8 * size xs) x b
+  unfold storeW stores64
+  rw [size_rcons, nth_rcons]
+  split_ifs <;> first | omega | rfl | (congr 1; omega)
+
+/-- `lemma stores64_stores8`. -/
+theorem stores64_stores8 (mem : global_mem_t) (out : ℤ) (l : List W64.t) :
+    stores64 mem out l = stores8 mem out (w64L2w8L l) := by
+  funext b
+  unfold stores64 stores8
+  rw [size_w64L2w8L, nth_w64L2w8L]
 
 /-- `op memread`: the list of `sz` bytes of the memory at `a`. -/
 def memread (m : global_mem_t) (a : address) (sz : ℤ) : List W8.t := mkseq (fun i => m (a + i)) sz

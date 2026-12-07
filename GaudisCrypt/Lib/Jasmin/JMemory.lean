@@ -64,6 +64,18 @@ theorem loadW8E (m : global_mem_t) (a : ℤ) : loadW8 m a = m a := by
   rw [JWord.ofBytes_one]
   simp
 
+/-- EasyCrypt's `storeW8 m a w = m.[a <- w]`. -/
+theorem storeW8E (m : global_mem_t) (a : ℤ) (w : W8.t) :
+    storeW8 m a w = fun b => if b = a then w else m b := by
+  change storeW 1 m a w = _
+  unfold storeW
+  funext b
+  by_cases h : b = a
+  · subst h
+    rw [if_pos ⟨le_refl _, by omega⟩, if_pos rfl, sub_self, Int.toNat_zero]
+    exact JWord.byte_self w
+  · rw [if_neg h, if_neg (by omega)]
+
 /-- Loading the 64-bit word that was stored. -/
 theorem loadW64_storeW64_same (m : global_mem_t) (a : ℤ) (w : W64.t) :
     loadW64 (storeW64 m a w) a = w := loadW_storeW_same 8 m a w

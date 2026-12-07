@@ -90,6 +90,12 @@ theorem byte_getW (k : ℕ) (a : BArray n) (i : ℤ) {j : ℕ} (h : j < k) :
     JWord.byte (a.getW k i) j = a.get8 (i + j) := by
   unfold getW; exact JWord.byte_ofBytes _ h
 
+/-- The word of one byte at `i` is the byte at `i`. -/
+theorem getW_one (a : BArray n) (i : ℤ) : a.getW 1 i = a.get8 i := by
+  unfold getW
+  rw [JWord.ofBytes_one]
+  simp
+
 /-- Arrays with the same bytes are equal. -/
 theorem ext_get8 (a b : BArray n) (h : ∀ i : ℤ, 0 ≤ i → i < n → a.get8 i = b.get8 i) :
     a = b := by

@@ -24,12 +24,13 @@ Translation:
 * `op addstate = Array25.map2 W64.(\`^\`)`: the exclusive or of the bytes, the same function on
   this state.  `addstate_getE` holds for every index (a word outside the array is `0` on both
   sides), so it has no hypothesis here.
+* `state2w8L st = to_list (state200 st)` and `state2w64L st = to_list st` are the lists of the
+  200 bytes and of the 25 words of the state.
 * `w8L2state l = state25 (WArray200.of_list l)` and `w64L2state l = Array25.of_list W64.zero l`
   are the two readings `BArray200.of_list8` and `BArray200.of_list64` of a list as a state.
 
 Not ported yet: the bit/byte/block lemmas (`state2bits`, `state_r`, `state_c`, `addstate8_r`,
-…), `addfinalbitE` and the lemmas on blocks after it, the squeeze operators, the module `Spec`,
-`spec_correct`.
+…), `addfinalbitE` and the lemmas on blocks after it, the module `Spec`, `spec_correct`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Spec1600
@@ -71,6 +72,31 @@ theorem w8L2w64L2state (l : List W8.t) : w64L2state (w8L2w64L l) = w8L2state l :
   congr 1
   push_cast
   omega
+
+/-- `state2w8L st`: the 200 bytes of the state. -/
+def state2w8L (st : state) : List W8.t := mkseq (fun i => BArray200.get8 st i) 200
+
+/-- `state2w64L st`: the 25 words of the state. -/
+def state2w64L (st : state) : List W64.t := mkseq (fun i => BArray200.get64 st i) 25
+
+/-- `lemma state2w8L2w64L`. -/
+theorem state2w8L2w64L (st : state) : state2w8L st = w64L2w8L (state2w64L st) := by
+  apply eq_from_nth 0
+  · rw [state2w8L, size_mkseq, size_w64L2w8L, state2w64L, size_mkseq]; omega
+  · rw [state2w8L, size_mkseq]
+    intro i h0 hi
+    have hr := Int.emod_nonneg i (show (8 : ℤ) ≠ 0 by norm_num)
+    have hr' := Int.emod_lt_of_pos i (show (0 : ℤ) < 8 by norm_num)
+    rw [nth_mkseq _ _ _ _ ⟨h0, by omega⟩, nth_w64L2w8L, state2w64L,
+      nth_mkseq _ _ _ _ ⟨by omega, by omega⟩]
+    change BArray.getW 1 st (1 * i) = JWord.byte (BArray.getW 8 st (8 * (i / 8))) (i % 8).toNat
+    rw [BArray.getW_one, BArray.byte_getW _ _ _ (by omega)]
+    congr 1; omega
+
+/-- `lemma state_get8P`. -/
+theorem state_get8P (st : state) (i : ℤ) (h : 0 ≤ i ∧ i < 200) :
+    BArray200.get8 st i = nth 0 (state2w8L st) i := by
+  rw [state2w8L, nth_mkseq _ _ _ _ h]
 
 section
 
@@ -246,6 +272,31 @@ def absorb_final (lbyte : W8.t) (m : List W8.t) : List W8.t := m ++ [lbyte]
 
 /-- `op addfinalbit`: the last bit of the padding (the "rate" bit) added to the state. -/
 def addfinalbit (st : state) : state := state_xor8 st (rate8 - 1) (W8.of_int 128)
+
+/-! ## Squeezing -/
+
+/-- `op squeezestate`: the first `rate8` bytes of the state. -/
+def squeezestate (st : state) : List W8.t := take rate8 (state2w8L st)
+
+/-- `lemma size_squeezestate`. -/
+theorem size_squeezestate (st : state) : size (squeezestate st) = rate8 := by
+  have := rate8_bnds
+  rw [squeezestate, size_take _ _ (by omega), state2w8L, size_mkseq]
+  split_ifs <;> omega
+
+/-- `op squeezestate64`: the first `rate64` words of the state. -/
+def squeezestate64 (st : state) : List W64.t := take rate64 (state2w64L st)
+
+/-- `lemma size_squeezestate64`. -/
+theorem size_squeezestate64 (st : state) : size (squeezestate64 st) = rate64 := by
+  have := rate64_bnds
+  rw [squeezestate64, size_take _ _ (by omega), state2w64L, size_mkseq]
+  split_ifs <;> omega
+
+/-- `lemma squeezestateE`. -/
+theorem squeezestateE (st : state) : squeezestate st = w64L2w8L (squeezestate64 st) := by
+  rw [squeezestate, squeezestate64, state2w8L2w64L, ← take_w64L2w8L]
+  rfl
 
 end
 
