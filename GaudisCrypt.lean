@@ -329,6 +329,7 @@ import GaudisCrypt.Examples.SHA3.Impl.JWordList
 import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
 import GaudisCrypt.Examples.SHA3.Impl.Spec1600
 import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
+import GaudisCrypt.Examples.SHA3.Impl.Correctness
 import GaudisCrypt.Examples.Jasmin.Ex1
 import GaudisCrypt.Examples.Jasmin.Ex1Proofs
 import GaudisCrypt.Examples.Jasmin.Ex2

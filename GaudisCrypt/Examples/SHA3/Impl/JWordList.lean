@@ -17,9 +17,9 @@ Translation:
 * `w64L2w8L`, `stores8`, `stores64` likewise: by their elements, EasyCrypt's lemmas kept.
 * `m.[a]`, a byte of the memory, is `m a`; `loadW8 m a` is that byte (`loadW8E`).
 
-Not ported yet: `bits2w8L`, the lists of bits of 64-bit words (`w64L2bits` and back), the
-lemmas through `map2` (`w8L2bits_xor`: the proofs that use them in EasyCrypt compare bit by
-bit here) and on `split`.
+Not ported yet: the other lemmas on `bits2w8L`, the lists of bits of 64-bit words (`w64L2bits`
+and back), the lemmas through `map2` (`w8L2bits_xor`: the proofs that use them in EasyCrypt
+compare bit by bit here) and on `split`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.JWordList
@@ -117,6 +117,27 @@ theorem w8L2bits_nseq0 (n : ℤ) (_h : 0 ≤ n) :
   · intro i h0 hi
     rw [nth_w8L2bits, nth_nseq_dflt, nth_nseq_dflt]
     simp
+
+/-- `op bits2w8L (bs : bool list) = map W8.bits2w (chunk 8 (chunkfill false 8 bs))`: the bytes of
+a list of bits, the last one filled with `false`.  By its elements, as `w8L2bits`. -/
+def bits2w8L (bs : List Bool) : List W8.t :=
+  mkseq (fun i => bits2w (take 8 (drop (8 * i) bs))) ((size bs + 7) / 8)
+
+/-- `lemma w8L2bitsK`. -/
+theorem w8L2bitsK : cancel w8L2bits bits2w8L := by
+  intro l
+  have hs := size_ge0 l
+  apply eq_from_nth 0
+  · rw [bits2w8L, size_mkseq, size_w8L2bits]; omega
+  · intro i h0 hi
+    rw [bits2w8L, size_mkseq, size_w8L2bits] at hi
+    rw [bits2w8L, nth_mkseq _ _ _ _ ⟨h0, by rw [size_w8L2bits]; omega⟩]
+    apply BitVec.eq_of_getLsbD_eq
+    intro b hb
+    rw [getLsbD_bits2w, decide_eq_true hb, Bool.true_and,
+      nth_take _ _ _ _ (by norm_num) (by omega), nth_drop _ _ _ _ (by omega) (by omega),
+      nth_w8L2bits, show (8 * i + (b : ℤ)) / 8 = i by omega,
+      show ((8 * i + (b : ℤ)) % 8).toNat = b by omega]
 
 /-! ## `W8` lists to `W64` lists -/
 
