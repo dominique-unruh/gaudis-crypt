@@ -2,9 +2,12 @@ import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref
 import GaudisCrypt.Examples.SHA3.Impl.JWordList
 import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
 import GaudisCrypt.Lib.EC.BitWordNth
+import GaudisCrypt.Examples.SHA3.Sponge
+import GaudisCrypt.Logic.ECEcallOneSided
+import GaudisCrypt.Logic.ECLoop
 
 /-!
-# The byte-level specification of the sponge (EasyCrypt `proof/impl/Spec1600.ec`), first slice
+# The byte-level specification of the sponge (EasyCrypt `proof/impl/Spec1600.ec`)
 
 The implementation proofs of the CCS 2019 SHA-3 development go through a specification `Spec`
 over a state of 25 words, proven equivalent to the `Sponge` of the security proof on one side
@@ -44,7 +47,12 @@ Translation:
   needed.  `head_pad2blocks` (the first block of a padded message is `mkblock (pad s)`) is
   ours.
 
-Not ported yet: `spec_correct`.
+* `section. declare module IdealizedPerm : DPRIMITIVE. axiom perm_correct …` and `lemma
+  spec_correct mbits : equiv [ Sponge(IdealizedPerm).f ~ Spec.f : … ]`: the theorem quantifies
+  over the module and takes `perm_correct` as a hypothesis.  `Sponge` is the module of the
+  security proof (`Examples/SHA3/Sponge.lean`), whose `f` takes the pair `(bs, n)` as one
+  parameter `x`: the precondition is `x{1} = (w8L2bits m{2} ++ mbits, 8 * outlen{2})`.
+* The whole file is ported.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Spec1600
@@ -810,6 +818,374 @@ module Spec {
     return $result
   };
 }
+
+end
+
+/-! ## The sponge of the security proof and the byte-level specification -/
+
+section
+
+variable [Common.Params] [Sponge1600.Params]
+
+/-- The bits of the block of a state are those of its first `rate8` bytes. -/
+theorem ofblock_state_r (st : state) : ofblock (state_r st) = w8L2bits (squeezestate st) := by
+  have hr : r = rate := rfl
+  have h8 := rate8P
+  have hb := rate_bnds
+  unfold state_r squeezestate
+  change BitWord.ofword (BitWord.mkword (take r (state2bits st)) : BitWord.word r) = _
+  rw [BitWord.ofwordK _ (by rw [size_take _ _ ge0_r, size_state2bits]; split_ifs <;> omega),
+    state2bits, hr, ← h8, take_w8L2bits]
+
+/-- A padded message of one block is shorter than the rate. -/
+theorem size_lt_rate8_of_size_pad2blocks (mbits : List Bool) (m : List W8.t)
+    (hmb : size mbits < 6) (h : size (pad2blocks (w8L2bits m ++ mbits)) = 1) :
+    size m < rate8 := by
+  have hb := rate8_bnds
+  have hsm := size_ge0 m
+  rw [size_pad2blocks8 _ _ hmb] at h
+  have hq := Int.emod_add_mul_ediv (size m) rate8
+  have := Int.emod_lt_of_pos (size m) hb.1
+  have h0 : size m / rate8 = 0 := by omega
+  rw [h0, mul_zero, add_zero] at hq
+  omega
+
+/-- The final block: the sponge's state after it matches the specification's. -/
+theorem match_state_final (mbits : List Bool) (sa : block) (sc : capacity) (st : state)
+    (m : List W8.t) (hmb : size mbits < 6) (hm : size m < rate8) (h : match_state (sa, sc) st) :
+    match_state (sa +^ head b0 (pad2blocks (w8L2bits m ++ mbits)), sc)
+      (addfinalblock st (absorb_final (trail_byte mbits) m)) := by
+  have h' : (sa, sc) = (state_r st, state_c st) := h
+  have hsa : sa = state_r st := congrArg Prod.fst h'
+  have hsc : sc = state_c st := congrArg Prod.snd h'
+  have hsm := size_ge0 m
+  have e1 : size [trail_byte mbits] = 1 := rfl
+  have hc : state_c (addfinalblock st (absorb_final (trail_byte mbits) m)) = state_c st := by
+    unfold addfinalblock
+    rw [addfinalbit_c, addstate_c _ _ (by unfold absorb_final; rw [size_cat]; omega)]
+  change (_, _) = (state_r _, state_c _)
+  rw [addfinalblock_r mbits st m hmb hm, hc, hsa, hsc]
+
+end
+
+section
+
+open GaudisCrypt.SHA3.Sponge
+
+-- `[BlockSponge.Params]`: the unfolding lemma of `Sponge.f` (emitted by the `module` command in
+-- `Sponge.lean`) takes every instance variable of its section, this one among them; `equiv_proc`
+-- needs it in scope.  The theorem does not depend on it otherwise.
+variable [SLCommon.Params] [BlockSponge.Params] [Sponge1600.Params] [SpongePermutation]
+
+set_option maxHeartbeats 8000000 in
+-- the program-logic steps of this proof take more than the default budget together (13 s)
+/-- EC's `lemma spec_correct mbits`: the sponge of the security proof, over a permutation that
+computes `sponge_permutation` on matching states, returns the bits of what the byte-level
+specification returns. -/
+theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
+    (∀ st : state, phoare[ IdealizedPerm.f (x) : match_state §x st ==>
+      match_state §res (sponge_permutation st) ] = 1) →
+    ∀ mbits : List Bool,
+    equiv[ Sponge(IdealizedPerm).f (x) ~ Spec.f (trail_byte, m, outlen) :
+      §x{1} = (w8L2bits §m{2} ++ mbits, 8 * §outlen{2}) ∧
+        §trail_byte{2} = Spec1600.trail_byte mbits ∧ size mbits < 6
+      ==> §res{1} = w8L2bits §res{2} ] := by
+  intro IdealizedPerm _ perm_correct mbits
+  -- EC: have Rbnds:= rate8_bnds.
+  --     proc; simplify; exists* outlen{2}; elim* => outlen2.
+  --     swap {1} 1 1; swap {1} [2..3] 2.
+  --     swap {2} 1 3.
+  --     splitwhile {1} 3: (1 < size xs).
+  -- (one more statement on the left, `bs, n <- x`: EC's positions on the left are one less
+  -- up to the first `seq`)
+  have Rbnds := rate8_bnds
+  equiv_proc
+  equiv_exists* §outlen{2}
+  intro outlen2
+  stmt_swap{1} 2 1
+  stmt_swap{1} [3..4] 2
+  stmt_swap{2} 1 3
+  stmt_splitwhile{1} 4 : (1 < size §xs)
+  -- (* ABSORB intermediate blocks *)
+  -- EC: seq 3 2: (#[/1,3:]pre /\ match_state (sa,sc){1} st{2} /\
+  --               xs{1} = (pad2blocks (w8L2bits m ++ mbits)){2} /\ size xs{1} = 1).
+  equiv_seq 4 2 : (§outlen{2} = outlen2 ∧ §n{1} = 8 * §outlen{2} ∧
+      §trail_byte{2} = Spec1600.trail_byte mbits ∧ size mbits < 6 ∧
+      match_state (§sa{1}, §sc{1}) §st{2} ∧
+      §xs{1} = pad2blocks (w8L2bits §m{2} ++ mbits) ∧ size §xs{1} = 1)
+  -- EC:  sp; while (#[/5,7:]pre /\ match_state (sa,sc){1} st{2} /\
+  --                 xs{1} = pad2blocks (w8L2bits m{2} ++ mbits) /\
+  --                 outlen2 = outlen{2} /\ 1<=size xs{1}).
+  · stmt_sp
+    equiv_while (§n{1} = 8 * §outlen{2} ∧ §trail_byte{2} = Spec1600.trail_byte mbits ∧
+        size mbits < 6 ∧ match_state (§sa{1}, §sc{1}) §st{2} ∧
+        §xs{1} = pad2blocks (w8L2bits §m{2} ++ mbits) ∧ outlen2 = §outlen{2} ∧
+        1 ≤ size §xs{1})
+    -- EC:   wp 1 2; ecall {1} (perm_correct st{2}); wp; skip; progress.
+    --       + by rewrite (match_state_r _ _ H0) eq_sym; apply addfullblockP.
+    --       + by move: H0; rewrite addstate_c /match_state //= size_absorb_split1.
+    --       + by rewrite H6.
+    --       + by rewrite H6.
+    --       + by rewrite behead_pad2blocks8.
+    --       + by rewrite size_behead size_pad2blocks8 // max_ler /= lez_divRL /#.
+    --       + rewrite size_absorb_split2 //. … by rewrite size_pad2blocks8_ge /#.
+    --       + … by pose L:= pad2blocks _; move: L => [|x1 [|x2 xs]].
+    --       + … by pose L:= pad2blocks _; move: L => [|x1 [|x2 [|x3 xs]]] => //= /#.
+    -- (the last three compare the two loop conditions; here the sizes of the two lists,
+    -- `size_pad2blocks8` and `size_absorb_split2`)
+    · stmt_wp 1 2
+      equiv_ecall{1} (perm_correct §st{2})
+      equiv_auto
+      rintro n₁ sa₁ sc₁ xs₁ outlen₂ trail_byte₂ st₂ m₂
+        ⟨⟨hn, htb, hmb, hms, rfl, hol, hsz⟩, hg₁, hg₂⟩
+      rw [decide_eq_true_eq] at hg₂
+      have hsm := size_ge0 m₂
+      have hbe := behead_pad2blocks8 mbits m₂ hg₂
+      have hs2 := size_absorb_split2 m₂ hg₂
+      have hk0 : 0 ≤ (size m₂ - rate8) / rate8 := Int.ediv_nonneg (by omega) Rbnds.1.le
+      have hsb : size (behead (pad2blocks (w8L2bits m₂ ++ mbits))) =
+          (size m₂ - rate8) / rate8 + 1 := by
+        rw [hbe, size_pad2blocks8 _ _ hmb, hs2]
+      have hms' : (sa₁, sc₁) = (state_r st₂, state_c st₂) := hms
+      have hsa : sa₁ = state_r st₂ := congrArg Prod.fst hms'
+      have hsc : sc₁ = state_c st₂ := congrArg Prod.snd hms'
+      refine ⟨?_, ?_⟩
+      · change (sa₁ +^ _, sc₁) = (state_r _, state_c _)
+        rw [addfullblockP mbits sa₁ st₂ m₂ hg₂ hsa,
+          addstate_c _ _ (by rw [size_absorb_split1 _ hg₂]), hsc]
+      · intro r g hr
+        refine ⟨⟨hn, htb, hmb, hr, hbe, hol, by omega⟩, ?_⟩
+        rw [isEmpty_eq_false_of_size _ (by omega), Bool.not_false, Bool.true_and, hsb, hs2]
+        exact decide_eq_decide.mpr (by
+          rw [show (1 : ℤ) < (size m₂ - rate8) / rate8 + 1 ↔ 1 ≤ (size m₂ - rate8) / rate8
+            from by omega, Int.le_ediv_iff_mul_le Rbnds.1, one_mul])
+    -- EC:  skip => |> *; progress.
+    --      + by rewrite st0_r.
+    --      + by rewrite st0_c.
+    --      + rewrite size_pad2blocks8 //; smt(size_ge0 divz_ge0 rate8_bnds).
+    --      + by move: H1; rewrite ltzE /= size_pad2blocks8_ge /#.
+    --      + have: 2 <= size (pad2blocks (w8L2bits m{2} ++ mbits)).
+    --         by rewrite size_pad2blocks8_ge /#.
+    --        smt().
+    --      + by rewrite ltzE /= size_pad2blocks8_ge /#.
+    --      + rewrite size_pad2blocks8 // divz_small //.
+    --        by apply bound_abs; smt(size_ge0).
+    ec_auto
+    rintro x₁ bs₁ n₁ sa₁ sc₁ xs₁ outlen₁ trail_byte₁ st₁ m₁ m₂ outlen₂ trail_byte₂ st₂ n₂ sa₂ sc₂
+      xs₂ ⟨⟨⟨⟨⟨⟨hx, htb, hmb⟩, hol⟩, hbn⟩, hsasc⟩, rfl⟩, rfl⟩
+    obtain ⟨rfl, rfl⟩ : bs₁ = w8L2bits m₂ ++ mbits ∧ n₁ = 8 * outlen₂ := by
+      rw [hx] at hbn
+      exact ⟨congrArg Prod.fst hbn, congrArg Prod.snd hbn⟩
+    obtain ⟨rfl, rfl⟩ : sa₁ = b0 ∧ sc₁ = c0 :=
+      ⟨congrArg Prod.fst hsasc, congrArg Prod.snd hsasc⟩
+    have hsm := size_ge0 m₂
+    have hpb := size_pad2blocks8 mbits m₂ hmb
+    have hq0 : 0 ≤ size m₂ / rate8 := Int.ediv_nonneg hsm Rbnds.1.le
+    refine ⟨⟨⟨rfl, htb, hmb, ?_, rfl, hol.symm, by omega⟩, ?_⟩, ?_⟩
+    · change (b0, c0) = (state_r st0, state_c st0)
+      rw [st0_r, st0_c]
+    · rw [isEmpty_eq_false_of_size _ (by omega), Bool.not_false, Bool.true_and, hpb]
+      exact decide_eq_decide.mpr (by
+        rw [show (1 : ℤ) < size m₂ / rate8 + 1 ↔ 1 ≤ size m₂ / rate8 from by omega,
+          Int.le_ediv_iff_mul_le Rbnds.1, one_mul])
+    · intro τ₁ τ₂ hF₁ hF₂ hI hg₁ hg₂
+      obtain ⟨c1, c2, c3, c4, c5, c6, c7⟩ := hI
+      rw [decide_eq_false_iff_not] at hg₂
+      refine ⟨c6.symm, c1, c2, c3, c4, c5, ?_⟩
+      rw [c5, size_pad2blocks8 _ _ hmb, Int.ediv_eq_zero_of_lt (size_ge0 _) (by omega)]
+      rfl
+  -- (* ABSORB final block *)
+  -- EC: unroll {1} 1; rcondt {1} 1.
+  --      move=> *; skip => |> *.
+  --      move: H1; case: (xs{hr}=[]); smt().
+  --     rcondf {1} 3.
+  --      move=> *; wp; call (_:true); skip => |> ???.
+  --      move: (pad2blocks _) => [|??] //= ?.
+  --      by rewrite -size_eq0 /#.
+  stmt_unroll{1} 1
+  stmt_rcondt{1} 1
+  · intro σ₂
+    ec_auto
+    rintro n sa sc xs ⟨-, -, -, -, -, -, hs⟩
+    rw [isEmpty_eq_false_of_size _ (by omega)]
+    rfl
+  stmt_rcondf{1} 3
+  · intro σ₂
+    stmt_wp
+    hoare_call
+    ec_auto
+    rintro n sa sc xs ⟨-, -, -, -, -, -, hs⟩ r g
+    unfold size at hs
+    cases xs with
+    | nil => simp only [List.length_nil] at hs; omega
+    | cons a t =>
+      cases t with
+      | nil => rfl
+      | cons b t => simp only [List.length_cons] at hs; omega
+  -- (* SQUEEZE *)
+  -- EC: case: (0 < outlen2); last first.
+  -- (EC proves the corner case first; here it is the second bullet)
+  equiv_case (0 < outlen2)
+  -- EC: splitwhile {1} 5: (i+1 < (n + r - 1) %/ r).
+  --     seq 5 3: (#[/3:5]pre /\ n{1} = 8*outlen2 /\
+  --               outlen{2} = outlen2 - rate8*i{1} /\
+  --               match_state (sa,sc){1} (sponge_permutation st{2}) /\
+  --               z{1} = w8L2bits result{2} /\
+  --               size result{2} = rate8 * i{1} /\
+  --               i{1}+1 = (n{1} + r - 1) %/ r).
+  · stmt_splitwhile{1} 5 : (§i + 1 < (§n + r - 1) / r)
+    equiv_seq 5 3 : (§trail_byte{2} = Spec1600.trail_byte mbits ∧ size mbits < 6 ∧
+        §n{1} = 8 * outlen2 ∧ §outlen{2} = outlen2 - rate8 * §i{1} ∧
+        match_state (§sa{1}, §sc{1}) (sponge_permutation §st{2}) ∧
+        §z{1} = w8L2bits §result{2} ∧ size §result{2} = rate8 * §i{1} ∧
+        §i{1} + 1 = (§n{1} + r - 1) / r)
+    -- (* SQUEEZE intermediate blocks *)
+    -- EC:  while (#[:-1]post /\ i{1}+1 <= (n{1} + r - 1) %/ r).
+    --       rcondt {1} 3.
+    --        by move=> ?; wp; skip; progress.
+    --       ecall {1} (perm_correct st{2}); wp; skip; progress.
+    --       + smt().
+    --       + by rewrite H7.
+    --       + by rewrite H7.
+    --       + rewrite w8L2bits_cat (match_state_r _ _ H6) /state_r ofblockK.
+    --          by rewrite size_take 1:/# size_state2bits /#.
+    --         by congr; rewrite -rate8P /squeezestate /state2bits -take_w8L2bits; congr.
+    --       + by rewrite size_cat size_squeezestate /#.
+    --       + smt().
+    --       + by move: H9; rewrite needed_blocks8P /#.
+    --       + by rewrite needed_blocks8P /#.
+    · equiv_while (§trail_byte{2} = Spec1600.trail_byte mbits ∧ size mbits < 6 ∧
+          §n{1} = 8 * outlen2 ∧ §outlen{2} = outlen2 - rate8 * §i{1} ∧
+          match_state (§sa{1}, §sc{1}) (sponge_permutation §st{2}) ∧
+          §z{1} = w8L2bits §result{2} ∧ size §result{2} = rate8 * §i{1} ∧
+          §i{1} + 1 ≤ (§n{1} + r - 1) / r)
+      · stmt_rcondt{1} 3
+        · intro σ₂
+          ec_auto
+        equiv_ecall{1} (perm_correct §st{2})
+        ec_auto
+        rintro n₁ i₁ sa₁ sc₁ z₁ trail_byte₂ outlen₂ st₂ result₂
+          ⟨⟨htb, hmb, hn, hol, hms, hz, hsr, hi⟩, hg₁, hg₂⟩
+        rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hg₁
+        rw [decide_eq_true_eq] at hg₂
+        subst hn
+        have hN := needed_blocks8P outlen2
+        have hms' : (sa₁, sc₁) = (state_r _, state_c _) := hms
+        have hsa : sa₁ = state_r (sponge_permutation st₂) := congrArg Prod.fst hms'
+        have e : (i₁ + 1 + 1) * rate8 = rate8 * i₁ + 2 * rate8 := by ring
+        refine ⟨hms, fun res g hr =>
+          ⟨⟨htb, hmb, rfl, by rw [hol]; ring, hr, ?_, ?_, by omega⟩, ?_⟩⟩
+        · rw [hz, hsa, ofblock_state_r, w8L2bits_cat]
+        · rw [size_cat, size_squeezestate, hsr]; ring
+        · rw [decide_eq_true hg₁.2, Bool.true_and]
+          exact decide_eq_decide.mpr (by rw [hN, e, hol]; omega)
+      -- EC:  wp 1 1; ecall {1} (perm_correct st{2}); wp; skip; auto => |> *; progress.
+      --      + rewrite (match_state_r _ _ H0) addfinalblock_r //.
+      --        by move: H1; rewrite size_pad2blocks8 // /#.
+      --      + rewrite /addfinalblock addfinalbitE addstate_c.
+      --         by rewrite size_cat size_nseq /= /#.
+      --        rewrite addstate_c /absorb_final.
+      --         by move: H1; rewrite size_pad2blocks8 // size_cat /#.
+      --        by rewrite (match_state_c _ _ H0).
+      --      + by rewrite H4.
+      --      + by rewrite H4.
+      --      + have ->: 1 = 0+1 by done.
+      --        by rewrite -ltzE needed_blocks8P /=.
+      --      + by move: H5; rewrite needed_blocks8P /#.
+      --      + by rewrite needed_blocks8P /#.
+      --      + by rewrite needed_blocks8P /#.
+      --      + smt().
+      -- (the first two are `match_state_final`)
+      stmt_wp 1 1
+      equiv_ecall{1} (perm_correct §st{2})
+      ec_auto
+      rintro n₁ sa₁ sc₁ xs₁ trail_byte₁ outlen₁ st₁ result₁ outlen₂ trail_byte₂ st₂ m₂ n₂ i₂ sa₂
+        sc₂ z₂ ⟨⟨hol, hn, htb, hmb, hms, hxs, hsz⟩, hpos⟩
+      subst hol hn htb hxs
+      have hm := size_lt_rate8_of_size_pad2blocks mbits m₂ hmb hsz
+      have hN0 := needed_blocks8P outlen₂ 0
+      have hN1 := needed_blocks8P outlen₂ 1
+      rw [zero_mul, sub_zero] at hN0
+      rw [one_mul] at hN1
+      have hNp := hN0.mpr hpos
+      refine ⟨match_state_final mbits sa₁ sc₁ st₂ m₂ hmb hm hms, fun res g hr =>
+        ⟨⟨⟨rfl, hmb, rfl, by ring, hr, by simp [size], by omega⟩, ?_⟩, ?_⟩⟩
+      · rw [decide_eq_true hNp, Bool.true_and]
+        exact decide_eq_decide.mpr (by rw [hN1]; omega)
+      · intro τ₁ τ₂ hF₁ hF₂ hI hg₁ hg₂
+        obtain ⟨c1, c2, c3, c4, c5, c6, c7, c8⟩ := hI
+        have hlt : ¬ ((localVarLens "i" ℤ).get τ₁ + 1 <
+            ((localVarLens "n" ℤ).get τ₁ + r - 1) / r) := by
+          intro h
+          rw [decide_eq_true (by omega), decide_eq_true h] at hg₁
+          exact absurd hg₁ (by simp)
+        exact ⟨c1, c2, c3, c4, c5, c6, c7, by omega⟩
+    -- (* SQUEEZE final block *)
+    -- EC: rcondt {1} 1; first by move=> ?; wp; skip; progress; smt().
+    --     rcondf {1} 3; first by move=> ?; wp; skip; progress; smt().
+    --     rcondf {1} 3; first by move=> ?; wp; skip; progress; smt().
+    --     wp; skip; progress.
+    --     rewrite w8L2bits_cat take_cat'.
+    --     rewrite (:!8 * outlen2 <= size (w8L2bits result{2})) /=.
+    --      by rewrite size_w8L2bits H1 -mulzA rate8P /#.
+    --     congr; rewrite (match_state_r _ _ H0) /squeezestate ofblockK.
+    --      by rewrite size_take 1:/# size_state2bits /#.
+    --     …
+    stmt_rcondt{1} 1
+    · intro σ₂
+      ec_auto
+      rintro n i sa sc z ⟨-, -, -, -, -, -, -, hi⟩
+      exact decide_eq_true (by omega)
+    stmt_rcondf{1} 3
+    · intro σ₂
+      ec_auto
+    stmt_rcondf{1} 3
+    · intro σ₂
+      ec_auto
+    ec_auto
+    rintro n₁ i₁ sa₁ sc₁ z₁ trail_byte₂ outlen₂ st₂ result₂
+      ⟨htb, hmb, hn, hol, hms, hz, hsr, hi⟩
+    have hms' : (sa₁, sc₁) = (state_r _, state_c _) := hms
+    have hsa : sa₁ = state_r (sponge_permutation st₂) := congrArg Prod.fst hms'
+    have hN := (needed_blocks8P outlen2 i₁).mp (by rw [← hn]; omega)
+    have e : i₁ * rate8 = rate8 * i₁ := mul_comm _ _
+    rw [hz, hsa, ofblock_state_r, ← w8L2bits_cat, hn, take_w8L2bits, take_cat, hsr,
+      if_neg (by omega), hol]
+  -- (* corner case: no output *)
+  -- EC:  rcondf {2} 3; first by move=> *; wp; skip => |> *; smt(rate8_bnds).
+  --      rcondf {1} 5.
+  --       move=> *; wp; call (_:true); skip => |> *.
+  --       …
+  --      wp 1 2; ecall {1} (perm_correct st{2}); wp; skip; progress.
+  --      + rewrite (match_state_r _ _ H0) addfinalblock_r //.
+  --        by move: H1; rewrite size_pad2blocks8 // /#.
+  --      + rewrite /addfinalblock addfinalbitE addstate_c. …
+  --      + by rewrite take_le0 /#.
+  · stmt_rcondf{2} 3
+    · intro σ₁
+      ec_auto
+      rintro outlen trail_byte st m ⟨⟨rfl, -⟩, hneg⟩
+      exact decide_eq_false (by omega)
+    stmt_rcondf{1} 5
+    · intro σ₂
+      stmt_wp
+      hoare_call
+      ec_auto
+      rintro n sa sc xs ⟨⟨hol, hn, -⟩, hneg⟩ r g
+      subst hn
+      refine decide_eq_false (fun h => hneg ?_)
+      have := (needed_blocks8P _ 0).mp h
+      omega
+    stmt_wp 1 2
+    equiv_ecall{1} (perm_correct §st{2})
+    ec_auto
+    rintro n₁ sa₁ sc₁ xs₁ outlen₂ trail_byte₂ st₂ m₂
+      ⟨⟨hol, hn, htb, hmb, hms, hxs, hsz⟩, hneg⟩
+    subst hol hn htb hxs
+    have hm := size_lt_rate8_of_size_pad2blocks mbits m₂ hmb hsz
+    refine ⟨match_state_final mbits sa₁ sc₁ st₂ m₂ hmb hm hms, fun res g hr => ?_⟩
+    rw [take_le0 _ _ (by omega), take_le0 _ _ (by omega)]
+    exact w8L2bits_nil.symm
 
 end
 

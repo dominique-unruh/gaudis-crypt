@@ -1410,6 +1410,22 @@ Document each in the docstring when it applies.
   * `rw [nth_cat]` (or `nth_out _ _ _ (by omega)`, `decide_eq_true (by omega)`) rewrites the
     FIRST match, which may be the other list of the goal: fix the instance (`nth_cat (0 :
     W8.t)`, `nth_cat false mbits`, `decide_eq_true (show (i % 8).toNat < 8 by omega)`).
+  * **A relational proof against a module of the security proof** (`Spec1600.spec_correct`,
+    `Sponge(IdealizedPerm).f ~ Spec.f`): `open GaudisCrypt.SHA3.Sponge` for the module's names;
+    `equiv_proc` needs every instance variable of the module's section in scope
+    (`[BlockSponge.Params]` for `Sponge.f`: its `apply_simp` lemma takes them all), else "no
+    concrete procedure body".  The module's `f` takes the pair `(bs, n)` as one parameter: one
+    more statement on that side, EC's positions shift by one up to the first `seq`.  `swap`,
+    `splitwhile`, `seq`, `unroll`, `rcondt`/`rcondf` (side goal: `intro σ₂; ec_auto`, with
+    `stmt_wp; hoare_call` first when a call precedes), `case`, `wp n m`, one-sided
+    `equiv_ecall{1} (perm_correct §st{2})` on the declared module's procedure all apply as in
+    EC.  Use `ec_auto` (not `equiv_auto`) where the goal has a loop's exit condition: it
+    reduces every read to a value.  The steps together exceed the default heartbeats
+    (`set_option maxHeartbeats 8000000 in`), though the proof takes 13 s.
+  * Do not name a bound value `r` (`fun r g hr => …`) in a file where `r` is the rate: the
+    goal's `(n + r - 1) / r` then fails to elaborate in a `have`.  `congr 1` on an equation of
+    pairs of blocks can hit the recursion limit (it tries `rfl`): rewrite the components
+    instead.
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts

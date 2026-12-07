@@ -38,4 +38,10 @@ theorem nth_nseq_dflt (d : α) (n i : ℤ) : nth d (nseq n d) i = d := by
   · exact nth_nseq d n d i h
   · exact nth_out _ _ _ (by rw [size_nseq]; omega)
 
+/-- A list of positive size is not empty. -/
+theorem isEmpty_eq_false_of_size (l : List α) (h : 0 < size l) : l.isEmpty = false := by
+  cases l with
+  | nil => simp [size] at h
+  | cons => rfl
+
 end GaudisCrypt.SHA3.Impl.EclibExtra
