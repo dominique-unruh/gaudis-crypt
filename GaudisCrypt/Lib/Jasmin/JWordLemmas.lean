@@ -96,4 +96,37 @@ theorem mulu_spec (x y : BitVec n) :
 
 end JWord
 
+-- (the names `to_uint`, `of_int`, … are those of the theory, not the macro's own)
+set_option hygiene false in
+open Lean in
+/-- `jasmin_word_lemmas W64 64`: the lemmas of the words of that size about their unsigned
+values, under EasyCrypt's names (`W64.to_uint_cmp`, `W64.to_uintD_small`, `W64.ultE`, …). -/
+macro "jasmin_word_lemmas " W:ident n:num : command =>
+  `(namespace $W
+    theorem to_uint_cmp (x : t) : 0 ≤ to_uint x ∧ to_uint x < 2 ^ $n := by
+      have := x.isLt
+      simp only [to_uint]; omega
+    theorem to_uint_eq (x y : t) : x = y ↔ to_uint x = to_uint y := by
+      simp only [to_uint, Nat.cast_inj, BitVec.toNat_inj]
+    theorem to_uintD_small (x y : t) (h : to_uint x + to_uint y < 2 ^ $n) :
+        to_uint (x + y) = to_uint x + to_uint y := by
+      simp only [to_uint] at *; bv_omega
+    theorem of_uintK (k : ℤ) : to_uint (of_int k) = k % 2 ^ $n := by
+      simp only [to_uint, BitVec.toNat_ofInt]
+      rw [Int.toNat_of_nonneg (Int.emod_nonneg _ (by positivity))]; norm_num
+    theorem to_uint_small (k : ℤ) (h0 : 0 ≤ k) (h : k < 2 ^ $n) : to_uint (of_int k) = k := by
+      rw [of_uintK, Int.emod_eq_of_lt h0 h]
+    theorem ultE (x y : t) : JWord.ult x y = decide (to_uint x < to_uint y) := by
+      simp [to_uint, BitVec.ult]
+    theorem uleE (x y : t) : JWord.ule x y = decide (to_uint x ≤ to_uint y) := by
+      simp [to_uint, BitVec.ule]
+    end $W)
+
+jasmin_word_lemmas W8 8
+jasmin_word_lemmas W16 16
+jasmin_word_lemmas W32 32
+jasmin_word_lemmas W64 64
+jasmin_word_lemmas W128 128
+jasmin_word_lemmas W256 256
+
 end GaudisCrypt.Jasmin

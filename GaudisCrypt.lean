@@ -186,6 +186,7 @@ import GaudisCrypt.Logic.ECConseqAutoTest
 import GaudisCrypt.Logic.StmtSwapCall
 import GaudisCrypt.Logic.StmtSwapCallTest
 import GaudisCrypt.Logic.ECWhileHoare
+import GaudisCrypt.Logic.ECEcall
 import GaudisCrypt.Logic.ECWhileHoareTest
 import GaudisCrypt.Logic.ECProcViewsTest
 import GaudisCrypt.Logic.ECCallFrame
@@ -315,6 +316,7 @@ import GaudisCrypt.Lib.Jasmin.JMemory
 import GaudisCrypt.Lib.Jasmin.JByteArray
 import GaudisCrypt.Lib.Jasmin.JModel_x86
 import GaudisCrypt.Lib.Jasmin.JArith
+import GaudisCrypt.Lib.Jasmin.JBigNum
 import GaudisCrypt.Lib.Jasmin.JTactics
 import GaudisCrypt.Examples.Jasmin.Ex1
 import GaudisCrypt.Examples.Jasmin.Ex1Proofs

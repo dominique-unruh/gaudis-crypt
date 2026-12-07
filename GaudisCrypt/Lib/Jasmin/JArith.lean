@@ -7,6 +7,10 @@ A specification of multi-limb arithmetic is an equation between integers; the pr
 with `addc`, `subc`, `mulu`.  `jasmin_arith` closes such a goal: it unfolds the library's names
 (`jasmin_simp`), states for every `addc`, `subc`, `mulu` of the goal what it computes
 (`JWord.addc_spec`, …), bounds every word and every carry, and calls `omega`.
+
+It also knows the values of sums, differences and comparisons of words modulo `2 ^ n` (as
+`bv_omega`), which is what a loop counter in a register needs: `to_uint (i + 1) = to_uint i + 1`
+from `i \ult 4`.
 -/
 
 namespace GaudisCrypt.Jasmin
@@ -60,6 +64,9 @@ elab "jasmin_arith" : tactic => do
     withMainContext do
       let args := e.getAppArgs
       addFact (← mkAppM ``JWord.mulu_spec #[args[1]!, args[2]!])
+  -- the values of sums, differences, comparisons of words (what `bv_omega` knows)
+  evalTactic (← `(tactic| try simp only [bitvec_to_nat, BitVec.ult, BitVec.ule,
+    decide_eq_true_eq, decide_eq_false_iff_not] at *))
   -- the bounds of the words and of the carries
   for e in ← collectAll (fun e => e.isAppOfArity ``BitVec.toNat 2) do
     withMainContext do addFact (← mkAppM ``BitVec.isLt #[e.appArg!])

@@ -7,6 +7,10 @@ import GaudisCrypt.Lib.Jasmin.JWord
 written as words of any size (`get64 a i` is the `i`-th 64-bit word, `get64d a i` the one at byte
 `i`).  EasyCrypt has one cloned theory per size; here `BArray n` is one type family and
 `jasmin_theory BArray32` names its instance as the extracted code does.
+
+The reads and writes are irreducible: one reasons about them with their lemmas (as about
+EasyCrypt's operators), and a closing tactic that tries `rfl` or `decide` must not compute with
+the bytes.
 -/
 
 namespace GaudisCrypt.Jasmin
@@ -23,19 +27,19 @@ namespace BArray
 variable {n : ℕ}
 
 /-- The byte at `i` (EasyCrypt's `t.[i]`; unspecified outside the array, here `0`). -/
-def get8 (a : BArray n) (i : ℤ) : BitVec 8 :=
+@[irreducible] def get8 (a : BArray n) (i : ℤ) : BitVec 8 :=
   if h : 0 ≤ i ∧ i < n then a ⟨i.toNat, by omega⟩ else 0
 
 /-- The array with the byte `w` at `i`. -/
-def set8 (a : BArray n) (i : ℤ) (w : BitVec 8) : BArray n :=
+@[irreducible] def set8 (a : BArray n) (i : ℤ) (w : BitVec 8) : BArray n :=
   fun j => if (j : ℤ) = i then w else a j
 
 /-- The word of `k` bytes at byte `i`, little endian. -/
-def getW (k : ℕ) (a : BArray n) (i : ℤ) : BitVec (8 * k) :=
+@[irreducible] def getW (k : ℕ) (a : BArray n) (i : ℤ) : BitVec (8 * k) :=
   JWord.ofBytes k fun j => a.get8 (i + j)
 
 /-- The array with the `k` bytes of `w` at byte `i`, little endian. -/
-def setW (k : ℕ) (a : BArray n) (i : ℤ) (w : BitVec (8 * k)) : BArray n :=
+@[irreducible] def setW (k : ℕ) (a : BArray n) (i : ℤ) (w : BitVec (8 * k)) : BArray n :=
   fun j => if i ≤ j ∧ (j : ℤ) < i + k then JWord.byte w ((j : ℤ) - i).toNat else a j
 
 /-- A byte of an array after a write. -/
@@ -82,7 +86,7 @@ theorem getW_setW (k : ℕ) (a : BArray n) (i j : ℤ) (w : BitVec (8 * k))
 
 /-- The array of a list of words of `k` bytes, little endian, the first at byte `0`
 (EasyCrypt's `of_list64`, …; `0` past the end of the list). -/
-def ofList (k : ℕ) (l : List (BitVec (8 * k))) : BArray n :=
+@[irreducible] def ofList (k : ℕ) (l : List (BitVec (8 * k))) : BArray n :=
   fun j => JWord.byte (l.getD ((j : ℕ) / k) 0) ((j : ℕ) % k)
 
 /-- `darray`: a uniformly random array (what `randombytes` returns). -/
@@ -119,6 +123,15 @@ elab "jasmin_theory " T:ident : command => do
           if i = j then w else $(name "get" "") a j := by
       have h := GaudisCrypt.Jasmin.BArray.getW_setW $kq a i j w h0 (by exact_mod_cast hn)
       exact_mod_cast h))
+    elabCommand (← `(theorem $(name "get" ("_set" ++ w ++ "_eq")) (a : $t) (i : ℤ)
+        (w : BitVec $wn) (h0 : 0 ≤ i) (hn : $kq * i + $kq ≤ $n) :
+        $(name "get" "") ($(name "set" "") a i w) i = w := by
+      rw [$(name "get" ("_set" ++ w)) a i i w h0 hn, if_pos rfl]))
+    elabCommand (← `(theorem $(name "get" ("_set" ++ w ++ "_ne")) (a : $t) (i j : ℤ)
+        (w : BitVec $wn) (h : i ≠ j) :
+        $(name "get" "") ($(name "set" "") a i w) j = $(name "get" "") a j := by
+      have h' : ($kq : ℤ) * j + $kq ≤ $kq * i ∨ ($kq : ℤ) * i + $kq ≤ $kq * j := by omega
+      exact GaudisCrypt.Jasmin.BArray.getW_setW_disj $kq $kq a _ _ w (by exact_mod_cast h')))
     elabCommand (← `(abbrev $(name "of_list" "") (l : List (BitVec $wn)) : $t :=
       GaudisCrypt.Jasmin.BArray.ofList $kq l))
   elabCommand (← `(noncomputable abbrev $(mkIdent `darray) : SubProbability $t :=

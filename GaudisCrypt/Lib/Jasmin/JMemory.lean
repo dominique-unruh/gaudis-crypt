@@ -5,7 +5,8 @@ import GaudisCrypt.Language.Variables
 # Jasmin's memory (EasyCrypt `eclib/JMemory.ec`), first slice
 
 The memory is a map from addresses (integers) to bytes, the global variable `Glob.mem`;
-`loadW64 m a` reads eight bytes at `a` (little endian), `storeW64 m a w` writes them.
+`loadW64 m a` reads eight bytes at `a` (little endian), `storeW64 m a w` writes them.  Both are
+irreducible, as the reads and writes of arrays (`JByteArray.lean`).
 -/
 
 namespace GaudisCrypt.Jasmin
@@ -20,11 +21,11 @@ abbrev global_mem_t := ℤ → W8.t
 global_var Glob.mem : global_mem_t
 
 /-- The word of `k` bytes at `a`, little endian. -/
-def loadW (k : ℕ) (m : global_mem_t) (a : ℤ) : BitVec (8 * k) :=
+@[irreducible] def loadW (k : ℕ) (m : global_mem_t) (a : ℤ) : BitVec (8 * k) :=
   JWord.ofBytes k fun j => m (a + j)
 
 /-- The memory with the `k` bytes of `w` at `a`, little endian. -/
-def storeW (k : ℕ) (m : global_mem_t) (a : ℤ) (w : BitVec (8 * k)) : global_mem_t :=
+@[irreducible] def storeW (k : ℕ) (m : global_mem_t) (a : ℤ) (w : BitVec (8 * k)) : global_mem_t :=
   fun b => if a ≤ b ∧ b < a + k then JWord.byte w (b - a).toNat else m b
 
 /-- Loading what was stored. -/
