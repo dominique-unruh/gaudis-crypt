@@ -342,7 +342,8 @@ the `while` row.
 | `seq n m : P` (pRHL) | `equiv_seq n m : (P)` (leading counts, resets not counted). The old from-the-end cut is `equiv_seq_last` |
 | pHL `seq n : E p₁ p₂ p₃ p₄ I` (upper bound) | `phoare_seq n : (E) p₁ p₂ p₃ p₄ (I)`; goals tagged `invariant, first_E, second_E, first_notE, second_notE, bound` (bounds `1` closed on the spot), `_` bound allowed. `≤` goals only |
 | pHL `seq n : P` on a lossless goal (`islossless`, `phoare[ … ==> 1 ] = 1`) | `phoare_seq_lossless n : (P)` (`Logic/PHoareSeq.lean`); goals `first` (the first `n` statements reach `P` with probability 1; for `seq n : true`, lossless), `second` |
-| Hoare `seq n : P` (one condition) | **missing** as an EC-form tactic (Gconcl_list); `stmt_split k` cuts counting from the end |
+| Hoare `seq n : P` (one condition) | `hoare_seq n : (P)` (2026-12-07, `Logic/ECSeqHoare.lean`): goals `first`, `second`, EC's order.  Older ports: `stmt_split k` cuts counting from the end |
+| pHL `conseq f_ll (f_h a b)` on `phoare[ f : P ==> Q ] = 1` (a procedure's specification from its losslessness and its Hoare triple, both lemmas) | `phoare_conseq f_ll (f_h a b)` (2026-12-07, `Logic/PHoareConseqProc.lean`).  On a statement, with the two parts as goals: `phoare_conseq (: _ ==> True) (: _ ==> _)` |
 | `swap{i} n k` / `swap{i} [a..b] k` / `swap k` | `stmt_swap{i} n k` (EC positions) / `stmt_swap{i} [a..b] k` / `stmt_swap{i}? [-]k`.  A call moves past assignments, samplings, and deterministic `if`s/sequences of writes to globals outside the callee whose conditions read what the call keeps; an assignment to a global outside the callee also where its value reads globals that the callee reads and does not write (EC's read and write sets, since 2026-12-05: Gcol's `swap 1` past `M.f`, which reads `C.queries`) (`callDet`, Gcol's `swap{1}[1..2]3`).  Not yet: past an assignment whose value reads a global the callee only *reads* (Gcol GAP 4: inline the call first).  When the moved block and what it moves past are both probabilistic, see the next row (until 2026-12-06 the advice here was to do EC's later `inline *` first; no longer) |
 | `swap` of two probabilistic statements (two calls; a call or a block past an `if` that calls or samples) | the same `stmt_swap` (`Logic/StmtSwapCall.lean`, 2026-12-06; import it): two calls of modules with disjoint footprints swap, each keeping what the other's arguments read (the same local `x`, or a global outside the other callee); a statement swaps with a conditional whose guard it keeps and with whose branches it swaps, and with a sequence part by part. So EC's `swap` *before* `inline *` is written where EC has it (do not inline first to make the code deterministic: that shifts every later position). It refuses when one side writes what the other reads; the error names the pair it has no rule for |
 | `call (: inv)` (abstract adversary, Hoare) | `hoare_call (: inv)`; goals oracle(s) first, then pre |
@@ -1357,8 +1358,15 @@ Document each in the docstring when it applies.
     (`size_…`, `nth_…`) is defined here by the characterisation (`w8L2w64L`), the lemmas kept
     under EC's names.  New `List.ec` lemmas go to `Lib/EC/ListMkseq.lean` (not `ListLemmas.lean`:
     the security proof imports it).
-  * A tuple result is `(§res).1`, `(§res).2.1`; a type named `state` is ambiguous outside its
-    namespace (`Spec1600.state`).
+  * A tuple result is `(§res).1`, `(§res).2.1`.
+  * A program variable with the name of a constant that occurs in the goal cannot be read in a
+    tactic's condition (`§state` when the goal mentions the type `Spec1600.state` and that
+    namespace is open: "Ambiguous term `state`").  EC has separate name spaces for types and
+    variables; here `open Spec1600 hiding state` and the type written `Spec1600.state`.
+  * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
+    conjunct of the precondition (EC: the first), which matters when the next condition is
+    EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts
+    from the end and is excluded, as Python's slices with a 1-based start).
   * `have Wbnds := W64.to_uint_cmp.` before `proc`: a quantified fact in the context makes
     `stmt_sp` and `hoare_auto` reach the recursion limit (GAP 2 of `Keccak_1600_corr.lean`);
     state the bound where it is used.

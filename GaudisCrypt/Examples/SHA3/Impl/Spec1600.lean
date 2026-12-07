@@ -28,8 +28,8 @@ Translation:
   are the two readings `BArray200.of_list8` and `BArray200.of_list64` of a list as a state.
 
 Not ported yet: the bit/byte/block lemmas (`state2bits`, `state_r`, `state_c`, `addstate8_r`,
-…), the lemmas on single bytes (`addstate8_get8E`, `addstate8_rcons`), `addfinalbit`, the
-squeeze operators, the module `Spec`, `spec_correct`.
+…), `addfinalbitE` and the lemmas on blocks after it, the squeeze operators, the module `Spec`,
+`spec_correct`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Spec1600
@@ -130,12 +130,22 @@ theorem addstate_get8E (st1 st2 : state) (i : ℤ) :
   unfold BArray.get8 addstate
   split <;> simp
 
-/-- `lemma addstate_getE` (see the file's docstring). -/
-theorem addstate_getE (st1 st2 : state) (i : ℤ) :
-    BArray200.get64 (addstate st1 st2) i = BArray200.get64 st1 i ^^^ BArray200.get64 st2 i := by
-  unfold BArray200.get64 BArray.getW
+/-- A word of any size of the sum of two states. -/
+theorem addstate_getWE (k : ℕ) (st1 st2 : state) (i : ℤ) :
+    BArray.getW k (addstate st1 st2) i = BArray.getW k st1 i ^^^ BArray.getW k st2 i := by
+  unfold BArray.getW
   rw [← JWord.ofBytes_xor]
   simp only [addstate_get8E]
+
+/-- `lemma addstate_getE` (see the file's docstring). -/
+theorem addstate_getE (st1 st2 : state) (i : ℤ) :
+    BArray200.get64 (addstate st1 st2) i = BArray200.get64 st1 i ^^^ BArray200.get64 st2 i :=
+  addstate_getWE 8 st1 st2 (8 * i)
+
+/-- `addstate_getE` for a byte, read as the extracted code reads it. -/
+theorem addstate_getE8 (st1 st2 : state) (i : ℤ) :
+    BArray200.get8 (addstate st1 st2) i = BArray200.get8 st1 i ^^^ BArray200.get8 st2 i :=
+  addstate_getWE 1 st1 st2 (1 * i)
 
 /-- `lemma addstate64_getE`. -/
 theorem addstate64_getE (st : state) (l : List W64.t) (i : ℤ) (h : 0 ≤ i ∧ i < 25) :
@@ -173,6 +183,45 @@ theorem addstate64_rconsE (i : ℤ) (st : state) (l : List W64.t) (x : W64.t) (h
       BArray200.set64 (addstate64 st l) i (BArray200.get64 st i ^^^ x) := by
   subst hi; exact addstate64_rcons st l x h
 
+/-- `state_xor8 st i x`: the byte `x` added to the byte `i` of the state.  It is what the
+extracted code writes (`state[:u8 i] ^= x`), so EasyCrypt's `upd8` and `upd8_state_xor8`, which
+relate the two, are not needed. -/
+abbrev state_xor8 (st : state) (i : ℤ) (x : W8.t) : state :=
+  BArray200.set8 st i (BArray200.get8 st i ^^^ x)
+
+/-- `lemma addstate8_get8E`. -/
+theorem addstate8_get8E (st : state) (l : List W8.t) (i : ℤ) (h : 0 ≤ i ∧ i < 200) :
+    BArray200.get8 (addstate8 st l) i = BArray200.get8 st i ^^^ nth 0 l i := by
+  rw [addstate_getE8, w8L2state, BArray200.get8_of_list8 l i h.1 (by omega)]
+
+/-- `lemma addstate8_get8E_out`. -/
+theorem addstate8_get8E_out (st : state) (l : List W8.t) (i : ℤ) (h : size l ≤ i) :
+    BArray200.get8 (addstate8 st l) i = BArray200.get8 st i := by
+  have hs := size_ge0 l
+  by_cases hi : i < 200
+  · rw [addstate8_get8E _ _ _ ⟨by omega, hi⟩, nth_out _ _ _ (by omega), JWord.xor_zero]
+  · have h0 : BArray200.get8 (w8L2state l) i = 0 := BArray.getW_out 1 _ _ (by omega)
+    rw [addstate_getE8, h0, JWord.xor_zero]
+
+/-- `lemma addstate8_rcons`. -/
+theorem addstate8_rcons (st : state) (l : List W8.t) (x : W8.t) (h : size l < 200) :
+    addstate8 st (rcons l x) = state_xor8 (addstate8 st l) (size l) x := by
+  have hs := size_ge0 l
+  apply BArray200.ext_eq8
+  intro i h0 hi
+  rw [BArray200.get8_set8 _ _ _ _ hs (by omega), addstate8_get8E _ _ _ ⟨h0, hi⟩, nth_rcons]
+  by_cases e : size l = i
+  · rw [if_pos e, if_neg (by omega), if_pos e.symm, addstate8_get8E_out _ _ _ (le_refl _), e]
+  · rw [if_neg e, addstate8_get8E _ _ _ ⟨h0, hi⟩]
+    by_cases h1 : i < size l
+    · rw [if_pos h1]
+    · rw [if_neg h1, if_neg (Ne.symm e), nth_out _ _ _ (by omega)]
+
+/-- `lemma addstate8_rconsE`. -/
+theorem addstate8_rconsE (i : ℤ) (st : state) (l : List W8.t) (x : W8.t) (hi : i = size l)
+    (h : i < 200) : addstate8 st (rcons l x) = state_xor8 (addstate8 st l) i x := by
+  subst hi; exact addstate8_rcons st l x h
+
 /-- `lemma addstate64_nil`. -/
 theorem addstate64_nil (st : state) : addstate64 st [] = st := by
   apply BArray200.ext_eq64
@@ -191,6 +240,12 @@ variable [Params]
 
 /-- `op absorb_split`: the first block of a message and the rest. -/
 def absorb_split (m : List W8.t) : List W8.t × List W8.t := (take rate8 m, drop rate8 m)
+
+/-- `op absorb_final`: the final block, with the byte that holds the first padding bit. -/
+def absorb_final (lbyte : W8.t) (m : List W8.t) : List W8.t := m ++ [lbyte]
+
+/-- `op addfinalbit`: the last bit of the padding (the "rate" bit) added to the state. -/
+def addfinalbit (st : state) : state := state_xor8 st (rate8 - 1) (W8.of_int 128)
 
 end
 

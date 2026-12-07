@@ -174,6 +174,7 @@ import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ECWhileRel
 import GaudisCrypt.Logic.ECWhileRelTest
 import GaudisCrypt.Logic.ECSeq
+import GaudisCrypt.Logic.ECSeqHoare
 import GaudisCrypt.Logic.ECInline
 import GaudisCrypt.Logic.ECSimGlob
 import GaudisCrypt.Logic.ECSp
@@ -246,6 +247,7 @@ import GaudisCrypt.Logic.ECInlineParamsTest
 import GaudisCrypt.Logic.ECRnd
 import GaudisCrypt.Logic.ECRndTest
 import GaudisCrypt.Logic.PHoareRnd
+import GaudisCrypt.Logic.PHoareConseqProc
 import GaudisCrypt.Logic.PHoareRndTest
 import GaudisCrypt.Lib.EC.Group
 import GaudisCrypt.Lib.EC.DiffieHellman

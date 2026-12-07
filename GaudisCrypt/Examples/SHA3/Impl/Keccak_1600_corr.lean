@@ -3,6 +3,7 @@ import GaudisCrypt.Lib.Jasmin.JTactics
 import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.PHoareRnd
+import GaudisCrypt.Logic.PHoareConseqProc
 import GaudisCrypt.Logic.ECAutoStrict
 
 /-!
@@ -13,25 +14,33 @@ procedures against the operators of `Spec1600.lean`, as EasyCrypt's does: for ea
 procedure a Hoare triple (`_spec_h`), its termination (`_spec_ll`) and the two together
 (`_spec`), then `spec_correct`, the equivalence of `Spec.f` and `M.__keccak_1600`.
 
-Ported so far: `st0_spec_h`, `st0_spec_ll`, `add_full_block_spec_h`, `add_full_block_spec_ll`.
+Ported so far: the lemmas of `M.st0`, `M.add_full_block` and `M.add_final_block` (`_spec_h`,
+`_spec_ll`, `_spec` each).
 
 Translation:
 * EasyCrypt's `while (0 <= i <= 25 /\ forall k, 0 <= k < i => state.[k] = W64.zero)` is
   `hoare_while` with that invariant, the words read with `BArray200.get64`.
 * `apply Array25.ext_eq` (an array is its words) is `BArray200.ext_eq64`.
 * `islossless; while true (25 - i)` is `phoare_proc; phoare_while True ((25 - §i).toNat)`.
-* `#[4:]pre` in an invariant (the conjuncts of the precondition from the fourth on) is written
-  out.
+* `#[4:]pre`, `#[/1,4:-1]pre`, `#[/:-2]post` in a condition (a selection of the conjuncts of
+  the precondition or the postcondition) are written out.
+* `seq n : P` is `hoare_seq n : (P)`; `exists* e; elim* => x` is `stmt_exists* e; intro x`.  It
+  adds `e = x` as the last conjunct of the precondition, EasyCrypt as the first: the selections
+  above are written accordingly.
+* The Jasmin code has a variable `state`, and the specification a type `state`.  A condition
+  reads a variable by its name, which must not be a constant's that occurs in the goal: the
+  type is `Spec1600.state` here (`open Spec1600 hiding state`).
+* `upd8 W8.(\`^\`) st i x` (what the code writes) and `state_xor8 st i x` (the specification)
+  are one term here, so `upd8_state_xor8` is no step.
 * `progress` and the goals it numbers (`H3`, …): the conditions are introduced by name
   (`rintro`), the equations between variables substituted, and each of EasyCrypt's bullets is
   one step here, with its `rewrite` chain kept.
 * `W64.modulus` is `2 ^ 64`; `to_uint_shr` on Jasmin's shift by a byte is `W64.shr_div`.
 
 Gap list:
-* GAP 1: EasyCrypt's `conseq st0_spec_ll st0_spec_h` (a `phoare … = 1` of a procedure from its
-  termination and its Hoare triple, both lemmas).  `phoare_conseq (: _ ==> True) (: _ ==> _)`
-  does this on a statement, with the two parts as goals; on a procedure with the two parts
-  given there is no rule yet, so `st0_spec` and `add_full_block_spec` are not stated.
+* GAP 1 (closed 2026-12-07): EasyCrypt's `conseq st0_spec_ll st0_spec_h`, a `phoare … = 1` of a
+  procedure from its termination and its Hoare triple, is `phoare_conseq st0_spec_ll st0_spec_h`
+  (`Logic/PHoareConseqProc.lean`).
 * GAP 2: EasyCrypt's `have Wbnds := W64.to_uint_cmp.` before `proc`: with that quantified fact in
   the context `stmt_sp` and `hoare_auto` reach the recursion limit.  The bounds are stated where
   they are used (`W64.to_uint_cmp i`).
@@ -39,7 +48,8 @@ Gap list:
 
 namespace GaudisCrypt.SHA3.Impl.Keccak_1600_corr
 
-open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref Spec1600 JWordList Sponge1600
+open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
+open Spec1600 hiding state
 
 /-- EC's `abbrev good_ptr`: the bounded memory assumption (established by the safety
 analysis). -/
@@ -91,7 +101,10 @@ theorem st0_spec_ll : islossless M.st0 := by
   · intro z; phoare_auto; smt_close
   · phoare_auto
 
-section
+/-- EC's `lemma st0_spec: phoare [ M.st0 : true ==> res = st0 ] = 1%r`. -/
+theorem st0_spec : phoare[ M.st0 () : True ==> §res = st0 ] = 1 := by
+  -- EC: by conseq st0_spec_ll st0_spec_h.
+  phoare_conseq st0_spec_ll st0_spec_h
 
 variable [Params]
 
@@ -175,8 +188,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
     rw [take_oversize _ _ (by rw [size_memread _ _ _ (by omega)]; omega), memread64E,
       ← addstate64_w8L]
 
-end
-
+omit [Params] in
 /-- EC's `lemma add_full_block_spec_ll: islossless M.add_full_block`. -/
 theorem add_full_block_spec_ll : islossless M.add_full_block := by
   -- EC: proc; wp; sp; while true (to_uint r64-to_uint i).
@@ -198,5 +210,241 @@ theorem add_full_block_spec_ll : islossless M.add_full_block := by
     rw [to_uintS_lt _ _ hlt]
     omega
   · phoare_auto
+
+/-- EC's `lemma add_full_block_spec`. -/
+theorem add_full_block_spec (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
+    phoare[ M.add_full_block (state, in_0, inlen, r8) :
+      §state = st ∧ §in_0 = in_ ∧ §inlen = inlen_ ∧ §r8 = r8_ ∧ good_ptr §in_0 rate8 ∧
+        W64.to_uint §r8 = rate8
+      ==> (§res).1 = addstate64 st (memread64 §Glob.mem (W64.to_uint in_) rate64) ∧
+        (§res).2.1 = in_ + r8_ ∧ (§res).2.2 = inlen_ - r8_ ] = 1 := by
+  -- EC: by conseq add_full_block_spec_ll (add_full_block_spec_h st in_ inlen_ r8_).
+  phoare_conseq add_full_block_spec_ll (add_full_block_spec_h st in_ inlen_ r8_)
+
+/-- EC's `lemma add_final_block_spec_h`. -/
+theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail_byte_ : W8.t) :
+    hoare[ M.add_final_block (state, in_0, inlen, trail_byte, r8) :
+      §state = st ∧ §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+        W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+        good_ptr §in_0 (W64.to_uint inlen_)
+      ==> §res = addfinalbit (addstate8 st
+        (absorb_final (W8.of_int (W8.to_uint trail_byte_))
+          (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)))) ] := by
+  -- EC: have Rbnds:= rate64_bnds.
+  --     have Wbnds:= W64.to_uint_cmp.
+  --     proc; simplify.
+  --     seq 4: (to_uint i = to_uint inlen_ %/ 8 /\
+  --             state = addstate64 st
+  --                       (memread64 Glob.mem (to_uint in_) (to_uint inlen_ %/ 8)) /\
+  --             #[2:]pre /\ to_uint inlen8 = to_uint inlen_ %/ 8 ).
+  have Rbnds := rate64_bnds
+  have h8 : rate8 = 8 * rate64 := rfl
+  hoare_proc
+  hoare_seq 4 : (W64.to_uint §i = W64.to_uint inlen_ / 8 ∧
+      §state = addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_ / 8)) ∧
+      §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+      W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+      good_ptr §in_0 (W64.to_uint inlen_) ∧ W64.to_uint §inlen8 = W64.to_uint inlen_ / 8)
+  -- EC:  while (#[/3:]post /\ to_uint i <= to_uint inlen8 /\
+  --             state = addstate64 st (memread64 Glob.mem (to_uint in_) (to_uint i))).
+  · hoare_while (§in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+        W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+        good_ptr §in_0 (W64.to_uint inlen_) ∧ W64.to_uint §inlen8 = W64.to_uint inlen_ / 8 ∧
+        W64.to_uint §i ≤ W64.to_uint §inlen8 ∧
+        §state = addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint §i)))
+    -- EC:   wp; skip; rewrite !ultE; progress.
+    --        by rewrite (to_uintS_lt _ _ H4) /#.
+    --       rewrite (to_uintS_lt _ _ H4) memread64S 1:/# addstate64_rcons size_memread64
+    --         1..3:/#.
+    --       rewrite addstate64_getE_out ?size_memread64 // 1:/#.
+    --       by rewrite to_uintD_small to_uintM of_uintK !modz_small // /#.
+    · hoare_auto
+      rintro in_0 inlen trail_byte r8 inlen8 i state mem
+        ⟨⟨rfl, rfl, rfl, hr8, hlen, hptr, hinlen8, hi, rfl⟩, hlt⟩
+      rw [W64.ultE, decide_eq_true_eq] at hlt
+      have hS := to_uintS_lt _ _ hlt
+      have hi0 := (W64.to_uint_cmp i).1
+      have hl := W64.to_uint_cmp inlen
+      refine ⟨rfl, rfl, rfl, hr8, hlen, hptr, hinlen8, by omega, ?_⟩
+      rw [hS, memread64S _ _ _ hi0,
+        addstate64_rcons _ _ _ (by rw [size_memread64 _ _ _ hi0]; omega),
+        size_memread64 _ _ _ hi0, addstate64_getE_out _ _ _ (by rw [size_memread64 _ _ _ hi0])]
+      have hM : W64.to_uint (W64.of_int 8 * i) = 8 * W64.to_uint i := by
+        have e8 : W64.to_uint (W64.of_int 8) = 8 :=
+          W64.to_uint_small 8 (by norm_num) (by norm_num)
+        rw [W64.to_uintM_small _ _ (by rw [e8]; omega), e8]
+      rw [W64.to_uintD_small _ _ (by rw [hM]; omega), hM]
+    -- EC:  wp; skip; progress.
+    --      + by rewrite to_uint_shr /#.
+    --      + by rewrite to_uint_shr 1:/# /= divz_ge0 //= /#.
+    --      + by rewrite addstate64_nil.
+    --      + move: H7; rewrite to_uint_shr 1:/# /= => ?.
+    --        by move: H2; rewrite ultE to_uint_shr /#.
+    --      + move: H7; rewrite to_uint_shr 1:/# /= => ?.
+    --        move: H2; rewrite ultE to_uint_shr 1:/# /= => ?.
+    --        by rewrite (: to_uint i0 = to_uint inlen{hr} %/ 8) /#.
+    hoare_auto
+    rintro state in_0 inlen trail_byte r8 mem ⟨hst0, hin, hinlen, htb, hr8, hlen, hptr⟩
+    subst hst0 hin hinlen htb
+    have hshr : W64.to_uint (JWord.shr inlen (W8.of_int 3)) = W64.to_uint inlen / 8 := by
+      rw [W64.shr_div]; rfl
+    have h0 : W64.to_uint (W64.of_int 0) = 0 := W64.to_uint_small 0 (by norm_num) (by norm_num)
+    have hl := W64.to_uint_cmp inlen
+    refine ⟨⟨rfl, rfl, rfl, hr8, hlen, hptr, hshr, by rw [h0, hshr]; omega, ?_⟩, ?_⟩
+    · rw [h0, memread64_0]
+      exact (addstate64_nil _).symm
+    · intro τ hF hI hnlt
+      obtain ⟨c1, c2, c3, c4, c5, c6, hin8, hi', hst⟩ := hI
+      rw [W64.ultE, decide_eq_false_iff_not] at hnlt
+      have hieq : W64.to_uint ((localVarLens "i" W64.t).get τ) = W64.to_uint inlen / 8 := by
+        omega
+      rw [hieq] at hst
+      exact ⟨hieq, hst, c1, c2, c3, c4, c5, c6, hin8⟩
+  -- EC: exists* (addstate64 st
+  --               (memread64 Glob.mem (to_uint in_) (to_uint inlen_ %/ 8))); elim* => st'.
+  --     seq 2: (#[/1,4:-1]pre /\
+  --             to_uint i = to_uint inlen_ /\
+  --             state = addstate8 st (memread Glob.mem (to_uint in_) (to_uint inlen_))).
+  stmt_exists* (addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_ / 8)))
+  intro st'
+  hoare_seq 2 : (
+      addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_ / 8)) = st' ∧
+      §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+      W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+      good_ptr §in_0 (W64.to_uint inlen_) ∧ W64.to_uint §i = W64.to_uint inlen_ ∧
+      §state = addstate8 st (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)))
+  -- EC:  while (#[/:-2]post /\ to_uint inlen_ %/ 8 * 8 <= to_uint i <= to_uint inlen_ /\
+  --             to_uint inlen_ %/ 8 = to_uint i %/ 8 /\
+  --             state = addstate8 st (memread Glob.mem (to_uint in_) (to_uint i))).
+  · hoare_while (
+        addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_ / 8)) = st' ∧
+        §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+        W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+        good_ptr §in_0 (W64.to_uint inlen_) ∧
+        W64.to_uint inlen_ / 8 * 8 ≤ W64.to_uint §i ∧ W64.to_uint §i ≤ W64.to_uint inlen_ ∧
+        W64.to_uint inlen_ / 8 = W64.to_uint §i / 8 ∧
+        §state = addstate8 st (memread §Glob.mem (W64.to_uint in_) (W64.to_uint §i)))
+    -- EC:   wp; skip; rewrite ultE => ?[[[?]]]; progress.
+    --       + by rewrite (to_uintS_lt _ _ H6) /#.
+    --       + by rewrite (to_uintS_lt _ _ H6) /#.
+    --       + by rewrite (to_uintS_lt _ _ H6) /#.
+    --       + rewrite (to_uintS_lt _ _ H6).
+    --         rewrite memreadS 1:/# addstate8_rcons size_memread 1..3:/#.
+    --         rewrite upd8_state_xor8 ?size_memread 1..3:/#.
+    --         by rewrite to_uintD_small /#.
+    · hoare_auto
+      rintro mem in_0 inlen trail_byte r8 i state
+        ⟨⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, hlo, hhi, hdiv, rfl⟩, hlt⟩
+      rw [W64.ultE, decide_eq_true_eq] at hlt
+      have hS := to_uintS_lt _ _ hlt
+      have hi0 := (W64.to_uint_cmp i).1
+      refine ⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, by omega, by omega, by omega, ?_⟩
+      rw [hS, memreadS _ _ _ hi0, addstate8_rcons _ _ _ (by rw [size_memread _ _ _ hi0]; omega),
+        size_memread _ _ _ hi0, W64.to_uintD_small _ _ (by omega)]
+    -- EC:  wp; skip => ?[?]; progress.
+    --      + by rewrite to_uint_shl of_uintK (modz_small 3) //= modz_small /#.
+    --      + by rewrite to_uint_shl //= /#.
+    --      + by rewrite to_uint_shl //= /#.
+    --      + congr; rewrite memread64E to_uint_shl of_uintK modz_small //= 1:/#.
+    --        by rewrite -H0 (mulzC 8) w8L2w64L2state.
+    --      + by move: H5; rewrite -W64.uleNgt uleE /#.
+    --      + by move: H5; rewrite -W64.uleNgt uleE /#.
+    hoare_auto
+    rintro i state mem in_0 inlen trail_byte r8 inlen8
+      ⟨⟨hi, hst, hin, hinlen, htb, hr8, hlen, hptr, hin8⟩, hst'⟩
+    subst hst hin hinlen htb
+    have hl := W64.to_uint_cmp inlen
+    have hshl : W64.to_uint (JWord.shl i (W8.of_int 3)) = 8 * W64.to_uint i := by
+      rw [W64.to_uint_shl]
+      change W64.to_uint i * 8 % 2 ^ 64 = 8 * W64.to_uint i
+      omega
+    refine ⟨⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, by rw [hshl]; omega, by rw [hshl]; omega,
+      by rw [hshl]; omega, ?_⟩, ?_⟩
+    · rw [hshl, hi, memread64E, addstate64_w8L]
+    · intro τ hF hI hnlt
+      obtain ⟨c0, c1, c2, c3, c4, c5, c6, hlo, hhi, hdiv, hst⟩ := hI
+      rw [W64.ultE, decide_eq_false_iff_not, c2] at hnlt
+      have hieq : W64.to_uint ((localVarLens "i" W64.t).get τ) = W64.to_uint inlen := by omega
+      rw [hieq] at hst
+      exact ⟨c0, c1, c2, c3, c4, c5, c6, hieq, hst⟩
+  -- EC: exists* (addstate8 st (memread Glob.mem (to_uint in_) (to_uint inlen_))).
+  --     elim*=> st''.
+  --     seq 1: (#[/:-1]pre /\ state = state_xor8 st'' (to_uint inlen_) trail_byte_).
+  stmt_exists* (addstate8 st (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)))
+  intro st''
+  hoare_seq 1 : (
+      addstate8 st (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)) = st'' ∧
+      addstate64 st (memread64 §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_ / 8)) = st' ∧
+      §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+      W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+      good_ptr §in_0 (W64.to_uint inlen_) ∧ W64.to_uint §i = W64.to_uint inlen_ ∧
+      §state = state_xor8 st'' (W64.to_uint inlen_) trail_byte_)
+  -- EC:  wp; skip => ?[?[[?]]]; progress.
+  --      rewrite upd8_state_xor8 ?size_memread 1..3:/#.
+  --      by rewrite H H4.
+  · hoare_auto
+  -- EC: wp; skip => ?[[?[?]]] |> *.
+  --     rewrite /addfinalbit /absorb_final H /state_xor_u8 /state_xor8.
+  --     have ->: (to_uint (r8{hr} - W64.one)) = rate8-1.
+  --      by rewrite to_uintB ?uleE /#.
+  --     by rewrite cats1 -(addstate8_rconsE) 1:size_memread /#.
+  hoare_auto
+  rintro mem in_0 inlen trail_byte r8 i state
+    ⟨hst'', -, rfl, rfl, rfl, hr8, hlen, hptr, hi, rfl⟩
+  have hr : W64.to_uint (r8 - W64.of_int 1) = rate8 - 1 := by
+    have e1 : W64.to_uint (W64.of_int 1) = 1 := W64.to_uint_small 1 (by norm_num) (by norm_num)
+    rw [W64.to_uintB _ _ (by rw [W64.uleE, decide_eq_true_eq, e1]; omega), e1, hr8]
+  have hl := W64.to_uint_cmp inlen
+  rw [hr, W8.to_uintK]
+  unfold addfinalbit absorb_final
+  rw [cats1,
+    addstate8_rconsE (W64.to_uint inlen) _ _ _ (by rw [size_memread _ _ _ hl.1]) (by omega),
+    hst'']
+
+omit [Params] in
+/-- EC's `lemma add_final_block_spec_ll: islossless M.add_final_block`. -/
+theorem add_final_block_spec_ll : islossless M.add_final_block := by
+  -- EC: islossless.
+  --      while true (to_uint inlen - to_uint i).
+  --       move=> ?; wp; skip; progress.
+  --       move: H; rewrite ultE ltzE=> ?; rewrite to_uintD_small of_uintK modz_small //.
+  --       by move: (W64.to_uint_cmp inlen{hr}); smt().
+  --       smt().
+  --      by skip; progress; rewrite ultE /#.
+  --     while true (to_uint inlen8 - to_uint i).
+  --      move=> ?; wp; skip; progress; rewrite to_uintD_small.
+  --       by move: H (W64.to_uint_cmp inlen8{hr}); rewrite ultE ltzE; smt().
+  --      by move: H; rewrite ultE /#.
+  --     by skip; progress; rewrite ultE /#.
+  phoare_proc
+  stmt_wp
+  phoare_while True ((W64.to_uint §inlen - W64.to_uint §i).toNat)
+  · intro z
+    phoare_auto
+    rintro i inlen ⟨hlt, rfl⟩
+    rw [W64.ultE, decide_eq_true_eq] at hlt
+    rw [to_uintS_lt _ _ hlt]
+    omega
+  · stmt_wp
+    phoare_while True ((W64.to_uint §inlen8 - W64.to_uint §i).toNat)
+    · intro z
+      phoare_auto
+      rintro i inlen8 ⟨hlt, rfl⟩
+      rw [W64.ultE, decide_eq_true_eq] at hlt
+      rw [to_uintS_lt _ _ hlt]
+      omega
+    · phoare_auto
+
+/-- EC's `lemma add_final_block_spec`. -/
+theorem add_final_block_spec (st : Spec1600.state) (in_ inlen_ : W64.t) (trail_byte_ : W8.t) :
+    phoare[ M.add_final_block (state, in_0, inlen, trail_byte, r8) :
+      §state = st ∧ §in_0 = in_ ∧ §inlen = inlen_ ∧ §trail_byte = trail_byte_ ∧
+        W64.to_uint §r8 = rate8 ∧ W64.to_uint inlen_ < rate8 ∧
+        good_ptr §in_0 (W64.to_uint inlen_)
+      ==> §res = addfinalbit (addstate8 st
+        (absorb_final (W8.of_int (W8.to_uint trail_byte_))
+          (memread §Glob.mem (W64.to_uint in_) (W64.to_uint inlen_)))) ] = 1 := by
+  -- EC: by conseq add_final_block_spec_ll (add_final_block_spec_h st in_ inlen_ trail_byte_).
+  phoare_conseq add_final_block_spec_ll (add_final_block_spec_h st in_ inlen_ trail_byte_)
 
 end GaudisCrypt.SHA3.Impl.Keccak_1600_corr

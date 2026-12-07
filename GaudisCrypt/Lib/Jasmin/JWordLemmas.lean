@@ -109,6 +109,8 @@ macro "jasmin_word_lemmas " W:ident n:num : command =>
       simp only [to_uint]; omega
     theorem to_uint_eq (x y : t) : x = y ↔ to_uint x = to_uint y := by
       simp only [to_uint, Nat.cast_inj, BitVec.toNat_inj]
+    theorem to_uintK (w : t) : of_int (to_uint w) = w := by
+      simp [to_uint]
     theorem to_uintD_small (x y : t) (h : to_uint x + to_uint y < 2 ^ $n) :
         to_uint (x + y) = to_uint x + to_uint y := by
       simp only [to_uint] at *; bv_omega

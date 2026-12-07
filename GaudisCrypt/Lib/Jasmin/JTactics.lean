@@ -6,6 +6,7 @@ import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.ECSeq
+import GaudisCrypt.Logic.ECSeqHoare
 import GaudisCrypt.Logic.ECIf
 import GaudisCrypt.Logic.ECInline
 import GaudisCrypt.Logic.ECSp
