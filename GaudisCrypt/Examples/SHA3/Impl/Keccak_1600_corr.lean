@@ -52,9 +52,10 @@ Gap list:
 * GAP 1 (closed 2026-12-07): EasyCrypt's `conseq st0_spec_ll st0_spec_h`, a `phoare … = 1` of a
   procedure from its termination and its Hoare triple, is `phoare_conseq st0_spec_ll st0_spec_h`
   (`Logic/PHoareConseqProc.lean`).
-* GAP 2: EasyCrypt's `have Wbnds := W64.to_uint_cmp.` before `proc`: with that quantified fact in
-  the context `stmt_sp` and `hoare_auto` reach the recursion limit.  The bounds are stated where
-  they are used (`W64.to_uint_cmp i`).
+* GAP 2 (closed 2026-12-07): EasyCrypt's `have Wbnds := W64.to_uint_cmp.` before `proc` made
+  `stmt_sp` and `hoare_auto` reach the recursion limit: their closers called Lean's `trivial`,
+  whose `contradiction` evaluates a closed hypothesis by `decide` (here over the `2 ^ 64` words).
+  They call `ec_trivial` now (`Logic/ECTrivial.lean`), and the fact is stated as in EasyCrypt.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.Keccak_1600_corr
@@ -134,6 +135,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
   --            state = addstate8 st
   --               (absorb_split (memread Glob.mem (to_uint in_) (8*to_uint i))).`1).
   have Rbnds := rate64_bnds
+  have Wbnds := W64.to_uint_cmp
   have h8 : rate8 = 8 * rate64 := rfl
   hoare_proc
   stmt_wp
@@ -147,7 +149,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
     rintro in_0 inlen r8 r64 i state mem ⟨⟨rfl, rfl, rfl, hptr, hr8, hr64, hi, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
-    have hi0 := (W64.to_uint_cmp i).1
+    have hi0 := (Wbnds i).1
     -- EC: + by rewrite to_uintD_small of_uintK modz_small /#.
     refine ⟨rfl, rfl, rfl, hptr, hr8, hr64, by omega, ?_⟩
     -- EC: + rewrite (to_uintS_lt _ _ H3).
@@ -250,6 +252,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
   --                       (memread64 Glob.mem (to_uint in_) (to_uint inlen_ %/ 8)) /\
   --             #[2:]pre /\ to_uint inlen8 = to_uint inlen_ %/ 8 ).
   have Rbnds := rate64_bnds
+  have Wbnds := W64.to_uint_cmp
   have h8 : rate8 = 8 * rate64 := rfl
   hoare_proc
   hoare_seq 4 : (W64.to_uint §i = W64.to_uint inlen_ / 8 ∧
@@ -275,8 +278,8 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
         ⟨⟨rfl, rfl, rfl, hr8, hlen, hptr, hinlen8, hi, rfl⟩, hlt⟩
       rw [W64.ultE, decide_eq_true_eq] at hlt
       have hS := to_uintS_lt _ _ hlt
-      have hi0 := (W64.to_uint_cmp i).1
-      have hl := W64.to_uint_cmp inlen
+      have hi0 := (Wbnds i).1
+      have hl := Wbnds inlen
       refine ⟨rfl, rfl, rfl, hr8, hlen, hptr, hinlen8, by omega, ?_⟩
       rw [hS, memread64S _ _ _ hi0,
         addstate64_rcons _ _ _ (by rw [size_memread64 _ _ _ hi0]; omega),
@@ -301,7 +304,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     have hshr : W64.to_uint (JWord.shr inlen (W8.of_int 3)) = W64.to_uint inlen / 8 := by
       rw [W64.shr_div]; rfl
     have h0 : W64.to_uint (W64.of_int 0) = 0 := W64.to_uint_small 0 (by norm_num) (by norm_num)
-    have hl := W64.to_uint_cmp inlen
+    have hl := Wbnds inlen
     refine ⟨⟨rfl, rfl, rfl, hr8, hlen, hptr, hshr, by rw [h0, hshr]; omega, ?_⟩, ?_⟩
     · rw [h0, memread64_0]
       exact (addstate64_nil _).symm
@@ -349,7 +352,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
         ⟨⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, hlo, hhi, hdiv, rfl⟩, hlt⟩
       rw [W64.ultE, decide_eq_true_eq] at hlt
       have hS := to_uintS_lt _ _ hlt
-      have hi0 := (W64.to_uint_cmp i).1
+      have hi0 := (Wbnds i).1
       refine ⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, by omega, by omega, by omega, ?_⟩
       rw [hS, memreadS _ _ _ hi0, addstate8_rcons _ _ _ (by rw [size_memread _ _ _ hi0]; omega),
         size_memread _ _ _ hi0, W64.to_uintD_small _ _ (by omega)]
@@ -365,7 +368,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     rintro i state mem in_0 inlen trail_byte r8 inlen8
       ⟨⟨hi, hst, hin, hinlen, htb, hr8, hlen, hptr, hin8⟩, hst'⟩
     subst hst hin hinlen htb
-    have hl := W64.to_uint_cmp inlen
+    have hl := Wbnds inlen
     have hshl : W64.to_uint (JWord.shl i (W8.of_int 3)) = 8 * W64.to_uint i := by
       rw [W64.to_uint_shl]
       change W64.to_uint i * 8 % 2 ^ 64 = 8 * W64.to_uint i
@@ -406,7 +409,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
   have hr : W64.to_uint (r8 - W64.of_int 1) = rate8 - 1 := by
     have e1 : W64.to_uint (W64.of_int 1) = 1 := W64.to_uint_small 1 (by norm_num) (by norm_num)
     rw [W64.to_uintB _ _ (by rw [W64.uleE, decide_eq_true_eq, e1]; omega), e1, hr8]
-  have hl := W64.to_uint_cmp inlen
+  have hl := Wbnds inlen
   rw [hr, W8.to_uintK]
   unfold addfinalbit absorb_final
   rw [cats1,
@@ -477,6 +480,7 @@ theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ o
   --                                    (squeezestate64 st))).
   -- (the code's variable is `rate64`, which hides the constant: `Spec1600.rate64`)
   have Rbnds := rate64_bnds
+  have Wbnds := W64.to_uint_cmp
   have h8 : rate8 = 8 * rate64 := rfl
   hoare_proc
   stmt_wp
@@ -532,8 +536,8 @@ theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ o
     obtain ⟨-, -, -, -, hr64, hi0, hi, hmem⟩ := hI
     rw [W64.ultE, decide_eq_false_iff_not] at hnlt
     have hi64 : W64.to_uint ((localVarLens "i" W64.t).get τ) = rate64 := by omega
-    have ho := W64.to_uint_cmp out
-    have hol := W64.to_uint_cmp outlen
+    have ho := Wbnds out
+    have hol := Wbnds outlen
     refine ⟨?_, ?_, ?_⟩
     · rw [hmem, hi64, squeezestate64, take_take, min_self]
     · rw [e2, e4, W64.to_uintD_small _ _ (by omega), hrate]
@@ -586,6 +590,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
   --            Glob.mem = stores8 mem (to_uint out_) (take (to_uint i)
   --                                                        (squeezestate st))).
   have Rbnds := rate64_bnds
+  have Wbnds := W64.to_uint_cmp
   have h8 : rate8 = 8 * rate64 := rfl
   hoare_proc
   hoare_while (§state = st ∧ W64.to_uint outlen_ ≤ rate8 ∧
@@ -602,7 +607,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
     rintro state outlen out i Glob_mem ⟨⟨rfl, hlen, hptr, rfl, rfl, hlo, hhi, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
-    have hi0 := (W64.to_uint_cmp i).1
+    have hi0 := (Wbnds i).1
     have hsq := size_squeezestate state
     refine ⟨rfl, hlen, hptr, rfl, rfl, by omega, by omega, ?_⟩
     have hn : nth 0 (squeezestate state) (W64.to_uint i) =
@@ -636,7 +641,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
       ⟨⟨rfl, rfl, rfl, hlen, hptr, hi0, hi, -, hout8, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
-    have hl := W64.to_uint_cmp outlen
+    have hl := Wbnds outlen
     refine ⟨rfl, rfl, rfl, hlen, hptr, by omega, by omega, rfl, hout8, ?_⟩
     have hn : nth 0 (squeezestate64 state) (W64.to_uint i) =
         BArray200.get64 state (W64.to_uint i) := by
@@ -664,7 +669,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
   hoare_auto
   rintro Glob_mem state out outlen ⟨hmem, hst, hout, houtlen, hlen, hptr⟩
   subst hmem hst hout houtlen
-  have hl := W64.to_uint_cmp outlen
+  have hl := Wbnds outlen
   have hshr : W64.to_uint (JWord.shr outlen (W8.of_int 3)) = W64.to_uint outlen / 8 := by
     rw [W64.shr_div]; rfl
   have h0 : W64.to_uint (W64.of_int 0) = 0 := W64.to_uint_small 0 (by norm_num) (by norm_num)
@@ -744,9 +749,6 @@ variable (permutation_instantiation : ∀ (mem : global_mem_t) (st : Spec1600.st
   phoare[ M.__keccak_f1600_ref (state) : §state = st ∧ §Glob.mem = mem ==>
     §Glob.mem = mem ∧ §res = sponge_permutation st ] = 1)
 
-set_option maxHeartbeats 4000000 in
--- PERF: the last `equiv_auto` (the code before the two loops, their frames and invariants
--- nested in the postcondition) takes 35 s and needs the larger budget.
 include permutation_instantiation in
 /-- EC's `lemma spec_correct`: the Jasmin sponge writes to the memory what the specification
 `Spec.f` returns. -/
@@ -766,6 +768,7 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
   --     ecall {2} (xtr_bytes_spec Glob.mem{2} state{2} out{2} outlen{2}); simplify.
   --     wp; ecall {2} (permutation_instantiation Glob.mem{2} state{2}); simplify.
   have Rbnds := rate64_bnds
+  have Wbnds := W64.to_uint_cmp
   have h8 : rate8 = 8 * rate64 := rfl
   equiv_proc
   stmt_wp
@@ -797,7 +800,7 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
     equiv_ecall{2} (xtr_full_block_spec §Glob.mem{2} §state{2} §out{2} §outlen{2})
     stmt_wp
     equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
-    equiv_auto
+    stmt_wp; equiv_skip_ec
     rintro st₁ result₁ outlen₁ state₂ rate₂ s_out₂ outlen₂ s_outlen₂ mem₂
       ⟨⟨rfl, hrate, hsout, houtlen, rfl, hptr, rfl⟩, hg₁, hg₂⟩ r g hg ⟨-, rfl⟩
     rw [decide_eq_true_eq] at hg₁
@@ -837,10 +840,11 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
     equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
     stmt_wp
     equiv_ecall{2} (add_full_block_spec §state{2} §in_0{2} §inlen{2} §rate{2})
-    equiv_auto
+    -- (EC's `wp` finds nothing before the call)
+    equiv_skip_ec
     rintro st₁ m₁ outlen₁ state₂ rate₂ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂
       ⟨⟨rfl, hrate, rfl, hptr, rfl, rfl⟩, hg₁, hg₂⟩
-    have hil := W64.to_uint_cmp inlen₂
+    have hil := Wbnds inlen₂
     rw [decide_eq_true_eq, size_memread _ _ _ hil.1] at hg₁
     rw [W64.uleE, decide_eq_true_eq] at hg₂
     refine ⟨⟨by omega, hrate⟩, ?_⟩
@@ -876,12 +880,12 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
   -- two loops' frames and invariants, those between them and those after the squeeze loop)
   stmt_wp
   equiv_call{2} st0_spec
-  equiv_auto
+  stmt_wp; equiv_skip_ec
   rintro m₁ outlen₁ trail_byte₁ rate₁ inlen₁ in_0₁ state₁ s_trail_byte₁ s_out₁ s_outlen₁ out₁
     outlen₁' mem₁ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂ s_trail_byte₂ rate₂ st₂ trail_byte₂ m₂
     result₂ outlen₂ out₂ outlen₂'
     ⟨rfl, ⟨hptr_in, hptr_out⟩, rfl, rfl, rfl, htb64, htb, hrate⟩ r g hg rfl
-  have hil := W64.to_uint_cmp inlen₂
+  have hil := Wbnds inlen₂
   have etb : truncateu8 s_trail_byte₂ = trail_byte₁ := by
     have e : W64.to_uint s_trail_byte₂ = (s_trail_byte₂.toNat : ℤ) := rfl
     rw [W8.to_uint_eq, to_uint_truncateu8, htb]

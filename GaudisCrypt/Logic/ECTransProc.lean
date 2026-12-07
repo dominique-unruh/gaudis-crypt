@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.ECTrans
 import GaudisCrypt.Logic.PrTactics
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # EasyCrypt's `transitivity` on procedures
@@ -39,7 +40,7 @@ elab "equiv_trans" " (" N:term ")" " (" P₁:term " ==> " Q₁:term ")"
   let closeQ ← `(tactic| first
     | exact fun _ _ _ _ _ _ h₁ h₂ => Eq.trans h₁ h₂
     | exact fun _ _ _ _ _ _ h₁ h₂ => Eq.trans h₁ (congrArg _ h₂)
-    | (intros; trivial))
+    | (intros; ec_trivial))
   let mut out := []
   for tag in [`hP, `hQ, `h₁, `h₂] do
     for g in gs do

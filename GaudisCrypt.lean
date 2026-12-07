@@ -154,6 +154,7 @@ import GaudisCrypt.Logic.RenameReads
 import GaudisCrypt.Logic.ECConseqFrame
 import GaudisCrypt.Logic.ECLoop
 import GaudisCrypt.Logic.ECLoopTest
+import GaudisCrypt.Logic.ECTrivial
 import GaudisCrypt.Logic.ECTrans
 import GaudisCrypt.Logic.ECTransTest
 import GaudisCrypt.Logic.ECConseqHoare

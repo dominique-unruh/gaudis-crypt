@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECCallUpto
 import GaudisCrypt.Logic.RenameReads
 import GaudisCrypt.Lib.EC.List
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # A closer for what EC leaves to `auto => /#`
@@ -225,7 +226,7 @@ macro_rules
       auto_prep
       all_goals first
         | done
-        | trivial
+        | ec_trivial
         | rfl
         | assumption
         | (apply Eq.symm; assumption)
@@ -257,7 +258,7 @@ macro_rules
       auto_prep
       all_goals first
         | done
-        | trivial
+        | ec_trivial
         | rfl
         | assumption
         | (apply Eq.symm; assumption)

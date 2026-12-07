@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # The closer on goals about values: `ec_prep`, `ec_progress`, `ec_close`
@@ -354,7 +355,7 @@ macro_rules
       ec_prep
       all_goals first
         | done
-        | trivial
+        | ec_trivial
         | rfl
         | assumption
         | (apply Eq.symm; assumption)

@@ -1386,8 +1386,10 @@ Document each in the docstring when it applies.
     then about values, with one `∀ r g, (frame) → (callee's post) → …` per call.  The code
     before the loops gives ONE goal with the loops' frames and invariants nested (EC's
     `progress` gives a bullet per conjunct): `rintro` the values, `obtain` the frame
-    equations by position, `refine ⟨⟨…, ?_⟩, ?_⟩` level by level.  Its `equiv_auto` is slow
-    (35 s for two loops and six calls) and needs `set_option maxHeartbeats 4000000 in`.
+    equations by position, `refine ⟨⟨…, ?_⟩, ?_⟩` level by level.  Where EC writes
+    `wp; skip` there, write `stmt_wp; equiv_skip_ec`, not `equiv_auto`: `auto` also tries to
+    close the goal, and its failing attempts on two loops and six calls took 35 s and a
+    tenfold heartbeat budget (the lemma is 7 s at the default budget with `wp; skip`).
   * After `simp only [f]` on a goal `decide (… f x …) = …`, `rw` fails ("motive is not type
     correct": the `Decidable` instance still mentions `f x`): rewrite with the lemma about
     `f x` instead (`size_absorb_split2`), which changes both.
@@ -1452,9 +1454,14 @@ Document each in the docstring when it applies.
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts
     from the end and is excluded, as Python's slices with a 1-based start).
-  * `have Wbnds := W64.to_uint_cmp.` before `proc`: a quantified fact in the context makes
-    `stmt_sp` and `hoare_auto` reach the recursion limit (GAP 2 of `Keccak_1600_corr.lean`);
-    state the bound where it is used.
+  * `have Wbnds := W64.to_uint_cmp.` before `proc` is written as in EC since 2026-12-07.
+    Before, `stmt_sp` and `hoare_auto` reached the recursion limit: their closers called
+    Lean's `trivial`, whose `contradiction` evaluates every hypothesis without free variables
+    by `decide`, here over the `2 ^ 64` words (a runtime error, which `first` and `try` do not
+    catch).  A tactic that closes side goals in the user's context calls `ec_trivial`
+    (`Logic/ECTrivial.lean`), never `trivial` or `contradiction`.  To find such a culprit:
+    copy the tactic's `elab` into a scratch file under another name, `trace` before each
+    alternative of its `first`, and the last trace printed is the one that raised.
   * `progress` and its numbered hypotheses: `rintro` the conditions by name, `subst` the
     equations between variables, then one step per EC bullet with EC's `rewrite` chain
     (`rw [take_memread …, ← addstate64_w8L, ← memread64E, memread64S …]`).  After `hoare_while`

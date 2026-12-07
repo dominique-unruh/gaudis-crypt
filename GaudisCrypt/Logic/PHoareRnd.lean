@@ -8,6 +8,7 @@ import GaudisCrypt.Logic.ECHints
 import GaudisCrypt.Lib.EC.BitWord
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Lib.EC.Logic
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # pHL on an exact bound: EC's `rnd E`, `conseq`, `islossless`
@@ -496,7 +497,7 @@ elab_rules : tactic
     unless ← PHoareRnd.eventAuto do
       s.restore; throwUnsupportedSyntax
     -- what EC's `auto` closes by itself
-    evalTactic (← `(tactic| try (intros; trivial)))
+    evalTactic (← `(tactic| try (intros; ec_trivial)))
 
 /-- **EC's `conseq (: P' ==> Q')`** on a lower bound `phoare[ c : P ==> Q ] ≥ r`: a weaker
 precondition and a stronger event; what the precondition says may be used for the events. -/
@@ -596,7 +597,7 @@ elab_rules (kind := phoareConseq) : tactic
         -- EC's `conseq` closes a trivial precondition itself
         let s ← saveState
         try
-          let rest ← evalTacticAt (← `(tactic| (intros; trivial))) g
+          let rest ← evalTacticAt (← `(tactic| (intros; ec_trivial))) g
           if rest.isEmpty then return none
           s.restore; return some g
         catch _ => s.restore; return some g

@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.PHoareWp
 import GaudisCrypt.Logic.GlobWrites
 import GaudisCrypt.Logic.ECLossless
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # EasyCrypt's `auto` and `rnd` steps for `hoare` and `phoare`
@@ -208,7 +209,7 @@ macro "equiv_auto" : tactic => `(tactic| (
   (try lossless_simp)
   (try ((try simp_reads); intros; first
     | rfl
-    | trivial
+    | ec_trivial
     | (clear_decl_hyps; simp_all; done)
     | ((try simp only [eval, Evaluatable.eval, decide_eq_true_eq, decide_eq_false_iff_not] at *)
        casesm* _ ∧ _; (try subst_vars); glob_reads; first | assumption | (clear_decl_hyps; simp_all; done))))))
@@ -225,7 +226,7 @@ elab "hoare_auto" : tactic => do
     try return some (← hoareSkipGen g) catch _ => s.restore; return some g
   -- what EC's `auto` closes by itself
   evalTactic (← `(tactic| try ((try simp_reads); intros; first
-    | trivial
+    | ec_trivial
     | (clear_decl_hyps; simp_all; done)
     | ((try simp only [eval, Evaluatable.eval, decide_eq_true_eq, decide_eq_false_iff_not] at *)
        casesm* _ ∧ _; (try subst_vars); first | assumption | (clear_decl_hyps; simp_all; done)))))

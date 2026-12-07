@@ -128,9 +128,10 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   both sides, with the precondition `={glob Dist, glob BlockSim, HybridIROLazy.mp}`; it takes
   the equality set as the invariant of the oracles now and closes their judgments
   (`Logic/ECSimAbstract.lean`), and its call rule keeps a `glob` the callee does not touch.
-* GAP 16: `equiv_auto` on `skip ~ skip` whose postcondition is `equiv_while`'s `hpre` (the
-  second loop of `Sponge_Raise_BlockSponge_f`: the invariant, and the exit under the loops'
-  frames) leaves the exit, which `ec_close` closes: `equiv_skip; ec_close`.
+* GAP 16 (closed 2026-12-07): the exit goal of the second loop of `Sponge_Raise_BlockSponge_f`
+  (the invariant at `z = []`, and the exit under the loops' frames) is EC's `auto`, `ec_auto`:
+  what it left was `blocks2bits [] = []`, which EC's `auto` computes and ours reads off
+  `blocks2bits_nil`, a `simp` lemma now.
 * EC's `call (_ : P ==> Q). proc (I)=> //.` on the declared `Dist` is one step,
   `equiv_call (_ : ={glob BlockSim} ∧ I)` (the `={…} ∧` without parentheses); the implication
   that EC proves next (`progress; apply lazy_invar0`) is then in the last goal, with the code
@@ -3261,7 +3262,7 @@ theorem Sponge_Raise_BlockSponge_f :
           stmt_rcondf{2} 3
           · hoare_auto
           equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
-      case hpre => equiv_skip; ec_close
+      case hpre => ec_auto
 
 /-! ### Footprints of the concrete modules of the final section
 

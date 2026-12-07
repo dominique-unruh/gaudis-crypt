@@ -525,7 +525,7 @@ theorem flattenK (bs : List (List Bool)) : (∀ b, b ∈ bs → size b = r) → 
 
 def blocks2bits (xs : List block) : List Bool := (xs.map ofblock).flatten
 
-theorem blocks2bits_nil : blocks2bits [] = [] := by
+@[simp] theorem blocks2bits_nil : blocks2bits [] = [] := by
   rfl
 
 theorem blocks2bits_sing (x : block) : blocks2bits [x] = ofblock x := by

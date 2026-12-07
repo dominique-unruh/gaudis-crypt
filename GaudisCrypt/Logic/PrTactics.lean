@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.PRHLStmt
 import GaudisCrypt.Logic.PHoare
 import GaudisCrypt.Syntax.PRHLSyntax
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # EasyCrypt's `byequiv` and `byphoare`, on probabilities
@@ -127,7 +128,7 @@ def closeSide (gs : List MVarId) : TacticM (List MVarId) := do
     let s ← saveState
     let closed ← try
         let gs' ← evalTacticAt (← `(tactic| first
-          | exact ⟨rfl, rfl⟩ | exact ⟨rfl, rfl, rfl, rfl⟩ | trivial | rfl | exact le_rfl
+          | exact ⟨rfl, rfl⟩ | exact ⟨rfl, rfl, rfl, rfl⟩ | ec_trivial | rfl | exact le_rfl
           -- the events' condition when the postcondition is the events' implication itself
           -- (`byequiv` on `≤` without a judgment)
           | exact fun _ _ _ _ h => h

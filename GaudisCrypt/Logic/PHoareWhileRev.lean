@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.PHoare
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.PRHL2
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # pHL loops that terminate with probability `1`: EC's `while I V k ε`
@@ -316,14 +317,14 @@ def phoareWhileRevStep (I V k ε : Lean.Expr) (g : MVarId) : TacticM (List MVarI
     let m ← try cleanSideGoal m catch _ => pure m
     let s ← saveState
     try evalTacticAt close m catch _ => do s.restore; pure [m]
-  let triv ← `(tactic| (intros; first | trivial | (simp; done)))
+  let triv ← `(tactic| (intros; first | ec_trivial | (simp; done)))
   out := out ++ (← pure' `hpre `pre_inv triv)
   out := out ++ (← pure' `hbound `pre_bound triv)
   out := out ++ (← pure' `hterm `term triv)
   out := out ++ [← tagged `hbody `body, ← tagged `hinv `inv]
   out := out ++ (← pure' `hε0 `rate triv)
   out := out ++ [← tagged `hvar `variant]
-  let le1 ← `(tactic| (intros; first | trivial | (le_one; done)))
+  let le1 ← `(tactic| (intros; first | ec_trivial | (le_one; done)))
   out := out ++ (← pure' `hg1 `post_le_one le1)
   out := out ++ (← pure' `hbd1 `bound_le_one le1)
   -- some state reaches the postcondition: any state, when it is `true`

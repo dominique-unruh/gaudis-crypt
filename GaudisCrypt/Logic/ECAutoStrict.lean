@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ReadNorm
 import GaudisCrypt.Logic.StateEq
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # EC's `auto` on the strict `skip`
@@ -85,7 +86,7 @@ elab "ec_auto" : tactic => do
     let s ← saveState
     tryCatchRuntimeEx (evalTactic (← `(tactic| (intros; first
       | rfl
-      | trivial
+      | ec_trivial
       | exact le_rfl
       | (clear_decl_hyps; simp_all; done)
       | ((try simp only [decide_eq_true_eq, decide_eq_false_iff_not] at *)

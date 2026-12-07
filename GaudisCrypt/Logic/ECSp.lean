@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.AbstractCall
 import GaudisCrypt.Logic.PHoareWp
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # EasyCrypt's `sp`: deterministic code at the start, into the precondition
@@ -279,9 +280,9 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
           let [] ← Term.TermElabM.run' (Tactic.run h (do
               evalTactic (← `(tactic| first
                 | (intros; with_reducible rfl)
-                | (intros; trivial)
+                | (intros; ec_trivial)
                 | (intros; simp_reads; done)
-                | (intros; simp_reads; norm_decide; first | trivial | assumption | exact id)
+                | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
                 | (simp_reads; intros; norm_decide; assumption)))))
             | throwError "not kept"
           continue
@@ -340,7 +341,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
       let some hA := gs[gs.size - 2]? | throwError "sp: unexpected arguments"
       let [] ← Term.TermElabM.run' (Tactic.run hA (do
           evalTactic (← `(tactic| first
-            | (intros; simp_reads; norm_decide; first | trivial | assumption | exact id)
+            | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
             | (simp_reads; intros; norm_decide; assumption)))))
         | throwError "not invariant"
       pure (some (gs.toList.filter (· != hA)))

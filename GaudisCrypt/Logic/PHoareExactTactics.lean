@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.PHoareExact
+import GaudisCrypt.Logic.ECTrivial
 
 /-!
 # pHL on exact bounds: the tactics
@@ -52,7 +53,7 @@ def cleanTagged (tags closeTrivial : List Name) : TacticM Unit := do
     unless closeTrivial.contains tag do return some g
     let s ← saveState
     try
-      let rest ← evalTacticAt (← `(tactic| (intros; first | trivial | rfl))) g
+      let rest ← evalTacticAt (← `(tactic| (intros; first | ec_trivial | rfl))) g
       if rest.isEmpty then return none
       s.restore; return some g
     catch _ => s.restore; return some g
