@@ -559,11 +559,14 @@ set_option pp.explicit true in
 
 -- `pp.gaudisCrypt false` steps aside too, but only these delaborators: Lean's own notation
 -- is untouched, so the `parameterNames` list still prints as `[…]` and not as
--- `List.cons … List.nil`.  The variables show as the slots they elaborate to.
+-- `List.cons … List.nil`.  The variables show as the slots they elaborate to, key proof
+-- included: it is a constant (`ProgramSyntax.varKey`), and Lean elides only compound proofs.
 /--
 info: { parameterNames := ["x"], parameterNames_length := ⋯, parameterNames_nodup := ⋯,
-  body := StmtWithHoles.assign (liftLens (localVarLens "u" ℕ ⋯)) { get := fun st ↦ §(localVarLens "x" ℕ ⋯) },
-  return_val := { get := fun st ↦ §(localVarLens "u" ℕ ⋯) } } : proctype (ℕ) -> ℕ
+  body :=
+    StmtWithHoles.assign (liftLens (localVarLens "u" ℕ VariableName.encode._key.u))
+      { get := fun st ↦ §(localVarLens "x" ℕ VariableName.encode._key.x) },
+  return_val := { get := fun st ↦ §(localVarLens "u" ℕ VariableName.encode._key.u) } } : proctype (ℕ) -> ℕ
 -/
 #guard_msgs in
 set_option pp.gaudisCrypt false in

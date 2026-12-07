@@ -1683,9 +1683,9 @@ def elabProcedure (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   -- the final (hole) form of the body
   let (holeStmts, _) :=
     (stmts.mapM fun s => rewriteCalls paramNames (holeIds[·]!) s.raw).run #[]
-  -- pass 1: the body with its callees intact, elaborated with the module parameters in the
-  -- local context — this is where the whole body (holes included) is type-checked, and what
-  -- determines the hole signatures
+  -- pass 1 (only for a body that calls a module parameter): the body with its callees intact,
+  -- elaborated with the module parameters in the local context — this is where the whole body
+  -- (holes included) is type-checked, and what determines the hole signatures
   let checked ← callees.mapIdxM fun i c =>
     `(GaudisCrypt.Module.Proc.procedure
         ($c : GaudisCrypt.Module (GaudisCrypt.ModuleTypeRep.proc $(sigHole i))))
@@ -1696,8 +1696,12 @@ def elabProcedure (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   let usedPos := (Array.range paramBs.size).filter fun i =>
     callees.any fun c => mentions [paramBs[i]!.1.getId] c.raw
   let errsBefore := errorCount (← get).messages
+  -- A body that calls no module parameter has no hole whose signature this pass would find, and
+  -- pass 2 then elaborates the very same term (`checkStmts` and `holeStmts` differ only at the
+  -- hole calls): it is type-checked there, once, not here and there.
   let (holeSigs, calleeExprs) ←
-    runTermElabM fun _ => checkBody P paramBs.toList callees checkTerm
+    if callees.isEmpty then pure (#[], #[])
+    else runTermElabM fun _ => checkBody P paramBs.toList callees checkTerm
   -- a body that does not type-check has already been reported against its real callees;
   -- elaborating the hole version too would only duplicate the errors
   if errorCount (← get).messages > errsBefore then return none
@@ -1711,6 +1715,8 @@ def elabProcedure (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   let procParamIds := (ps.getElems.map binderNames).flatten
   elabCommand (← `(command| @[gaudiProcParamNames $procParamIds,*]
     noncomputable def $declId:ident $bs* := $procTerm))
+  -- (without pass 1, this is where a body that does not type-check is reported)
+  if callees.isEmpty && errorCount (← get).messages > errsBefore then return none
   let declRef ← P.ref declId
   -- pass 3: the same body once more, with each hole call `call args ‹its index›` instead — the
   -- right-hand side of `X.<f>.procedure.apply_simp`

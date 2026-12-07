@@ -449,11 +449,56 @@ def ProgramSyntax.checkDistinct (ids : Array Ident) : MacroM Unit := do
     if seen.contains s then Macro.throwErrorAt id s!"`{s}` is declared twice"
     seen := seen.push s
 
+/-- The key of the variable name `s` — the literal of `VariableName.encode s` — and a proof that
+it is that: the theorem `VariableName.encode._key.s`, made the first time `s` is used
+(`realizeConst`, so it is the same constant in every file and inside proofs; a file that imports
+two files that each made it gets one theorem).
+
+A theorem rather than `rfl`, for the reason `global_var` has one: `rfl` is checked by evaluating
+`encode s` — a millisecond per character — and that is done again for every variable a `proc`
+declares, by the elaborator, by the kernel, and by every `Lens.Disjoint` search that meets the
+slot (the proof's type is matched against the instance's pattern).  The theorem's type is the
+pattern, and the kernel evaluates `encode s` once. -/
+def ProgramSyntax.varKey (s : String) : Meta.MetaM (Lean.Expr × Lean.Expr) := do
+  let key := mkNatLit (VariableName.encode s)
+  let name := ``VariableName.encode ++ `_key ++ Name.mkSimple s
+  Meta.realizeConst ``VariableName.encode name do
+    let nat := Lean.mkConst ``Nat
+    addDecl <| .thmDecl {
+      name, levelParams := []
+      type := mkApp3 (Lean.mkConst ``Eq [Level.one]) nat key
+        (mkApp (Lean.mkConst ``VariableName.encode) (mkStrLit s))
+      value := mkApp2 (Lean.mkConst ``Eq.refl [Level.one]) nat key }
+  return (key, Lean.mkConst name)
+
+/-- `localVarSlot% "x" T` is `localVarLens "x" T` with its key and key proof given
+(`ProgramSyntax.varKey`), not left to `variable_name_key`.  It is what a parameter or `var` of a
+`proc` is bound to.  Besides the cost of `rfl` (see `varKey`), the tactic runs only when
+elaboration is otherwise done; until then the key is a metavariable, and every `Lens.Disjoint`
+that a tuple assignment asks for is tried and given up some six times.  Here the slot is complete
+at once.
+
+When `T` is not yet known, or has no `Nonempty` instance, this is `localVarLens "x" T` as
+written, so that those cases behave, and are reported, as they were. -/
+syntax (name := localVarSlotStx) "localVarSlot% " str ppSpace term:max : term
+
+open Elab Term Meta in
+@[term_elab localVarSlotStx] def elabLocalVarSlot : TermElab := fun stx expectedType? => do
+  let `(localVarSlot% $s:str $ty) := stx | throwUnsupportedSyntax
+  let plain : TermElabM Lean.Expr := do
+    elabTerm (← `(localVarLens $s $ty)) expectedType?
+  let T ← instantiateMVars (← elabTermEnsuringType ty (some (mkSort Level.one)))
+  if T.hasExprMVar then return ← plain
+  let .some inst ← trySynthInstance (mkApp (Lean.mkConst ``Nonempty [Level.one]) T)
+    | plain
+  let (key, keyCorrect) ← ProgramSyntax.varKey s.getString
+  return mkAppN (Lean.mkConst ``localVarLens) #[mkStrLit s.getString, T, inst, key, keyCorrect]
+
 /-- The `letI` binding of a program variable `x : T`: `x` stands for its local slot
-`localVarLens "x" T`. -/
+`localVarLens "x" T` (written `localVarSlot%`, which fills in the key). -/
 def ProgramSyntax.varBinding (id : Ident) (ty : Term) : MacroM (Ident × Term × Term) := do
   let s := Syntax.mkStrLit (← ProgramSyntax.varNameString id)
-  return (id, ← `(Lens $ty ProgramState), ← `(localVarLens $s $ty))
+  return (id, ← `(Lens $ty ProgramState), ← `(localVarSlot% $s $ty))
 
 /-- Wrap `inner` in the `letI` bindings `bs` (outermost first). -/
 def ProgramSyntax.wrapLetI (bs : Array (Ident × Term × Term)) (inner : Term) : MacroM Term :=
