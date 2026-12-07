@@ -59,6 +59,7 @@ import GaudisCrypt.Lib.EC.IterProc
 import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Lib.EC.ListLemmas
 import GaudisCrypt.Lib.EC.ListMkseq
+import GaudisCrypt.Lib.EC.BitWordNth
 import GaudisCrypt.Lib.EC.ListRange
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.PRP

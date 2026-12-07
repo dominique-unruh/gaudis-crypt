@@ -17,13 +17,106 @@ Translation:
 * `w64L2w8L`, `stores8`, `stores64` likewise: by their elements, EasyCrypt's lemmas kept.
 * `m.[a]`, a byte of the memory, is `m a`; `loadW8 m a` is that byte (`loadW8E`).
 
-Not ported yet: the lists of bits (`w8L2bits`, `w64L2bits` and back) and the lemmas on `drop`,
-`cat`, `split`.
+Not ported yet: `bits2w8L`, the lists of bits of 64-bit words (`w64L2bits` and back), the
+lemmas through `map2` (`w8L2bits_xor`: the proofs that use them in EasyCrypt compare bit by
+bit here) and on `split`.
 -/
 
 namespace GaudisCrypt.SHA3.Impl.JWordList
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin EclibExtra
+
+/-! ## `W8` lists as bits -/
+
+/-- EasyCrypt's `W8.w2bits`: the bits of a byte, the lowest first. -/
+def w2bits (w : W8.t) : List Bool := mkseq (fun i => w.getLsbD i.toNat) 8
+
+/-- EasyCrypt's `W8.bits2w`: the byte of a list of bits (`false` past its end). -/
+def bits2w (bs : List Bool) : W8.t := BitVec.ofFnLE fun i : Fin 8 => nth false bs (i : ℕ)
+
+/-- A bit of `bits2w bs`. -/
+theorem getLsbD_bits2w (bs : List Bool) (i : ℕ) :
+    (bits2w bs).getLsbD i = (decide (i < 8) && nth false bs i) := by
+  by_cases h : i < 8
+  · simp [bits2w, h]
+  · simp [h, BitVec.getLsbD_of_ge _ _ (Nat.le_of_not_lt h)]
+
+/-- `op w8L2bits (l : W8.t list) = flatten (map W8.w2bits l)`: the bits of the bytes.  Defined
+by its elements, as the conversions below (`size_w8L2bits`, `nth_w8L2bits`). -/
+def w8L2bits (l : List W8.t) : List Bool :=
+  mkseq (fun i => (nth 0 l (i / 8)).getLsbD (i % 8).toNat) (8 * size l)
+
+/-- `lemma w8L2bits_nil`. -/
+theorem w8L2bits_nil : w8L2bits [] = [] := by
+  simp [w8L2bits, size, mkseq, iota_]
+
+/-- `lemma size_w8L2bits`. -/
+theorem size_w8L2bits (x : List W8.t) : size (w8L2bits x) = 8 * size x := by
+  have := size_ge0 x
+  rw [w8L2bits, size_mkseq]
+  omega
+
+/-- A bit of `w8L2bits l`. -/
+theorem nth_w8L2bits (l : List W8.t) (i : ℤ) :
+    nth false (w8L2bits l) i = (nth 0 l (i / 8)).getLsbD (i % 8).toNat := by
+  have hs := size_ge0 l
+  by_cases h : 0 ≤ i ∧ i < 8 * size l
+  · rw [w8L2bits, nth_mkseq _ _ _ _ h]
+  · rw [nth_out _ _ _ (by rw [size_w8L2bits]; exact h), nth_out _ _ _ (by omega)]
+    simp
+
+/-- `lemma w8L2bits_cat`. -/
+theorem w8L2bits_cat (l1 l2 : List W8.t) : w8L2bits (l1 ++ l2) = w8L2bits l1 ++ w8L2bits l2 := by
+  have h1 := size_ge0 l1
+  have h2 := size_ge0 l2
+  apply eq_from_nth false
+  · rw [size_cat, size_w8L2bits, size_w8L2bits, size_w8L2bits, size_cat]; omega
+  · intro i h0 hi
+    rw [nth_cat, nth_w8L2bits, nth_cat, size_w8L2bits]
+    split_ifs with ha hb hb
+    · rw [nth_w8L2bits]
+    · omega
+    · omega
+    · rw [nth_w8L2bits, show (i - 8 * size l1) / 8 = i / 8 - size l1 by omega,
+        show (i - 8 * size l1) % 8 = i % 8 by omega]
+
+/-- `lemma take_w8L2bits`. -/
+theorem take_w8L2bits (n : ℤ) (l : List W8.t) :
+    take (8 * n) (w8L2bits l) = w8L2bits (take n l) := by
+  by_cases hn : n ≤ 0
+  · rw [take_le0 _ _ (by omega), take_le0 _ _ hn, w8L2bits_nil]
+  have hs := size_ge0 l
+  apply eq_from_nth false
+  · rw [size_take _ _ (by omega), size_w8L2bits, size_w8L2bits, size_take _ _ (by omega)]
+    split_ifs <;> omega
+  · intro i h0 hi
+    rw [size_take _ _ (by omega), size_w8L2bits] at hi
+    have hi' : i < 8 * n := by split_ifs at hi <;> omega
+    rw [nth_take _ _ _ _ (by omega) hi', nth_w8L2bits, nth_w8L2bits,
+      nth_take _ _ _ _ (by omega) (by omega)]
+
+/-- `lemma drop_w8L2bits`. -/
+theorem drop_w8L2bits (n : ℤ) (l : List W8.t) :
+    drop (8 * n) (w8L2bits l) = w8L2bits (drop n l) := by
+  by_cases hn : n ≤ 0
+  · rw [drop_le0 _ _ (by omega), drop_le0 _ _ hn]
+  have hs := size_ge0 l
+  apply eq_from_nth false
+  · rw [size_drop _ _ (by omega), size_w8L2bits, size_w8L2bits, size_drop _ _ (by omega)]
+    omega
+  · intro i h0 hi
+    rw [nth_drop _ _ _ _ (by omega) h0, nth_w8L2bits, nth_w8L2bits,
+      nth_drop _ _ _ _ (by omega) (by omega), show (8 * n + i) / 8 = n + i / 8 by omega,
+      show (8 * n + i) % 8 = i % 8 by omega]
+
+/-- `lemma w8L2bits_nseq0`. -/
+theorem w8L2bits_nseq0 (n : ℤ) (_h : 0 ≤ n) :
+    w8L2bits (nseq n (0 : W8.t)) = nseq (8 * n) false := by
+  apply eq_from_nth false
+  · rw [size_w8L2bits, size_nseq, size_nseq]; omega
+  · intro i h0 hi
+    rw [nth_w8L2bits, nth_nseq_dflt, nth_nseq_dflt]
+    simp
 
 /-! ## `W8` lists to `W64` lists -/
 

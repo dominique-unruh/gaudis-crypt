@@ -32,4 +32,10 @@ theorem take_take (n1 n2 : ℤ) (l : List α) : take n1 (take n2 l) = take (min 
   congr 1
   omega
 
+/-- `lemma nth_nseq_dflt`. -/
+theorem nth_nseq_dflt (d : α) (n i : ℤ) : nth d (nseq n d) i = d := by
+  by_cases h : 0 ≤ i ∧ i < n
+  · exact nth_nseq d n d i h
+  · exact nth_out _ _ _ (by rw [size_nseq]; omega)
+
 end GaudisCrypt.SHA3.Impl.EclibExtra

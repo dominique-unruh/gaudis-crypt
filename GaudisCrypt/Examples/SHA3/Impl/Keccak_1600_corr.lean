@@ -118,7 +118,7 @@ theorem st0_spec : phoare[ M.st0 () : True ==> §res = st0 ] = 1 := by
   -- EC: by conseq st0_spec_ll st0_spec_h.
   phoare_conseq st0_spec_ll st0_spec_h
 
-variable [Params]
+variable [Common.Params] [Params]
 
 /-- EC's `lemma add_full_block_spec_h`. -/
 theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
@@ -200,7 +200,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
     rw [take_oversize _ _ (by rw [size_memread _ _ _ (by omega)]; omega), memread64E,
       ← addstate64_w8L]
 
-omit [Params] in
+omit [Common.Params] [Params] in
 /-- EC's `lemma add_full_block_spec_ll: islossless M.add_full_block`. -/
 theorem add_full_block_spec_ll : islossless M.add_full_block := by
   -- EC: proc; wp; sp; while true (to_uint r64-to_uint i).
@@ -413,7 +413,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     addstate8_rconsE (W64.to_uint inlen) _ _ _ (by rw [size_memread _ _ _ hl.1]) (by omega),
     hst'']
 
-omit [Params] in
+omit [Common.Params] [Params] in
 /-- EC's `lemma add_final_block_spec_ll: islossless M.add_final_block`. -/
 theorem add_final_block_spec_ll : islossless M.add_final_block := by
   -- EC: islossless.
@@ -539,7 +539,7 @@ theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ o
     · rw [e2, e4, W64.to_uintD_small _ _ (by omega), hrate]
     · rw [e3, e4, W64.to_uintB _ _ (by rw [W64.uleE, decide_eq_true_eq]; omega), hrate]
 
-omit [Params] in
+omit [Common.Params] [Params] in
 /-- EC's `lemma xtr_full_block_spec_ll: islossless M.xtr_full_block`. -/
 theorem xtr_full_block_spec_ll : islossless M.xtr_full_block := by
   -- EC: islossless.
@@ -690,7 +690,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
       have hi' : W64.to_uint ((localVarLens "i" W64.t).get τ') = W64.to_uint outlen := by omega
       rw [hmem', hi']
 
-omit [Params] in
+omit [Common.Params] [Params] in
 /-- EC's `lemma xtr_bytes_spec_ll: islossless M.xtr_bytes`. -/
 theorem xtr_bytes_spec_ll : islossless M.xtr_bytes := by
   -- EC: islossless.

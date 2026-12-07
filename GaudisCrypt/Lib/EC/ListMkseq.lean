@@ -60,4 +60,21 @@ theorem mkseqS (f : ℤ → α) (n : ℤ) (hn : 0 ≤ n) : mkseq f (n + 1) = rco
 /-- `lemma mkseq1`. -/
 theorem mkseq1 (f : ℤ → α) : mkseq f 1 = [f 0] := by simp [mkseq, iota_]
 
+/-- `lemma size_drop`. -/
+theorem size_drop (n : ℤ) (s : List α) (_h : 0 ≤ n) : size (drop n s) = max 0 (size s - n) := by
+  simp only [size, drop, List.length_drop]
+  omega
+
+/-- `lemma drop_le0`. -/
+theorem drop_le0 (n : ℤ) (s : List α) (h : n ≤ 0) : drop n s = s := by
+  simp [drop, Int.toNat_of_nonpos h]
+
+/-- `lemma nth_drop`. -/
+theorem nth_drop (x0 : α) (n : ℤ) (s : List α) (i : ℤ) (hn : 0 ≤ n) (hi : 0 ≤ i) :
+    nth x0 (drop n s) i = nth x0 s (n + i) := by
+  unfold nth drop
+  rw [if_pos hi, if_pos (by omega)]
+  simp only [List.getD_eq_getElem?_getD, List.getElem?_drop]
+  rw [show (n + i).toNat = n.toNat + i.toNat by omega]
+
 end GaudisCrypt.EC

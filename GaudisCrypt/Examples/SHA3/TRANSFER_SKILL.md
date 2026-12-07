@@ -1392,6 +1392,24 @@ Document each in the docstring when it applies.
     correct": the `Decidable` instance still mentions `f x`): rewrite with the lemma about
     `f x` instead (`size_absorb_split2`), which changes both.
   * `intro` takes no `-` in a pattern (`⟨-, h⟩`): `rintro`.
+  * **A theory that instantiates another's parameters** (`Sponge1600.ec`: `clone Common with op
+    r = rate, op c = 1600 - r`), when the lemmas must apply to modules of an earlier port that
+    are over their own parameter classes (`Sponge.Sponge` over `SLCommon.Params`): do not build
+    an instance of the earlier class from the new parameter (a second instance, and a second
+    copy of the module); make the new theory a `Prop` class of constraints on the earlier
+    parameters (`class Sponge1600.Params [Common.Params] : Prop` with `rate_bnds`, `rate_w64`,
+    `c_eq`; `rate := r`).  Lemmas that do not use the constraints then need `omit
+    [Sponge1600.Params] in` (the linter says which).
+  * **Blocks and bit lists**: EC compares `mkblock` of lists through `map2`, `chunk`,
+    `flatten`.  Here: `mkblock_ext` / `mkblock_xor` (bit by bit below `r`,
+    `Lib/EC/BitWordNth.lean`), then `rw` with the `nth_…` lemma of each layer (`nth_take`,
+    `nth_state2bits`, `nth_w8L2bits`, `nth_cat`, `nth_mkpad`), `omega` for the indices.  The
+    first block of a padded message is `mkblock (pad s)` (`head_pad2blocks`).  A case
+    analysis on a bit position: `by_cases` on the byte index, then `rw [if_pos …, if_neg …]`
+    and `decide_eq_true`/`decide_eq_false` with `omega`.
+  * `rw [nth_cat]` (or `nth_out _ _ _ (by omega)`, `decide_eq_true (by omega)`) rewrites the
+    FIRST match, which may be the other list of the goal: fix the instance (`nth_cat (0 :
+    W8.t)`, `nth_cat false mbits`, `decide_eq_true (show (i % 8).toNat < 8 by omega)`).
   * `exists* e; elim* => x` is `stmt_exists* e; intro x`: it adds `e = x` as the *last*
     conjunct of the precondition (EC: the first), which matters when the next condition is
     EC's `#[/1,4:-1]pre`: write such selections out (`#[a:b]` is 1-based, `b` negative counts
