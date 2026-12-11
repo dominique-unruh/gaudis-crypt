@@ -9,7 +9,7 @@ Distilled from the EC-fidelity pilots in this directory (2026-11-06 … 11-09): 
 `SecureORO`, `IndifRO_is_secure`, `Indifferentiability`, `OptionIndifferentiability`,
 `SecureHash`, `IRO`, `SLCommon`, `Sponge`, `ConcreteF`, `Handle`.  The design log, with the
 reasons behind every rule here, is `notes/SHA3/Refactor.md`; the known structural deviations are
-`notes/SHA3/Exceptions.md` (E1–E14).
+`notes/SHA3/Exceptions.md` (E1–E15).
 
 ## 0. The contract
 
@@ -129,6 +129,24 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | EC lemma names | **verbatim** (E1), incl. `lemma1'`, `Real_GReal'` | A theorem of the current namespace shadows an opened one of the same name, as an EC theory's lemma shadows an imported one: to reach the opened one, qualify it where EC does (`Gext` has its own `size_ge0`, of a map; EC's `smt(List.size_ge0 …)` there is `smt_close [EC.size_ge0, …]`). |
 | `state` (clashes with a root `state`) | `abbrev state := GaudisCrypt.SHA3.SLCommon.state` | |
 | `open … hiding X` | same | Needed when EC's names clash with ours (`PRIMITIVE`). |
+
+**The axioms of a theory are hypotheses: give the class an instance (2026-12-11).**  EasyCrypt
+lets a development `require` a theory whose axioms nobody realizes.  Ported, they are fields of
+a class that every lemma takes.  A lemma over a class says something only where the class has
+an instance, and neither the build nor `#print axioms` checks that there is one.  So:
+
+* after porting a theory's axioms as a class, **write an instance** (for abstract types and
+  operators: a concrete model), in a file of its own if EasyCrypt has none
+  (`Realization.lean`), before or while porting the proofs over it; an `example : ∃ p, …` is
+  enough for a class of numeric constraints (`Impl/Sponge1600.lean`);
+* state the final theorems at the instance as well (`MainTheorem.lean`), so that the
+  statement a reader checks has no class hypothesis except the real parameters;
+* keep in the class the axioms that the proofs use; an axiom that no proof uses is not
+  carried over (exception E15).  To see what a theorem uses, look in its transitive
+  dependencies for the field's projection function, raw projections and the class's recursor.
+
+Not yet done for the classes of `SHA3Security.lean` and `SHA3OSecurity.lean` (the output type
+`f_out` with `dout`, `to_list`, `of_list`).
 
 **Cloneable theories (branch `clone-sections`, experimental).**  A theory marked with
 `theory_params` (`Syntax/Theory.lean`) has its own module variables per clone and needs no
@@ -1699,6 +1717,8 @@ Document each in the docstring when it applies.
 - [ ] EC's goal selectors renumbered where our goal order differs (`equiv_while`); no
       `stmt_swap_raw` / one-number `stmt_wp k` where EC writes positions (§4).
 - [ ] Budget set per declaration with a reason; `sorry`-free; `lean_verify` shows standard axioms.
+- [ ] Every parameter class the lemma takes has an instance somewhere in the development (§2):
+      `#print axioms` does not check that hypotheses can be satisfied.
 - [ ] `lake build` of the module green; full build + `SmartCounter/ConcreteF.lean` if infrastructure
       changed.
 - [ ] `notes/SHA3/Refactor.md` (and `Mapping.md`) updated; `ec_fidelity.py` run.

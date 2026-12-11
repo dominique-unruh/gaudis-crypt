@@ -28,6 +28,10 @@ class Params [Common.Params] : Prop where
   rate_w64 : 64 ∣ Common.r
   c_eq : Common.c = 1600 - Common.r
 
+/-- The class has instances, for example the rate 1088 and the capacity 512 of SHA3-256. -/
+example : ∃ p : Common.Params, @Params p :=
+  ⟨⟨1088, 512, by norm_num, by norm_num⟩, @Params.mk (_) (by decide) (by decide) (by decide)⟩
+
 variable [Common.Params] [Params]
 
 /-- `op rate`: the rate, in bits. -/

@@ -658,7 +658,7 @@ Lean: `GaudisCrypt/Examples/SHA3/BlockSponge.lean`, namespace `GaudisCrypt.SHA3.
 | 30 | op | `parse` |  | `parse` (field of `Params`) | def |
 | 32 | axiom | `formatK` |  | `formatK` (field of `Params`) | def |
 | 33 | axiom | `parseK` |  | `parseK` (field of `Params`) | def |
-| 34 | axiom | `parse_nil` |  | `parse_nil` (field of `Params`) | def |
+| 34 | axiom | `parse_nil` |  | not carried over: used by no proof (E15) | exc E15 |
 | 36 | lemma | `parse_injective` |  | `parse_injective` | done |
 | 41 | lemma | `parse_valid` |  | `parse_valid` | done |
 | 56 | module | `C` |  | `C` | def |
@@ -680,7 +680,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace `Gaud
 | 13 | axiom | `parse_gt0` |  | `parse_gt0` (field of `Params`) | def |
 | 14 | axiom | `parse_not_valid` |  | `parse_not_valid` (field of `Params`) | def |
 | 17 | axiom | `parse_twice` |  | `parse_twice` (field of `Params`) | def |
-| 19 | axiom | `valid_uniq` |  | `valid_uniq` (field of `Params`) | def |
+| 19 | axiom | `valid_uniq` |  | not carried over: used by no proof (E15) | exc E15 |
 | 23 | clone export | `Handle` |  | `open Handle` | def |
 | 25 | module | `DSqueeze` |  | `DSqueeze` | def |
 | 46 | module | `Squeeze` |  | `Squeeze` (Lean function, `T.mk`), `Squeeze.init_` | def |

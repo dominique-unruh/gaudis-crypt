@@ -11,8 +11,9 @@ sponge's (`Gconcl.S`) through `Last`.
 Translation notes (see `notes/SHA3/README.md`):
 * `clone include Indifferentiability with type p <- block * capacity, type f_in <- block list *
   int, type f_out <- block list rename … "Indif" as "Experiment" …` is `clone include … rename …`.
-* `op parse` with its axioms `formatK`, `parseK`, `parse_nil` is the parameter class `Params`
-  (over `SLCommon.Params`).
+* `op parse` with its axioms `formatK`, `parseK` is the parameter class `Params` (over
+  `SLCommon.Params`); `Realization.lean` has an instance of it.  EasyCrypt's `parse_nil`,
+  which no proof uses, is not carried over (exception E15).
 * A procedure whose EasyCrypt parameters `(bl, nb)` are the module type's single parameter
   (`f_in = block list * int`) takes that pair, `x`, and names its components.
 * `module Sim (F) = Gconcl.S(Last(F))` is the composite functor `Module.comp Gconcl.S Last`.
@@ -51,12 +52,13 @@ clone GaudisCrypt.SHA3.IRO as BIRO with
 def format (p : List block) (n : ℤ) : List block := p ++ nseq (n - 1) b0
 
 /-- EasyCrypt's abstract `op parse : block list -> (block list * int)` with its axioms
-`formatK`, `parseK`, `parse_nil`. -/
+`formatK` and `parseK`.  `Realization.lean` gives an instance.
+
+EasyCrypt's `parse_nil`, which no proof uses, is not carried over (exception E15). -/
 class Params where
   parse : List block → List block × ℤ
   formatK : ∀ bs, format (parse bs).1 (parse bs).2 = bs
   parseK : ∀ p n, 0 < n → valid_block p → parse (format p n) = (p, n)
-  parse_nil : parse [] = ([], 0)
 
 variable [Params]
 
@@ -64,7 +66,6 @@ def parse : List block → List block × ℤ := Params.parse
 theorem formatK (bs : List block) : format (parse bs).1 (parse bs).2 = bs := Params.formatK bs
 theorem parseK (p : List block) (n : ℤ) : 0 < n → valid_block p → parse (format p n) = (p, n) :=
   Params.parseK p n
-theorem parse_nil : parse [] = ([], 0) := Params.parse_nil
 
 theorem parse_injective : Function.Injective parse := by
   intro bs1 bs2 eq_format

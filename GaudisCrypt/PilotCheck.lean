@@ -49,6 +49,8 @@ import GaudisCrypt.Examples.SHA3.SHA3Indiff
 import GaudisCrypt.Examples.SHA3.SHA3Security
 import GaudisCrypt.Examples.SHA3.SHA3OSecurity
 import GaudisCrypt.Examples.SHA3.SHA3_OIndiff
+import GaudisCrypt.Examples.SHA3.Realization
+import GaudisCrypt.Examples.SHA3.MainTheorem
 import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
 import GaudisCrypt.Examples.SHA3.SecureHash
 import GaudisCrypt.Examples.SHA3.SecureORO

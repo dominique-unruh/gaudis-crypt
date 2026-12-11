@@ -30,6 +30,11 @@ Files in this directory:
   * `proof/smart_counter/X.ec*` goes to `GaudisCrypt/Examples/SHA3/SmartCounter/X.lean`.
 
   Declarations keep the EasyCrypt file order.
+
+  Two files have no EasyCrypt counterpart (2026-12-11, exception E15): `Realization.lean`, a
+  parser for the block sponge with instances of the parameter classes `BlockSponge.Params` and
+  `Gconcl_list.Params` (EasyCrypt's axioms on the abstract operator `parse`), and
+  `MainTheorem.lean`, the lemmas `SHA3Indiff` and `SHA3OIndiff` stated at these instances.
 * **Names.** Every EasyCrypt `lemma`, `equiv`, `module`, `module type`, `op`, `pred`, `type` and
   `axiom` keeps its EasyCrypt name verbatim.  It lives in namespace `GaudisCrypt.SHA3.<File>`,
   plus `.<Theory>` when it is inside an EasyCrypt `theory`.  This deviates from the

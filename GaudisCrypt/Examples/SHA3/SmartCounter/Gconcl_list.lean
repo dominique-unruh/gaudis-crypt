@@ -28,7 +28,8 @@ Translation:
 ## Translation notes on the declarations
 
 * `op valid = valid_block` (as a test) and the axioms on `parse` and `format` are the parameter
-  class `Params` (over `BlockSponge.Params`).
+  class `Params` (over `BlockSponge.Params`); `Realization.lean` has an instance of it.
+  EasyCrypt's `valid_uniq`, which no proof uses, is not carried over (exception E15).
 * Both `SLCommon` and `BlockSponge` define `C`, `DRestr`, `DISTINGUISHER` …; as in EasyCrypt (where
   `BlockSponge` is imported last), the unqualified names are `BlockSponge`'s, and `SLCommon`'s are
   written `SLCommon.X`.
@@ -48,7 +49,7 @@ namespace GaudisCrypt.SHA3.Gconcl_list
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
 open GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.Handle
-open GaudisCrypt.SHA3.BlockSponge (format parse formatK parseK parse_nil Last Sponge)
+open GaudisCrypt.SHA3.BlockSponge (format parse formatK parseK Last Sponge)
 
 export GaudisCrypt.SHA3.SLCommon (state max_size)
 export GaudisCrypt.SHA3.BlockSponge (PRIMITIVE DPRIMITIVE FUNCTIONALITY DFUNCTIONALITY
@@ -61,15 +62,14 @@ variable [SLCommon.Params] [BlockSponge.Params]
 /-- `op valid : block list -> bool = valid_block`. -/
 def valid (p : List block) : Bool := decide (valid_block p)
 
-/-- EasyCrypt's axioms on `valid`, `parse` and `format`. -/
+/-- EasyCrypt's axioms on `valid`, `parse` and `format` (without `valid_uniq`, which no proof
+uses; exception E15). -/
 class Params where
   valid_spec : ∀ p, valid p = true → p ≠ []
   parse_gt0 : ∀ x, 0 < (parse x).2
   parse_not_valid : ∀ x, valid (parse x).1 = false →
     ∀ i, valid (parse (format (parse x).1 i)).1 = false
   parse_twice : ∀ p n x, (p, n) = parse x → ∀ i, 0 < i ∧ i ≤ n → parse (format p i) = (p, i)
-  valid_uniq : ∀ p1 p2 n1 n2, valid p1 = true → valid p2 = true →
-    format p1 n1 = format p2 n2 → p1 = p2 ∧ n1 = n2
 
 variable [Params]
 

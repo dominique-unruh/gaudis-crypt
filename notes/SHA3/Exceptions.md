@@ -552,3 +552,32 @@ region's restriction `⟨_, by fp_disjoint⟩` at the application. `ConcreteF`'s
 What this does not give: an equivalence about `glob F(A)` obtained by instantiating a lemma's
 `={glob D}` at `F(A)` is about the footprint of the application, not about `glob F ⊔ glob A`.
 No proof of the port needs it so far.
+
+## E15: two unused axioms on `parse` are not carried over; the parameter classes have instances
+
+**Rule broken.** Every EasyCrypt declaration has its Lean counterpart.
+
+**What EasyCrypt states.** `BlockSponge.ec` declares `op parse : block list -> (block list * int)`
+with no definition, and the axioms `formatK`, `parseK` and `parse_nil`.  `Gconcl_list.ec`, which
+imports `BlockSponge`, adds `valid_spec`, `parse_gt0`, `parse_not_valid`, `parse_twice` and
+`valid_uniq`.
+
+**What we state.** `BlockSponge.Params` has `parse`, `formatK`, `parseK`, and
+`Gconcl_list.Params` has `valid_spec`, `parse_gt0`, `parse_not_valid`, `parse_twice`.
+`parse_nil` and `valid_uniq` have no counterpart.
+
+**Why.** The classes hold the assumptions that the proofs depend on, and no proof uses
+`parse_nil` or `valid_uniq`: in EasyCrypt neither name occurs outside its declaration, and the
+Lean development builds without them.
+
+**Instances.** `Examples/SHA3/Realization.lean` defines a parser (strip the zero blocks at the
+end; if a valid padded message is left, the answer is that message and the number of stripped
+blocks plus one, otherwise the whole list and 1) and proves the six axioms for it, as instances
+of the two classes.  `Examples/SHA3/MainTheorem.lean` states `SHA3Indiff` and `SHA3OIndiff` for
+this parser; the only class they take is `SLCommon.Params` (the rate, the capacity and the bound
+on the calls to the permutation).  The numeric classes (`SLCommon.Params`,
+`Impl.Sponge1600.Params`) have a witness in `Realization.lean`.
+
+**What is left.** The classes `SHA3Security.Params` and `SHA3OSecurity.Params` (the output type
+`f_out` with `dout`, `to_list`, `of_list`) have no instance in the development yet.  The rule for
+further ports is in `TRANSFER_SKILL.md` §2.
