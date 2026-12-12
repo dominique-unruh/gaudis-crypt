@@ -2835,7 +2835,12 @@ def judgmentInline (n : Nat) (g : MVarId) (side? : Option Nat := none) : MetaM M
     Judgment.applyTransport d d.transportLemma g ty step.proof fun lhs => do
       let r ← cleanStmt lhs
       if d.condSimp.isEmpty && d.condSimprocs.isEmpty then return r
-      r.mkEqTrans (← Judgment.simpWithNames d.condSimp d.condSimprocs r.expr)
+      -- (in strict mode with the proofs of the rewrites by `rfl`, `Judgment.simpWithNames`:
+      -- the conditions read through the renaming an inlined call leaves are where the check
+      -- without them is slow)
+      let strict := ec.strict.get (← getOptions)
+      r.mkEqTrans (← Judgment.simpWithNames d.condSimp d.condSimprocs r.expr
+        (proofsOfRfl := strict))
 
 /-- `hoareInline` is `judgmentInline` (kept for the name). -/
 abbrev hoareInline := judgmentInline

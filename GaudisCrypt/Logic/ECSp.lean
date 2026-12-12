@@ -268,7 +268,27 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) :=
     let s ← saveState
     try StepProfile.step "sp: as a read (`P ∧ x = e`)" do
       let gs ← applyLemma rlem g #[(`hd, hd), (`X, X), (`E, E)]
+      -- Each alternative closes the goal or fails, so neither their order nor the order of
+      -- the two side conditions changes what `sp` does, only how long it takes:
+      -- * `intros; simp_reads` is run once for the two alternatives that start with it (the
+      --   reads simplified close the goal, or what is left is an assumption);
+      -- * `ec_trivial` on the goal as it stands comes last: its `assumption`, `rfl` and
+      --   `decide` compare the conditions before and after the write by unfolding them, and
+      --   fail slowly where the reads have to be simplified;
+      -- * `hE` (the value does not read the variable: a small term) is settled before `hA` (the
+      --   whole precondition): where the value reads its variable (`c <- c + 1`), the rule
+      --   does not apply, and the precondition need not be looked at.
+      let close (h : MVarId) : MetaM Unit := do
+        let tac ← `(tactic| first
+          | (intros; with_reducible rfl)
+          | (intros; simp_reads
+             first | done | (norm_decide; first | ec_trivial | assumption | exact id))
+          | (simp_reads; intros; norm_decide; assumption)
+          | (intros; ec_trivial))
+        let [] ← Term.TermElabM.run' (Tactic.run h (evalTactic tac))
+          | throwError "not kept"
       let mut rest := #[]
+      let mut hAs := #[]
       for h in gs do
         let tag ← h.getTag
         let t ← instantiateMVars (← h.getType)
@@ -277,29 +297,12 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) :=
         if tag == `hupd then
           let (_, h') ← h.intros
           h'.refl; continue
-        if tag == `hA || tag == `hE then
-          -- (each alternative closes the goal or fails, so their order does not change what
-          -- `sp` does, only how long it takes.  `ec_trivial` on the goal as it stands comes
-          -- last: its `assumption`, `rfl` and `decide` compare the conditions before and after
-          -- the write by unfolding them, and fail slowly where the reads have to be simplified.
-          -- For `hA`, the precondition kept, the alternative that ends with an assumption comes
-          -- before the one that ends with `done`, which is `hE`'s, an equation)
-          let tac ← if tag == `hA then `(tactic| first
-                | (intros; with_reducible rfl)
-                | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
-                | (simp_reads; intros; norm_decide; assumption)
-                | (intros; simp_reads; done)
-                | (intros; ec_trivial))
-            else `(tactic| first
-                | (intros; with_reducible rfl)
-                | (intros; simp_reads; done)
-                | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
-                | (simp_reads; intros; norm_decide; assumption)
-                | (intros; ec_trivial))
-          let [] ← Term.TermElabM.run' (Tactic.run h (evalTactic tac))
-            | throwError "not kept"
-          continue
+        if tag == `hE then
+          close h; continue
+        if tag == `hA then
+          hAs := hAs.push h; continue
         rest := rest.push h
+      for h in hAs do close h
       pure (some rest.toList)
     catch _ => s.restore; pure none
   -- EC's `P /\ x = e` when the update cannot change `P` (its reads simplified, `P` again)

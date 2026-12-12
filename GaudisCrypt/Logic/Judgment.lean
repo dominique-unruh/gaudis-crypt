@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.StmtEquiv
 import GaudisCrypt.Logic.ProofMemo
+import GaudisCrypt.Logic.ECReport
 
 /-!
 # Judgments about statements, generically
@@ -240,14 +241,25 @@ def forSides (side? : Option Nat) (g : MVarId) (step : Option Nat → MVarId →
 
 /-- Simplify `e` with `simp only` over the declarations `decls` (theorems rewritten with,
 definitions unfolded; the set built once for a file, `ProofMemo.simpTheoremsOf`) and the
-simprocs `procs` along with the default ones. -/
-def simpWithNames (decls procs : List Name) (e : Lean.Expr) : MetaM Simp.Result :=
+simprocs `procs` along with the default ones.
+
+`proofsOfRfl`: a rewrite by a lemma proved by `rfl` (`globals_rename_get`: the globals read
+through a renaming of the locals are the state's) is recorded with its proof
+(`implicitDefEqProofs := false`).  Without one, `simp` takes the two sides as equal by
+definition, and where that has to be checked (a branch of an `if`, through `ite_congr`) the
+unifier finds it out again, which for these lemmas it does by evaluating the renaming on the
+whole state first: 68 s for one condition of `Handle.PFf_Cf`.  Not the default, because the two
+ways differ on a `decide`: with a proof its instance is made again for the new proposition,
+without one it stays as it was, about the old one, and the reads in it then do not generalize
+(`TacticMisc.normDecide`); proofs are written on what the tactics leave there. -/
+def simpWithNames (decls procs : List Name) (e : Lean.Expr) (proofsOfRfl : Bool := false) :
+    MetaM Simp.Result :=
     StepProfile.step "simp (names)" do
   let thms ← ProofMemo.simpTheoremsOf decls
   let mut sp ← Simp.getSimprocs
   for n in ``reduceDecide :: procs do sp ← sp.add n (post := true)
-  let ctx ← Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
-    (congrTheorems := ← getSimpCongrTheorems)
+  let ctx ← Simp.mkContext (config := { decide := true, implicitDefEqProofs := !proofsOfRfl })
+    (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
   return (← simp e ctx #[sp]).1
 
 /-- Is `t` (up to instantiation) the type of a statement equivalence? -/

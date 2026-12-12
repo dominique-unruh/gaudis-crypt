@@ -1025,3 +1025,78 @@ SHA3OSecurity GAP 7 (five sites) and Sponge GAP 13 closed in EC's script (`conse
 Not done: SHA3_OIndiff GAP 2 is a difference of script shape (EC writes the `while`s there);
 Sponge GAP 15 (an abstract call whose equality set mixes a `glob` and a variable) and
 SHA3OSecurity GAP 10 remain.
+
+### Build time (2026-12-13)
+
+Branch `gaudi-optimization`.  The question: the SHA-3 files take 43 min, EasyCrypt 5.2 min; where
+does the time go, and what of it is the tactics' own doing.  No proof script was changed.
+
+**How it was measured.**  Each file alone with Lean's profiler (`-Dprofiler=true
+-Dtrace.profiler=true -Dtrace.profiler.threshold=200`), the trace aggregated by tactic: time
+inside a tactic, time of its own (not of the tactics under it), and the time of attempts that
+ended in an error (the alternatives of a `first` that did not win, a `try` that caught).  That
+tells which tactic is slow, not why: most of ours are one `elab`, a single node.  So the inside
+of the tactics got names (`Logic/StepProfile.lean`, `StepProfile.step "wp: simp post" x`): with
+`GAUDI_STEP_PROFILE=FILE lake env lean X.lean` the time and the calls of every step are added
+up, at the cost of two clock readings per step.  Two guesses made by reading the code were
+wrong (the traversals of `skip`, the splitting of `wp`); the table of steps showed what was.
+
+**Where the time was** (24 files, 131 CPU-min, 50 min of wall time under the profiler):
+27% in attempts that failed; kernel checking 3 CPU-min; our tactic code interpreted 23 CPU-min.
+
+1. *Closing attempts that cannot succeed.*  `ec_auto`, `equiv_auto`, `hoare_auto`, `sim` end with
+   an attempt to close the goal (EC's `auto` closes trivial goals); when it fails the goal stays.
+   Each attempt is a few `simp_all`s, seconds on a goal with twenty hypotheses.  In 939 of 1588
+   places the script goes on with `ec_close`, `smt_close`, `rintro`, a bullet: there the attempt
+   has to fail, or the script would not check.  `Logic/ScriptLookahead.lean`: the tactic finds
+   itself in the `by` block (recorded when the block is elaborated) and, if it is an item of a
+   sequence, one goal is left, the next item needs a goal and nothing around the sequence
+   catches errors, leaves the attempt out.  Exact for scripts that check.
+2. *The same question answered again.*  Does this write keep that variable; is this variable
+   outside that module; what is the footprint of this module.  Asked at every `conseq`, `call`,
+   `while`, in every proof of the file about the same code, and as `simp`'s discharger once for
+   every place a rewrite applies.  `Logic/ProofMemo.lean`: an answer is kept closed over the
+   variables of the question and the hypotheses the proof uses, and used where hypotheses of
+   these types are in context; a failure is kept for the declaration it was found in.
+   The footprint of a module read off its code (`fp_module`, a second to nine seconds) was found
+   602 times in `Gconcl_list` and 463 times in `SHA3OSecurity`: the old cache held proofs that
+   named lemmas of the attempt they were found in (`simp`'s `_simp_k`, equation lemmas), and
+   every undone attempt (each call of a tactic as a discharger is undone) made them useless.
+   Kept answers now carry the proofs of such lemmas instead of their names.
+3. *`simp only` sets built at every call* from lists of sixty names: built once
+   (`ProofMemo.builtSet`), with the same care about the auxiliary lemmas they name.
+4. *Walking a shared term as a tree.*  `generalize` of the reads at `skip` uses `kabstract`, an
+   uncached walk, once for each of fifty reads: half a second per `skip` in `Handle` (54 s of
+   the file).  `TacticMisc.generalizeReadsAs` gives the same result in one pass.
+5. *Proof search where the answer can be written down.*  The footprint solver looked for a
+   variable in a join of forty footprints by applying a lemma to a goal at every `⊔`
+   (unification, instances): `leSupProof` builds the term.  `within_lens` tried five rules in a
+   fixed order on every read and write of a module's code, each failure an `rfl` that unfolds the
+   write: the rules that fit the goal's form go first (63 s → 41 s in `Handle`).
+6. *`simp` on the restrictions.*  `simp_all` simplifies every hypothesis; the restriction of a
+   declared module is a join of forty footprints, and at each `⊔` `simp` tries
+   `sup_of_le_right` and to prove its side condition: 0.2 s each, 51 s for one `simp_all` in
+   `byequiv`'s closer.  Simprocs on `Module.Declared`, `Module.ECGlob`, `Footprint.Restricted`
+   keep `simp` out of these statements (what `clear_decl_hyps` does for the closers that have
+   it; this also covers a `simp_all` written in a proof).
+7. *One unification of 68 s* (`Handle.PFf_Cf`): the conditions of an inlined call are simplified
+   with lemmas proved by `rfl` (`globals_rename_get`); `simp` records no proof for them, and where
+   the equality has to be checked (a branch of an `if`, `ite_congr`) the unifier evaluates the
+   renaming on the whole state to find it out.  With `implicitDefEqProofs := false` the proofs
+   are recorded.  This is not neutral: with a proof `decide`'s instance is made again, without
+   one it stays stale, the reads in it do not generalize, the older tactics fall back, and
+   scripts are written on that (`PROM.lean`, `ReadNormTest`, one line of `SHA3OSecurity` through
+   `try generalize_reads_all`).  So it is on only for the conditions the inliner transports, in
+   strict mode (`Judgment.simpWithNames (proofsOfRfl := …)`).
+
+**What is left**, in the order of what the table of steps shows after these changes:
+* `sp` proves for every statement that the whole precondition is kept, by `simp`, and the
+  precondition grows with every statement (17% of `SHA3OSecurity`).  EC looks at free variables.
+* The inliner cleans the whole statement, and every condition, after every inlined call.
+* `wp` simplifies the whole postcondition after every statement.
+* `simp` itself on our terms: millions of unfoldings of `Lens.toGetter`/`Getter.get` in one
+  proof (`set_option diagnostics true`), a read being three reducible layers.
+* The closers' alternatives that fail before one closes the goal (`sim`: the `glob` alternative
+  wins fourteen times after six `simp_all`s).
+* Our tactic code is interpreted (23 CPU-min at the start).  `precompileModules` would compile
+  it, and needs the Mathlib modules it imports compiled too.
