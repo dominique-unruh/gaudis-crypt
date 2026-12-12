@@ -241,7 +241,8 @@ def forSides (side? : Option Nat) (g : MVarId) (step : Option Nat → MVarId →
 /-- Simplify `e` with `simp only` over the declarations `decls` (theorems rewritten with,
 definitions unfolded; the set built once for a file, `ProofMemo.simpTheoremsOf`) and the
 simprocs `procs` along with the default ones. -/
-def simpWithNames (decls procs : List Name) (e : Lean.Expr) : MetaM Simp.Result := do
+def simpWithNames (decls procs : List Name) (e : Lean.Expr) : MetaM Simp.Result :=
+    StepProfile.step "simp (names)" do
   let thms ← ProofMemo.simpTheoremsOf decls
   let mut sp ← Simp.getSimprocs
   for n in ``reduceDecide :: procs do sp ← sp.add n (post := true)
@@ -259,7 +260,7 @@ proof `p`: unify the lemma's conclusion with the goal, the equivalence argument 
 `solveEq` on each remaining equation argument; the judgment about the new statement is returned
 as the new goal. -/
 def applyTransport (d : JudgmentDesc) (lem : Name) (g : MVarId) (ty p : Lean.Expr)
-    (solveEq : Lean.Expr → MetaM Simp.Result) : MetaM MVarId := do
+    (solveEq : Lean.Expr → MetaM Simp.Result) : MetaM MVarId := StepProfile.step "transport" do
   let c ← mkConstWithFreshMVarLevels lem
   let (ms, _, concl) ← forallMetaTelescope (← inferType c)
   unless ← isDefEq concl ty do

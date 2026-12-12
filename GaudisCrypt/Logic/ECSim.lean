@@ -114,7 +114,7 @@ open Lean Meta Elab Tactic PRHLWp
 
 /-- EC's `inline*` on side `side?` of the goal `g` (a registered judgment): call sites inlined
 (`Flatten.judgmentInline`) until every one left fails (an abstract procedure). -/
-def inlineAll (g : MVarId) (side? : Option Nat) : MetaM MVarId := do
+def inlineAll (g : MVarId) (side? : Option Nat) : MetaM MVarId := StepProfile.step "inline: all" do
   let mut g := g
   -- rounds: a call through a view of a concrete module (`PRIMITIVE.init Perm`, `Perm` a record
   -- of another module type) is read off by `ECProc.accessorNorm` (EC's structural subtyping),
@@ -174,7 +174,7 @@ def lastKind (s : Lean.Expr) : MetaM Last := do
 `simp_all` alone go without a declared module's restrictions (`clear_decl_hyps`: a join of
 dozens of footprints, which `simp_all` would simplify in each attempt); those through `glob A`
 keep them, for `fp_disjoint`, and run only on a goal that has a region. -/
-def closeImp (g : MVarId) : TacticM (List MVarId) := do
+def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: close" do
   let s ← saveState
   -- the reads through writes to the state (`HoareWp.simpReadsDecls`: locals past resets and
   -- writes to globals, …), for the local copies inlining leaves (`hash0 <- §DPre.h`)
@@ -231,7 +231,8 @@ def runOn (g : MVarId) (stx : TSyntax `tactic) : TacticM (List MVarId) := evalTa
 
 /-- EC's equality set of a relational precondition `A` (`fun σ₁ σ₂ => …`): the regions it keeps
 equal (`R.touched_getter.get σ₁.globals = …`) and the global variables it reads. -/
-def eqSetOf (A : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) := do
+def eqSetOf (A : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) :=
+    StepProfile.step "sim: eq set" do
   let A ← instantiateMVars A
   if A.getAppFn.isMVar then return (#[], #[])
   let ps := mkConst ``ProgramState
@@ -305,7 +306,8 @@ contains the callee `M` (`fp_le`), the call rule `prhlStmt_seq_call_glob`, its f
 variables the precondition or the postcondition reads that `M` does not touch (`fp_disjoint`).
 `none` if no region fits, with the reason. -/
 def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
-    TacticM (Option MVarId × Option Exception) := g.withContext do
+    TacticM (Option MVarId × Option Exception) :=
+    StepProfile.step "sim: call glob" <| g.withContext do
   let s ← saveState
   try
     let g ← HoareSplit.hoareSplit 1 g
@@ -439,7 +441,8 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
 /-- The program variables the statements `ss` mention: the locals (`localVarLens`, of the
 program state) and the global variables (`global_var`s, of the globals, or a clone's alias of one,
 `FRO.m := ROhandle.FRO.m`, as written), in order. -/
-def varsOf (ss : Array Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) := do
+def varsOf (ss : Array Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) :=
+    StepProfile.step "sim: vars" do
   let env ← getEnv
   let locals ← IO.mkRef (#[] : Array Lean.Expr)
   let globals ← IO.mkRef (#[] : Array Lean.Expr)

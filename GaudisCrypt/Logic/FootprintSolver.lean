@@ -89,6 +89,34 @@ class Footprint.Restricted (R S : Footprint VariableAssignment) : Prop where
   finite : R.FinitelySupported
   restr : R ≤ Sᶜ
 
+/-- **`simp` leaves a restriction alone.**  The restriction of a declared module is a hypothesis
+of every proof about it, and `S` is a join of dozens of footprints.  `simp_all` (and `simp at *`)
+simplifies every hypothesis, at every round, and at every `⊔` of such a join it tries the lattice
+lemmas with a side condition (`sup_of_le_right : a ≤ b → a ⊔ b = b`), whose side condition it
+tries to prove by simplifying it: a fifth of a second for one `⊔`, half a minute for a
+`simp_all` under the adversary of `SHA3OSecurity`, and nothing comes of it.  The statement of a
+restriction is for the footprint tactics (`fp_disjoint`, `fp_finite`), which read it as it is;
+so `simp` does not go into it.  (The closers clear these hypotheses for the same reason,
+`clear_decl_hyps`; this covers a `simp_all` written in a proof as well.) -/
+simproc ↓ Footprint.restrictedStatement (Footprint.Restricted _ _) := fun e =>
+  return .done { expr := e }
+
+/-! The lattice lemmas the solver writes its proofs with, at `Footprint VariableAssignment`: their
+arguments are given, so that nothing is unified and no instance is looked for. -/
+
+theorem Footprint.sup_le_of {a b c : Footprint VariableAssignment} (h₁ : a ≤ c) (h₂ : b ≤ c) :
+    a ⊔ b ≤ c := sup_le h₁ h₂
+
+theorem Footprint.bot_le_of (a : Footprint VariableAssignment) : ⊥ ≤ a := bot_le
+
+theorem Footprint.le_refl_of (a : Footprint VariableAssignment) : a ≤ a := le_refl a
+
+theorem Footprint.le_sup_left_of {c a b : Footprint VariableAssignment} (h : c ≤ a) :
+    c ≤ a ⊔ b := le_sup_of_le_left h
+
+theorem Footprint.le_sup_right_of {c a b : Footprint VariableAssignment} (h : c ≤ b) :
+    c ≤ a ⊔ b := le_sup_of_le_right h
+
 namespace FootprintSolver
 
 open Lean Meta
@@ -110,19 +138,20 @@ def attempt (k : MetaM Unit) : MetaM Bool := do
 def applyConst (g : MVarId) (lem : Name) : MetaM (List MVarId) := do
   g.apply (← mkConstWithFreshMVarLevels lem) { allowSynthFailures := true }
 
-/-- Close `A ≤ S` with `A` a joinand of `S` (up to reducible defeq, unfolding definitions in `S`
-that are not joins), or `A` itself a join of such, or `⊥`. -/
-partial def solveLeSup (g : MVarId) (fuel : Nat := 8) : MetaM Unit := do
-  let ty ← instantiateMVars (← g.getType)
-  let_expr LE.le _ _ A S := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"
-  if let some _ := sup? A then
-    let [g₁, g₂] ← applyConst g ``sup_le | throwError "fp_disjoint: `sup_le` failed"
-    solveLeSup g₁ fuel
-    solveLeSup g₂ fuel
-    return
+/-- A proof of `A ≤ S`, with `A` a joinand of `S` (up to reducible defeq, unfolding definitions
+in `S` that are not joins), or `A` itself a join of such, or `⊥`.
+
+The proof is written down as the search goes (`Footprint.le_sup_left_of`, …, the lattice lemmas
+at `Footprint VariableAssignment`, their arguments given): a restriction is a join of dozens of
+footprints, and applying a lemma to a goal at every `⊔` on the way (unifying its statement with
+the goal, instances included) made a search through one join a fifth of a second. -/
+partial def leSupProof (A S : Lean.Expr) (fuel : Nat := 8) : MetaM Lean.Expr := do
+  if let some (a₁, a₂) := sup? A then
+    let p₁ ← leSupProof a₁ S fuel
+    let p₂ ← leSupProof a₂ S fuel
+    return mkApp5 (mkConst ``Footprint.sup_le_of) a₁ a₂ S p₁ p₂
   if A.isAppOf ``Bot.bot then
-    let [] ← applyConst g ``bot_le | throwError "fp_disjoint: `bot_le` left goals"
-    return
+    return mkApp (mkConst ``Footprint.bot_le_of) S
   -- the `glob` of the same module, its type spelled differently (a module reached through
   -- projections has its type unfolded): the kernel checks the instances agree (unifying at
   -- default transparency here can be slow)
@@ -134,9 +163,7 @@ partial def solveLeSup (g : MVarId) (fuel : Nat := 8) : MetaM Unit := do
   let sameModule ← match globModule? A, globModule? S with
     | some M₁, some M₂ => withReducible (isDefEq M₁ M₂)
     | _, _ => pure false
-  if sameModule then
-    g.assign (← mkAppOptM ``le_refl #[none, none, A])
-    return
+  if sameModule then return mkApp (mkConst ``Footprint.le_refl_of) A
   -- the footprint of the same module, its type spelled differently (as for `glob`)
   let fvpModule? (e : Lean.Expr) : Option Lean.Expr := do
     guard (e.isAppOfArity ``FVP.fvP 3)
@@ -144,31 +171,35 @@ partial def solveLeSup (g : MVarId) (fuel : Nat := 8) : MetaM Unit := do
   let sameFvP ← match fvpModule? A, fvpModule? S with
     | some M₁, some M₂ => withReducible (isDefEq M₁ M₂)
     | _, _ => pure false
-  if sameFvP then
-    g.assign (← mkAppOptM ``le_refl #[none, none, A])
-    return
-  if ← withReducible (isDefEq A S) then
-    g.assign (← mkAppM ``le_refl #[A])
-    return
-  if let some _ := sup? S then
-    if ← attempt (do
-        let [g'] ← applyConst g ``le_sup_of_le_left | failure
-        solveLeSup g' fuel) then return
-    if ← attempt (do
-        let [g'] ← applyConst g ``le_sup_of_le_right | failure
-        solveLeSup g' fuel) then return
+  if sameFvP then return mkApp (mkConst ``Footprint.le_refl_of) A
+  if ← withReducible (isDefEq A S) then return mkApp (mkConst ``Footprint.le_refl_of) A
+  if let some (a, b) := sup? S then
+    -- on the left, else on the right (a side that fails leaves nothing assigned)
+    let st ← saveState
+    try return mkApp4 (mkConst ``Footprint.le_sup_left_of) A a b (← leSupProof A a fuel)
+    catch _ => st.restore
+    try return mkApp4 (mkConst ``Footprint.le_sup_right_of) A a b (← leSupProof A b fuel)
+    catch _ => st.restore
     throwError "fp_disjoint: {A} is not among{indentExpr S}"
   -- EC's `glob X` (the variables `X` touches): what is below `X` is below it
   if S.isAppOfArity ``Footprint.glob 1 then
-    let [g'] ← applyConst g ``Footprint.le_glob_of_le
-      | throwError "fp_disjoint: `le_glob_of_le` failed"
-    return ← solveLeSup g' fuel
+    let X := S.getArg! 0
+    return mkApp3 (mkConst ``Footprint.le_glob_of_le) A X (← leSupProof A X fuel)
   -- a named footprint (`C.footprint`, an abbreviation of a restriction): unfold it
   if fuel > 0 then
     if let some S' ← unfoldDefinition? S then
-      let g' ← g.replaceTargetDefEq (← mkAppM ``LE.le #[A, S'])
-      return ← solveLeSup g' (fuel - 1)
-  throwError "fp_disjoint: cannot show{indentExpr ty}"
+      return ← leSupProof A S' (fuel - 1)
+  throwError "fp_disjoint: cannot show{indentExpr (← mkAppM ``LE.le #[A, S])}"
+
+/-- Close `A ≤ S` (`leSupProof`). -/
+def solveLeSup (g : MVarId) (fuel : Nat := 8) : MetaM Unit := do
+  let ty ← instantiateMVars (← g.getType)
+  let_expr LE.le _ _ A S := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"
+  let pf ← leSupProof A S fuel
+  -- the proof is of the goal (its `≤` and `⊔` are the lemmas', up to the spelling of instances)
+  unless ← isDefEq (← inferType pf) ty do
+    throwError "fp_disjoint: cannot show{indentExpr ty}"
+  g.assign pf
 
 /-- A restriction hypothesis as `(F, S, proof of F ≤ Sᶜ)`: `h : F ≤ Sᶜ` itself, a declared
 module `h : Module.Declared A S` (`Logic/DeclareModule.lean`), with `F = FVP.fvP A`, or a
@@ -195,11 +226,11 @@ def tryHyp (g : MVarId) (h : LocalDecl) : MetaM Bool := do
     let ty ← instantiateMVars (← g.getType)
     let_expr LE.le _ _ F T := ty | failure
     let some A := compl? T | failure
-    unless ← isDefEq F F' do failure
+    unless ← StepProfile.step "fp: is it this hypothesis' module" (isDefEq F F') do failure
     let hA ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``LE.le #[A, S])
     g.assign (← mkAppOptM ``Footprint.le_compl_of_le_compl
       #[some A, some S, some F, some hpf, some hA])
-    solveLeSup hA.mvarId!
+    StepProfile.step "fp: among the joinands" (solveLeSup hA.mvarId!)
 
 /-- A proof of `F.FinitelySupported`, from a hypothesis `Module.ECModule D _` (`F = FVP.fvP D`)
 or `F.FinitelySupported`. -/
@@ -360,7 +391,7 @@ partial def solveFvP (hook : BoundHook) (g : MVarId) (fuel : Nat := 64) : MetaM 
       let g' ← g.replaceTargetDefEq (← mkAppM ``LE.le #[← mkAppM ``FVP.fvP #[M'], ty.getArg! 3])
       return ← solveFvP hook g' (fuel - 1)
   -- a concrete module the hook bounds (its globals read off its code)
-  if let some pf ← hook M then return ← viaBound pf
+  if let some pf ← StepProfile.step "fp: bound of a concrete module" (hook M) then return ← viaBound pf
   -- a definition (a module type's accessor or constructor, a named module): unfold it
   let some M' ← unfoldDefinition? M
     | -- an abstract module against `glob F`: the restriction the other way round
@@ -389,7 +420,8 @@ partial def solveFvP (hook : BoundHook) (g : MVarId) (fuel : Nat := 64) : MetaM 
 
 /-- Prove `A ≤ (FVP.fvP M)ᶜ` (or `A ≤ Fᶜ` for a join `F` of module footprints), or
 `FVP.fvP M ≤ Aᶜ`, from the restriction hypotheses in context. -/
-def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit := g.withContext do
+def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
+    StepProfile.step "fp_disjoint: solve" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let_expr LE.le _ _ L R := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"
   let some F := compl? R | throwError "fp_disjoint: not of the form `A ≤ Fᶜ`:{indentExpr ty}"

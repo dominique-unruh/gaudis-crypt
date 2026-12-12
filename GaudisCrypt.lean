@@ -103,6 +103,7 @@ import GaudisCrypt.Logic.EagerBridge
 import GaudisCrypt.Logic.EagerRhl
 import GaudisCrypt.Logic.EquivModuloLens
 import GaudisCrypt.Logic.Hoare
+import GaudisCrypt.Logic.StepProfile
 import GaudisCrypt.Logic.ProofMemo
 import GaudisCrypt.Logic.ScriptBlocks
 import GaudisCrypt.Logic.ScriptLookahead

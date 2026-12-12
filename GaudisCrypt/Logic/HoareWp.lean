@@ -96,7 +96,8 @@ def simpReadsDecls : List Name :=
     over the declarations `decls` (theorems are rewritten with, definitions unfolded) and the
     default simprocs, leaving the other arguments alone.  Never fails; an unchanged goal is
     returned as is. -/
-def simpGoalArg (decls : List Name) (g : MVarId) (i : Nat) : MetaM MVarId := g.withContext do
+def simpGoalArg (decls : List Name) (g : MVarId) (i : Nat) : MetaM MVarId :=
+    StepProfile.step "simpGoalArg" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let (f, args) := (ty.getAppFn, ty.getAppArgs)
   let some B := args[i]? | throwError "simpGoalArg: no argument {i} in{indentExpr ty}"
@@ -122,7 +123,7 @@ def simpGoalArg (decls : List Name) (g : MVarId) (i : Nat) : MetaM MVarId := g.w
     Only the postcondition is rewritten: the same lemmas would also unfold the lenses of the
     statement itself (a tuple l-value into a raw `Setter` structure), which then no longer
     prints in the program syntax.  Never fails; an unchanged goal is returned as is. -/
-def simpReads (g : MVarId) : MetaM MVarId := g.withContext do
+def simpReads (g : MVarId) : MetaM MVarId := StepProfile.step "simpReads" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   unless ty.isAppOfArity ``hoareStmt 3 do
     throwError "simpReads: expected a goal `hoareStmt A s B`, got{indentExpr ty}"

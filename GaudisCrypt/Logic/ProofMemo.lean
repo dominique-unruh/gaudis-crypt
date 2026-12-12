@@ -1,4 +1,5 @@
 import Lean
+import GaudisCrypt.Logic.StepProfile
 
 /-!
 # Answers found before
@@ -15,8 +16,9 @@ keeps the answers found in a file:
   proof uses.  It answers the same question in any later proof where hypotheses of the same types
   are in the context (found by their types), and where the constants of this file it names are
   there, with the types they had (a proof found in a later declaration may use a lemma an earlier
-  one, checked at the same time, does not have; a lemma `simp` made on the way exists in the
-  declaration it was made in);
+  one, checked at the same time, does not have).  The auxiliary lemmas the solver made on the way
+  are replaced by their proofs (`inlineNewTheorems`): they exist in the declaration they were
+  made in;
 * **a failure** is kept for the declaration it was found in, the options, and the hypotheses it
   can depend on (`relevant`, and the local instances): the same question with the same
   hypotheses fails again.  A solver that ran out of heartbeats or recursion depth has not
@@ -63,7 +65,7 @@ structure Found where
 and the questions that failed, each with the place it failed in (`failureScope`). -/
 structure Table where
   found : Std.HashMap Expr (Array Found) := {}
-  failed : Std.HashSet (Expr × UInt64) := {}
+  failed : Std.HashMap (Expr × UInt64) MessageData := {}
 
 instance : Inhabited Table := ⟨{}⟩
 
@@ -120,11 +122,38 @@ another proof makes): a constant of another branch is not there. -/
 def onBranch (env : Environment) (c : Name) (type : Expr) : Bool :=
   env.containsOnBranch c && (env.findConstVal? c).any (·.type == type)
 
+/-- `e`, with the theorems made on the way replaced by their proofs: those made since the
+environment `before` (not in it, on the branch being checked), and those Lean makes on demand
+(the equation lemmas of a definition of this file, `f.eq_1`).  A solver makes auxiliary lemmas
+(`simp` states a lemma that is not an equation as one, `Decl._simp_k`) and asks for equation
+lemmas: they are in the environment from then on, and no longer once the step is undone (a failed
+alternative of a `first`; every call of a tactic as `simp`'s discharger); their proofs can be
+used anywhere. -/
+partial def inlineNewTheorems (before : Environment) (e : Expr) : MetaM Expr := do
+  let env ← getEnv
+  let isNew (c : Name) : Bool :=
+    (before.getModuleIdxFor? c).isNone && env.containsOnBranch c &&
+      (!before.containsOnBranch c || isReservedName env c)
+  if (e.find? fun t => t.isConst && isNew t.constName!).isNone then return e
+  let e' := e.replace fun t =>
+    match t with
+    | .const c us =>
+      if isNew c then
+        match env.find? c with
+        | some (.thmInfo v) => some (v.value.instantiateLevelParams v.levelParams us)
+        | _ => none
+      else none
+    | _ => none
+  if e' == e then return e else inlineNewTheorems before e'
+
 /-- Keep the proof `pf` of the question `key` (closed over `xs`): closed over `xs` and the
-hypotheses it uses.  Not kept if a metavariable or a `let` variable is involved, or a universe
+hypotheses it uses, the lemmas made since `before` replaced by their proofs
+(`inlineNewTheorems`).  Not kept if a metavariable or a `let` variable is involved, or a universe
 parameter the question does not have. -/
-def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr) : MetaM Unit := do
+def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
+    (before : Environment) : MetaM Unit := do
   if pf.hasMVar then return
+  let pf ← inlineNewTheorems before pf
   let some all ← closure pf | return
   let extras := all.filter fun x => !xs.contains x
   let args := xs ++ extras
@@ -155,7 +184,9 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     m Expr := do
   unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
   let ty ← (instantiateMVars ty : MetaM Expr)
-  let some xs ← (closure ty : MetaM _) | prove
+  let some xs ← (closure ty : MetaM _)
+    | do (StepProfile.count "memo: not asked (a metavariable or a `let` variable)" : MetaM Unit)
+         prove
   let key ← (mkForallFVars xs ty : MetaM Expr)
   if key.hasFVar || key.hasMVar then return ← prove
   let lctx ← (getLCtx : MetaM _)
@@ -174,17 +205,25 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
       match h? with
       | some h => args := args.push h
       | none => ok := false; break
-    if ok then return f.proof.beta args
+    if ok then
+      (StepProfile.count "memo: a proof found before" : MetaM Unit)
+      return f.proof.beta args
   -- a failure found before, in this proof, with these hypotheses
   let scope ← (failureScope relevant xs : MetaM _)
-  if t.failed.contains (key, scope) then
-    return ← (throwError "no proof (as found before in this proof) of{indentExpr ty}" : MetaM Expr)
+  let before := env
+  if let some msg := t.failed[(key, scope)]? then
+    (StepProfile.count "memo: a failure found before" : MetaM Unit)
+    -- the solver's own message, as when it failed
+    return ← (throwError msg : MetaM Expr)
   let pf ← tryCatch (do let pf ← prove; (instantiateMVars pf : MetaM Expr)) fun e => do
     if (e matches .error ..) && !e.isRuntime then
-      (table.modify fun t => { t with failed := t.failed.insert (key, scope) } : MetaM Unit)
+      (StepProfile.count "memo: failed" : MetaM Unit)
+      (table.modify fun t =>
+        { t with failed := t.failed.insert (key, scope) e.toMessageData } : MetaM Unit)
     throw e
   -- kept, closed over the question's variables and the hypotheses it uses
-  (keep table key xs pf : MetaM Unit)
+  (StepProfile.count "memo: proved" : MetaM Unit)
+  (keep table key xs pf before : MetaM Unit)
   return pf
 
 /-! ### The tables
@@ -197,6 +236,13 @@ initialize dischargeTable : IO.Ref Table ← IO.mkRef {}
 
 /-- The goals `fp_disjoint` (with the footprints read off the code) has settled. -/
 initialize disjointTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The goals the footprint solver has settled without the footprints read off the code (its
+callers that do not ask for them). -/
+initialize disjointBasicTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The bounds of concrete modules read off their code (`ModuleFootprint.cachedBound`). -/
+initialize boundTable : IO.Ref Table ← IO.mkRef {}
 
 /-- The goals `fp_finite` has settled. -/
 initialize finiteTable : IO.Ref Table ← IO.mkRef {}
@@ -300,7 +346,8 @@ def builtSet (kind : Name) (decls : List Name) (build : MetaM SetBuilder) : Meta
         -- the equation lemmas the set uses are made on demand: known in this environment too
         for n in s.eqnDefs do discard <| getEqnsFor? n
         return s.thms
-  let b ← build
+  StepProfile.count "theorem set: built"
+  let b ← StepProfile.step "theorem set: build" build
   let s : BuiltSet := { thms := b.thms, aux := b.aux, eqnDefs := b.eqnDefs }
   let key := (kind, if s.aux.isEmpty then Name.anonymous else decl, decls)
   -- the few newest: the sets of a declaration whose auxiliary lemmas were undone are dead

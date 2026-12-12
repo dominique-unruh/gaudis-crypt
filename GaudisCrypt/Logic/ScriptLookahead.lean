@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.ScriptBlocks
+import GaudisCrypt.Logic.StepProfile
 
 /-!
 # What the script does next
@@ -110,7 +111,7 @@ can catch that failure (`containerTokens`).  With exactly one goal, an attempt o
 it then has to fail (see the module docstring).  False whenever this cannot be read off the
 script: `stx` comes out of a macro, is not an item of a sequence (the right side of `<;>`, say),
 is the last item, or the next tactic is not one of `needsGoalTokens`. -/
-def nextNeedsGoal (stx : Syntax) : TacticM Bool := do
+def nextNeedsGoal (stx : Syntax) : TacticM Bool := StepProfile.step "lookahead" do
   unless ec.lookahead.get (← getOptions) do return false
   let some r := stx.getRange? (canonicalOnly := true) | return false
   let src := (← getFileMap).source

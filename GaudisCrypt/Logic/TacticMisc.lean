@@ -351,7 +351,8 @@ def foldRenameGlobals (σ : FVarId) (e : Lean.Expr) : Lean.Expr :=
 
 /-- `foldRenameGlobals` on the target of `g`, for the states `σs`, without a definitional check
 (see there). -/
-def foldRenameGlobalsGoal (g : MVarId) (σs : Array FVarId) : MetaM MVarId := do
+def foldRenameGlobalsGoal (g : MVarId) (σs : Array FVarId) : MetaM MVarId :=
+    StepProfile.step "reads: fold renamed globals" do
   let ty ← instantiateMVars (← g.getType)
   let ty' := σs.foldl (fun e σ => foldRenameGlobals σ e) ty
   if ty' == ty then return g
@@ -361,7 +362,7 @@ def foldRenameGlobalsGoal (g : MVarId) (σs : Array FVarId) : MetaM MVarId := do
 an expression built around them (`unfoldReadStep`), until none is left: what remains are reads
 `x.get σ` (or `x.get σ.globals`) of the lenses and getters themselves.  A definitional rewrite. -/
 def unfoldReads (σ : FVarId) (e : Lean.Expr) (foldRenames : Bool := true) : MetaM Lean.Expr :=
-  Meta.transform e (post := fun e => do
+  StepProfile.step "reads: unfold" <| Meta.transform e (post := fun e => do
     -- the globals of the state an inlined call renamed (`(Flatten.rename r).chain Flatten.trafo`,
     -- `Flatten.emb`): renaming touches the locals only, they are the state's globals (by `rfl`,
     -- `globals_chain_get`, …); generalized as a state of its own they would be unrelated to them
@@ -378,32 +379,163 @@ def unfoldReads (σ : FVarId) (e : Lean.Expr) (foldRenames : Bool := true) : Met
     | some r => return .visit r
     | none => return .done e)
 
+/-- The state of `collectReadsOf`: the reads found (in order, and as a set) and the subterms
+looked at. -/
+structure ReadsFound where
+  reads : Array Lean.Expr
+  found : Std.HashSet Lean.Expr
+  seen : Std.HashSet Lean.Expr := {}
+
+/-- `collectReadsOf`, a subterm looked at once. -/
+partial def collectReadsGo (σ : FVarId) (e : Lean.Expr) : StateM ReadsFound Unit := do
+  -- a read of `σ` mentions `σ`
+  unless e.hasFVar do return
+  if e.isAppOfArity ``Getter.get 4 && isStateOf σ e.appArg! && !e.hasLooseBVars
+      && !(e.getArg! 2).containsFVar σ then
+    modify fun s =>
+      if s.found.contains e then s
+      else { s with reads := s.reads.push e, found := s.found.insert e }
+  else
+    let fresh ← modifyGet fun s =>
+      if s.seen.contains e then (false, s) else (true, { s with seen := s.seen.insert e })
+    unless fresh do return
+    match e with
+    | .app f a => collectReadsGo σ f; collectReadsGo σ a
+    | .lam _ t b _ | .forallE _ t b _ => collectReadsGo σ t; collectReadsGo σ b
+    | .letE _ t v b _ => collectReadsGo σ t; collectReadsGo σ v; collectReadsGo σ b
+    | .mdata _ b | .proj _ _ b => collectReadsGo σ b
+    | _ => pure ()
+
 /-- The reads `Getter.get g s` in `e`, `s` the state `σ` or its globals or locals, in order of
 appearance, without syntactic duplicates.  Only closed ones (a read under a binder that mentions the
 bound variable cannot be generalized), and only through a getter that does not itself mention
-`σ`. -/
-partial def collectReadsOf (σ : FVarId) (e : Lean.Expr) (acc : Array Lean.Expr := #[]) :
+`σ`.  A subterm is looked at once, however often it occurs: the conditions the rules build share
+their subterms, and are far larger written out as trees. -/
+def collectReadsOf (σ : FVarId) (e : Lean.Expr) (acc : Array Lean.Expr := #[]) :
     Array Lean.Expr :=
-  if e.isAppOfArity ``Getter.get 4 && isStateOf σ e.appArg! && !e.hasLooseBVars
-      && !(e.getArg! 2).containsFVar σ then
-    if acc.contains e then acc else acc.push e
-  else match e with
-    | .app f a => collectReadsOf σ a (collectReadsOf σ f acc)
-    | .lam _ t b _ | .forallE _ t b _ => collectReadsOf σ b (collectReadsOf σ t acc)
-    | .letE _ t v b _ => collectReadsOf σ b (collectReadsOf σ v (collectReadsOf σ t acc))
-    | .mdata _ b | .proj _ _ b => collectReadsOf σ b acc
-    | _ => acc
+  (Id.run ((collectReadsGo σ e).run { reads := acc, found := acc.foldl (·.insert ·) {} })).2.reads
 
-/-- The binder names inside `e`, so that a new name does not shadow them. -/
-partial def binderNamesIn (e : Lean.Expr) (acc : Array String := #[]) : Array String :=
-  match e with
-  | .app f a => binderNamesIn a (binderNamesIn f acc)
-  | .lam n t b _ | .forallE n t b _ =>
-      binderNamesIn b (binderNamesIn t (acc.push n.eraseMacroScopes.toString))
-  | .letE n t v b _ =>
-      binderNamesIn b (binderNamesIn v (binderNamesIn t (acc.push n.eraseMacroScopes.toString)))
-  | .mdata _ b | .proj _ _ b => binderNamesIn b acc
-  | _ => acc
+/-- The state of `binderNamesIn`: the names found (in order, and as a set) and the subterms
+looked at. -/
+structure NamesFound where
+  names : Array String
+  found : Std.HashSet String
+  seen : Std.HashSet Lean.Expr := {}
+
+/-- Add the binder name `n`, if it is new. -/
+def NamesFound.add (s : NamesFound) (n : Name) : NamesFound :=
+  let n := n.eraseMacroScopes.toString
+  if s.found.contains n then s else { s with names := s.names.push n, found := s.found.insert n }
+
+/-- `binderNamesIn`, a subterm looked at once. -/
+partial def binderNamesGo (e : Lean.Expr) : StateM NamesFound Unit := do
+  if e.isApp || e.isBinding || e.isLet || e.isMData || e.isProj then
+    let fresh ← modifyGet fun s =>
+      if s.seen.contains e then (false, s) else (true, { s with seen := s.seen.insert e })
+    unless fresh do return
+    match e with
+    | .app f a => binderNamesGo f; binderNamesGo a
+    | .lam n t b _ | .forallE n t b _ => modify (·.add n); binderNamesGo t; binderNamesGo b
+    | .letE n t v b _ =>
+        modify (·.add n); binderNamesGo t; binderNamesGo v; binderNamesGo b
+    | .mdata _ b | .proj _ _ b => binderNamesGo b
+    | _ => pure ()
+
+/-- The binder names inside `e` (each once), so that a new name does not shadow them. -/
+def binderNamesIn (e : Lean.Expr) (acc : Array String := #[]) : Array String :=
+  (Id.run ((binderNamesGo e).run { names := acc, found := acc.foldl (·.insert ·) {} })).2.names
+
+/-! ### `generalize`, for reads
+
+`MVarId.generalize` abstracts one term after the other with `kabstract`, which walks the goal as
+a tree: a subterm that occurs a hundred times is walked a hundred times, for each of the fifty
+reads (half a second for one `skip` in SHA-3's `Handle`).  For reads the same result is found in
+one pass over the goal's distinct subterms. -/
+
+/-- Is `e` a term `kabstract` compares with a read `Getter.get g s`: without bound variables,
+its head `Getter.get` with four arguments, as `kabstract` reads heads (`Expr.toHeadIndex`,
+`Expr.headNumArgs`: through applications, `let`s and annotations)? -/
+def isReadShaped (e : Lean.Expr) : Bool :=
+  (e.isApp || e.isMData || e.isLet) && !e.hasLooseBVars && e.headNumArgs == 4 &&
+    e.toHeadIndex == .const ``Getter.get
+
+/-- The state of `readShapedGo`: the read-shaped subterms found, whether one of them has another
+inside, and for the subterms looked at whether a read-shaped one occurs in them. -/
+structure ReadShaped where
+  found : Std.HashSet Lean.Expr := {}
+  nested : Bool := false
+  seen : Std.HashMap Lean.Expr Bool := {}
+
+/-- The read-shaped subterms of `e` (a subterm looked at once): does one occur in `e`? -/
+partial def readShapedGo (e : Lean.Expr) : StateM ReadShaped Bool := do
+  unless e.isApp || e.isBinding || e.isLet || e.isMData || e.isProj do return false
+  if let some r := (← get).seen[e]? then return r
+  let inner ← match e with
+    | .app f a => do
+        let x ← readShapedGo f
+        let y ← readShapedGo a
+        pure (x || y)
+    | .lam _ t b _ | .forallE _ t b _ => do
+        let x ← readShapedGo t
+        let y ← readShapedGo b
+        pure (x || y)
+    | .letE _ t v b _ => do
+        let x ← readShapedGo t
+        let y ← readShapedGo v
+        let z ← readShapedGo b
+        pure (x || y || z)
+    | .mdata _ b | .proj _ _ b => readShapedGo b
+    | _ => pure false
+  let here := isReadShaped e
+  if here then
+    modify fun s => { s with found := s.found.insert e, nested := s.nested || inner }
+  modify fun s => { s with seen := s.seen.insert e (here || inner) }
+  return here || inner
+
+/-- **`g.generalize args` for reads**, with the same result: the goal `∀ x₁ … xₙ, T'`, every
+subterm of the goal `T` that is one of the reads `args` up to instances transparency replaced by
+the variable of that read (of the last such read, as `generalize` abstracts the last one
+first), and the same error if `∀ x₁ … xₙ, T'` is not type correct.
+
+Where this is not `generalize`'s result for sure, `generalize` itself is run: an argument that
+is not read-shaped, a metavariable in the goal (the comparisons could assign it, in another
+order), a read-shaped subterm inside another one (which of the two is abstracted depends on the
+order of `generalize`'s passes). -/
+def generalizeReadsAs (g : MVarId) (args : Array GeneralizeArg) :
+    MetaM (Array FVarId × MVarId) := g.withContext do
+  let target ← instantiateMVars (← g.getType)
+  let es ← args.mapM fun a => instantiateMVars a.expr
+  let plain := args.all (·.hName?.isNone) && es.all isReadShaped && !target.hasExprMVar &&
+    !es.any (·.hasExprMVar)
+  let (_, st) := Id.run ((readShapedGo target).run {})
+  unless plain && !st.nested do return ← g.generalize args
+  g.checkNotAssigned `generalize
+  let tag ← g.getTag
+  -- the read each read-shaped subterm is abstracted as: the last one it is equal to
+  let n := es.size
+  let mut cls : Std.HashMap Lean.Expr Nat := {}
+  for c in st.found do
+    for k in [0:n] do
+      let j := n - 1 - k
+      if c == es[j]! || (← withTransparency .instances (isDefEq c es[j]!)) then
+        cls := cls.insert c j
+        break
+  let mut infos : Array (Name × (Array Lean.Expr → MetaM Lean.Expr)) := #[]
+  for a in args, e in es do
+    let ty ← instantiateMVars (← inferType e)
+    let x ← match a.xName? with
+      | some x => pure x
+      | none => mkFreshUserName `x
+    infos := infos.push (x, fun _ => pure ty)
+  let targetNew ← withLocalDeclsD infos fun ys => do
+    let body := target.replace fun e =>
+      if isReadShaped e then (cls[e]?).map (ys[·]!) else none
+    mkForallFVars ys body
+  unless ← isTypeCorrect targetNew do
+    throwTacticEx `generalize g m!"result is not type correct{indentExpr targetNew}"
+  let mvarNew ← mkFreshExprSyntheticOpaqueMVar targetNew tag
+  g.assign (mkAppN mvarNew (args.map (·.expr)))
+  mvarNew.mvarId!.introNP n
 
 /-- `base`, or `base1`, `base2`, … if taken. -/
 def freshIn (used : Array String) (base : String) : String := Id.run do
@@ -463,7 +595,8 @@ def normDecide (e : Lean.Expr) : MetaM Lean.Expr :=
     return .continue)
 
 /-- `normDecide` on the goal (a `change`). -/
-def normDecideGoal (g : MVarId) : MetaM MVarId := g.withContext do
+def normDecideGoal (g : MVarId) : MetaM MVarId :=
+    StepProfile.step "reads: decide instances" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let ty' ← normDecide ty
   if ty' == ty then return g
@@ -579,7 +712,8 @@ initialize globRegionHook : IO.Ref (Lean.Expr → MetaM (Option Lean.Expr)) ←
 variables' (`={C.c, C.queries}`: `touched_getter_eq_iff_of_lens` with their `Lens.pair`, the tuple
 taken apart), before the reads are generalized (a generalized region would be a value unrelated
 to the variables).  Nothing if no such region occurs. -/
-def globTuples (g : MVarId) : MetaM MVarId := g.withContext do
+def globTuples (g : MVarId) : MetaM MVarId :=
+    StepProfile.step "reads: glob tuples" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   let mut thms : SimpTheorems := {}
   let mut found := false
@@ -644,7 +778,8 @@ unfolding become one value.  If `σ` is then unused it is dropped, giving `∀ m
 it stays in front, `∀ σ m x …, P'`.  With no read left, only the unfolding is done (and `σ`
 dropped if unused).  Atomic: if it fails, nothing is assigned (callers fall back to the goal as
 it was, and a half-done assignment would lose the new goal). -/
-def generalizeReads (g : MVarId) : MetaM MVarId := commitIfNoEx <| g.withContext do
+def generalizeReads (g : MVarId) : MetaM MVarId :=
+    StepProfile.step "generalizeReads" <| commitIfNoEx <| g.withContext do
   let ty ← whnfR (← instantiateMVars (← g.getType))
   let .forallE _ dom _ _ := ty
     | throwError "generalizeReads: expected a goal `∀ σ : ProgramState, …`, got{indentExpr ty}"
@@ -653,7 +788,8 @@ def generalizeReads (g : MVarId) : MetaM MVarId := commitIfNoEx <| g.withContext
   let (σ, g) ← g.intro1
   let g ← g.withContext (foldRenameGlobalsGoal g #[σ])
   g.withContext do
-    let g ← g.change (← unfoldReads σ (← instantiateMVars (← g.getType)))
+    let ty ← unfoldReads σ (← instantiateMVars (← g.getType))
+    let g ← StepProfile.step "reads: change" (g.change ty)
     let g ← try globTuples g catch _ => pure g
     let body ← instantiateMVars (← g.getType)
     let mut used := binderNamesIn body
@@ -670,7 +806,8 @@ def generalizeReads (g : MVarId) : MetaM MVarId := commitIfNoEx <| g.withContext
       pure (b, q, "")
     let args : Array GeneralizeArg := (reads.zip (readValueNames used parts)).map fun (r, n) =>
       { expr := r, xName? := some (Name.mkSimple n) }
-    let (xs, g) ← if args.isEmpty then pure (#[], g) else g.generalize args
+    let (xs, g) ← if args.isEmpty then pure (#[], g)
+      else StepProfile.step "reads: generalize" (generalizeReadsAs g args)
     let (g, keepσ) ← try pure (← g.clear σ, false) catch _ => pure (g, true)
     let (_, g) ← g.revert (if keepσ then #[σ] ++ xs else xs) (preserveOrder := true)
     return g

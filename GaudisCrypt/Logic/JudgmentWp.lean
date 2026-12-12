@@ -24,7 +24,7 @@ open Lean Meta Elab Tactic
 argument of type `Stmt.Det …` (if any) set to `det?`, and the judgment about the remaining
 statement — the last argument — returned as the new goal. -/
 def applyRule (lem : Name) (g : MVarId) (ty : Lean.Expr) (det? : Option Lean.Expr) :
-    MetaM MVarId := do
+    MetaM MVarId := StepProfile.step "wp: rule" do
   let c ← mkConstWithFreshMVarLevels lem
   let (ms, _, concl) ← forallMetaTelescope (← inferType c)
   if let some pf := det? then
@@ -55,13 +55,13 @@ def simpArg (g : MVarId) (i : Nat) (decls procs : List Name) : MetaM MVarId := g
 relational one).  With `detOnly`, only over deterministic code: anything else is an error. -/
 def wpOne (g : MVarId) (side? : Option Nat := none) (detOnly := false) : MetaM MVarId :=
     g.withContext do
-  let g ← HoareSplit.hoareSplit 1 g side?
+  let g ← StepProfile.step "wp: split" (HoareSplit.hoareSplit 1 g side?)
   let (d, ty) ← descOf g side?
   let st := stripLets (ty.getArg! d.stmtArg)
   unless st.isAppOf ``StmtWithHoles.seq do
     throwError "wp: the statement is not a sequence:{indentExpr st}"
   let last := stripLets (st.getArg! 2)
-  let g ← if let some (_, pf) ← detOf? last then
+  let g ← if let some (_, pf) ← StepProfile.step "wp: det" (detOf? last) then
       let some lem := d.detLemma | throwError "wp: `{d.head}` has no rule for deterministic code"
       applyRule lem g ty (some pf)
     else if detOnly then
@@ -81,7 +81,7 @@ def wpOne (g : MVarId) (side? : Option Nat := none) (detOnly := false) : MetaM M
       applyRule lem g ty none
     else
       throwError "wp: no wp rule for the statement (a loop needs an invariant):{indentExpr last}"
-  simpArg g d.postArg d.postSimp d.postSimprocs
+  StepProfile.step "wp: simp post" (simpArg g d.postArg d.postSimp d.postSimprocs)
 
 /-- `k` backwards steps (`wpOne`), the last statement first; on a relational judgment, `k` on
 side `side?`, or on each side for `none`. -/

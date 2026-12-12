@@ -202,6 +202,15 @@ class Module.ECGlob {M : Type 1} [IsModule M] (A : M)
   le : FVP.fvP A ≤ R
   base : ∃ GF : Footprint VariableAssignment, GF.FinitelySupported ∧ R ≤ GF.glob
 
+/-- `simp` leaves the restriction of a declared module alone (see
+`Footprint.restrictedStatement`). -/
+simproc ↓ Module.declaredStatement (Module.Declared _ _) := fun e =>
+  return .done { expr := e }
+
+/-- `simp` leaves the region given for a module alone (see `Footprint.restrictedStatement`). -/
+simproc ↓ Module.ecGlobStatement (Module.ECGlob _ _) := fun e =>
+  return .done { expr := e }
+
 set_option synthInstance.checkSynthOrder false in
 /-- A declared module's EC `glob` is its `glob`. -/
 instance (priority := low) Module.ECGlob.declared {M : Type 1} [IsModule M] {A : M}

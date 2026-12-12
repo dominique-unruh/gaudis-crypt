@@ -2121,7 +2121,7 @@ partial def cleanStmt (stmt : Expr) : MetaM Simp.Result := do
             return { expr, proof? := some (← mkExpectedTypeHint h (← mkEq stmt expr)) }
   | _ =>
     let (ctx, procs) ← cleanContext
-    let (r, _) ← simp stmt ctx procs
+    let (r, _) ← StepProfile.step "inline: clean" (simp stmt ctx procs)
     return r
 
 /-! ## Composition and the fixed point
@@ -2782,7 +2782,7 @@ def inlineCall (n : Nat) (stmt : Expr) : MetaM FlattenStep := do
 /-- Inline call site `n` (`inlineCall`), then give the made-up names readable ones (avoiding
 `avoid` too). -/
 def inlineProcedure (n : Nat) (stmt : Expr) (avoid : Array String := #[]) :
-    MetaM FlattenStep := do
+    MetaM FlattenStep := StepProfile.step "inline: procedure" do
   withRenaming avoid (← inlineCall n stmt)
 
 /-- `inlineProcedure` at the procedure level: inline call site `n` of the body of a

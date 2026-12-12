@@ -96,7 +96,7 @@ partial def binderNames : Lean.Expr → Array Name
 judgment, which `MVarId.apply` would do to count arguments): `pre` sets the lemma's arguments by
 binder name first.  The arguments left open are returned, in order. -/
 def applyLemma (lem : Name) (g : MVarId) (pre : Array (Name × Lean.Expr) := #[]) :
-    MetaM (Array MVarId) := g.withContext do
+    MetaM (Array MVarId) := StepProfile.step "applyLemma" <| g.withContext do
   let c ← mkConstWithFreshMVarLevels lem
   let cTy ← inferType c
   let names := binderNames cTy
@@ -119,23 +119,38 @@ def applyLemma (lem : Name) (g : MVarId) (pre : Array (Name × Lean.Expr) := #[]
 
 /-! ## Generalizing the reads of two states -/
 
+/-- `bareGlobals`, a subterm looked at once (the state: the subterms without such an
+occurrence). -/
+partial def bareGlobalsGo (σ : FVarId) (e : Lean.Expr) :
+    StateM (Std.HashSet Lean.Expr) Bool := do
+  -- an occurrence of `σ.globals` mentions `σ`
+  unless e.hasFVar do return false
+  if (← get).contains e then return false
+  let r ←
+    if e.isAppOfArity ``Getter.get 4 && isStateOf σ e.appArg! then bareGlobalsGo σ (e.getArg! 2)
+    else if e.isAppOfArity ``ProgramState.globals 1 && e.appArg!.isFVarOf σ then pure true
+    else match e with
+      | .proj ``ProgramState 0 b => if b.isFVarOf σ then pure true else bareGlobalsGo σ b
+      | .app f a => bareGlobalsGo σ f <||> bareGlobalsGo σ a
+      | .lam _ t b _ | .forallE _ t b _ => bareGlobalsGo σ t <||> bareGlobalsGo σ b
+      | .letE _ t v b _ => bareGlobalsGo σ t <||> bareGlobalsGo σ v <||> bareGlobalsGo σ b
+      | .mdata _ b => bareGlobalsGo σ b
+      | _ => pure false
+  unless r do modify (·.insert e)
+  return r
+
 /-- Does `σ.globals` occur in `e` other than as the state of a read `x.get σ.globals`? -/
-partial def bareGlobals (σ : FVarId) (e : Lean.Expr) : Bool :=
-  if e.isAppOfArity ``Getter.get 4 && isStateOf σ e.appArg! then bareGlobals σ (e.getArg! 2)
-  else if e.isAppOfArity ``ProgramState.globals 1 && e.appArg!.isFVarOf σ then true
-  else match e with
-    | .proj ``ProgramState 0 b => b.isFVarOf σ || bareGlobals σ b
-    | .app f a => bareGlobals σ f || bareGlobals σ a
-    | .lam _ t b _ | .forallE _ t b _ => bareGlobals σ t || bareGlobals σ b
-    | .letE _ t v b _ => bareGlobals σ t || bareGlobals σ v || bareGlobals σ b
-    | .mdata _ b => bareGlobals σ b
-    | _ => false
+def bareGlobals (σ : FVarId) (e : Lean.Expr) : Bool :=
+  (Id.run ((bareGlobalsGo σ e).run {})).1
 
 /-- Does the state `σ` occur in `e` only as read (`collectReadsOf`) or as its globals? -/
 def onlyRead (σ : FVarId) (e : Lean.Expr) : Bool :=
-  let reads := collectReadsOf σ e
+  let reads : Std.HashSet Lean.Expr := (collectReadsOf σ e).foldl (·.insert ·) {}
   let stripped := e.replace fun x =>
-    if reads.contains x || (x.isAppOfArity ``ProgramState.globals 1 && x.appArg!.isFVarOf σ) then
+    -- nothing to strip where `σ` does not occur
+    if !x.hasFVar then some x
+    else if reads.contains x ||
+        (x.isAppOfArity ``ProgramState.globals 1 && x.appArg!.isFVarOf σ) then
       some (mkConst ``True)
     else none
   !stripped.containsFVar σ
@@ -148,7 +163,7 @@ alone (`onlyRead`), its reads with it.  Where the globals themselves occur
 global variables stay reads of it (`x.get globals₁`), so nothing is lost.  Atomic, as
 `generalizeReads`. -/
 def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
-    commitIfNoEx <| g.withContext do
+    StepProfile.step "generalizeReadsRel" <| commitIfNoEx <| g.withContext do
   let (fvs, g) ← g.introN 2
   let #[σ₁, σ₂] := fvs | throwError "generalizeReadsRel: expected two states"
   -- the globals of the renamed states as the states' own, without the slow definitional check
@@ -165,7 +180,7 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
           && e.appArg!.isFVar then
         return .done (mkApp (mkConst ``ProgramState.globals) e.appArg!)
       return .continue)
-    let g ← g.change ty
+    let g ← StepProfile.step "reads: change" (g.change ty)
     -- (EC's `auto`, `equiv_skip_ec`: the `decide` instances first, so that no read is left)
     let g ← if normDec then (try TacticMisc.normDecideGoal g catch _ => pure g) else pure g
     let g ← try TacticMisc.globTuples g catch _ => pure g
@@ -175,7 +190,8 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
       if bareGlobals σ body && onlyRead σ body then
         args := args.push { expr := mkApp (mkConst ``ProgramState.globals) (mkFVar σ),
                             xName? := some (Name.mkSimple n) }
-    if args.isEmpty then pure (#[], g) else g.generalize args
+    if args.isEmpty then pure (#[], g)
+    else StepProfile.step "reads: generalize globals" (g.generalize args)
   g.withContext do
     let body ← instantiateMVars (← g.getType)
     let mut used := binderNamesIn body
@@ -194,7 +210,8 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
         parts := parts.push (b, q, sfx)
     let args : Array GeneralizeArg := (reads.zip (readValueNames used parts)).map fun (r, n) =>
       { expr := r, xName? := some (Name.mkSimple n) }
-    let (xs, g₀) ← if args.isEmpty then pure (#[], g) else g.generalize args
+    let (xs, g₀) ← if args.isEmpty then pure (#[], g)
+      else StepProfile.step "reads: generalize" (generalizeReadsAs g args)
     let mut gc := g₀
     let mut keep := #[]
     for σ in [σ₂, σ₁] do
@@ -684,7 +701,7 @@ elab "equiv_call_frame " X:term : tactic => withMainContext do
         unless ← withAssignableSyntheticOpaque (isDefEq (mkMVar m) pf) do
           throwError "equiv_call_frame: cannot use the callee's footprint"
       else if t.isAppOfArity ``LE.le 4 then
-        try FootprintSolver.solve m
+        try FootprintSolver.solveMemo ProofMemo.disjointBasicTable m fun _ => pure none
         catch err => throwError "equiv_call_frame: cannot show that{indentExpr Xe}\nlies \
           outside the callee's footprint: {err.toMessageData}"
       else if (← isProp t) then gPre? := some m

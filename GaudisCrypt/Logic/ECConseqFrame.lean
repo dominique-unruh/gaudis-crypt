@@ -391,7 +391,7 @@ partial def keepsOf (s x : Lean.Expr) : MetaM Lean.Expr := do
             let hM ← mkAppM ``Module.Proc.inFootprint_fvP #[p.getArg! 1, as[0]!]
             let le ← mkFreshExprMVar
               (← mkAppM ``LE.le #[← mkAppM ``FVP.fvP #[p.getArg! 1], R])
-            FootprintSolver.solve le.mvarId!
+            FootprintSolver.solveMemo ProofMemo.disjointBasicTable le.mvarId! fun _ => pure none
             mkLambdaFVars as (← mkAppM ``ProgramDenotation.inFootprint_mono #[hM, le])
         else if t.isAppOf ``StmtWithHoles.WritesKeep then ECCallEquiv.writesKeepProof t
         else StmtSwap.discharge t none
@@ -505,7 +505,7 @@ def regionsOf (es : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
 it keeps (`keepsOf`), as `fun σ τ => x.get τ = x.get σ ∧ …`, and the proof of
 `∀ σ, (programDenotation s σ).satisfies fun r => F σ r.2`. -/
 def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr := #[]) :
-    MetaM (Lean.Expr × Lean.Expr) := do
+    MetaM (Lean.Expr × Lean.Expr) := StepProfile.step "frame" do
   let ps := mkConst ``ProgramState
   -- the `let`s of the locals by their values (the same statement, by `zeta`)
   let s ← Meta.transform (← instantiateMVars s) (pre := fun e => do

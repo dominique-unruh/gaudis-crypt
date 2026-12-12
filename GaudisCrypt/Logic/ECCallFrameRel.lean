@@ -139,7 +139,8 @@ def elabClean (t : Term) : TermElabM (Option Lean.Expr) := do
 /-- The frame of the callee `M` for the global variables `xs` and the regions `Rs` a condition
 reads: those `M` stays out of, or, for a variable, does not write (EC's call keeps them), combined
 with `Module.Proc.frame_and`. -/
-def frameFor (M : Lean.Expr) (xs Rs : Array Lean.Expr) : TermElabM Lean.Expr := do
+def frameFor (M : Lean.Expr) (xs Rs : Array Lean.Expr) : TermElabM Lean.Expr :=
+    StepProfile.step "call: frame" do
   let MS ← Term.exprToSyntax M
   -- what the callee keeps is found once for a file (`ProofMemo.memo`, the question being the
   -- callee with the variable or the region): a call of the same procedure comes again, in this

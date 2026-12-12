@@ -130,7 +130,7 @@ open Lean Meta Elab Tactic
 
 /-- EC's `auto` on the statement judgment `g` (a registered one): wp over the statements from the
 end (`Judgment.wpOne`: deterministic code, samplings, conditionals) until a call or `skip`. -/
-def wpAll (g : MVarId) : MetaM MVarId := do
+def wpAll (g : MVarId) : MetaM MVarId := StepProfile.step "wp: all" do
   let mut g := g
   for _ in [0:1000] do
     let (d, ty) ← Judgment.descOf g none

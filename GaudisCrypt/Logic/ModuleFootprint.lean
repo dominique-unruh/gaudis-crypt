@@ -56,7 +56,8 @@ def applyAtNamed (v : Name) (named : Array (Name × Lean.Expr)) : MetaM (Option 
 /-- A bound `FVP.fvP M ≤ B` for the concrete module `M` (a `module` applied to its Lean
 arguments): `B` the footprint of its abstract module argument (at most one) and of the globals of
 its code, proven by `fp_module`. -/
-def concreteBound (M : Lean.Expr) : MetaM (Option Lean.Expr) := do
+def concreteBound (M : Lean.Expr) : MetaM (Option Lean.Expr) :=
+    StepProfile.step "fp: concrete bound" do
   let M ← instantiateMVars M
   let env ← getEnv
   -- `Module.proc p` unfolded (`⟨(ModuleExpression.proc p).reduce, …⟩`, what a solver leaves
@@ -153,45 +154,33 @@ def concreteBound (M : Lean.Expr) : MetaM (Option Lean.Expr) := do
     finally
       Core.setMessageLog log
 
-/-- A cached bound: the module, the proof (if any), and the proof's free variables and constants
-(collected once: the proof is a large shared term, and walking it on each use, as
-`Expr.hasAnyFVar` does, without sharing, took 0.7 s per lookup under `Gext.M.f`). -/
-structure BoundEntry where
-  M : Lean.Expr
-  pf : Option Lean.Expr
-  fvars : Array FVarId
-  consts : Array Name
+/-- The modules found to have no bound read off their code, kept for the file (as the bounds
+are): closed ones (a module with a free variable is the same module only within its proof). -/
+initialize noBoundCache : IO.Ref (Std.HashSet Lean.Expr) ← IO.mkRef {}
 
-/-- The bounds found so far (`concreteBound` is slow: `fp_module` over the module's code), shared
-by the tactic runs of a file: an entry is used only where all its free variables are in scope. -/
-initialize boundCache : IO.Ref (Array BoundEntry) ← IO.mkRef #[]
-
-/-- `concreteBound`, each module bounded once (`boundCache`). -/
+/-- `concreteBound`, each module bounded once for a file: `concreteBound` is slow (`fp_module`
+over the module's code, seconds for a module of SHA-3), and the same modules are asked for in
+every proof.  The bound is an answer of `ProofMemo.memo` (the question: the module): kept closed
+over the module's variables and the hypotheses the proof uses, so that it serves the other proofs
+of the file about the same module, and with the auxiliary lemmas `fp_module` made replaced by
+their proofs, so that it stays good when the attempt it was found in is undone. -/
 def cachedBound : FootprintSolver.BoundHook := fun M => do
   let M ← instantiateMVars M
-  let lctx ← getLCtx
-  let env ← getEnv
-  -- its free variables in context, its constants in the environment (not those of a state since
-  -- rolled back), no metavariables
-  let inScope (e : Lean.Expr) : Bool :=
-    !e.hasAnyFVar (fun f => (lctx.find? f).isNone) && !e.hasMVar &&
-      e.getUsedConstants.all env.contains
-  if inScope M then
-    if let some en := (← boundCache.get).find? fun en =>
-        en.M == M && en.fvars.all lctx.contains && en.consts.all env.contains then
-      return en.pf
-  let pf ← concreteBound M
-  if inScope M then
-    -- a proof with metavariables is not kept (as before: `inScope` failed on it)
-    unless pf.any (·.hasMVar) do
-      let fvars := match pf with
-        | some p => (collectFVars {} p).fvarIds
-        | none => #[]
-      let consts := match pf with
-        | some p => p.getUsedConstants
-        | none => #[]
-      boundCache.modify (·.push { M, pf, fvars, consts })
-  return pf
+  let closed := !M.hasFVar && !M.hasMVar
+  if closed && (← noBoundCache.get).contains M then
+    StepProfile.count "fp: no bound, found before"
+    return none
+  -- the question "a bound of `M`", as a term: the answer proves `FVP.fvP M ≤ B` for some `B`
+  let question := mkApp (mkConst `GaudisCrypt.ModuleFootprint.cachedBound.question) M
+  try
+    let pf ← ProofMemo.memo ProofMemo.boundTable question FootprintSolver.restrictionLike do
+      let some pf ← concreteBound M | throwError "no bound read off the code of{indentExpr M}"
+      pure pf
+    return some pf
+  catch e =>
+    if e.isRuntime then throw e
+    if closed then noBoundCache.modify (·.insert M)
+    return none
 
 /-- The footprints read off the code, for every caller of the solver. -/
 initialize FootprintSolver.defaultBoundHook.set cachedBound

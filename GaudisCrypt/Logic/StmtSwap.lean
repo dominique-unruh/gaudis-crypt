@@ -466,7 +466,8 @@ def dischargeDecls : List Name :=
 /-- Prove the side condition `ty` (a state equation, or a getter's independence of a write) by
 `simp`: reads through writes (`HoareWp.simpReadsDecls`), writes through `X?` pushed outward,
 writes to locals pushed out past resets. -/
-def dischargeCore (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
+def dischargeCore (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr :=
+    StepProfile.step "swap: discharge" do
   let m ← mkFreshExprMVar ty
   let (hs, g) ← m.mvarId!.intros
   -- the instances under `decide` about the propositions as they stand (`normDecide`), so that
@@ -647,7 +648,8 @@ def callGlobal (s u X e : Lean.Expr) : MetaM Lean.Expr := do
     let pf ← if isFootprint then calleeFootprint t
       else if t.isAppOfArity ``LE.le 4 then do
         let g ← mkFreshExprSyntheticOpaqueMVar t
-        try FootprintSolver.solve g.mvarId! (← FootprintSolver.defaultBoundHook.get)
+        let hook ← FootprintSolver.defaultBoundHook.get
+        try FootprintSolver.solveMemo ProofMemo.disjointTable g.mvarId! hook
         catch err => throwError "stmt_swap: cannot show that{indentExpr X}\nlies outside the \
           callee's footprint: {err.toMessageData}"
         instantiateMVars g
@@ -698,7 +700,8 @@ def callGlobalFrame (s u X e K : Lean.Expr) : MetaM Lean.Expr := do
     let pf ← if isFootprint then calleeFootprint t
       else if t.isAppOfArity ``LE.le 4 then do
         let g ← mkFreshExprSyntheticOpaqueMVar t
-        try FootprintSolver.solve g.mvarId! (← FootprintSolver.defaultBoundHook.get)
+        let hook ← FootprintSolver.defaultBoundHook.get
+        try FootprintSolver.solveMemo ProofMemo.disjointTable g.mvarId! hook
         catch err => throwError "stmt_swap: cannot show that{indentExpr t}\n: {err.toMessageData}"
         instantiateMVars g
       else discharge t X?
@@ -726,7 +729,8 @@ def callGlobalKeeps (s u X e K : Lean.Expr) : MetaM Lean.Expr := do
     let pf ← if isFootprint then calleeFootprint t
       else if t.isAppOfArity ``LE.le 4 then do
         let g ← mkFreshExprSyntheticOpaqueMVar t
-        try FootprintSolver.solve g.mvarId! (← FootprintSolver.defaultBoundHook.get)
+        let hook ← FootprintSolver.defaultBoundHook.get
+        try FootprintSolver.solveMemo ProofMemo.disjointTable g.mvarId! hook
         catch err => throwError "stmt_swap: cannot show that{indentExpr t}\n: {err.toMessageData}"
         instantiateMVars g
       else if t.isAppOf ``StmtWithHoles.WritesKeep then do
@@ -837,7 +841,8 @@ partial def commutesOf (s u : Lean.Expr) (X? : Option Lean.Expr) (e? : Option Le
               let pf ← if isFp then calleeFootprint t
                 else if t.isAppOfArity ``LE.le 4 then do
                   let gm ← mkFreshExprSyntheticOpaqueMVar t
-                  FootprintSolver.solve gm.mvarId! (← FootprintSolver.defaultBoundHook.get)
+                  FootprintSolver.solveMemo ProofMemo.disjointTable gm.mvarId!
+                    (← FootprintSolver.defaultBoundHook.get)
                   instantiateMVars gm
                 -- (the assigned local pushed outward past the result's and the globals' writes)
                 else discharge t X?
@@ -893,7 +898,8 @@ partial def callDet (s d : Lean.Expr) : MetaM Lean.Expr := do
     let pf ← if isFp then calleeFootprint ty
       else if ty.isAppOfArity ``LE.le 4 then do
         let gm ← mkFreshExprSyntheticOpaqueMVar ty
-        try FootprintSolver.solve gm.mvarId! (← FootprintSolver.defaultBoundHook.get)
+        let hook ← FootprintSolver.defaultBoundHook.get
+        try FootprintSolver.solveMemo ProofMemo.disjointTable gm.mvarId! hook
         catch err => throwError "stmt_swap: cannot show that{indentExpr ty}\n: {err.toMessageData}"
         instantiateMVars gm
       else discharge ty none
@@ -1003,7 +1009,7 @@ initialize swapPairHook : IO.Ref (Lean.Expr → Lean.Expr → MetaM (Option Lean
   IO.mkRef fun _ _ => pure none
 
 /-- A proof of `(a; b).Equiv (b; a)`: `swapPairBasic`, else the rules of `swapPairHook`. -/
-def swapPair (a b : Lean.Expr) : MetaM Lean.Expr := do
+def swapPair (a b : Lean.Expr) : MetaM Lean.Expr := StepProfile.step "swap: pair" do
   let st ← saveState
   try swapPairBasic a b
   catch e =>
@@ -1046,7 +1052,8 @@ partial def swapAt (p : Nat) (s₀ : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr)
   return (← mkAppM ``StmtWithHoles.seq #[rest, a], ← swapPair a rest)
 
 /-- Move the statement at position `p` by `k` positions (later for `k > 0`), one swap at a time. -/
-def moveStmt (p : Nat) (k : Int) (s : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) := do
+def moveStmt (p : Nat) (k : Int) (s : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr) :=
+    StepProfile.step "swap: move" do
   let mut cur := s
   let mut pr ← mkEquivRefl s
   let mut pos := p

@@ -239,13 +239,14 @@ def stmtOf (g : MVarId) (side? : Option Nat) : MetaM Lean.Expr := do
 
 /-- One step of `sp` on side `side?`: the first statement, if deterministic, into the
 precondition; `none` if it is not. -/
-def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.withContext do
+def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) :=
+    StepProfile.step "sp: one" <| g.withContext do
   let st ← TacticMisc.openStmt (← stmtOf g side?)
   -- a single statement: `s; skip`, for the rule
   let first := if st.isAppOfArity ``StmtWithHoles.seq 3 then st.getArg! 1 else st
   -- nothing to move past `skip` (and `sp` over it would leave `skip` again, forever)
   if TacticMisc.isSkip (← TacticMisc.openStmt first) then return none
-  let some (_, hd) ← detOf? first | return none
+  let some (_, hd) ← StepProfile.step "sp: det" (detOf? first) | return none
   let g ← if st.isAppOfArity ``StmtWithHoles.seq 3 then pure g
     else HoareSplit.hoareSplit 0 g side?
   let ty ← instantiateMVars (← g.getType)
@@ -265,7 +266,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
       else if ty.isAppOf ``phoareStmt then ``phoareStmt_sp_read
       else if side? == some 2 then ``prhlStmt_sp_right_read else ``prhlStmt_sp_left_read
     let s ← saveState
-    try
+    try StepProfile.step "sp: as a read (`P ∧ x = e`)" do
       let gs ← applyLemma rlem g #[(`hd, hd), (`X, X), (`E, E)]
       let mut rest := #[]
       for h in gs do
@@ -302,7 +303,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
       pure (some rest.toList)
     catch _ => s.restore; pure none
   -- EC's `P /\ x = e` when the update cannot change `P` (its reads simplified, `P` again)
-  let trivialPre ← do
+  let trivialPre ← StepProfile.step "sp: is the precondition `True`" do
     let A := ty.getArg! 0
     forallTelescope (← inferType A) fun xs _ => isDefEq (mkAppN A xs) (mkConst ``True)
   let isReset ← TacticMisc.isReset first
@@ -320,7 +321,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
       else if ty.isAppOf ``phoareStmt then ``phoareStmt_sp_exval
       else if side? == some 2 then ``prhlStmt_sp_right_exval else ``prhlStmt_sp_left_exval
     let s ← saveState
-    try
+    try StepProfile.step "sp: with the old value (`∃ x0, …`)" do
       let gs ← applyLemma elem g #[(`hd, hd), (`X, X), (`E, E)]
       let mut rest := #[]
       for h in gs do
@@ -347,7 +348,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
     catch _ => s.restore; pure none
   let kept? ← if read?.isSome then pure read? else if trivialPre then pure none else do
     let s ← saveState
-    try
+    try StepProfile.step "sp: precondition kept" do
       let gs ← applyLemma keep g #[(`hd, hd)]
       -- `hA` (the invariance) is the open argument before the judgment
       let some hA := gs[gs.size - 2]? | throwError "sp: unexpected arguments"

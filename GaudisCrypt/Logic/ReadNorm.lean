@@ -49,7 +49,8 @@ open Lean Meta TacticMisc
 
 /-- The target of `g`, a proposition about the states `σs` (free variables of its context), in
 read normal form (see the module docstring). -/
-def normalize (g : MVarId) (σs : Array FVarId) : MetaM MVarId := g.withContext do
+def normalize (g : MVarId) (σs : Array FVarId) : MetaM MVarId :=
+    StepProfile.step "skip: normalize" <| g.withContext do
   -- reads through writes, resets, renamings
   let g ← do
     let ty ← instantiateMVars (← g.getType)
@@ -111,8 +112,9 @@ def generalizeStrict (tac : String) (g : MVarId) : MetaM MVarId := do
     throwError "{tac}: expected a goal about one or two program states, `∀ σ, …`, got{indentExpr ty}"
   let (σs, g1) ← g.introN n
   let g2 ← normalize g1 σs
-  -- where a state is used other than by a read (printed in the states' context)
-  let bad ← g2.withContext do
+  -- where a state is used other than by a read (printed in the states' context): for the error
+  -- messages, so looked for when there is an error
+  let bad : MetaM MessageData := g2.withContext do
     let (_, bs) ← (offenders σs (← instantiateMVars (← g2.getType))).run #[]
     if bs.isEmpty then pure m!"" else
       addMessageContext m!"\na state is used other than by a read in normal form in{indentD
@@ -120,16 +122,16 @@ def generalizeStrict (tac : String) (g : MVarId) : MetaM MVarId := do
   let (_, g3) ← g2.revert σs (preserveOrder := true)
   let g4 ← try
       if n == 1 then generalizeReads g3 else PRHLWp.generalizeReadsRel g3 (normDec := true)
-    catch e => throwError "{tac}: the reads cannot be generalized{bad}\n{e.toMessageData}"
+    catch e => throwError "{tac}: the reads cannot be generalized{← bad}\n{e.toMessageData}"
   -- no state may be left
   let ty4 ← instantiateMVars (← g4.getType)
   if (count (← whnfR ty4) 0) > 0 then
-    throwError "{tac}: a state is still used after the reads are generalized{bad}\
+    throwError "{tac}: a state is still used after the reads are generalized{← bad}\
       \ngoal:{indentExpr ty4}"
   return g4
 
 /-- EC's `skip` on a judgment whose code is used up (see the module docstring). -/
-def ecSkip (g : MVarId) : MetaM MVarId := g.withContext do
+def ecSkip (g : MVarId) : MetaM MVarId := StepProfile.step "ec_skip" <| g.withContext do
   let ty := (← instantiateMVars (← g.getType)).cleanupAnnotations
   let g ← if ty.isAppOf ``hoareStmt then do
       let gs ← g.apply (← mkConstWithFreshMVarLevels ``hoare_skip_of_imp)
