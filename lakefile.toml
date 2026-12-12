@@ -27,6 +27,14 @@ scope = "leanprover"
 name = "doc-gen4"
 rev = "v4.31.0"
 
+[[require]]
+# The Lean library of Aeneas (Rust to Lean), at a commit on Lean and mathlib v4.31.0.
+# Used by `GaudisCrypt/Examples/Aeneas` only.
+name = "aeneas"
+git = "https://github.com/AeneasVerif/aeneas.git"
+rev = "74a460a2f80ecea481bbdf1a08f881633c3bb097"
+subDir = "backends/lean"
+
 [[lean_lib]]
 name = "GaudisCrypt"
 roots = ["GaudisCrypt", "GaudisCrypt.CounterExamples.All"]
