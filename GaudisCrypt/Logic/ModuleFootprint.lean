@@ -160,7 +160,8 @@ initialize noBoundCache : IO.Ref (Std.HashSet Lean.Expr) ← IO.mkRef {}
 
 /-- `concreteBound`, each module bounded once for a file: `concreteBound` is slow (`fp_module`
 over the module's code, seconds for a module of SHA-3), and the same modules are asked for in
-every proof.  The bound is an answer of `ProofMemo.memo` (the question: the module): kept closed
+every proof.  The bound is an answer of `ProofMemo.memoOnce` (the question: the module; found
+by one proof at a time, the others waiting for it): kept closed
 over the module's variables and the hypotheses the proof uses, so that it serves the other proofs
 of the file about the same module, and with the auxiliary lemmas `fp_module` made replaced by
 their proofs, so that it stays good when the attempt it was found in is undone. -/
@@ -173,8 +174,12 @@ def cachedBound : FootprintSolver.BoundHook := fun M => do
   -- the question "a bound of `M`", as a term: the answer proves `FVP.fvP M ≤ B` for some `B`
   let question := mkApp (mkConst `GaudisCrypt.ModuleFootprint.cachedBound.question) M
   try
-    let pf ← ProofMemo.memo ProofMemo.boundTable question FootprintSolver.restrictionLike do
-      let some pf ← concreteBound M | throwError "no bound read off the code of{indentExpr M}"
+    let pf ← ProofMemo.memoOnce ProofMemo.boundsInFlight ProofMemo.boundTable question
+        FootprintSolver.restrictionLike do
+      -- (in the table of steps, by module: which modules are read, and how often)
+      let name := s!"fp: the code of {M.getAppFn.constName?.getD .anonymous}"
+      let some pf ← StepProfile.step name (concreteBound M)
+        | throwError "no bound read off the code of{indentExpr M}"
       pure pf
     return some pf
   catch e =>

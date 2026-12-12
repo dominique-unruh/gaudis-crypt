@@ -395,16 +395,19 @@ conditions on the single reads and writes of `s`, callees included.  Reads and w
 variables, writes of `X` (or of a component of it, `X` a pair of variables) and reads of
 expressions in `X` (or its components) and the locals are closed. -/
 elab "within_lens" : tactic => do
-  liftMetaTactic (stmtPredSplit ``StmtWithHoles.Within ·)
+  StepProfile.step "within: split" (liftMetaTactic (stmtPredSplit ``StmtWithHoles.Within ·))
   -- a return value: unfold the procedure it is read off, if any
-  evalTactic (← `(tactic| all_goals run_tac liftMetaTactic1 fun g => some <$> unfoldModuleProcs g))
-  evalTactic (← `(tactic| all_goals run_tac liftMetaTactic1 fun g => some <$> unfoldReturnVals g))
-  evalTactic (← `(tactic| all_goals first
-    | exact fun _ _ _ => rfl
-    | exact Setter.within_of_locals (fun _ _ _ => rfl) (fun _ _ => rfl)
-    | exact Setter.within_self (fun _ _ => rfl)
+  StepProfile.step "within: unfold" do
+    evalTactic (← `(tactic| all_goals run_tac liftMetaTactic1 fun g => some <$> unfoldModuleProcs g))
+    evalTactic (← `(tactic| all_goals run_tac liftMetaTactic1 fun g => some <$> unfoldReturnVals g))
+  -- the rules, in the order they are tried (the first that closes the goal; a goal none closes
+  -- is left)
+  let alts : Array (TSyntax `tactic) := #[
+    ← `(tactic| exact fun _ _ _ => rfl),
+    ← `(tactic| exact Setter.within_of_locals (fun _ _ _ => rfl) (fun _ _ => rfl)),
+    ← `(tactic| exact Setter.within_self (fun _ _ => rfl)),
     -- a write of a component of `X` (a pair of variables)
-    | exact Setter.within_of_global (fun _ _ => rfl)
+    ← `(tactic| exact Setter.within_of_global (fun _ _ => rfl)
         (fun _ _ => by
           simp only [Lens.pair, Lens.get_set, Lens.set_get]
           try simp only [Lens.get_set, Lens.set_get, Lens.get_of_disjoint_set,
@@ -413,17 +416,58 @@ elab "within_lens" : tactic => do
         (fun _ _ _ h => by
           simp only [Lens.pair, Prod.mk.injEq] at h
           simp only [Lens.pair, Lens.set_get, Lens.get_of_disjoint_set,
-            Lens.get_of_disjoint_set', h])
+            Lens.get_of_disjoint_set', h])),
     -- a read of `X`, or of components of it
-    | exact fun _ _ h => by
+    ← `(tactic| exact fun _ _ h => by
         try simp only [Lens.pair, Prod.mk.injEq] at h
         simp_reads
         try simp only [h]
         try rfl
         -- under a `decide` whose instance is stated in another form: compare the propositions
         try (first | (refine congrArg pure ?_; rw [decide_eq_decide]) | rw [decide_eq_decide])
-          <;> simp only [h] <;> exact Iff.rfl
-    | skip))
+          <;> simp only [h] <;> exact Iff.rfl)]
+  -- Which rules can close a goal is read off its form (the goals are `Getter.Within X e` and
+  -- `Setter.Within X x` unfolded: two variables before the hypothesis for a read, three for a
+  -- write), and they are tried first: a rule that does not fit fails by an `rfl` that has to
+  -- unfold the read or the write to find out (25 ms each; under the old order a read of `X` paid
+  -- for four rules before its own).  The other rules follow, so that a goal is closed whenever
+  -- some rule closes it, as before.
+  let env ← getEnv
+  let readsGlobals (e : Lean.Expr) : Bool :=
+    (e.find? fun t => match t with
+      | .const c _ => c == ``ProgramState.globals || c == ``ProgramState.globalL ||
+          c == ``Lens.intoGlobal || env.contains (c ++ `key_eq)
+      | .proj ``ProgramState 0 _ => true
+      | _ => false).isSome
+  let rec vars (t : Lean.Expr) (n : Nat) : Nat × Lean.Expr := match t with
+    | .forallE _ d b _ => if d.isAppOf ``Eq then (n, b) else vars b (n + 1)
+    | _ => (n, t)
+  let mut left : Array MVarId := #[]
+  for g in ← getGoals do
+    if ← g.isAssigned then continue
+    let ty ← instantiateMVars (← g.getType)
+    let (n, concl) := vars ty 0
+    let (kind, order) :=
+      if n == 2 then
+        -- a read: of the locals only (rule 1), or of `X` (rule 5)
+        ("read", if readsGlobals concl then [4, 0, 1, 2, 3] else [0, 4, 1, 2, 3])
+      else if n == 3 then ("write", [1, 2, 3, 0, 4])
+      else ("goal", [0, 1, 2, 3, 4])
+    let mut closed := false
+    for k in order do
+      let s ← saveState
+      let ok ← StepProfile.step s!"within: a {kind}, rule {k + 1}" do
+        try
+          -- (as under `first`: an error is the rule's failure, not a `sorry` with a message)
+          let gs ← withoutRecover (evalTacticAt alts[k]! g)
+          if gs.isEmpty then pure true else s.restore; pure false
+        catch _ => s.restore; pure false
+      if ok then
+        StepProfile.count s!"within: a {kind} closed by rule {k + 1}"
+        closed := true
+        break
+    unless closed do left := left.push g
+  setGoals left.toList
 
 /-! ## `fp_module`: the footprint of a concrete module -/
 

@@ -152,15 +152,22 @@ hypotheses it uses, the lemmas made since `before` replaced by their proofs
 parameter the question does not have. -/
 def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
     (before : Environment) : MetaM Unit := do
-  if pf.hasMVar then return
+  if pf.hasMVar then
+    StepProfile.count "memo: not kept (a metavariable in the proof)"
+    return
   let pf ← inlineNewTheorems before pf
-  let some all ← closure pf | return
+  let some all ← closure pf
+    | StepProfile.count "memo: not kept (a `let` variable in the proof)"
   let extras := all.filter fun x => !xs.contains x
   let args := xs ++ extras
   let cl ← mkLambdaFVars args pf
-  if cl.hasFVar || cl.hasMVar then return
+  if cl.hasFVar || cl.hasMVar then
+    StepProfile.count "memo: not kept (the proof does not close)"
+    return
   let keyParams := (collectLevelParams {} key).params
-  unless (collectLevelParams {} cl).params.all keyParams.contains do return
+  unless (collectLevelParams {} cl).params.all keyParams.contains do
+    StepProfile.count "memo: not kept (a universe parameter)"
+    return
   let mut extraTypes : Array Expr := #[]
   for x in extras do
     let T ← instantiateMVars (← inferType x)
@@ -170,7 +177,9 @@ def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
   let mut consts : Array (Name × Expr) := #[]
   for c in cl.getUsedConstants do
     if (env.getModuleIdxFor? c).isSome then continue
-    unless env.containsOnBranch c do return
+    unless env.containsOnBranch c do
+      StepProfile.count s!"memo: not kept (a constant of another branch: …{c.components.getLast!})"
+      return
     let some v := env.findConstVal? c | return
     consts := consts.push (c, v.type)
   let f : Found := { proof := cl, extraTypes, consts }
@@ -194,7 +203,9 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
   let t ← (table.get : MetaM _)
   -- a proof found before: its further hypotheses, by their types, in this context
   for f in t.found.getD key #[] do
-    unless f.consts.all (fun (c, type) => onBranch env c type) do continue
+    unless f.consts.all (fun (c, type) => onBranch env c type) do
+      (StepProfile.count "memo: a proof found before, its constants not here" : MetaM Unit)
+      continue
     let mut args := xs
     let mut ok := true
     for T in f.extraTypes do
@@ -204,7 +215,9 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
         if (← instantiateMVars d.type) == T then return some d.toExpr else return none : MetaM _)
       match h? with
       | some h => args := args.push h
-      | none => ok := false; break
+      | none =>
+          (StepProfile.count "memo: a proof found before, a hypothesis not here" : MetaM Unit)
+          ok := false; break
     if ok then
       (StepProfile.count "memo: a proof found before" : MetaM Unit)
       return f.proof.beta args
@@ -226,6 +239,43 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
   (keep table key xs pf before : MetaM Unit)
   return pf
 
+/-- The questions being answered at this moment (`memoOnce`): the proof that is answering (its
+name generator's prefix: a proof checked on its own has its own), and a promise resolved when
+it is done. -/
+abbrev InFlight := Std.HashMap Expr (Name × IO.Promise Unit)
+
+/-- **`memo`, one proof answering at a time**: a proof that asks while another one is answering
+the same question waits for that answer.  For the expensive answers the proofs of a file ask for
+at the same time: two long proofs both start by asking for the footprint of the same module
+(nine seconds of work for `Handle`'s `G1.S`), and each would find it for itself.
+
+The proof that waits cannot be the one the other is waiting for: the questions asked while
+answering a question are about smaller things (the modules a module is built from).  A proof
+never waits for itself. -/
+def memoOnce (inFlight : IO.Ref InFlight) (table : IO.Ref Table) (ty : Expr)
+    (relevant : LocalDecl → Bool) (prove : MetaM Expr) : MetaM Expr := do
+  unless ec.memo.get (← getOptions) do return ← prove
+  let ty ← instantiateMVars ty
+  let some xs ← closure ty | memo table ty relevant prove
+  let key ← mkForallFVars xs ty
+  if key.hasFVar || key.hasMVar then return ← memo table ty relevant prove
+  let me := (← getThe Core.State).ngen.namePrefix
+  -- while another proof is answering: wait (it then is in the table, or that proof failed)
+  repeat
+    let some (owner, promise) := (← inFlight.get)[key]? | break
+    if owner == me then break
+    StepProfile.count "memo: waited for another proof's answer"
+    discard <| IO.wait promise.result?
+  let promise ← IO.Promise.new
+  let mine ← inFlight.modifyGet fun m =>
+    if m.contains key then (false, m) else (true, m.insert key (me, promise))
+  try
+    memo table ty relevant prove
+  finally
+    if mine then
+      inFlight.modify (·.erase key)
+      promise.resolve ()
+
 /-! ### The tables
 
 Declared here, in a file of their own: a reference made by `initialize` cannot be read while
@@ -243,6 +293,9 @@ initialize disjointBasicTable : IO.Ref Table ← IO.mkRef {}
 
 /-- The bounds of concrete modules read off their code (`ModuleFootprint.cachedBound`). -/
 initialize boundTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The modules whose code is being read at this moment (`memoOnce`). -/
+initialize boundsInFlight : IO.Ref InFlight ← IO.mkRef {}
 
 /-- The goals `fp_finite` has settled. -/
 initialize finiteTable : IO.Ref Table ← IO.mkRef {}
