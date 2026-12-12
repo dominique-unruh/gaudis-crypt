@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.Granular
+import GaudisCrypt.Logic.ProofMemo
 
 /-!
 # Footprint disjointness from module restrictions
@@ -400,6 +401,27 @@ def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit := 
     solveFvP hook g'
   else
     solveFvP hook g
+
+/-- The hypotheses the solver reads: restrictions (`F ≤ Sᶜ`, a declared module, a restricted
+region) and finite supports.  What a failure of the solver can depend on, besides the local
+instances (`ProofMemo.memo`). -/
+def restrictionLike (d : LocalDecl) : Bool :=
+  let t := d.type
+  t.isAppOf ``Footprint.Restricted || t.isAppOf `GaudisCrypt.Module.Declared ||
+    t.isAppOf ``Module.ECModule || t.isAppOf ``Footprint.FinitelySupported ||
+    (t.isAppOfArity ``LE.le 4 && (t.getArg! 3).isAppOf ``Compl.compl)
+
+/-- **`solve`, each goal settled once for a file** (`ProofMemo.memo`, in `table`: one table for
+each `hook`).  As the discharger of a rewrite (`glob A` past a write, `touched_set_of_le_compl`)
+the solver is asked the same goal at every place the rewrite applies. -/
+def solveMemo (table : IO.Ref ProofMemo.Table) (g : MVarId) (hook : BoundHook) : MetaM Unit :=
+    g.withContext do
+  let ty ← instantiateMVars (← g.getType)
+  let pf ← ProofMemo.memo table ty restrictionLike do
+    let m ← mkFreshExprSyntheticOpaqueMVar ty
+    solve m.mvarId! hook
+    instantiateMVars m
+  g.assign pf
 
 end FootprintSolver
 

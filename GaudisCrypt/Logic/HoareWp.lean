@@ -100,10 +100,7 @@ def simpGoalArg (decls : List Name) (g : MVarId) (i : Nat) : MetaM MVarId := g.w
   let ty ← instantiateMVars (← g.getType)
   let (f, args) := (ty.getAppFn, ty.getAppArgs)
   let some B := args[i]? | throwError "simpGoalArg: no argument {i} in{indentExpr ty}"
-  let mut thms : SimpTheorems := {}
-  for n in decls do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+  let thms ← ProofMemo.simpTheoremsOf decls
   let ctx ← Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
     (congrTheorems := ← getSimpCongrTheorems)
   let (r, _) ← simp B ctx #[← Simp.getSimprocs]

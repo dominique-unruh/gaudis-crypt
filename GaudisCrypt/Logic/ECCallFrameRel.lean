@@ -141,24 +141,41 @@ reads: those `M` stays out of, or, for a variable, does not write (EC's call kee
 with `Module.Proc.frame_and`. -/
 def frameFor (M : Lean.Expr) (xs Rs : Array Lean.Expr) : TermElabM Lean.Expr := do
   let MS ← Term.exprToSyntax M
+  -- what the callee keeps is found once for a file (`ProofMemo.memo`, the question being the
+  -- callee with the variable or the region): a call of the same procedure comes again, in this
+  -- proof and in the next ones.  (Not with `ec.frameWrites false`, which changes what is kept.)
+  let framed (tag : Name) (x : Lean.Expr) (find : TermElabM (Option Lean.Expr)) :
+      TermElabM (Option Lean.Expr) := do
+    unless ec.frameWrites.get (← getOptions) do return ← find
+    try
+      let e ← ProofMemo.memo ProofMemo.calleeFrameTable (mkApp2 (mkConst tag) M x)
+        FootprintSolver.restrictionLike do
+          let some e ← find | throwError "frame: not kept"
+          pure e
+      return some e
+    catch _ => return none
   let mut parts : Array Lean.Expr := #[]
   for x in xs do
     let XS ← Term.exprToSyntax x
-    if let some e ← elabClean (← `(Module.Proc.frame_lens (M := $MS) $XS (by fp_disjoint))) then
-      parts := parts.push e
-    -- EC's frame by writes: `M` reads `X` but does not write it
-    else if let some e ← frameLensWrites? M x then
-      parts := parts.push e
+    let e? ← framed `GaudisCrypt.ECCallEquiv.frameFor.variable x do
+      if let some e ← elabClean (← `(Module.Proc.frame_lens (M := $MS) $XS (by fp_disjoint))) then
+        return some e
+      -- EC's frame by writes: `M` reads `X` but does not write it
+      frameLensWrites? M x
+    if let some e := e? then parts := parts.push e
   for R in Rs do
     let RS ← Term.exprToSyntax R
-    if let some e ← elabClean
-        (← `(Module.Proc.frame_glob (M := $MS) $RS (by fp_finite) (by fp_disjoint))) then
-      parts := parts.push e
-    else if let some X ← TacticMisc.regionLens? R then
-      let XS ← Term.exprToSyntax X
-      if let some e ← elabClean (← `(Module.Proc.frame_region (M := $MS) $XS (R := $RS)
-          (by first | rfl | simp only [Footprint.lens_pair]) (by fp_disjoint))) then
-        parts := parts.push e
+    let e? ← framed `GaudisCrypt.ECCallEquiv.frameFor.region R do
+      if let some e ← elabClean
+          (← `(Module.Proc.frame_glob (M := $MS) $RS (by fp_finite) (by fp_disjoint))) then
+        return some e
+      if let some X ← TacticMisc.regionLens? R then
+        let XS ← Term.exprToSyntax X
+        if let some e ← elabClean (← `(Module.Proc.frame_region (M := $MS) $XS (R := $RS)
+            (by first | rfl | simp only [Footprint.lens_pair]) (by fp_disjoint))) then
+          return some e
+      return none
+    if let some e := e? then parts := parts.push e
   match parts.back? with
   | none => mkAppM ``Module.Proc.frame_true #[M]
   | some last => parts.pop.foldrM (fun p acc => mkAppM ``Module.Proc.frame_and #[p, acc]) last

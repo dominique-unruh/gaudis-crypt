@@ -277,13 +277,25 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) := g.
           let (_, h') ← h.intros
           h'.refl; continue
         if tag == `hA || tag == `hE then
-          let [] ← Term.TermElabM.run' (Tactic.run h (do
-              evalTactic (← `(tactic| first
+          -- (each alternative closes the goal or fails, so their order does not change what
+          -- `sp` does, only how long it takes.  `ec_trivial` on the goal as it stands comes
+          -- last: its `assumption`, `rfl` and `decide` compare the conditions before and after
+          -- the write by unfolding them, and fail slowly where the reads have to be simplified.
+          -- For `hA`, the precondition kept, the alternative that ends with an assumption comes
+          -- before the one that ends with `done`, which is `hE`'s, an equation)
+          let tac ← if tag == `hA then `(tactic| first
                 | (intros; with_reducible rfl)
-                | (intros; ec_trivial)
+                | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
+                | (simp_reads; intros; norm_decide; assumption)
+                | (intros; simp_reads; done)
+                | (intros; ec_trivial))
+            else `(tactic| first
+                | (intros; with_reducible rfl)
                 | (intros; simp_reads; done)
                 | (intros; simp_reads; norm_decide; first | ec_trivial | assumption | exact id)
-                | (simp_reads; intros; norm_decide; assumption)))))
+                | (simp_reads; intros; norm_decide; assumption)
+                | (intros; ec_trivial))
+          let [] ← Term.TermElabM.run' (Tactic.run h (evalTactic tac))
             | throwError "not kept"
           continue
         rest := rest.push h

@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.StmtEquiv
+import GaudisCrypt.Logic.ProofMemo
 
 /-!
 # Judgments about statements, generically
@@ -238,12 +239,10 @@ def forSides (side? : Option Nat) (g : MVarId) (step : Option Nat → MVarId →
   return g
 
 /-- Simplify `e` with `simp only` over the declarations `decls` (theorems rewritten with,
-definitions unfolded) and the simprocs `procs` along with the default ones. -/
+definitions unfolded; the set built once for a file, `ProofMemo.simpTheoremsOf`) and the
+simprocs `procs` along with the default ones. -/
 def simpWithNames (decls procs : List Name) (e : Lean.Expr) : MetaM Simp.Result := do
-  let mut thms : SimpTheorems := {}
-  for n in decls do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+  let thms ← ProofMemo.simpTheoremsOf decls
   let mut sp ← Simp.getSimprocs
   for n in ``reduceDecide :: procs do sp ← sp.add n (post := true)
   let ctx ← Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])

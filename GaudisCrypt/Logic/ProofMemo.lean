@@ -1,0 +1,338 @@
+import Lean
+
+/-!
+# Answers found before
+
+Some of our solvers are asked the same question again and again: the side conditions of a frame
+(`StmtSwap.discharge`: does a write keep a variable?) for every variable a condition reads against
+every write of the code, at every `conseq`, `while` and `call`; the footprint solver
+(`fp_disjoint`) as the discharger of a rewrite, once for every place the rewrite applies; and
+all of them again in the next proof of the file about the same code.  EasyCrypt answers such a
+question by looking at the syntax; here an answer is a proof, found by search.  `ProofMemo.memo`
+keeps the answers found in a file:
+
+* **a proof** is kept closed over the free variables of the question and over the hypotheses the
+  proof uses.  It answers the same question in any later proof where hypotheses of the same types
+  are in the context (found by their types), and where the constants of this file it names are
+  there, with the types they had (a proof found in a later declaration may use a lemma an earlier
+  one, checked at the same time, does not have; a lemma `simp` made on the way exists in the
+  declaration it was made in);
+* **a failure** is kept for the declaration it was found in, the options, and the hypotheses it
+  can depend on (`relevant`, and the local instances): the same question with the same
+  hypotheses fails again.  A solver that ran out of heartbeats or recursion depth has not
+  answered, and nothing is kept.
+
+**What is assumed.**  The answer of a solver to a question depends on the question, on the
+hypotheses and on the constants it names.  A proof found under an attribute, an instance or an
+option that is local to a part of the file is used in the rest of the file too
+(`set_option ec.memo false` switches the tables off for a part of a file where that matters).
+
+The tables live in `IO.Ref`s, so they are per file (per `lean` process), shared by its proofs.
+What a solver does is unchanged: with or without the table it gives a proof of the question or
+fails.
+-/
+
+namespace GaudisCrypt.ProofMemo
+
+open Lean Meta
+
+/-- `set_option ec.memo false`: every question is answered anew (no answer of `ProofMemo.memo`'s
+tables is used, none is kept). -/
+register_option ec.memo : Bool := {
+  defValue := true
+  descr := "solvers: use the answers found before in this file (Logic/ProofMemo.lean)"
+}
+
+/-- `set_option ec.setCache false`: the theorem sets built from lists of names are built at
+every call. -/
+register_option ec.setCache : Bool := {
+  defValue := true
+  descr := "tactics: build each `simp only` set of a list of names once for a file"
+}
+
+/-- A proof found for a question: closed over the free variables of the question (first) and
+then over the further hypotheses it uses; the types of these hypotheses, each under the
+variables before it; and the constants of the proof that this file declares, each with its
+type. -/
+structure Found where
+  proof : Expr
+  extraTypes : Array Expr
+  consts : Array (Name × Expr)
+
+/-- The answers found so far: proofs by question (the question closed over its free variables),
+and the questions that failed, each with the place it failed in (`failureScope`). -/
+structure Table where
+  found : Std.HashMap Expr (Array Found) := {}
+  failed : Std.HashSet (Expr × UInt64) := {}
+
+instance : Inhabited Table := ⟨{}⟩
+
+/-- The free variables of `e` and, transitively, of their types, in the order of the local
+context.  `none` if a metavariable or a `let` variable is involved. -/
+def closure (e : Expr) : MetaM (Option (Array Expr)) := do
+  if e.hasMVar then return none
+  unless e.hasFVar do return some #[]
+  let lctx ← getLCtx
+  let mut s : CollectFVars.State := collectFVars {} e
+  let mut i := 0
+  while i < s.fvarIds.size do
+    let some d := lctx.find? s.fvarIds[i]! | return none
+    if d.isLet then return none
+    let t ← instantiateMVars d.type
+    if t.hasMVar then return none
+    s := collectFVars s t
+    i := i + 1
+  return some ((lctx.sortFVarsByContextOrder s.fvarIds).map mkFVar)
+
+/-- A hash of the options: whether a solver fails can depend on them. -/
+def optionsHash (o : Options) : UInt64 := Id.run do
+  let mut h : UInt64 := 7
+  for (k, v) in o do
+    let hv : UInt64 := match v with
+      | .ofString s => hash s
+      | .ofBool b => hash b
+      | .ofName n => hash n
+      | .ofNat n => hash n
+      | .ofInt i => hash i
+      | .ofSyntax _ => 13
+    h := mixHash h (mixHash (hash k) hv)
+  return h
+
+/-- Where a failure was found: the declaration being checked (the name generator's prefix, which
+a proof checked on its own has its own, and the heartbeat count the check of the command started
+at), the options, the variables of the question, the local instances and the hypotheses
+`relevant` selects, each with its type. -/
+def failureScope (relevant : LocalDecl → Bool) (xs : Array Expr) : MetaM UInt64 := do
+  let mut h : UInt64 := hash (← getThe Core.State).ngen.namePrefix
+  h := mixHash h (hash (← readThe Core.Context).initHeartbeats)
+  h := mixHash h (optionsHash (← getOptions))
+  for x in xs do h := mixHash h (hash x.fvarId!.name)
+  let insts ← getLocalInstances
+  for d in ← getLCtx do
+    if d.isImplementationDetail then continue
+    if relevant d || insts.any (·.fvar.fvarId! == d.fvarId) then
+      h := mixHash (mixHash h (hash d.fvarId.name)) d.type.hash
+  return h
+
+/-- Is the constant `c` in the environment branch being checked, with the type `type`?  Answered
+without waiting for another proof of the file (as `Environment.find?` would, for a constant
+another proof makes): a constant of another branch is not there. -/
+def onBranch (env : Environment) (c : Name) (type : Expr) : Bool :=
+  env.containsOnBranch c && (env.findConstVal? c).any (·.type == type)
+
+/-- Keep the proof `pf` of the question `key` (closed over `xs`): closed over `xs` and the
+hypotheses it uses.  Not kept if a metavariable or a `let` variable is involved, or a universe
+parameter the question does not have. -/
+def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr) : MetaM Unit := do
+  if pf.hasMVar then return
+  let some all ← closure pf | return
+  let extras := all.filter fun x => !xs.contains x
+  let args := xs ++ extras
+  let cl ← mkLambdaFVars args pf
+  if cl.hasFVar || cl.hasMVar then return
+  let keyParams := (collectLevelParams {} key).params
+  unless (collectLevelParams {} cl).params.all keyParams.contains do return
+  let mut extraTypes : Array Expr := #[]
+  for x in extras do
+    let T ← instantiateMVars (← inferType x)
+    extraTypes := extraTypes.push (T.abstract (args.extract 0 (xs.size + extraTypes.size)))
+  -- the constants this file declares (the imported ones are everywhere in the file)
+  let env ← getEnv
+  let mut consts : Array (Name × Expr) := #[]
+  for c in cl.getUsedConstants do
+    if (env.getModuleIdxFor? c).isSome then continue
+    unless env.containsOnBranch c do return
+    let some v := env.findConstVal? c | return
+    consts := consts.push (c, v.type)
+  let f : Found := { proof := cl, extraTypes, consts }
+  table.modify fun t => { t with found := t.found.insert key ((t.found.getD key #[]).push f) }
+
+/-- **An answer found before, or `prove`'s** (see the module docstring): a proof of `ty`.
+`relevant` selects the hypotheses, besides the local instances, that `prove`'s failure can
+depend on. -/
+def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Exception m]
+    (table : IO.Ref Table) (ty : Expr) (relevant : LocalDecl → Bool) (prove : m Expr) :
+    m Expr := do
+  unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
+  let ty ← (instantiateMVars ty : MetaM Expr)
+  let some xs ← (closure ty : MetaM _) | prove
+  let key ← (mkForallFVars xs ty : MetaM Expr)
+  if key.hasFVar || key.hasMVar then return ← prove
+  let lctx ← (getLCtx : MetaM _)
+  let env ← (getEnv : MetaM _)
+  let t ← (table.get : MetaM _)
+  -- a proof found before: its further hypotheses, by their types, in this context
+  for f in t.found.getD key #[] do
+    unless f.consts.all (fun (c, type) => onBranch env c type) do continue
+    let mut args := xs
+    let mut ok := true
+    for T in f.extraTypes do
+      let T := T.instantiateRev args
+      let h? ← (lctx.findDeclRevM? fun d => do
+        if d.isImplementationDetail then return none
+        if (← instantiateMVars d.type) == T then return some d.toExpr else return none : MetaM _)
+      match h? with
+      | some h => args := args.push h
+      | none => ok := false; break
+    if ok then return f.proof.beta args
+  -- a failure found before, in this proof, with these hypotheses
+  let scope ← (failureScope relevant xs : MetaM _)
+  if t.failed.contains (key, scope) then
+    return ← (throwError "no proof (as found before in this proof) of{indentExpr ty}" : MetaM Expr)
+  let pf ← tryCatch (do let pf ← prove; (instantiateMVars pf : MetaM Expr)) fun e => do
+    if (e matches .error ..) && !e.isRuntime then
+      (table.modify fun t => { t with failed := t.failed.insert (key, scope) } : MetaM Unit)
+    throw e
+  -- kept, closed over the question's variables and the hypotheses it uses
+  (keep table key xs pf : MetaM Unit)
+  return pf
+
+/-! ### The tables
+
+Declared here, in a file of their own: a reference made by `initialize` cannot be read while
+its own file is being checked, and the files of the tactics also run them. -/
+
+/-- The side conditions `StmtSwap.discharge` has settled. -/
+initialize dischargeTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The goals `fp_disjoint` (with the footprints read off the code) has settled. -/
+initialize disjointTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The goals `fp_finite` has settled. -/
+initialize finiteTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The frames found: `Stmt.Keeps x s`. -/
+initialize keepsTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The frames found for regions: `Stmt.KeepsRegion F s`. -/
+initialize keepsRegionTable : IO.Ref Table ← IO.mkRef {}
+
+/-- The frames of callees found (`ECCallEquiv.frameFor`): what a callee keeps, by variable and
+by region. -/
+initialize calleeFrameTable : IO.Ref Table ← IO.mkRef {}
+
+/-! ### Theorem sets built from names
+
+The tactics run `simp only` with sets built from lists of names (`HoareWp.simpReadsDecls`, …).
+Building such a set takes milliseconds, and the same few sets are asked for at every step
+(`simp_reads_all` once for each hypothesis, a frame once for each variable and each write), so a
+set that was built is kept.
+
+**Where a kept set can be used.**  `simp` rewrites with equations; a lemma that is not one
+(`a ↔ b`, `¬ p`, a fact `p`) it first states as one, in an auxiliary lemma
+(`mkSimpTheoremFromConst`: `Meta.mkAuxLemma`, named after the declaration being checked).  Such a
+lemma exists in the environment it was made in: the proof of that declaration, and no longer
+there once a failed alternative of a `first` is undone.  So a set that names auxiliary lemmas is
+kept with them, and used where they all are in the environment with the types they were made
+with (`BuiltSet.usable`); a set that names none serves the whole file. -/
+
+/-- A theorem set under construction: the set, the auxiliary lemmas its rules are proved by (each
+with its type and universe parameters), and the definitions whose equation lemmas it uses. -/
+structure SetBuilder where
+  thms : SimpTheorems := {}
+  aux : Array (Name × Expr × List Name) := #[]
+  eqnDefs : Array Name := #[]
+
+namespace SetBuilder
+
+/-- Record the auxiliary lemma of the rule `thm`, if it has one: a rule that comes from a
+declaration and is proved by another constant. -/
+def note (b : SetBuilder) (thm : SimpTheorem) : MetaM SetBuilder := do
+  let .decl d _ _ := thm.origin | return b
+  let .const c _ := thm.proof | return b
+  if c == d then return b
+  let v ← getConstVal c
+  return { b with aux := b.aux.push (c, v.type, v.levelParams) }
+
+/-- Add the rule `thm` (`SimpTheorems.addSimpTheorem`). -/
+def addThm (b : SetBuilder) (thm : SimpTheorem) : MetaM SetBuilder := do
+  let b ← b.note thm
+  return { b with thms := b.thms.addSimpTheorem thm }
+
+/-- Add the theorem `n` as a rewrite rule: what `SimpTheorems.addConst` does. -/
+def addConst (b : SetBuilder) (n : Name) (post := true) : MetaM SetBuilder := do
+  let mut b := b
+  for thm in ← mkSimpTheoremFromConst n (post := post) do b ← b.addThm thm
+  return b
+
+/-- Add the definition `n` to unfold: what `SimpTheorems.addDeclToUnfold` does. -/
+def addDeclToUnfold (b : SetBuilder) (n : Name) : MetaM SetBuilder := do
+  let entries ← mkSimpEntryOfDeclToUnfold n
+  let mut b := b
+  if entries.any (fun e => e matches .thm _ | .toUnfoldThms ..) then
+    b := { b with eqnDefs := b.eqnDefs.push n }
+  for e in entries do
+    if let .thm thm := e then b ← b.note thm
+    b := { b with thms := b.thms.addSimpEntry e }
+  return b
+
+end SetBuilder
+
+/-- A theorem set that was built (see `SetBuilder`). -/
+structure BuiltSet where
+  thms : SimpTheorems
+  aux : Array (Name × Expr × List Name)
+  eqnDefs : Array Name
+
+/-- Are the auxiliary lemmas of the set in the environment branch being checked, as they were
+made?  (No waiting for another proof of the file: `onBranch`.) -/
+def BuiltSet.usable (s : BuiltSet) (env : Environment) : Bool :=
+  s.aux.all fun (c, type, params) =>
+    env.containsOnBranch c &&
+      (env.findConstVal? c).any fun v => v.levelParams == params && v.type == type
+
+/-- The sets built, by the kind of set, the declaration they were built in (anonymous: a set
+without auxiliary lemmas, for the whole file) and the list of names; the newest first. -/
+initialize builtSets : IO.Ref (Std.HashMap (Name × Name × List Name) (Array BuiltSet)) ←
+  IO.mkRef {}
+
+/-- The theorem set `build` makes for the names `decls` (`kind`: which way of making a set), or
+the one made before where that can be used (see above).  `build` has to depend on `kind` and
+`decls` only. -/
+def builtSet (kind : Name) (decls : List Name) (build : MetaM SetBuilder) : MetaM SimpTheorems := do
+  unless ec.setCache.get (← getOptions) do return (← build).thms
+  let env ← getEnv
+  let decl := (← getDeclNGen).namePrefix
+  let sets ← builtSets.get
+  for key in [(kind, Name.anonymous, decls), (kind, decl, decls)] do
+    for s in sets.getD key #[] do
+      if s.usable env then
+        -- the equation lemmas the set uses are made on demand: known in this environment too
+        for n in s.eqnDefs do discard <| getEqnsFor? n
+        return s.thms
+  let b ← build
+  let s : BuiltSet := { thms := b.thms, aux := b.aux, eqnDefs := b.eqnDefs }
+  let key := (kind, if s.aux.isEmpty then Name.anonymous else decl, decls)
+  -- the few newest: the sets of a declaration whose auxiliary lemmas were undone are dead
+  builtSets.modify fun m => m.insert key (#[s] ++ (m.getD key #[]).extract 0 3)
+  return s.thms
+
+/-- `simp only`'s theorem set for the declarations `decls`, added in this order: theorems are
+rewritten with, definitions unfolded.  Kept once built (`builtSet`). -/
+def simpTheoremsOf (decls : List Name) : MetaM SimpTheorems :=
+  builtSet `GaudisCrypt.ProofMemo.simpTheoremsOf decls do
+    let mut b : SetBuilder := {}
+    for n in decls do
+      if (← getConstInfo n) matches .thmInfo _ then b ← b.addConst n
+      else b ← b.addDeclToUnfold n
+    return b
+
+/-- The theorem set of the tactic `simp only [c₁, …, cₙ]` for the constants `decls`, assembled as
+`Elab.Tactic.mkSimpContext` assembles it: `simpOnlyBuiltins` (`eq_self`, `iff_self`) first, then
+each constant as a rewrite rule if its type is a proposition, else as a definition to unfold.
+Kept once built (`builtSet`): the tactic itself resolves its names and builds the set at every
+call. -/
+def simpOnlyTheoremsOf (decls : List Name) : MetaM SimpTheorems :=
+  builtSet `GaudisCrypt.ProofMemo.simpOnlyTheoremsOf decls do
+    let mut b : SetBuilder := {}
+    for n in Elab.Tactic.simpOnlyBuiltins do b ← b.addConst n
+    for n in decls do
+      if ← isProp (← getConstVal n).type then b ← b.addConst n
+      else b ← b.addDeclToUnfold n
+    return b
+
+/-- The inliner's simprocs (`Flatten.cleanContext`): declarations of the library, the same in
+the whole file. -/
+initialize cleanProcsCache : IO.Ref (Option Simp.Simprocs) ← IO.mkRef none
+
+end GaudisCrypt.ProofMemo

@@ -82,10 +82,7 @@ def logicDecls : List Name :=
 /-- `simp only` of `e` with the proofs `rules` and the declarations `decls`. -/
 def simpRules (e : Lean.Expr) (rules : Array Lean.Expr) (decls : List Name)
     (contextual : Bool := false) : MetaM Simp.Result := do
-  let mut thms : SimpTheorems := {}
-  for n in decls do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+  let mut thms ← ProofMemo.simpTheoremsOf decls
   for h in rules, i in [0:rules.size] do
     thms ← thms.add (.other ((`conseq_fact).appendIndexAfter i)) #[] h
   let ctx ← Simp.mkContext (config := { contextual }) (simpTheorems := #[thms])

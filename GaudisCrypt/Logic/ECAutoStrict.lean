@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ReadNorm
 import GaudisCrypt.Logic.StateEq
 import GaudisCrypt.Logic.ECTrivial
+import GaudisCrypt.Logic.ScriptLookahead
 
 /-!
 # EC's `auto` on the strict `skip`
@@ -40,6 +41,7 @@ end GaudisCrypt.ECAutoStrict
 open Lean Meta Elab Tactic GaudisCrypt ECAuto ECAutoStrict in
 /-- **EC's `auto`, strict**: see the module docstring. -/
 elab "ec_auto" : tactic => do
+  let self ← getRef
   -- a goal about values (under its binders): EC's `auto` there is `ec_close`
   -- (`Logic/ECProgress.lean`, which builds on this file, so its syntax is named here), on the goal
   -- as it is (`ec_close` introduces and takes the hypotheses apart itself); EC's one `auto` closes
@@ -82,7 +84,10 @@ elab "ec_auto" : tactic => do
         try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl]))
     -- what EC's `auto` closes by itself (closed, or left as `ec_skip` left it; also when an
     -- attempt runs into a runtime limit, maximum recursion depth in `simp_all` on quantified
-    -- facts about a map being set, which `try` does not catch)
+    -- facts about a map being set, which `try` does not catch).  Not attempted where the script
+    -- goes on with this goal: the attempt then has to fail (`Logic/ScriptLookahead.lean`)
+    if (← getUnsolvedGoals).length == 1 then
+      if ← ScriptLookahead.nextNeedsGoal self then return
     let s ← saveState
     tryCatchRuntimeEx (evalTactic (← `(tactic| (intros; first
       | rfl

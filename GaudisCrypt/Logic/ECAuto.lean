@@ -3,6 +3,7 @@ import GaudisCrypt.Logic.PHoareWp
 import GaudisCrypt.Logic.GlobWrites
 import GaudisCrypt.Logic.ECLossless
 import GaudisCrypt.Logic.ECTrivial
+import GaudisCrypt.Logic.ScriptLookahead
 
 /-!
 # EasyCrypt's `auto` and `rnd` steps for `hoare` and `phoare`
@@ -193,38 +194,49 @@ elab "phoare_auto" : tactic => do
   -- what EC's `auto` closes by itself: `1 = 1`, `x ≤ x` under the binders
   evalTactic (← `(tactic| try (intros; first | rfl | exact le_rfl)))
 
+open Lean Elab Tactic in
 /-- **EC's `auto`** on a relational judgment about statements: `wp`, the samplings on both
 sides by `rnd` (with `wp` after each), `skip` when the code is used up, and the trivial goals
 closed (`simp_all` only when it closes the goal). -/
-macro "equiv_auto" : tactic => `(tactic| (
-  (try stmt_wp)
-  -- the samplings: coupled when both sides end with one, else each by itself (EC's `auto`
-  -- takes a sampling of a lossless distribution on one side)
-  (repeat (first
-    | (equiv_rnd; try stmt_wp)
-    | (equiv_rnd{1}; try stmt_wp)
-    | (equiv_rnd{2}; try stmt_wp)))
-  (try equiv_skip_ec)
-  -- the samplings' mass where the distribution is lossless (`ec_lossless`)
-  (try lossless_simp)
-  (try ((try simp_reads); intros; first
+elab "equiv_auto" : tactic => do
+  let self ← getRef
+  evalTactic (← `(tactic| (
+    (try stmt_wp)
+    -- the samplings: coupled when both sides end with one, else each by itself (EC's `auto`
+    -- takes a sampling of a lossless distribution on one side)
+    (repeat (first
+      | (equiv_rnd; try stmt_wp)
+      | (equiv_rnd{1}; try stmt_wp)
+      | (equiv_rnd{2}; try stmt_wp)))
+    (try equiv_skip_ec)
+    -- the samplings' mass where the distribution is lossless (`ec_lossless`)
+    (try lossless_simp))))
+  -- the trivial goals; not attempted where the script goes on with this goal (the attempt then
+  -- has to fail, `Logic/ScriptLookahead.lean`)
+  if (← getUnsolvedGoals).length == 1 then
+    if ← ScriptLookahead.nextNeedsGoal self then return
+  evalTactic (← `(tactic| try ((try simp_reads); intros; first
     | rfl
     | ec_trivial
     | (clear_decl_hyps; simp_all; done)
     | ((try simp only [eval, Evaluatable.eval, decide_eq_true_eq, decide_eq_false_iff_not] at *)
-       casesm* _ ∧ _; (try subst_vars); glob_reads; first | assumption | (clear_decl_hyps; simp_all; done))))))
+       casesm* _ ∧ _; (try subst_vars); glob_reads; first | assumption | (clear_decl_hyps; simp_all; done)))))
 
 open Lean Elab Tactic ECAuto in
 /-- **EC's `auto`** on a Hoare triple about a statement (the memories of a side goal
 `∀ σ₁, hoare[ … ]` introduced first; the trivial goals closed). -/
 elab "hoare_auto" : tactic => do
+  let self ← getRef
   -- a side goal `∀ σ₁, hoare[ … ]` (EC's `forall &1`, from a one-sided rule): the memory first
   evalTactic (← `(tactic| intros))
   liftMetaTactic1 fun g => do return some (← splitPairReads (← wpAll g))
   liftMetaTactic1 fun g => do
     let s ← saveState
     try return some (← hoareSkipGen g) catch _ => s.restore; return some g
-  -- what EC's `auto` closes by itself
+  -- what EC's `auto` closes by itself; not attempted where the script goes on with this goal
+  -- (the attempt then has to fail, `Logic/ScriptLookahead.lean`)
+  if (← getUnsolvedGoals).length == 1 then
+    if ← ScriptLookahead.nextNeedsGoal self then return
   evalTactic (← `(tactic| try ((try simp_reads); intros; first
     | ec_trivial
     | (clear_decl_hyps; simp_all; done)

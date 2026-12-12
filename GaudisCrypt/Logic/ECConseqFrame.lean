@@ -511,12 +511,23 @@ def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr :=
   let s ← Meta.transform (← instantiateMVars s) (pre := fun e => do
     if let .letE _ _ v b _ := e then return .visit (b.instantiate1 v)
     return .continue)
+  -- (each frame found once for a file, `ProofMemo.memo`: the same code is asked about the same
+  -- variables at the next `conseq`, `while` or `call`, and in the next proof about this code;
+  -- not with `ec.frameWrites false`, which changes what is kept)
+  let memo (table : IO.Ref ProofMemo.Table) (goal : Lean.Expr) (prove : MetaM Lean.Expr) :
+      MetaM Lean.Expr := do
+    let checked : MetaM Lean.Expr := do
+      let pf ← prove
+      unless (← isTypeCorrect pf) do throwError "frame"
+      return pf
+    if ec.frameWrites.get (← getOptions) then
+      ProofMemo.memo table goal FootprintSolver.restrictionLike checked
+    else checked
   let mut kept : Array (Lean.Expr × Lean.Expr) := #[]
   for x in xs do
     let s' ← saveState
     try
-      let pf ← keepsOf s x
-      unless (← isTypeCorrect pf) do throwError "frame"
+      let pf ← memo ProofMemo.keepsTable (← mkAppM ``Stmt.Keeps #[x, s]) (keepsOf s x)
       kept := kept.push (x, pf)
       trace[ec.frame] "kept: {x}"
     catch e =>
@@ -526,8 +537,8 @@ def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr :=
   for F in regions do
     let s' ← saveState
     try
-      let pf ← keepsRegionOf s F
-      unless (← isTypeCorrect pf) do throwError "frame"
+      let pf ← memo ProofMemo.keepsRegionTable (← mkAppM ``Stmt.KeepsRegion #[F, s])
+        (keepsRegionOf s F)
       keptR := keptR.push (F, pf)
       trace[ec.frame] "kept (region): {F}"
     catch e =>

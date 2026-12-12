@@ -274,7 +274,7 @@ elab_rules : tactic
           g.assign (← mkAppM ``Iff.mpr #[← mkAppM ``Footprint.le_compl_comm #[F, S],
             ← mkAppOptM ``bot_le #[none, none, none, ← mkAppM ``Compl.compl #[F]]])
           return
-    FootprintSolver.solve g cachedBound
+    FootprintSolver.solveMemo ProofMemo.disjointTable g cachedBound
 
 open Lean Elab Tactic ModuleFootprint in
 /-- `fp_finite`: close `F.FinitelySupported` (see the module docstring). -/
@@ -282,7 +282,8 @@ elab "fp_finite" : tactic => liftMetaFinishingTactic fun g => g.withContext do
   let ty ← instantiateMVars (← g.getType)
   unless ty.isAppOfArity ``Footprint.FinitelySupported 1 do
     throwError "fp_finite: expected `F.FinitelySupported`, got{indentExpr ty}"
-  g.assign (← finite cachedBound ty.appArg!)
+  g.assign (← ProofMemo.memo ProofMemo.finiteTable ty FootprintSolver.restrictionLike
+    (finite cachedBound ty.appArg!))
 
 /-- `ec_module`: close `Module.ECModule D ext` for a module `D` over a first-order module type
 whose `ext` is the canonical one (see the module docstring). -/

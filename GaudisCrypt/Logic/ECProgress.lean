@@ -172,7 +172,6 @@ elab "mem_eq_reads" : tactic => withMainContext do
         unless (← Gs.get).contains G do Gs.modify (·.push G)
   let Gs ← Gs.get
   if Gs.isEmpty then throwError "mem_eq_reads: no read of a memory in the goal"
-  let simps : Array Ident := GaudisCrypt.PRHLWp.relSimpDecls.toArray.map mkIdent
   let mut added := false
   for pf in eqs do
     let eqTy ← instantiateMVars (← inferType pf)
@@ -198,8 +197,23 @@ elab "mem_eq_reads" : tactic => withMainContext do
         let pfS ← Term.exprToSyntax pf'
         evalTactic (← `(tactic| (
           have hmem := $pfS
-          (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl] at hmem)
-          (try simp only [$[$simps:ident],*] at hmem))))
+          (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl] at hmem))))
+        -- `try simp only [relSimpDecls] at hmem` (`hmem` the last hypothesis), with the theorem
+        -- set built once for the file (`ProofMemo.simpOnlyTheoremsOf`): the tactic resolves its
+        -- seventy names at every call
+        let s' ← saveState
+        try
+          withMainContext do
+            let some d := (← getLCtx).lastDecl | throwError "mem_eq_reads: no hypothesis"
+            let ctx ← Simp.mkContext
+              (simpTheorems := #[← GaudisCrypt.ProofMemo.simpOnlyTheoremsOf
+                GaudisCrypt.PRHLWp.relSimpDecls])
+              (congrTheorems := ← getSimpCongrTheorems)
+            match (← simpGoal (← getMainGoal) ctx (simprocs := #[])
+                (fvarIdsToSimp := #[d.fvarId])).1 with
+            | none => replaceMainGoal []
+            | some (_, g') => replaceMainGoal [g']
+        catch _ => s'.restore
         -- kept only as `G.get x = G.get y`, two memories' reads
         let ok ← withMainContext do
           let some d := (← getLCtx).lastDecl | return false

@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ScriptLookahead
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.Inline
 import GaudisCrypt.Logic.CalleeNorm
@@ -862,7 +863,8 @@ def autoCloseIfAvailable (g : MVarId) : TacticM (List MVarId) := do
 relation left where the statements are used up. -/
 partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 400)
     (eqset : Array Lean.Expr × Array Lean.Expr := (#[], #[]))
-    (inv? : Option (Lean.Expr × Array Lean.Expr) := none) :
+    (inv? : Option (Lean.Expr × Array Lean.Expr) := none)
+    (leaf? : Option (IO.Ref (Option MVarId)) := none) :
     TacticM (List MVarId) := do
   if fuel == 0 then return [g]
   -- the deterministic code at the end of both sides
@@ -888,6 +890,12 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
     if debug.sim.get (← getOptions) then
       IO.eprintln s!"sim (skip): precondition not open: {← ppExpr pre}"
     let g ← equivSkip g
+    -- the implication at the top of the code, its closing attempts left to the caller where it
+    -- asks for that (`leaf?`: in a script that goes on with this goal the attempts have to
+    -- fail, `Logic/ScriptLookahead.lean`)
+    if let some ref := leaf? then
+      ref.set (some g)
+      return [g]
     -- what `closeImp` leaves (the inlined calls' copies of parameters, pairs): `auto_close`, as
     -- for the loops' bodies
     (← closeImp g).flatMapM autoCloseIfAvailable
@@ -928,7 +936,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
         s.restore
         return [g₀]
     let h ← Judgment.simpArg h 3 relSimpDecls []
-    return rt ++ re ++ (← sim h frame? (fuel - 1) eqset inv?)
+    return rt ++ re ++ (← sim h frame? (fuel - 1) eqset inv? leaf?)
   | .call, .call =>
     -- with a frame: the call rule for states equal outside it, the callee's disjointness from
     -- it by `fp_disjoint`
@@ -951,7 +959,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
           | throwError "sim: the callee touches the frame"
         let hp := ms[ip]!.mvarId!
         hp.setKind .syntheticOpaque
-        return ← sim (← Judgment.simpArg hp 3 relSimpDecls []) frame? (fuel - 1) eqset inv?
+        return ← sim (← Judgment.simpArg hp 3 relSimpDecls []) frame? (fuel - 1) eqset inv? leaf?
       catch _ => s.restore
     -- EC's `sim` with an equality set: a region the precondition keeps equal, the callee in it
     -- (not when the precondition keeps all globals equal, `byequiv`'s `={glob}` of the whole
@@ -961,12 +969,12 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
     let mut noEqset? : Option Exception := none
     unless ← keepsAllGlobals ((← prhlGoal g "sim").getArg! 0) do
       match ← callGlob g eqset with
-      | (some g', _) => return ← sim g' frame? (fuel - 1) eqset inv?
+      | (some g', _) => return ← sim g' frame? (fuel - 1) eqset inv? leaf?
       | (none, e?) => noEqset? := e?
     -- a declared module applied to oracles: the equality set as the invariant of its oracles
     if noEqset?.isSome then
       if let some g' ← (← simAbstractCallHook.get) g eqset then
-        return ← sim g' frame? (fuel - 1) eqset inv?
+        return ← sim g' frame? (fuel - 1) eqset inv? leaf?
     -- two concrete callees the equality set's call rule does not take (they are not the same
     -- term: `S(IF'(F)).fi`, `S(Valid2(F)).fi`), in strict mode: `sim` stops here, and its caller
     -- inlines them, as EC's `sim` goes into such callees.  Not the plain call rule below on
@@ -1004,7 +1012,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
           keeps equal that contains the callee); using the plain call rule, which asks for all \
           globals equal" (some e)
     match called? with
-    | some [g'] => sim g' frame? (fuel - 1) eqset inv?
+    | some [g'] => sim g' frame? (fuel - 1) eqset inv? leaf?
     | some gs => return gs
     | none => s.restore; return [g]
   | .loop, .loop =>
@@ -1049,7 +1057,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
         let r ← r.flatMapM autoCloseIfAvailable
         if let some m' := r.head? then
           throwError "sim: the loops' guards or exit:{indentExpr (← instantiateMVars (← m'.getType))}"
-      sim gPre frame? (fuel - 1) eqset inv?
+      sim gPre frame? (fuel - 1) eqset inv? leaf?
     try attempt 0
     catch e =>
       s.restore
@@ -1078,7 +1086,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
           let rb ← rb.flatMapM autoCloseIfAvailable
           if let some r := rb.head? then
             throwError "sim: the loops' bodies:{indentExpr (← instantiateMVars (← r.getType))}"
-          return ← sim gPre frame? (fuel - 1) eqset inv?
+          return ← sim gPre frame? (fuel - 1) eqset inv? leaf?
         catch e =>
           s.restore
           if debug.sim.get (← getOptions) then
@@ -1096,7 +1104,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
     try
       let gs ← runOn g (← `(tactic| equiv_rnd))
       match gs with
-      | [g'] => sim g' frame? (fuel - 1) eqset inv?
+      | [g'] => sim g' frame? (fuel - 1) eqset inv? leaf?
       | _ => return gs
     catch _ =>
       s.restore
@@ -1105,7 +1113,7 @@ partial def sim (g : MVarId) (frame? : Option Lean.Expr := none) (fuel : Nat := 
       try
         let gs ← runOn g (← `(tactic| equiv_rnd_dprod))
         match gs with
-        | [g'] => sim g' frame? (fuel - 1) eqset inv?
+        | [g'] => sim g' frame? (fuel - 1) eqset inv? leaf?
         | _ => return gs
       catch _ => s.restore; return [g]
   | _, _ => return [g]
@@ -1130,9 +1138,22 @@ elab "hoare_inline" "*" : tactic => liftMetaTactic1 fun g => some <$> inlineAllS
 open Lean Elab Tactic ECSim in
 /-- **EC's `sim`**: see the module docstring. -/
 elab "sim" : tactic => withMainContext do
+  let self ← getRef
+  -- does the script go on with this goal (`Logic/ScriptLookahead.lean`)?  The attempts to close
+  -- the implication at the top of the code then have to fail, if that is all `sim` leaves
+  let goesOn ← if (← getUnsolvedGoals).length == 1 then ScriptLookahead.nextNeedsGoal self
+    else pure false
   let g ← ECProc.accessorNorm (← getMainGoal)
   let s ← saveState
-  let gs ← sim g
+  let leaf ← IO.mkRef (none : Option MVarId)
+  let gs ← sim g (leaf? := if goesOn then some leaf else none)
+  -- (with other goals left the attempts are made now, as `sim` makes them)
+  let gs ← match ← leaf.get with
+    | some h =>
+      if gs == [h] then pure gs else
+        gs.flatMapM fun h' => do
+          if h' == h then (← closeImp h).flatMapM autoCloseIfAvailable else pure [h']
+    | none => pure gs
   -- calls of different concrete procedures (`G4.S(F.LRO).f`, `S(IF).f`), where EC's `sim` goes
   -- into the callees: our call rule stops at them (inside a conditional, `sim` then stops before
   -- it and does nothing), so the callees inlined (`inline*`), then `sim` and `auto_close` on what

@@ -2065,25 +2065,34 @@ regions, and rewriting under `decide`. -/
 def cleanSimprocs : List Name :=
   [``reduceVarName, ``reduceChainPair, ``reduceNameSet, ``GaudisCrypt.reduceDecide]
 
-/-- The simp context and simprocs of the cleaning pass, and nothing else. -/
+/-- The simp context and simprocs of the cleaning pass, and nothing else.  The theorem set and
+the simprocs are kept once built (`ProofMemo.builtSet`): the inliner asks for them at every
+step. -/
 def cleanContext : MetaM (Simp.Context × Simp.SimprocsArray) := do
-  let mut thms : SimpTheorems := {}
-  -- every lemma is used as a rewrite *with its proof*, even those proved by `rfl`: `simp` would
-  -- apply an `rfl` lemma as a definitional step and leave no trace, and checking the result then
-  -- makes the unifier re-derive the step, which it may do by unfolding the renaming lenses and
-  -- evaluating names (`(x.chain y).chain z =?= x.chain (y.chain z)` first tries `x.chain y =?= x`)
-  for n in cleanLemmas do
-    for thm in ← mkSimpTheoremFromConst n do
-      thms := thms.addSimpTheorem { thm with rfl := false }
-  -- `chainGetter` is unfolded on the way down, so the lemmas about a `chainGetter` have to fire
-  -- before that: as pre-lemmas (a lens read as a getter, `L.toGetter`, has no `eval` in it for the
-  -- expression lemmas to find)
-  for n in cleanPreLemmas do
-    for thm in ← mkSimpTheoremFromConst n (post := false) do
-      thms := thms.addSimpTheorem { thm with rfl := false }
-  for n in cleanUnfold do thms ← thms.addDeclToUnfold n
-  let mut procs : Simprocs := {}
-  for n in cleanSimprocs do procs ← procs.add n (post := true)
+  let thms ← ProofMemo.builtSet `GaudisCrypt.Flatten.cleanContext [] do
+    let mut b : ProofMemo.SetBuilder := {}
+    -- every lemma is used as a rewrite *with its proof*, even those proved by `rfl`: `simp` would
+    -- apply an `rfl` lemma as a definitional step and leave no trace, and checking the result then
+    -- makes the unifier re-derive the step, which it may do by unfolding the renaming lenses and
+    -- evaluating names (`(x.chain y).chain z =?= x.chain (y.chain z)` first tries `x.chain y =?= x`)
+    for n in cleanLemmas do
+      for thm in ← mkSimpTheoremFromConst n do
+        b ← b.addThm { thm with rfl := false }
+    -- `chainGetter` is unfolded on the way down, so the lemmas about a `chainGetter` have to fire
+    -- before that: as pre-lemmas (a lens read as a getter, `L.toGetter`, has no `eval` in it for the
+    -- expression lemmas to find)
+    for n in cleanPreLemmas do
+      for thm in ← mkSimpTheoremFromConst n (post := false) do
+        b ← b.addThm { thm with rfl := false }
+    for n in cleanUnfold do b ← b.addDeclToUnfold n
+    return b
+  let procs ← match ← ProofMemo.cleanProcsCache.get with
+    | some procs => pure procs
+    | none => do
+        let mut procs : Simprocs := {}
+        for n in cleanSimprocs do procs ← procs.add n (post := true)
+        ProofMemo.cleanProcsCache.set (some procs)
+        pure procs
   -- every way `simp` could touch a `let` is switched off: `zeta`/`zetaDelta` (substituting),
   -- `zetaUnused` (dropping a binder the statement does not mention), `zetaHave` and `letToHave`
   let ctx ← Simp.mkContext

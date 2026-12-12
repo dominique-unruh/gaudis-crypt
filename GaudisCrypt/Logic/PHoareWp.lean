@@ -245,10 +245,7 @@ def ewpSimprocs : MetaM Simp.Simprocs := do
 /-- Simplify `e` with `simp only` over `decls` (theorems rewritten with, definitions unfolded)
     and the default simprocs. -/
 def simpExprWith (decls : List Name) (e : Lean.Expr) : MetaM Simp.Result := do
-  let mut thms : SimpTheorems := {}
-  for n in decls do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+  let thms ← ProofMemo.simpTheoremsOf decls
   let ctx ← Simp.mkContext (config := { decide := true }) (simpTheorems := #[thms])
     (congrTheorems := ← getSimpCongrTheorems)
   return (← simp e ctx #[← ewpSimprocs]).1
@@ -432,10 +429,7 @@ syntax (name := phoareSimp) "phoare_simp" (" [" term,* "]")? : tactic
 elab_rules : tactic
   | `(tactic| phoare_simp $[[$hs?,*]]?) => withMainContext do
   let hs : Array Term := (hs?.map (·.getElems)).getD #[]
-  let mut thms : SimpTheorems := {}
-  for n in ewpDecls do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+  let mut thms ← ProofMemo.simpTheoremsOf ewpDecls
   for h in hs do
     let pf ← specRewrite (← elabTerm h none)
     thms ← thms.add (.other `phoare_simp) #[] pf

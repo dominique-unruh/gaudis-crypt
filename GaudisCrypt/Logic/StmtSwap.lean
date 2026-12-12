@@ -6,6 +6,7 @@ import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.LoopCommute
 import GaudisCrypt.Logic.LensWriteNorm
 import GaudisCrypt.Logic.SyntacticFrame
+import GaudisCrypt.Logic.ProofMemo
 
 /-!
 # Swapping statements (EC's `swap`)
@@ -454,10 +455,18 @@ def lensOfSetter? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
       return some (← mkAppM ``Lens.intoGlobal #[X])
   return none
 
+/-- The names of `discharge`'s rules: reads through writes, and resets. -/
+def dischargeDecls : List Name :=
+  HoareWp.simpReadsDecls ++
+    [``resetSetter_set_varLens, ``resetSetter_set_localVarLens, ``resetSetter_comm,
+      ``resetSetter_set_intoGlobal, ``resetSetter_set_globals,
+      ``Setter.throwaway, ``Lens.Disjoint.pair_left,
+      ``Lens.Disjoint.pair_right]
+
 /-- Prove the side condition `ty` (a state equation, or a getter's independence of a write) by
 `simp`: reads through writes (`HoareWp.simpReadsDecls`), writes through `X?` pushed outward,
 writes to locals pushed out past resets. -/
-def discharge (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
+def dischargeCore (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
   let m ← mkFreshExprMVar ty
   let (hs, g) ← m.mvarId!.intros
   -- the instances under `decide` about the propositions as they stand (`normDecide`), so that
@@ -465,9 +474,7 @@ def discharge (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
   let g ← try TacticMisc.normDecideGoal g catch _ => pure g
   -- a frame of several variables (`K` their `Lens.pair`): its equation as each one's
   let (hs, g) ← g.withContext do
-    let mut pt : SimpTheorems := {}
-    pt ← pt.addDeclToUnfold ``Lens.pair
-    pt ← pt.addConst ``Prod.mk.injEq
+    let pt ← ProofMemo.simpTheoremsOf [``Lens.pair, ``Prod.mk.injEq]
     let ctxP ← Simp.mkContext (config := { failIfUnchanged := false }) (simpTheorems := #[pt])
       (congrTheorems := ← getSimpCongrTheorems)
     let (r, _) ← simpGoal g ctxP (fvarIdsToSimp := hs)
@@ -477,17 +484,19 @@ def discharge (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
       if d.isImplementationDetail then acc else acc.push d.fvarId, g)
   let mut thms : SimpTheorems := {}
   -- the equations it assumes (a frame's `K.get gl = K.get σ.globals`), rewritten with
+  let mut eqs := false
   for h in hs do
     let hty ← g.withContext do instantiateMVars (← h.getType)
     if hty.isAppOfArity ``Eq 3 then
       thms ← g.withContext do thms.add (.fvar h) #[] (mkFVar h)
-  for n in HoareWp.simpReadsDecls ++
-      [``resetSetter_set_varLens, ``resetSetter_set_localVarLens, ``resetSetter_comm,
-        ``resetSetter_set_intoGlobal, ``resetSetter_set_globals,
-        ``Setter.throwaway, ``Lens.Disjoint.pair_left,
-        ``Lens.Disjoint.pair_right] do
-    if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
-    else thms ← thms.addDeclToUnfold n
+      eqs := true
+  -- (with no such equation, the rules alone: the set built once for the file)
+  if eqs then
+    for n in dischargeDecls do
+      if (← getConstInfo n) matches .thmInfo _ then thms ← thms.addConst n
+      else thms ← thms.addDeclToUnfold n
+  else
+    thms ← ProofMemo.simpTheoremsOf dischargeDecls
   -- (the rules without `Lens.set_outward`, for the last pass: it and `lensWriteNorm` disagree)
   let thms₀ := thms
   if let some X := X? then
@@ -576,6 +585,14 @@ where
             catch _ => splitClose g' thms' procs fuel
         unless ok do return false
       return true
+
+/-- **`dischargeCore`, each side condition settled once for a file** (`ProofMemo.memo`): a frame
+asks whether a write keeps a variable for every variable a condition reads and every write of the
+code, at every `conseq`, `while` and `call`.  (With `X?`, `stmt_swap`'s own conditions, as
+before.) -/
+def discharge (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
+  if X?.isSome then return ← dischargeCore ty X?
+  ProofMemo.memo ProofMemo.dischargeTable ty (fun _ => false) (dischargeCore ty none)
 
 /-- A proof of `ty` by the rule `lem`: its conclusion unified with `ty`; its premises about
 sub-statements (`Stmt.CommutesWith t u`) by `sub`, the others by `discharge`. -/
