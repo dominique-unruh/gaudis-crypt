@@ -1031,6 +1031,28 @@ SHA3OSecurity GAP 10 remain.
 Branch `gaudi-optimization`.  The question: the SHA-3 files take 43 min, EasyCrypt 5.2 min; where
 does the time go, and what of it is the tactics' own doing.  No proof script was changed.
 
+**Result** (plain `lake build`, one thread, seconds; `ref` is the build of 2026-12-07):
+
+| file | ref | now |
+|---|---:|---:|
+| `Gconcl_list` | 644 | 282 |
+| `SHA3OSecurity` | 397 | 213 |
+| `Gext` | 263 | 96 |
+| `Handle` | 217 | 67 |
+| `ConcreteF` | 161 | 103 |
+| `SHA3_OIndiff` | 154 | 94 |
+| `SHA3Security` | 149 | 85 |
+| `Gconcl` | 134 | 87 |
+| `Gcol` | 102 | 42 |
+| `SecureORO` | 96 | 79 |
+| `Sponge` | 57 | 31 |
+| `SHA3Indiff` | 55 | 31 |
+| `SecureRO` | 51 | 42 |
+| `IndifRO_is_secure` | 38 | 33 |
+| `SLCommon` | 37 | 18 |
+| the other six | 33 | 30 |
+| **all** | **2588 (43.1 min)** | **1333 (22.2 min)** |
+
 **How it was measured.**  Each file alone with Lean's profiler (`-Dprofiler=true
 -Dtrace.profiler=true -Dtrace.profiler.threshold=200`), the trace aggregated by tactic: time
 inside a tactic, time of its own (not of the tactics under it), and the time of attempts that
@@ -1051,7 +1073,8 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    has to fail, or the script would not check.  `Logic/ScriptLookahead.lean`: the tactic finds
    itself in the `by` block (recorded when the block is elaborated) and, if it is an item of a
    sequence, one goal is left, the next item needs a goal and nothing around the sequence
-   catches errors, leaves the attempt out.  Exact for scripts that check.
+   catches errors, leaves the attempt out.  Exact for scripts that check.  (43.1 → 26.8 min,
+   together with 2 and 3.)
 2. *The same question answered again.*  Does this write keep that variable; is this variable
    outside that module; what is the footprint of this module.  Asked at every `conseq`, `call`,
    `while`, in every proof of the file about the same code, and as `simp`'s discharger once for
@@ -1062,7 +1085,9 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    602 times in `Gconcl_list` and 463 times in `SHA3OSecurity`: the old cache held proofs that
    named lemmas of the attempt they were found in (`simp`'s `_simp_k`, equation lemmas), and
    every undone attempt (each call of a tactic as a discharger is undone) made them useless.
-   Kept answers now carry the proofs of such lemmas instead of their names.
+   Kept answers now carry the proofs of such lemmas instead of their names.  The same question
+   in the same context is answered by one lookup; two proofs asking for the same module at the
+   same time: one reads its code, the other waits (`memoOnce`).
 3. *`simp only` sets built at every call* from lists of sixty names: built once
    (`ProofMemo.builtSet`), with the same care about the auxiliary lemmas they name.
 4. *Walking a shared term as a tree.*  `generalize` of the reads at `skip` uses `kabstract`, an
@@ -1070,9 +1095,11 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    the file).  `TacticMisc.generalizeReadsAs` gives the same result in one pass.
 5. *Proof search where the answer can be written down.*  The footprint solver looked for a
    variable in a join of forty footprints by applying a lemma to a goal at every `⊔`
-   (unification, instances): `leSupProof` builds the term.  `within_lens` tried five rules in a
-   fixed order on every read and write of a module's code, each failure an `rfl` that unfolds the
-   write: the rules that fit the goal's form go first (63 s → 41 s in `Handle`).
+   (unification, instances): `leSupProof` builds the term.  It compared the goal's module with
+   every restriction's at every step, by unfolding (`sameFootprint`: kept).  `within_lens` tried
+   five rules in a fixed order on every read and write of a module's code, each failure an
+   `rfl` that unfolds the write: the rules that fit the goal's form go first (63 s → 41 s in
+   `Handle`).
 6. *`simp` on the restrictions.*  `simp_all` simplifies every hypothesis; the restriction of a
    declared module is a join of forty footprints, and at each `⊔` `simp` tries
    `sup_of_le_right` and to prove its side condition: 0.2 s each, 51 s for one `simp_all` in
@@ -1083,20 +1110,37 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    with lemmas proved by `rfl` (`globals_rename_get`); `simp` records no proof for them, and where
    the equality has to be checked (a branch of an `if`, `ite_congr`) the unifier evaluates the
    renaming on the whole state to find it out.  With `implicitDefEqProofs := false` the proofs
-   are recorded.  This is not neutral: with a proof `decide`'s instance is made again, without
-   one it stays stale, the reads in it do not generalize, the older tactics fall back, and
-   scripts are written on that (`PROM.lean`, `ReadNormTest`, one line of `SHA3OSecurity` through
-   `try generalize_reads_all`).  So it is on only for the conditions the inliner transports, in
-   strict mode (`Judgment.simpWithNames (proofsOfRfl := …)`).
+   are recorded (`Handle` 118 → 67 s).  This is not neutral: with a proof `decide`'s instance is
+   made again, without one it stays stale, the reads in it do not generalize, the older tactics
+   fall back, and scripts are written on that (`PROM.lean` l. 1443, `ReadNormTest`, and with it
+   on everywhere in strict mode `SHA3OSecurity` l. 827, through `try generalize_reads_all`).
+   So it is on only for the conditions the inliner transports, in strict mode
+   (`Judgment.simpWithNames (proofsOfRfl := …)`).
+8. *`sp`*: of the two side conditions of `P /\ x = e` the one about the value is settled first
+   (where the value reads its variable the precondition need not be looked at), and
+   `intros; simp_reads` runs once for the two alternatives that started with it.
 
-**What is left**, in the order of what the table of steps shows after these changes:
+**What is left**, in the order of what the table of steps shows after these changes
+(`SHA3OSecurity`, 1160 CPU-s: `sp` 180, the inliner 130, footprints 80 + 47, `wp`'s `simp` 59,
+`skip` 48, frames 70):
 * `sp` proves for every statement that the whole precondition is kept, by `simp`, and the
-  precondition grows with every statement (17% of `SHA3OSecurity`).  EC looks at free variables.
+  precondition grows with every statement.  EC looks at free variables.
 * The inliner cleans the whole statement, and every condition, after every inlined call.
 * `wp` simplifies the whole postcondition after every statement.
 * `simp` itself on our terms: millions of unfoldings of `Lens.toGetter`/`Getter.get` in one
   proof (`set_option diagnostics true`), a read being three reducible layers.
 * The closers' alternatives that fail before one closes the goal (`sim`: the `glob` alternative
   wins fourteen times after six `simp_all`s).
+* The footprint of a module is read off its code in every file that uses the module (once per
+  file now); a lemma made when the module is declared would do it once.
 * Our tactic code is interpreted (23 CPU-min at the start).  `precompileModules` would compile
   it, and needs the Mathlib modules it imports compiled too.
+
+**Not the tactics: declarations that wait** (measured, nothing changed).  An `inductive` is
+added to the environment at once, and that waits for every proof before it in the file (as the
+syntax declarations of 2026-11-19 do).  `Gconcl_list` has four in the middle (`inv_L_L3` l. 1061,
+`INV_L4_ideal` l. 2094, `m_p` l. 2564, `INV_Real` l. 2572), at EC's positions; while the file
+waits there, the proofs after them are not started.  The file as it is: 272 s; a copy with the
+four (and `inv_map`) moved up to after the clones, nothing else changed: 121 s, the same proofs
+checked, on more threads (CPU 514 → 620 s).  That is 2.5 of the 22.2 minutes.  No other SHA-3
+file waits more than a few seconds this way (`Sponge`: 17 s at a `local notation`).
