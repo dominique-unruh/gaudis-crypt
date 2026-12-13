@@ -1055,6 +1055,23 @@ does the time go, and what of it is the tactics' own doing.  No proof script was
 
 Under the profiler, 24 files: wall 2979 → 1504 s, CPU 7853 → 3718 s (the state of round 6).
 
+The table is the state before the last change (point 10 below), measured on a quiet machine.
+The last change, measured while the machine was in use:
+
+| file | before | after |
+|---|---:|---:|
+| `SHA3OSecurity` | 219 | 206 |
+| `SHA3_OIndiff` | 92 | 74 |
+| `SHA3Security` | 88 | 58 |
+| **all** | **1362 (22.7 min)** | **1327 (22.1 min)** |
+
+The CPU time of the build fell more than its wall time (3304 → 3024 s for the pilot build;
+`SHA3OSecurity` 1194 → 935 s, both under the sampler, for 13 s of wall time).  The proofs of a
+file are checked at the same time, four to five threads busy on average in that file; which
+proofs its wall time now waits for was not looked at.  The other files are within 5% of the round
+before in that build (`Gconcl_list` 287 → 299 s), which is the machine: checked alone afterwards
+it takes 279 s, 520 CPU-s, as it did (272 s, 514 CPU-s).
+
 **How it was measured.**  Each file alone with Lean's profiler (`-Dprofiler=true
 -Dtrace.profiler=true -Dtrace.profiler.threshold=200`), the trace aggregated by tactic: time
 inside a tactic, time of its own (not of the tactics under it), and the time of attempts that
@@ -1064,6 +1081,19 @@ of the tactics got names (`Logic/StepProfile.lean`, `StepProfile.step "wp: simp 
 `GAUDI_STEP_PROFILE=FILE lake env lean X.lean` the time and the calls of every step are added
 up, at the cost of two clock readings per step.  Two guesses made by reading the code were
 wrong (the traversals of `skip`, the splitting of `wp`); the table of steps showed what was.
+
+Both see only what has a name: a trace node, a step.  Time spent inside Lean before our code
+starts has neither (point 10 was half a second per call under a trace node with nothing below
+it).  For that, a sampling profiler: `perf` is not allowed on the machine, so `gdb` runs `lean`
+as its child, stops it four times a second and writes down the stack of every working thread
+(`sampler/sampler.py` next to the logs; `summarize.py`, `callers.py`, `tactics.py` read the
+samples).  The functions of Lean itself are compiled and have names; our tactic code is
+interpreted and has none, but the tactic evaluators of Lean under it do.  A file takes 10%
+longer with 120 frames per stack, four times longer with whole stacks.  What it shows, as shares
+of CPU time (a sample counts for every function on its stack, so the shares overlap): in
+`SHA3OSecurity` `simp` 46%, unification 25%, the pass of point 10 22% (31% in `SHA3Security`,
+30% in `SHA3_OIndiff`, 1% in `Gconcl_list`, `Gext`, `Handle`, 5% in `ConcreteF`); in the seven
+files sampled, freeing memory 11–20%, resolving names 1–6%, the kernel 1–6%.
 
 **Where the time was** (24 files, 131 CPU-min, 50 min of wall time under the profiler):
 27% in attempts that failed; kernel checking 3 CPU-min; our tactic code interpreted 23 CPU-min.
@@ -1128,6 +1158,30 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    by unfolding both, for every pair, at every `skip`: they are told apart by their form
    (`TacticMisc.readKey?`).
 
+10. *A tactic block inside a term costs a pass over the whole context.*  Before Lean runs a
+   `by` that is nested in a term, or a tactic given to `simp` as its discharger, it instantiates
+   the block's context and shares its terms (`Term.runTactic`: `instantiateMVarDeclMVars`,
+   `ShareCommon.shareCommon'` on the local context).  At the level of the script the context
+   is small (ten hypotheses, 500 objects, in `Preimage.eager_ideal`, the pass under a
+   millisecond); inside the closers it is not (how large was not measured): there the pass
+   takes half a second, and the answer of `fp_disjoint` behind it is a lookup.  It ran for
+   every side condition of `touched_set_of_le_compl` (`simp (disch := fp_disjoint)` in
+   `mem_eq_reads`, `ec_auto`, `sim`), for every write of an oracle in `equiv_call` and `equiv_proc`
+   (`exact … (show … by fp_disjoint) …`), and three times for every procedure whose code
+   `fp_module` reads, in the context of the proof that asked.  In `Logic/ModuleFootprint.lean`
+   ("Without a tactic block"):
+   * `simp (disch := fp_disjoint) …` is Lean's `simp` with the discharger a function that asks
+     the solver (`evalSimpDischFpDisjoint`; the same answers, the metavariable context put back
+     afterwards as for a tactic block);
+   * `by fp_disjoint` and `by fp_finite` in a term a tactic builds are elaborated to the
+     solver's proof once the type asked for has no metavariable (`elabByFootprintSolver`); where
+     that never comes, and for a block written in a proof script (the editor shows its goal),
+     the block is Lean's;
+   * the bound of a module is read off its code in a context cut down to the module's
+     variables, the local instances and the hypotheses about these only (`withModuleContext`).
+
+   `Preimage.eager_ideal` alone: 85 → 38 s.
+
 **Which answers are shared between the proofs of a file.**  The footprint solver's (bounds
 of modules, `fp_disjoint`, `fp_finite`): its search does not depend on the context beyond the
 restrictions its proof names.  Not the answers found by `simp` over the context (the side
@@ -1139,7 +1193,8 @@ a tactic leaves would then depend on which proof came first.
 
 **Switches** (all on by default): `set_option ec.lookahead false` (the closers attempt whatever
 the script does next), `ec.memo false` (every question answered anew), `ec.setCache false`
-(theorem sets built at every call).  **In the editor** one process checks a file again after
+(theorem sets built at every call), `ec.direct false` (`fp_disjoint` and `fp_finite` run as
+tactic blocks wherever they stand as one).  **In the editor** one process checks a file again after
 every edit, and what a kept answer rests on can have changed (the code of a module): there an
 answer is used only within the run of the declaration it was found in (`ProofMemo.runTag`);
 `lake build` keeps answers for the whole file.
@@ -1159,14 +1214,30 @@ answer is used only within the run of the declaration it was found in (`ProofMem
   file now); a lemma made when the module is declared would do it once.
 * Our tactic code is interpreted (23 CPU-min at the start).  `precompileModules` would compile
   it, and needs the Mathlib modules it imports compiled too.
-* The side conditions of `touched_set_of_le_compl` (is this variable outside that module:
-  `fp_disjoint` as `simp`'s discharger, in `mem_eq_reads` and `ec_auto`) are still found again
-  at each rewrite in `SHA3OSecurity` and `SHA3Security`, 155 s.  The kept proofs name `_simp_k`
-  lemmas that an earlier step of the proof made (through the kept theorem sets), and these are
-  gone once that step is undone.  Replacing every such lemma by its proof makes the answers
-  usable: tried, and `Sponge.next_block_split_BlockSpongeTrans` then breaks (l. 2077), its loop
-  framed differently, so somewhere an answer kept in one context is used where the search
-  itself fails.  Not understood yet; taken out again (the build log is kept).
+* What is left of point 10: the tactic blocks nested in terms that are not the footprint
+  solver's, in the scripts (`(by omega)`, `(by simp)`: 494 in the SHA-3 files) and in our
+  tactic files (`(by simp …)`, `(by rw …)`: 144, lemmas' proofs included), each with its pass
+  over the context where it runs.  After the change the pass is 4% of the CPU time of
+  `SHA3OSecurity` (from 22%) and 11% of `SHA3Security` (from 31%); which blocks these are was
+  not looked at.
+* Resolving names, up to 8% of CPU time (`SHA3OSecurity` after the change): for every
+  identifier a tactic elaborates (`apply c`, the head of a term, a name in `simp only [...]`)
+  Lean first asks whether it is a global name, through every `open` in force (38 in
+  `SHA3OSecurity`, each a few lookups in the environment), also for the names a macro has
+  resolved already.  Half of it is under `apply`.  A tactic that builds the term (`mkConst`)
+  instead of syntax does not pay this; which of ours run `apply` that often was not looked at.
+* Freeing memory, 11–20% of CPU time (`lean_dec_ref_cold`), spread over everything: not one
+  cause.
+
+**Tried and taken out.**  Replacing the auxiliary lemmas (`_simp_k`) by their proofs in the kept
+answers of every table, not only the footprint solver's:
+`Sponge.next_block_split_BlockSpongeTrans` then breaks (l. 2077), its loop framed differently, so
+somewhere an answer kept in one context is used where the search itself fails.  Not understood
+(the build log is kept).  It was aimed at the 155 s of `touched_set_of_le_compl`'s side
+conditions in `SHA3OSecurity` and `SHA3Security`, which were not the solver's time but the pass
+of point 10.  For the footprint solver's tables alone it is in, and every file checks
+(`SHA3Security`: 79 answers were refused for a lemma that was gone, now none; the build time is
+the same).
 
 **Not the tactics: declarations that wait** (measured, nothing changed).  An `inductive` is
 added to the environment at once, and that waits for every proof before it in the file (as the
