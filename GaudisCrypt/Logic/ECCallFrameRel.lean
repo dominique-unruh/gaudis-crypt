@@ -150,7 +150,7 @@ def frameFor (M : Lean.Expr) (xs Rs : Array Lean.Expr) : TermElabM Lean.Expr :=
     unless ec.frameWrites.get (← getOptions) do return ← find
     try
       let e ← ProofMemo.memo ProofMemo.calleeFrameTable (mkApp2 (mkConst tag) M x)
-        FootprintSolver.restrictionLike do
+        FootprintSolver.restrictionLike (perDecl := true) do
           let some e ← find | throwError "frame: not kept"
           pure e
       return some e

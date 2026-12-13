@@ -1036,22 +1036,22 @@ does the time go, and what of it is the tactics' own doing.  No proof script was
 | file | ref | now |
 |---|---:|---:|
 | `Gconcl_list` | 644 | 280 |
-| `SHA3OSecurity` | 397 | 212 |
-| `Gext` | 263 | 95 |
-| `Handle` | 217 | 66 |
+| `SHA3OSecurity` | 397 | 229 |
+| `Gext` | 263 | 96 |
+| `Handle` | 217 | 67 |
 | `ConcreteF` | 161 | 102 |
-| `SHA3_OIndiff` | 154 | 91 |
-| `SHA3Security` | 149 | 83 |
-| `Gconcl` | 134 | 87 |
+| `SHA3_OIndiff` | 154 | 100 |
+| `SHA3Security` | 149 | 89 |
+| `Gconcl` | 134 | 88 |
 | `Gcol` | 102 | 41 |
-| `SecureORO` | 96 | 79 |
+| `SecureORO` | 96 | 84 |
 | `Sponge` | 57 | 30 |
 | `SHA3Indiff` | 55 | 31 |
 | `SecureRO` | 51 | 42 |
 | `IndifRO_is_secure` | 38 | 32 |
 | `SLCommon` | 37 | 18 |
-| the other six | 33 | 30 |
-| **all** | **2588 (43.1 min)** | **1319 (22.0 min)** |
+| the other six | 33 | 31 |
+| **all** | **2588 (43.1 min)** | **1360 (22.7 min)** |
 
 Under the profiler, 24 files: wall 2979 → 1504 s, CPU 7853 → 3718 s (the state of round 6).
 
@@ -1127,6 +1127,15 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    that names none of these is left as it is.  Two reads of different variables were compared
    by unfolding both, for every pair, at every `skip`: they are told apart by their form
    (`TacticMisc.readKey?`).
+
+**Which answers are shared between the proofs of a file.**  The footprint solver's (bounds
+of modules, `fp_disjoint`, `fp_finite`): its search does not depend on the context beyond the
+restrictions its proof names.  Not the answers found by `simp` over the context (the side
+conditions of frames and of `stmt_swap`, what a statement or a callee keeps): they are kept for
+the declaration that found them (`ProofMemo.memo (perDecl := true)`).  Shared too they save
+another 41 s (22.0 min), and all files checked that way as well; but such a search can succeed
+in one context and fail in another, the proofs of a file are checked at the same time, and what
+a tactic leaves would then depend on which proof came first.
 
 **Switches** (all on by default): `set_option ec.lookahead false` (the closers attempt whatever
 the script does next), `ec.memo false` (every question answered anew), `ec.setCache false`

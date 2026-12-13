@@ -594,6 +594,7 @@ before.) -/
 def discharge (ty : Lean.Expr) (X? : Option Lean.Expr) : MetaM Lean.Expr := do
   if X?.isSome then return ← dischargeCore ty X?
   ProofMemo.memo ProofMemo.dischargeTable ty (fun _ => false) (dischargeCore ty none)
+    (perDecl := true)
 
 /-- A proof of `ty` by the rule `lem`: its conclusion unified with `ty`; its premises about
 sub-statements (`Stmt.CommutesWith t u`) by `sub`, the others by `discharge`. -/

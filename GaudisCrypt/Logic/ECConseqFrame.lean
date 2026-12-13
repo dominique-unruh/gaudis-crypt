@@ -521,7 +521,7 @@ def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr :=
       unless (← isTypeCorrect pf) do throwError "frame"
       return pf
     if ec.frameWrites.get (← getOptions) then
-      ProofMemo.memo table goal FootprintSolver.restrictionLike checked
+      ProofMemo.memo table goal FootprintSolver.restrictionLike checked (perDecl := true)
     else checked
   let mut kept : Array (Lean.Expr × Lean.Expr) := #[]
   for x in xs do

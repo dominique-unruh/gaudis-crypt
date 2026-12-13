@@ -59,9 +59,16 @@ whole file, and the tag is `0`.  The editor checks a file again and again in one
 what an answer rests on can have changed in between (the code of a module edited, the proofs
 below it checked again, the old footprint still in the table): there an answer is used only in
 the run of the declaration it was found in, which the tag names (the name generator's prefix and
-the heartbeat count the run started at). -/
-def runTag : MetaM UInt64 := do
-  unless Elab.inServer.get (← getOptions) do return 0
+the heartbeat count the run started at).
+
+`perDecl`: the same in every case.  For the answers that are found by search over the context
+(the side conditions of frames, by `simp`): such a search can succeed in one context and fail in
+another with the same hypotheses about the question, and the proofs of a file are checked at
+the same time, so an answer of one proof used in another would make what a tactic leaves depend
+on which proof came first.  The footprint solver's answers do not depend on the context beyond
+the restrictions the proof names, and serve the whole file. -/
+def runTag (perDecl : Bool := false) : MetaM UInt64 := do
+  unless perDecl || Elab.inServer.get (← getOptions) do return 0
   return mixHash (hash (← getThe Core.State).ngen.namePrefix)
     (mixHash 1 (hash (← readThe Core.Context).initHeartbeats))
 
@@ -180,7 +187,7 @@ hypotheses it uses, the lemmas made since `before` replaced by their proofs
 (`inlineNewTheorems`).  Not kept if a metavariable or a `let` variable is involved, or a universe
 parameter the question does not have. -/
 def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
-    (before : Environment) : MetaM Unit := do
+    (before : Environment) (run : UInt64) : MetaM Unit := do
   if pf.hasMVar then
     StepProfile.count "memo: not kept (a metavariable in the proof)"
     return
@@ -211,13 +218,13 @@ def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
       return
     let some v := env.findConstVal? c | return
     consts := consts.push (c, v.type)
-  let f : Found := { proof := cl, extraTypes, consts, run := ← runTag }
+  let f : Found := { proof := cl, extraTypes, consts, run }
   -- (the answers of an earlier run are dropped: they are not used again)
   table.modify fun t => { t with
     found := t.found.insert key (((t.found.getD key #[]).filter (·.run == f.run)).push f) }
 
 /-- Remember `pf` as the proof of the question `ty` as it was asked (`Table.direct`). -/
-def keepDirect (table : IO.Ref Table) (ty pf : Expr) : MetaM Unit := do
+def keepDirect (table : IO.Ref Table) (ty pf : Expr) (run : UInt64) : MetaM Unit := do
   if pf.hasMVar || ty.hasMVar then return
   let env ← getEnv
   let mut consts : Array (Name × Expr) := #[]
@@ -226,19 +233,18 @@ def keepDirect (table : IO.Ref Table) (ty pf : Expr) : MetaM Unit := do
     unless env.containsOnBranch c do return
     let some v := env.findConstVal? c | return
     consts := consts.push (c, v.type)
-  let d : Direct :=
-    { proof := pf, fvars := (collectFVars {} pf).fvarIds, consts, run := ← runTag }
+  let d : Direct := { proof := pf, fvars := (collectFVars {} pf).fvarIds, consts, run }
   table.modify fun t => { t with direct := t.direct.insert ty d }
 
 /-- **An answer found before, or `prove`'s** (see the module docstring): a proof of `ty`.
 `relevant` selects the hypotheses, besides the local instances, that `prove`'s failure can
-depend on. -/
+depend on.  `perDecl`: the answer is kept for the declaration being checked only (`runTag`). -/
 def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Exception m]
-    (table : IO.Ref Table) (ty : Expr) (relevant : LocalDecl → Bool) (prove : m Expr) :
-    m Expr := do
+    (table : IO.Ref Table) (ty : Expr) (relevant : LocalDecl → Bool) (prove : m Expr)
+    (perDecl : Bool := false) : m Expr := do
   unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
   let ty ← (instantiateMVars ty : MetaM Expr)
-  let run ← (runTag : MetaM _)
+  let run ← (runTag perDecl : MetaM _)
   -- the same question, asked before in a context this one extends
   unless ty.hasMVar do
     if let some d := (← (table.get : MetaM _)).direct[ty]? then
@@ -277,7 +283,7 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     if ok then
       (StepProfile.count "memo: a proof found before" : MetaM Unit)
       let pf := f.proof.beta args
-      (keepDirect table ty pf : MetaM Unit)
+      (keepDirect table ty pf run : MetaM Unit)
       return pf
   -- a failure found before, in this proof, with these hypotheses
   let scope ← (failureScope relevant xs : MetaM _)
@@ -294,8 +300,8 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     throw e
   -- kept, closed over the question's variables and the hypotheses it uses
   (StepProfile.count "memo: proved" : MetaM Unit)
-  (keep table key xs pf before : MetaM Unit)
-  (keepDirect table ty pf : MetaM Unit)
+  (keep table key xs pf before run : MetaM Unit)
+  (keepDirect table ty pf run : MetaM Unit)
   return pf
 
 /-- The questions being answered at this moment (`memoOnce`), each with the thread that is
