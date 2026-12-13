@@ -30,6 +30,8 @@ option that is local to a part of the file is used in the rest of the file too
 (`set_option ec.memo false` switches the tables off for a part of a file where that matters).
 
 The tables live in `IO.Ref`s, so they are per file (per `lean` process), shared by its proofs.
+In the editor, where one process checks a file again after every edit, an answer is used only in
+the run of the declaration it was found in (`runTag`).
 What a solver does is unchanged: with or without the table it gives a proof of the question or
 fails.
 -/
@@ -52,6 +54,17 @@ register_option ec.setCache : Bool := {
   descr := "tactics: build each `simp only` set of a list of names once for a file"
 }
 
+/-- **The run an answer belongs to.**  `lake build` checks a file once: an answer serves the
+whole file, and the tag is `0`.  The editor checks a file again and again in one process, and
+what an answer rests on can have changed in between (the code of a module edited, the proofs
+below it checked again, the old footprint still in the table): there an answer is used only in
+the run of the declaration it was found in, which the tag names (the name generator's prefix and
+the heartbeat count the run started at). -/
+def runTag : MetaM UInt64 := do
+  unless Elab.inServer.get (← getOptions) do return 0
+  return mixHash (hash (← getThe Core.State).ngen.namePrefix)
+    (mixHash 1 (hash (← readThe Core.Context).initHeartbeats))
+
 /-- A proof found for a question: closed over the free variables of the question (first) and
 then over the further hypotheses it uses; the types of these hypotheses, each under the
 variables before it; and the constants of the proof that this file declares, each with its
@@ -60,6 +73,8 @@ structure Found where
   proof : Expr
   extraTypes : Array Expr
   consts : Array (Name × Expr)
+  /-- the run it was found in (`runTag`) -/
+  run : UInt64
 
 /-- A proof as it was given for a question, with its free variables and the constants of this
 file it names (each with its type). -/
@@ -67,6 +82,8 @@ structure Direct where
   proof : Expr
   fvars : Array FVarId
   consts : Array (Name × Expr)
+  /-- the run it was given in (`runTag`) -/
+  run : UInt64
 
 /-- The answers found so far: proofs by question (the question closed over its free variables),
 and the questions that failed, each with the place it failed in (`failureScope`). -/
@@ -194,8 +211,10 @@ def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
       return
     let some v := env.findConstVal? c | return
     consts := consts.push (c, v.type)
-  let f : Found := { proof := cl, extraTypes, consts }
-  table.modify fun t => { t with found := t.found.insert key ((t.found.getD key #[]).push f) }
+  let f : Found := { proof := cl, extraTypes, consts, run := ← runTag }
+  -- (the answers of an earlier run are dropped: they are not used again)
+  table.modify fun t => { t with
+    found := t.found.insert key (((t.found.getD key #[]).filter (·.run == f.run)).push f) }
 
 /-- Remember `pf` as the proof of the question `ty` as it was asked (`Table.direct`). -/
 def keepDirect (table : IO.Ref Table) (ty pf : Expr) : MetaM Unit := do
@@ -207,7 +226,8 @@ def keepDirect (table : IO.Ref Table) (ty pf : Expr) : MetaM Unit := do
     unless env.containsOnBranch c do return
     let some v := env.findConstVal? c | return
     consts := consts.push (c, v.type)
-  let d : Direct := { proof := pf, fvars := (collectFVars {} pf).fvarIds, consts }
+  let d : Direct :=
+    { proof := pf, fvars := (collectFVars {} pf).fvarIds, consts, run := ← runTag }
   table.modify fun t => { t with direct := t.direct.insert ty d }
 
 /-- **An answer found before, or `prove`'s** (see the module docstring): a proof of `ty`.
@@ -218,12 +238,14 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     m Expr := do
   unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
   let ty ← (instantiateMVars ty : MetaM Expr)
+  let run ← (runTag : MetaM _)
   -- the same question, asked before in a context this one extends
   unless ty.hasMVar do
     if let some d := (← (table.get : MetaM _)).direct[ty]? then
       let lctx ← (getLCtx : MetaM _)
       let env ← (getEnv : MetaM _)
-      if d.fvars.all lctx.contains && d.consts.all (fun (c, type) => onBranch env c type) then
+      if d.run == run && d.fvars.all lctx.contains &&
+          d.consts.all (fun (c, type) => onBranch env c type) then
         (StepProfile.count "memo: the same question, the same context" : MetaM Unit)
         return d.proof
   let some xs ← (closure ty : MetaM _)
@@ -236,6 +258,7 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
   let t ← (table.get : MetaM _)
   -- a proof found before: its further hypotheses, by their types, in this context
   for f in t.found.getD key #[] do
+    unless f.run == run do continue
     unless f.consts.all (fun (c, type) => onBranch env c type) do
       (StepProfile.count "memo: a proof found before, its constants not here" : MetaM Unit)
       continue
@@ -333,7 +356,7 @@ initialize boundTable : IO.Ref Table ← IO.mkRef {}
 initialize boundsInFlight : IO.Ref InFlight ← IO.mkRef {}
 
 /-- Whether two footprints are the same by definition (`FootprintSolver.sameFootprint`). -/
-initialize sameFootprintCache : IO.Ref (Std.HashMap (Expr × Expr) Bool) ← IO.mkRef {}
+initialize sameFootprintCache : IO.Ref (Std.HashMap (Expr × Expr × UInt64) Bool) ← IO.mkRef {}
 
 /-- The goals `fp_finite` has settled. -/
 initialize finiteTable : IO.Ref Table ← IO.mkRef {}
@@ -410,6 +433,8 @@ structure BuiltSet where
   thms : SimpTheorems
   aux : Array (Name × Expr × List Name)
   eqnDefs : Array Name
+  /-- the run it was built in (`runTag`) -/
+  run : UInt64
 
 /-- Are the auxiliary lemmas of the set in the environment branch being checked, as they were
 made?  (No waiting for another proof of the file: `onBranch`.) -/
@@ -430,19 +455,22 @@ def builtSet (kind : Name) (decls : List Name) (build : MetaM SetBuilder) : Meta
   unless ec.setCache.get (← getOptions) do return (← build).thms
   let env ← getEnv
   let decl := (← getDeclNGen).namePrefix
+  let run ← runTag
   let sets ← builtSets.get
   for key in [(kind, Name.anonymous, decls), (kind, decl, decls)] do
     for s in sets.getD key #[] do
-      if s.usable env then
+      if s.run == run && s.usable env then
         -- the equation lemmas the set uses are made on demand: known in this environment too
         for n in s.eqnDefs do discard <| getEqnsFor? n
         return s.thms
   StepProfile.count "theorem set: built"
   let b ← StepProfile.step "theorem set: build" build
-  let s : BuiltSet := { thms := b.thms, aux := b.aux, eqnDefs := b.eqnDefs }
+  let s : BuiltSet := { thms := b.thms, aux := b.aux, eqnDefs := b.eqnDefs, run }
   let key := (kind, if s.aux.isEmpty then Name.anonymous else decl, decls)
-  -- the few newest: the sets of a declaration whose auxiliary lemmas were undone are dead
-  builtSets.modify fun m => m.insert key (#[s] ++ (m.getD key #[]).extract 0 3)
+  -- the few newest of this run: the sets of a declaration whose auxiliary lemmas were undone
+  -- are dead, and so are those of an earlier run
+  builtSets.modify fun m =>
+    m.insert key (#[s] ++ ((m.getD key #[]).filter (·.run == run)).extract 0 3)
   return s.thms
 
 /-- `simp only`'s theorem set for the declarations `decls`, added in this order: theorems are

@@ -156,7 +156,7 @@ def concreteBound (M : Lean.Expr) : MetaM (Option Lean.Expr) :=
 
 /-- The modules found to have no bound read off their code, kept for the file (as the bounds
 are): closed ones (a module with a free variable is the same module only within its proof). -/
-initialize noBoundCache : IO.Ref (Std.HashSet Lean.Expr) ← IO.mkRef {}
+initialize noBoundCache : IO.Ref (Std.HashSet (Lean.Expr × UInt64)) ← IO.mkRef {}
 
 /-- `concreteBound`, each module bounded once for a file: `concreteBound` is slow (`fp_module`
 over the module's code, seconds for a module of SHA-3), and the same modules are asked for in
@@ -168,7 +168,8 @@ their proofs, so that it stays good when the attempt it was found in is undone. 
 def cachedBound : FootprintSolver.BoundHook := fun M => do
   let M ← instantiateMVars M
   let closed := !M.hasFVar && !M.hasMVar
-  if closed && (← noBoundCache.get).contains M then
+  let run ← ProofMemo.runTag
+  if closed && (← noBoundCache.get).contains (M, run) then
     StepProfile.count "fp: no bound, found before"
     return none
   -- the question "a bound of `M`", as a term: the answer proves `FVP.fvP M ≤ B` for some `B`
@@ -184,7 +185,7 @@ def cachedBound : FootprintSolver.BoundHook := fun M => do
     return some pf
   catch e =>
     if e.isRuntime then throw e
-    if closed then noBoundCache.modify (·.insert M)
+    if closed then noBoundCache.modify (·.insert (M, run))
     return none
 
 /-- The footprints read off the code, for every caller of the solver. -/

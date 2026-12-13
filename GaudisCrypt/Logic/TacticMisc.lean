@@ -362,7 +362,17 @@ def foldRenameGlobalsGoal (g : MVarId) (σs : Array FVarId) : MetaM MVarId :=
 an expression built around them (`unfoldReadStep`), until none is left: what remains are reads
 `x.get σ` (or `x.get σ.globals`) of the lenses and getters themselves.  A definitional rewrite. -/
 def unfoldReads (σ : FVarId) (e : Lean.Expr) (foldRenames : Bool := true) : MetaM Lean.Expr :=
-  StepProfile.step "reads: unfold" <| Meta.transform e (post := fun e => do
+  StepProfile.step "reads: unfold" do
+  -- every rule of `unfoldReadStep`, and the folding of the renamed globals, is about a term
+  -- that names one of these constants: without them there is nothing to unfold (and the walk
+  -- below opens every binder of `e`)
+  let forms : List Name := [`GaudisCrypt.eval, ``Getter.mk, ``AsGetter.toG, ``Lens.pair,
+    ``Lens.chain, `GaudisCrypt.Flatten.trafo, `GaudisCrypt.Flatten.emb,
+    `GaudisCrypt.Flatten.rename]
+  if (e.find? fun t => match t with
+      | .const c _ => forms.contains c
+      | _ => false).isNone then return e
+  Meta.transform e (post := fun e => do
     -- the globals of the state an inlined call renamed (`(Flatten.rename r).chain Flatten.trafo`,
     -- `Flatten.emb`): renaming touches the locals only, they are the state's globals (by `rfl`,
     -- `globals_chain_get`, …); generalized as a state of its own they would be unrelated to them
@@ -445,6 +455,61 @@ partial def binderNamesGo (e : Lean.Expr) : StateM NamesFound Unit := do
 def binderNamesIn (e : Lean.Expr) (acc : Array String := #[]) : Array String :=
   (Id.run ((binderNamesGo e).run { names := acc, found := acc.foldl (·.insert ·) {} })).2.names
 
+/-- The variable a read `x.get s` reads, where that can be read off its form: the state
+variable, whether it is in its globals, and the variable's name.  Each such read is
+`σ.globals ⟨n, …⟩` or `σ.locals ⟨n, …⟩` once unfolded (`varLens`, `Lens.intoGlobal`,
+`Lens.intoLocal`, `localVarLens`), so two of them with different answers are not equal by
+definition, at any transparency.  `none` for any other read. -/
+def readKey? (r : Lean.Expr) : MetaM (Option (FVarId × Bool × String)) := do
+  unless r.isAppOfArity ``Getter.get 4 do return none
+  let g := r.getArg! 2
+  unless g.isAppOfArity ``Lens.toGetter 3 do return none
+  let x := g.appArg!
+  let s := r.appArg!
+  -- the state, and the lens into its globals or its locals
+  let some (σ, glob, y) := (show Option (FVarId × Bool × Lean.Expr) from
+      match s with
+      | .fvar σ =>
+          if x.isAppOfArity ``Lens.intoGlobal 2 then some (σ, true, x.appArg!)
+          else if x.isAppOfArity ``Lens.intoLocal 2 then some (σ, false, x.appArg!)
+          else if x.isAppOfArity ``localVarLens 5 then
+            some (σ, false, mkApp (mkConst ``varLens) (mkApp5 (mkConst ``VariableName.mk)
+              (x.getArg! 0) (x.getArg! 1) (x.getArg! 2) (x.getArg! 3) (x.getArg! 4)))
+          else none
+      | .app (.const ``ProgramState.globals _) (.fvar σ) => some (σ, true, x)
+      | .app (.const ``ProgramState.locals _) (.fvar σ) => some (σ, false, x)
+      | .proj ``ProgramState 0 (.fvar σ) => some (σ, true, x)
+      | .proj ``ProgramState 1 (.fvar σ) => some (σ, false, x)
+      | _ => none)
+    | return none
+  -- the variable: `varLens ⟨n, …⟩`, or a name for one (a `global_var`)
+  let mut y := y
+  for _ in [0:4] do
+    if y.isAppOfArity ``varLens 1 then
+      let v := y.appArg!
+      if v.isAppOfArity ``VariableName.mk 5 then
+        if let .lit (.strVal n) := v.getArg! 0 then return some (σ, glob, n)
+      return none
+    let y' ← whnfR y
+    if y' == y then return none
+    y := y'
+  return none
+
+/-- The answers of `readKey?`, by read. -/
+abbrev ReadKeys := Std.HashMap Lean.Expr (Option (FVarId × Bool × String))
+
+/-- Are the reads `r₁` and `r₂` different by their form (`readKey?`)?  Then they need not be
+compared: the comparison (unfolding both) says no. -/
+def readsDifferByForm (keys : IO.Ref ReadKeys) (r₁ r₂ : Lean.Expr) : MetaM Bool := do
+  let key (r : Lean.Expr) : MetaM (Option (FVarId × Bool × String)) := do
+    if let some k := (← keys.get)[r]? then return k
+    let k ← readKey? r
+    keys.modify (·.insert r k)
+    return k
+  match ← key r₁, ← key r₂ with
+  | some k₁, some k₂ => return k₁ != k₂
+  | _, _ => return false
+
 /-! ### `generalize`, for reads
 
 `MVarId.generalize` abstracts one term after the other with `kabstract`, which walks the goal as
@@ -513,11 +578,17 @@ def generalizeReadsAs (g : MVarId) (args : Array GeneralizeArg) :
   let tag ← g.getTag
   -- the read each read-shaped subterm is abstracted as: the last one it is equal to
   let n := es.size
+  let keys ← IO.mkRef ({} : ReadKeys)
   let mut cls : Std.HashMap Lean.Expr Nat := {}
   for c in st.found do
     for k in [0:n] do
       let j := n - 1 - k
-      if c == es[j]! || (← withTransparency .instances (isDefEq c es[j]!)) then
+      if c == es[j]! then
+        cls := cls.insert c j
+        break
+      -- (two reads of different variables are not compared: `readsDifferByForm`)
+      if ← readsDifferByForm keys c es[j]! then continue
+      if ← withTransparency .instances (isDefEq c es[j]!) then
         cls := cls.insert c j
         break
   let mut infos : Array (Name × (Array Lean.Expr → MetaM Lean.Expr)) := #[]
@@ -580,7 +651,9 @@ the reads in `p` (`simp_reads`) leaves the instance about the old `p` — equal 
 not at instances transparency, so that rewriting or generalizing a read through the `decide`
 fails ("not type-correct").  Each instance is replaced by the synthesized one when the two are
 equal by definition (a `change`). -/
-def normDecide (e : Lean.Expr) : MetaM Lean.Expr :=
+def normDecide (e : Lean.Expr) : MetaM Lean.Expr := do
+  -- nothing to do without a `decide` (the walk opens every binder of `e`)
+  if (e.find? (·.isAppOfArity ``Decidable.decide 2)).isNone then return e
   Meta.transform e (post := fun t => do
     if t.isAppOfArity ``Decidable.decide 2 then
       let p := t.getArg! 0
@@ -715,6 +788,8 @@ to the variables).  Nothing if no such region occurs. -/
 def globTuples (g : MVarId) : MetaM MVarId :=
     StepProfile.step "reads: glob tuples" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
+  -- nothing to do without a region (the walk below opens every binder of the goal)
+  if (ty.find? (·.isAppOfArity ``Footprint.touched_getter 2)).isNone then return g
   let mut thms : SimpTheorems := {}
   let mut found := false
   let mut seen : Array Lean.Expr := #[]
@@ -796,10 +871,14 @@ def generalizeReads (g : MVarId) : MetaM MVarId :=
     for d in ← getLCtx do
       used := used.push d.userName.eraseMacroScopes.toString
     let mut reads : Array Lean.Expr := #[]
+    let keys ← IO.mkRef ({} : ReadKeys)
     for r in collectReadsOf σ body do
       -- `generalize` abstracts up to instances-transparency defeq, so a read that agrees with
       -- an earlier one is taken by it, and would only leave an unused variable behind
-      if ← reads.anyM fun r' => withReducible (isDefEq r r') then continue
+      -- (reads of different variables are not compared: `readsDifferByForm`)
+      if ← reads.anyM fun r' => do
+          if ← readsDifferByForm keys r r' then pure false else withReducible (isDefEq r r')
+        then continue
       reads := reads.push r
     let parts ← reads.mapM fun r => do
       let (b, q) ← readNameParts (r.getArg! 2)

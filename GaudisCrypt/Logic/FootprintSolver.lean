@@ -225,9 +225,11 @@ two modules (a millisecond), and what Lean remembers of it is undone with the st
 the file: the terms and their free variables are the same ones when it is asked again. -/
 def sameFootprint (F F' : Lean.Expr) : MetaM Bool := do
   if F.hasMVar || F'.hasMVar then return ← isDefEq F F'
-  if let some b := (← ProofMemo.sameFootprintCache.get)[(F, F')]? then return b
+  let key := (F, F', ← ProofMemo.runTag)
+  if let some b := (← ProofMemo.sameFootprintCache.get)[key]? then return b
   let b ← isDefEq F F'
-  ProofMemo.sameFootprintCache.modify (·.insert (F, F') b)
+  -- (in the editor the answers of earlier runs pile up: start again when there are many)
+  ProofMemo.sameFootprintCache.modify fun m => (if m.size > 100000 then {} else m).insert key b
   return b
 
 /-- Close `F ≤ Aᶜ` from a hypothesis `h : F ≤ Sᶜ` with `A ≤ S` (or a declared module's). -/

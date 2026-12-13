@@ -198,13 +198,16 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
     for d in ← getLCtx do
       used := used.push d.userName.eraseMacroScopes.toString
     let mut reads : Array Lean.Expr := #[]
+    let keys ← IO.mkRef ({} : ReadKeys)
     let mut parts : Array (String × List String × String) := #[]
     for (σ, sfx) in [(σ₁, "₁"), (σ₂, "₂")] do
       -- a state that occurs other than read (in a statement's run, say) stays: generalizing its
       -- reads would cut them off from it
       unless onlyRead σ body do continue
       for r in collectReadsOf σ body do
-        if ← reads.anyM fun r' => withReducible (isDefEq r r') then continue
+        if ← reads.anyM fun r' => do
+            if ← readsDifferByForm keys r r' then pure false else withReducible (isDefEq r r')
+          then continue
         reads := reads.push r
         let (b, q) ← readNameParts (r.getArg! 2)
         parts := parts.push (b, q, sfx)
