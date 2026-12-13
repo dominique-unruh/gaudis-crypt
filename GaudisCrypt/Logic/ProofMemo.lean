@@ -158,18 +158,28 @@ another proof makes): a constant of another branch is not there. -/
 def onBranch (env : Environment) (c : Name) (type : Expr) : Bool :=
   env.containsOnBranch c && (env.findConstVal? c).any (·.type == type)
 
+/-- Is `c` named as an auxiliary declaration (`Decl._simp_1_2`: the last part of its name
+starts with `_`)? -/
+def isAuxName : Name → Bool
+  | .str _ s => s.startsWith "_"
+  | _ => false
+
 /-- `e`, with the theorems made on the way replaced by their proofs: those made since the
 environment `before` (not in it, on the branch being checked), and those Lean makes on demand
 (the equation lemmas of a definition of this file, `f.eq_1`).  A solver makes auxiliary lemmas
 (`simp` states a lemma that is not an equation as one, `Decl._simp_k`) and asks for equation
 lemmas: they are in the environment from then on, and no longer once the step is undone (a failed
 alternative of a `first`; every call of a tactic as `simp`'s discharger); their proofs can be
-used anywhere. -/
-partial def inlineNewTheorems (before : Environment) (e : Expr) : MetaM Expr := do
+used anywhere.
+
+`aux`: also the auxiliary lemmas made before (`isAuxName`: the theorem sets the tactics keep
+name such lemmas, made by an earlier step of the proof, which may be undone later). -/
+partial def inlineNewTheorems (before : Environment) (e : Expr) (aux : Bool := false) :
+    MetaM Expr := do
   let env ← getEnv
   let isNew (c : Name) : Bool :=
     (before.getModuleIdxFor? c).isNone && env.containsOnBranch c &&
-      (!before.containsOnBranch c || isReservedName env c)
+      (!before.containsOnBranch c || isReservedName env c || (aux && isAuxName c))
   if (e.find? fun t => t.isConst && isNew t.constName!).isNone then return e
   let e' := e.replace fun t =>
     match t with
@@ -180,18 +190,18 @@ partial def inlineNewTheorems (before : Environment) (e : Expr) : MetaM Expr := 
         | _ => none
       else none
     | _ => none
-  if e' == e then return e else inlineNewTheorems before e'
+  if e' == e then return e else inlineNewTheorems before e' aux
 
 /-- Keep the proof `pf` of the question `key` (closed over `xs`): closed over `xs` and the
 hypotheses it uses, the lemmas made since `before` replaced by their proofs
 (`inlineNewTheorems`).  Not kept if a metavariable or a `let` variable is involved, or a universe
 parameter the question does not have. -/
 def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
-    (before : Environment) (run : UInt64) : MetaM Unit := do
+    (before : Environment) (run : UInt64) (aux : Bool := false) : MetaM Unit := do
   if pf.hasMVar then
     StepProfile.count "memo: not kept (a metavariable in the proof)"
     return
-  let pf ← inlineNewTheorems before pf
+  let pf ← inlineNewTheorems before pf aux
   let some all ← closure pf
     | StepProfile.count "memo: not kept (a `let` variable in the proof)"
   let extras := all.filter fun x => !xs.contains x
@@ -238,10 +248,13 @@ def keepDirect (table : IO.Ref Table) (ty pf : Expr) (run : UInt64) : MetaM Unit
 
 /-- **An answer found before, or `prove`'s** (see the module docstring): a proof of `ty`.
 `relevant` selects the hypotheses, besides the local instances, that `prove`'s failure can
-depend on.  `perDecl`: the answer is kept for the declaration being checked only (`runTag`). -/
+depend on.  `perDecl`: the answer is kept for the declaration being checked only (`runTag`).
+`inlineAux`: the proof is kept, and given back, without any auxiliary lemma of the declaration
+(`inlineNewTheorems (aux := true)`), so that it stays good when the steps before it are undone:
+for the footprint solver, whose answers `simp` asks for as side conditions, each call undone. -/
 def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Exception m]
     (table : IO.Ref Table) (ty : Expr) (relevant : LocalDecl → Bool) (prove : m Expr)
-    (perDecl : Bool := false) : m Expr := do
+    (perDecl : Bool := false) (inlineAux : Bool := false) : m Expr := do
   unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
   let ty ← (instantiateMVars ty : MetaM Expr)
   let run ← (runTag perDecl : MetaM _)
@@ -300,7 +313,9 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     throw e
   -- kept, closed over the question's variables and the hypotheses it uses
   (StepProfile.count "memo: proved" : MetaM Unit)
-  (keep table key xs pf before run : MetaM Unit)
+  let pf ← (if inlineAux && !pf.hasMVar then inlineNewTheorems before pf (aux := true)
+    else pure pf : MetaM Expr)
+  (keep table key xs pf before run inlineAux : MetaM Unit)
   (keepDirect table ty pf run : MetaM Unit)
   return pf
 
@@ -317,12 +332,14 @@ The wait is bounded (two minutes; then the proof finds the answer itself), and a
 not wait for itself, so that no proof can wait forever, whatever the questions asked while
 answering a question are. -/
 def memoOnce (inFlight : IO.Ref InFlight) (table : IO.Ref Table) (ty : Expr)
-    (relevant : LocalDecl → Bool) (prove : MetaM Expr) : MetaM Expr := do
+    (relevant : LocalDecl → Bool) (prove : MetaM Expr) (inlineAux : Bool := false) :
+    MetaM Expr := do
   unless ec.memo.get (← getOptions) do return ← prove
   let ty ← instantiateMVars ty
-  let some xs ← closure ty | memo table ty relevant prove
+  let some xs ← closure ty | memo table ty relevant prove (inlineAux := inlineAux)
   let key ← mkForallFVars xs ty
-  if key.hasFVar || key.hasMVar then return ← memo table ty relevant prove
+  if key.hasFVar || key.hasMVar then
+    return ← memo table ty relevant prove (inlineAux := inlineAux)
   let me ← IO.getTID
   -- while another thread is answering: wait (the answer then is in the table, or it failed)
   let mut waited := 0
@@ -336,7 +353,7 @@ def memoOnce (inFlight : IO.Ref InFlight) (table : IO.Ref Table) (ty : Expr)
   let mine ← inFlight.modifyGet fun m =>
     if m.contains key then (false, m) else (true, m.insert key me)
   try
-    memo table ty relevant prove
+    memo table ty relevant prove (inlineAux := inlineAux)
   finally
     if mine then inFlight.modify (·.erase key)
 

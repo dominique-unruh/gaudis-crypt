@@ -176,7 +176,7 @@ def cachedBound : FootprintSolver.BoundHook := fun M => do
   let question := mkApp (mkConst `GaudisCrypt.ModuleFootprint.cachedBound.question) M
   try
     let pf ← ProofMemo.memoOnce ProofMemo.boundsInFlight ProofMemo.boundTable question
-        FootprintSolver.restrictionLike do
+        FootprintSolver.restrictionLike (inlineAux := true) do
       -- (in the table of steps, by module: which modules are read, and how often)
       let name := s!"fp: the code of {M.getAppFn.constName?.getD .anonymous}"
       let some pf ← StepProfile.step name (concreteBound M)
@@ -278,7 +278,7 @@ elab "fp_finite" : tactic => liftMetaFinishingTactic fun g => g.withContext do
   unless ty.isAppOfArity ``Footprint.FinitelySupported 1 do
     throwError "fp_finite: expected `F.FinitelySupported`, got{indentExpr ty}"
   g.assign (← ProofMemo.memo ProofMemo.finiteTable ty FootprintSolver.restrictionLike
-    (finite cachedBound ty.appArg!))
+    (finite cachedBound ty.appArg!) (inlineAux := true))
 
 /-- `ec_module`: close `Module.ECModule D ext` for a module `D` over a first-order module type
 whose `ext` is the canonical one (see the module docstring). -/

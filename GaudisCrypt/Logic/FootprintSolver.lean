@@ -462,7 +462,7 @@ the solver is asked the same goal at every place the rewrite applies. -/
 def solveMemo (table : IO.Ref ProofMemo.Table) (g : MVarId) (hook : BoundHook) : MetaM Unit :=
     g.withContext do
   let ty ← instantiateMVars (← g.getType)
-  let pf ← ProofMemo.memo table ty restrictionLike do
+  let pf ← ProofMemo.memo table ty restrictionLike (inlineAux := true) do
     let m ← mkFreshExprSyntheticOpaqueMVar ty
     solve m.mvarId! hook
     instantiateMVars m
