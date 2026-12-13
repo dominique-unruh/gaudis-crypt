@@ -61,11 +61,23 @@ structure Found where
   extraTypes : Array Expr
   consts : Array (Name × Expr)
 
+/-- A proof as it was given for a question, with its free variables and the constants of this
+file it names (each with its type). -/
+structure Direct where
+  proof : Expr
+  fvars : Array FVarId
+  consts : Array (Name × Expr)
+
 /-- The answers found so far: proofs by question (the question closed over its free variables),
 and the questions that failed, each with the place it failed in (`failureScope`). -/
 structure Table where
   found : Std.HashMap Expr (Array Found) := {}
   failed : Std.HashMap (Expr × UInt64) MessageData := {}
+  /-- The questions as they were asked (their free variables in them), with the proof given:
+  the same question in a context that has the proof's free variables has the same proof.  Looked
+  up first: the solvers ask the same question in the same proof hundreds of times, and finding
+  the hypotheses of a closed proof again by their types costs two milliseconds each time. -/
+  direct : Std.HashMap Expr Direct := {}
 
 instance : Inhabited Table := ⟨{}⟩
 
@@ -185,6 +197,19 @@ def keep (table : IO.Ref Table) (key : Expr) (xs : Array Expr) (pf : Expr)
   let f : Found := { proof := cl, extraTypes, consts }
   table.modify fun t => { t with found := t.found.insert key ((t.found.getD key #[]).push f) }
 
+/-- Remember `pf` as the proof of the question `ty` as it was asked (`Table.direct`). -/
+def keepDirect (table : IO.Ref Table) (ty pf : Expr) : MetaM Unit := do
+  if pf.hasMVar || ty.hasMVar then return
+  let env ← getEnv
+  let mut consts : Array (Name × Expr) := #[]
+  for c in pf.getUsedConstants do
+    if (env.getModuleIdxFor? c).isSome then continue
+    unless env.containsOnBranch c do return
+    let some v := env.findConstVal? c | return
+    consts := consts.push (c, v.type)
+  let d : Direct := { proof := pf, fvars := (collectFVars {} pf).fvarIds, consts }
+  table.modify fun t => { t with direct := t.direct.insert ty d }
+
 /-- **An answer found before, or `prove`'s** (see the module docstring): a proof of `ty`.
 `relevant` selects the hypotheses, besides the local instances, that `prove`'s failure can
 depend on. -/
@@ -193,6 +218,14 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
     m Expr := do
   unless ec.memo.get (← (getOptions : MetaM _)) do return ← prove
   let ty ← (instantiateMVars ty : MetaM Expr)
+  -- the same question, asked before in a context this one extends
+  unless ty.hasMVar do
+    if let some d := (← (table.get : MetaM _)).direct[ty]? then
+      let lctx ← (getLCtx : MetaM _)
+      let env ← (getEnv : MetaM _)
+      if d.fvars.all lctx.contains && d.consts.all (fun (c, type) => onBranch env c type) then
+        (StepProfile.count "memo: the same question, the same context" : MetaM Unit)
+        return d.proof
   let some xs ← (closure ty : MetaM _)
     | do (StepProfile.count "memo: not asked (a metavariable or a `let` variable)" : MetaM Unit)
          prove
@@ -220,7 +253,9 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
           ok := false; break
     if ok then
       (StepProfile.count "memo: a proof found before" : MetaM Unit)
-      return f.proof.beta args
+      let pf := f.proof.beta args
+      (keepDirect table ty pf : MetaM Unit)
+      return pf
   -- a failure found before, in this proof, with these hypotheses
   let scope ← (failureScope relevant xs : MetaM _)
   let before := env
@@ -237,21 +272,21 @@ def memo {m : Type → Type} [Monad m] [MonadLiftT MetaM m] [MonadExceptOf Excep
   -- kept, closed over the question's variables and the hypotheses it uses
   (StepProfile.count "memo: proved" : MetaM Unit)
   (keep table key xs pf before : MetaM Unit)
+  (keepDirect table ty pf : MetaM Unit)
   return pf
 
-/-- The questions being answered at this moment (`memoOnce`): the proof that is answering (its
-name generator's prefix: a proof checked on its own has its own), and a promise resolved when
-it is done. -/
-abbrev InFlight := Std.HashMap Expr (Name × IO.Promise Unit)
+/-- The questions being answered at this moment (`memoOnce`), each with the thread that is
+answering it. -/
+abbrev InFlight := Std.HashMap Expr UInt64
 
 /-- **`memo`, one proof answering at a time**: a proof that asks while another one is answering
 the same question waits for that answer.  For the expensive answers the proofs of a file ask for
 at the same time: two long proofs both start by asking for the footprint of the same module
 (nine seconds of work for `Handle`'s `G1.S`), and each would find it for itself.
 
-The proof that waits cannot be the one the other is waiting for: the questions asked while
-answering a question are about smaller things (the modules a module is built from).  A proof
-never waits for itself. -/
+The wait is bounded (two minutes; then the proof finds the answer itself), and a thread does
+not wait for itself, so that no proof can wait forever, whatever the questions asked while
+answering a question are. -/
 def memoOnce (inFlight : IO.Ref InFlight) (table : IO.Ref Table) (ty : Expr)
     (relevant : LocalDecl → Bool) (prove : MetaM Expr) : MetaM Expr := do
   unless ec.memo.get (← getOptions) do return ← prove
@@ -259,22 +294,22 @@ def memoOnce (inFlight : IO.Ref InFlight) (table : IO.Ref Table) (ty : Expr)
   let some xs ← closure ty | memo table ty relevant prove
   let key ← mkForallFVars xs ty
   if key.hasFVar || key.hasMVar then return ← memo table ty relevant prove
-  let me := (← getThe Core.State).ngen.namePrefix
-  -- while another proof is answering: wait (it then is in the table, or that proof failed)
+  let me ← IO.getTID
+  -- while another thread is answering: wait (the answer then is in the table, or it failed)
+  let mut waited := 0
   repeat
-    let some (owner, promise) := (← inFlight.get)[key]? | break
-    if owner == me then break
-    StepProfile.count "memo: waited for another proof's answer"
-    discard <| IO.wait promise.result?
-  let promise ← IO.Promise.new
+    let some owner := (← inFlight.get)[key]? | break
+    if owner == me || waited ≥ 6000 then break
+    if waited == 0 then StepProfile.count "memo: waited for another proof's answer"
+    IO.sleep 20
+    Core.checkInterrupted
+    waited := waited + 1
   let mine ← inFlight.modifyGet fun m =>
-    if m.contains key then (false, m) else (true, m.insert key (me, promise))
+    if m.contains key then (false, m) else (true, m.insert key me)
   try
     memo table ty relevant prove
   finally
-    if mine then
-      inFlight.modify (·.erase key)
-      promise.resolve ()
+    if mine then inFlight.modify (·.erase key)
 
 /-! ### The tables
 
@@ -296,6 +331,9 @@ initialize boundTable : IO.Ref Table ← IO.mkRef {}
 
 /-- The modules whose code is being read at this moment (`memoOnce`). -/
 initialize boundsInFlight : IO.Ref InFlight ← IO.mkRef {}
+
+/-- Whether two footprints are the same by definition (`FootprintSolver.sameFootprint`). -/
+initialize sameFootprintCache : IO.Ref (Std.HashMap (Expr × Expr) Bool) ← IO.mkRef {}
 
 /-- The goals `fp_finite` has settled. -/
 initialize finiteTable : IO.Ref Table ← IO.mkRef {}

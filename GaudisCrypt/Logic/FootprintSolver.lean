@@ -219,6 +219,17 @@ def restriction? (h : LocalDecl) : MetaM (Option (Lean.Expr × Lean.Expr × Lean
   let some S := compl? S' | return none
   return some (F', S, h.toExpr)
 
+/-- Is the footprint `F` the footprint `F'` of a hypothesis, by definition?  The solver asks this
+for every restriction in context at every step, the answer is mostly no, found by unfolding the
+two modules (a millisecond), and what Lean remembers of it is undone with the step.  Kept for
+the file: the terms and their free variables are the same ones when it is asked again. -/
+def sameFootprint (F F' : Lean.Expr) : MetaM Bool := do
+  if F.hasMVar || F'.hasMVar then return ← isDefEq F F'
+  if let some b := (← ProofMemo.sameFootprintCache.get)[(F, F')]? then return b
+  let b ← isDefEq F F'
+  ProofMemo.sameFootprintCache.modify (·.insert (F, F') b)
+  return b
+
 /-- Close `F ≤ Aᶜ` from a hypothesis `h : F ≤ Sᶜ` with `A ≤ S` (or a declared module's). -/
 def tryHyp (g : MVarId) (h : LocalDecl) : MetaM Bool := do
   let some (F', S, hpf) ← restriction? h | return false
@@ -226,7 +237,7 @@ def tryHyp (g : MVarId) (h : LocalDecl) : MetaM Bool := do
     let ty ← instantiateMVars (← g.getType)
     let_expr LE.le _ _ F T := ty | failure
     let some A := compl? T | failure
-    unless ← StepProfile.step "fp: is it this hypothesis' module" (isDefEq F F') do failure
+    unless ← StepProfile.step "fp: is it this hypothesis' module" (sameFootprint F F') do failure
     let hA ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``LE.le #[A, S])
     g.assign (← mkAppOptM ``Footprint.le_compl_of_le_compl
       #[some A, some S, some F, some hpf, some hA])
