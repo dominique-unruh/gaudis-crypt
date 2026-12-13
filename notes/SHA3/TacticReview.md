@@ -1122,6 +1122,19 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
    (where the value reads its variable the precondition need not be looked at), and
    `intros; simp_reads` runs once for the two alternatives that started with it.
 
+9. *Walks that find nothing.*  `normDecide`, `globTuples` and `unfoldReads` opened every
+   binder of the goal to look for a `decide`, a region, a read through an expression: a goal
+   that names none of these is left as it is.  Two reads of different variables were compared
+   by unfolding both, for every pair, at every `skip`: they are told apart by their form
+   (`TacticMisc.readKey?`).
+
+**Switches** (all on by default): `set_option ec.lookahead false` (the closers attempt whatever
+the script does next), `ec.memo false` (every question answered anew), `ec.setCache false`
+(theorem sets built at every call).  **In the editor** one process checks a file again after
+every edit, and what a kept answer rests on can have changed (the code of a module): there an
+answer is used only within the run of the declaration it was found in (`ProofMemo.runTag`);
+`lake build` keeps answers for the whole file.
+
 **What is left**, in the order of what the table of steps shows after these changes
 (`SHA3OSecurity`, 1160 CPU-s: `sp` 180, the inliner 130, footprints 80 + 47, `wp`'s `simp` 59,
 `skip` 48, frames 70):
