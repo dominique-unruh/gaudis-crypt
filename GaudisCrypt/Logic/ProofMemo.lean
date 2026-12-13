@@ -54,6 +54,15 @@ register_option ec.setCache : Bool := {
   descr := "tactics: build each `simp only` set of a list of names once for a file"
 }
 
+/-- `set_option ec.direct false`: `fp_disjoint` and `fp_finite` are run as tactic blocks where
+they stand as one (`simp (disch := fp_disjoint)`, a `by fp_disjoint` inside a term a tactic
+builds), not asked directly (`Logic/ModuleFootprint.lean`, "Without a tactic block"). -/
+register_option ec.direct : Bool := {
+  defValue := true
+  descr := "solvers: `fp_disjoint`/`fp_finite` as a `simp` discharger or a nested `by` are asked \
+    directly, not run as a tactic block"
+}
+
 /-- **The run an answer belongs to.**  `lake build` checks a file once: an answer serves the
 whole file, and the tag is `0`.  The editor checks a file again and again in one process, and
 what an answer rests on can have changed in between (the code of a module edited, the proofs
