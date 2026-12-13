@@ -1035,23 +1035,25 @@ does the time go, and what of it is the tactics' own doing.  No proof script was
 
 | file | ref | now |
 |---|---:|---:|
-| `Gconcl_list` | 644 | 282 |
-| `SHA3OSecurity` | 397 | 213 |
-| `Gext` | 263 | 96 |
-| `Handle` | 217 | 67 |
-| `ConcreteF` | 161 | 103 |
-| `SHA3_OIndiff` | 154 | 94 |
-| `SHA3Security` | 149 | 85 |
+| `Gconcl_list` | 644 | 280 |
+| `SHA3OSecurity` | 397 | 212 |
+| `Gext` | 263 | 95 |
+| `Handle` | 217 | 66 |
+| `ConcreteF` | 161 | 102 |
+| `SHA3_OIndiff` | 154 | 91 |
+| `SHA3Security` | 149 | 83 |
 | `Gconcl` | 134 | 87 |
-| `Gcol` | 102 | 42 |
+| `Gcol` | 102 | 41 |
 | `SecureORO` | 96 | 79 |
-| `Sponge` | 57 | 31 |
+| `Sponge` | 57 | 30 |
 | `SHA3Indiff` | 55 | 31 |
 | `SecureRO` | 51 | 42 |
-| `IndifRO_is_secure` | 38 | 33 |
+| `IndifRO_is_secure` | 38 | 32 |
 | `SLCommon` | 37 | 18 |
 | the other six | 33 | 30 |
-| **all** | **2588 (43.1 min)** | **1333 (22.2 min)** |
+| **all** | **2588 (43.1 min)** | **1319 (22.0 min)** |
+
+Under the profiler, 24 files: wall 2979 → 1504 s, CPU 7853 → 3718 s (the state of round 6).
 
 **How it was measured.**  Each file alone with Lean's profiler (`-Dprofiler=true
 -Dtrace.profiler=true -Dtrace.profiler.threshold=200`), the trace aggregated by tactic: time
@@ -1135,6 +1137,14 @@ wrong (the traversals of `skip`, the splitting of `wp`); the table of steps show
   file now); a lemma made when the module is declared would do it once.
 * Our tactic code is interpreted (23 CPU-min at the start).  `precompileModules` would compile
   it, and needs the Mathlib modules it imports compiled too.
+* The side conditions of `touched_set_of_le_compl` (is this variable outside that module:
+  `fp_disjoint` as `simp`'s discharger, in `mem_eq_reads` and `ec_auto`) are still found again
+  at each rewrite in `SHA3OSecurity` and `SHA3Security`, 155 s.  The kept proofs name `_simp_k`
+  lemmas that an earlier step of the proof made (through the kept theorem sets), and these are
+  gone once that step is undone.  Replacing every such lemma by its proof makes the answers
+  usable: tried, and `Sponge.next_block_split_BlockSpongeTrans` then breaks (l. 2077), its loop
+  framed differently, so somewhere an answer kept in one context is used where the search
+  itself fails.  Not understood yet; taken out again (the build log is kept).
 
 **Not the tactics: declarations that wait** (measured, nothing changed).  An `inductive` is
 added to the environment at once, and that waits for every proof before it in the file (as the
