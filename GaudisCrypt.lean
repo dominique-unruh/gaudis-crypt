@@ -205,6 +205,10 @@ import GaudisCrypt.Logic.ECGoals
 import GaudisCrypt.Logic.ECGoalsTest
 import GaudisCrypt.Logic.Fel
 import GaudisCrypt.Logic.FelTactic
+import GaudisCrypt.Logic.ECHoareCallOracles
+import GaudisCrypt.Logic.ECHoareCallOraclesTest
+import GaudisCrypt.Logic.ECEcallEquiv
+import GaudisCrypt.Logic.ECEcallEquivTest
 import GaudisCrypt.Logic.FelInner
 import GaudisCrypt.Logic.ECElim
 import GaudisCrypt.Logic.PHoareSeq
