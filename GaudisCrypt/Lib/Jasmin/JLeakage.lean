@@ -7,7 +7,7 @@ What an execution reveals to an observer of its timing: `jasmin2ec -m CT` extrac
 whose procedures also return their leakage — the conditions of `if` and `while`, the addresses
 of memory accesses, the indices of array accesses, the bounds of `for` loops — as a tree
 `leakage`.  A program is constant time when two runs on the same public inputs have the same
-leakage (`Examples/SHA3/Impl/Keccak_1600_ref_CT_proof.lean`).
+leakage (`Examples/SHA3/Impl/Jasmin/Keccak_1600_ref_CT_proof.lean`).
 
 As in EasyCrypt, the constructors the extracted code uses (`Leak_int`, `Leak_bool`, `LeakList`,
 …) are opaque: a proof of constant time compares leakages, it does not look into them.

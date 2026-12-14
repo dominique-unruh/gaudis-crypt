@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.Aeneas.SymCrypt.Shake256Sponge
+import GaudisCrypt.Examples.SHA3.Impl.Rust.Shake256Sponge
 
 /-!
 # All of FIPS 202: SymCrypt's Rust hashes at every rate

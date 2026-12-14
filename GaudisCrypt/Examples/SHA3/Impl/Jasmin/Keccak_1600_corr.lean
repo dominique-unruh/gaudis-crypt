@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.SHA3.Impl.Spec1600
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Spec1600
 import GaudisCrypt.Lib.Jasmin.JTactics
 import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.ECWhile

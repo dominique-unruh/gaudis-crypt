@@ -32,7 +32,7 @@ the partial correctness `sponge_f_h` (two loop invariants) and the termination `
 
 A function is what an implementation outside Gaudí can be compared with: a pure Lean function
 proven equal to `spongeFun p` computes what the sponge of the security proof computes
-(`Examples/Aeneas/SymCrypt` does this for a Rust implementation).  This file has no EasyCrypt
+(`Examples/SHA3/Impl/Rust` does this for a Rust implementation).  This file has no EasyCrypt
 counterpart.
 -/
 

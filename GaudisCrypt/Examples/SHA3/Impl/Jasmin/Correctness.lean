@@ -1,6 +1,6 @@
-import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_1600_corr
 import GaudisCrypt.Logic.ECTransProc
-import GaudisCrypt.Examples.SHA3.Impl.Keccak_f1600_fun
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_f1600_fun
 
 /-!
 # The Jasmin sponge computes the sponge of the security proof

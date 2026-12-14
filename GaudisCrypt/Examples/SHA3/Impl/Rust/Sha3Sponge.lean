@@ -1,12 +1,12 @@
-import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Rust
-import GaudisCrypt.Examples.Aeneas.SymCrypt.SpongeBridge
+import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Rust
+import GaudisCrypt.Examples.SHA3.Impl.Rust.SpongeBridge
 import GaudisCrypt.Logic.ModuleFootprint
 
 /-!
 # SymCrypt's Rust SHA3-256 computes the sponge of the security proof
 
-The final statement of the Rust route, the counterpart of `Impl/Correctness.keccak_1600_sponge`
-for the Jasmin code:
+The final statement of the Rust route, the counterpart of
+`Impl/Jasmin/Correctness.keccak_1600_sponge` for the Jasmin code:
 
     phoare[ Sponge(P).f (x) :
       §x = (bytesBits (bytes of data) ++ [false, true], 256) ==>

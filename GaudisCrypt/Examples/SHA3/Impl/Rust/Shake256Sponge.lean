@@ -1,5 +1,5 @@
 import Symcrust.Properties.SHA3.StatefulXof
-import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Sponge
+import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Sponge
 
 /-!
 # SymCrypt's Rust SHAKE256 computes the sponge of the security proof

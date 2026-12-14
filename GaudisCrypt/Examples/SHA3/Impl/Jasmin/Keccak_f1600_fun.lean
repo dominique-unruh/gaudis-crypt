@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_corr
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_1600_corr
 import GaudisCrypt.Logic.DetFun
 
 /-!

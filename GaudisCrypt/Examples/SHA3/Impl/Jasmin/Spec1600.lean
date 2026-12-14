@@ -1,6 +1,6 @@
-import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref
-import GaudisCrypt.Examples.SHA3.Impl.JWordList
-import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_1600_ref
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.JWordList
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Sponge1600
 import GaudisCrypt.Lib.EC.BitWordNth
 import GaudisCrypt.Examples.SHA3.Sponge
 import GaudisCrypt.Logic.ECEcallOneSided

@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.SHA3.Impl.Keccak_1600_ref_CT
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_1600_ref_CT
 import GaudisCrypt.Lib.Jasmin.JTactics
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECWhileRel

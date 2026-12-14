@@ -1,5 +1,5 @@
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
-import GaudisCrypt.Examples.SHA3.Impl.Sponge1600
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Sponge1600
 
 /-!
 # A parser for the block sponge: EasyCrypt's axioms on `parse` realized

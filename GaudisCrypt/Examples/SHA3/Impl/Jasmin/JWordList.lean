@@ -1,4 +1,4 @@
-import GaudisCrypt.Examples.SHA3.Impl.EclibExtra
+import GaudisCrypt.Examples.SHA3.Impl.Jasmin.EclibExtra
 import GaudisCrypt.Lib.Jasmin.JMemory
 import GaudisCrypt.Lib.Jasmin.JWordLemmas
 
