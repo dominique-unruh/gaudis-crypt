@@ -323,6 +323,7 @@ import GaudisCrypt.Examples.SHA3.SmartCounter.Gext
 import GaudisCrypt.Examples.SHA3.SmartCounter.Handle
 import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
 import GaudisCrypt.Examples.SHA3.Sponge
+import GaudisCrypt.Examples.SHA3.SpongeFun
 import GaudisCrypt.PilotCheck
 import GaudisCrypt.Lib.Jasmin.JAttr
 import GaudisCrypt.Lib.Jasmin.JWord
@@ -360,3 +361,6 @@ import GaudisCrypt.Examples.Jasmin.Ex6Proofs
 import GaudisCrypt.Examples.Aeneas.Otp
 import GaudisCrypt.Examples.Aeneas.OtpSpec
 import GaudisCrypt.Examples.Aeneas.OtpSecrecy
+import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Rust
+import GaudisCrypt.Examples.Aeneas.SymCrypt.SpongeBridge
+import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Sponge
