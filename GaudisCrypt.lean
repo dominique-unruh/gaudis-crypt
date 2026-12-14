@@ -365,3 +365,4 @@ import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Rust
 import GaudisCrypt.Examples.Aeneas.SymCrypt.SpongeBridge
 import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Sponge
 import GaudisCrypt.Examples.Aeneas.SymCrypt.Shake256Sponge
+import GaudisCrypt.Examples.Aeneas.SymCrypt.Sha3Family
