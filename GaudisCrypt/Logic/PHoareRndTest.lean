@@ -282,4 +282,54 @@ example : phoare[ Game2(A).main : True ==> (§res ∨ ¬ §res) ] = 1 := by
 
 end
 
+/-! ## `islossless` through conditionals with calls in their branches
+
+The pattern of the pull request #1 (nested conditionals that call an abstract oracle), with two
+oracles so that the order of the goals shows: the last call first, and in a conditional the
+`else` branch before the `then` branch. -/
+
+abbrev Oracle := procmod () → Bool
+
+module Nested (P : Oracle) using (O : Oracle) {
+  proc main (b : Bool) : Bool {
+    var r : Bool;
+    r <$ dbool;
+    if ($b) {
+      r <- call O ();
+      if ($r) {
+        r <- call P ();
+      } else {
+        r <- false;
+      }
+    } else {
+      r <- true;
+    }
+    r <- call O ();
+    return $r
+  };
+}
+
+example (O P : Oracle) (hO : O.procedure.IsLossless) (hP : P.procedure.IsLossless) :
+    (Module.app (Nested.main P) O).procedure.IsLossless := by
+  islossless
+  · exact hO
+  · exact hP
+  · exact hO
+
+-- a conditional without calls is closed as before, with no goal left
+module Plain {
+  proc main (b : Bool) : Bool {
+    var r : Bool;
+    if ($b) {
+      r <$ dbool;
+    } else {
+      r <- true;
+    }
+    return $r
+  };
+}
+
+example : islossless Plain.main := by
+  islossless
+
 end GaudisCrypt.PHoareRndTest

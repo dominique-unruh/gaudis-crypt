@@ -9,6 +9,7 @@ import GaudisCrypt.Lib.EC.BitWord
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Lib.EC.Logic
 import GaudisCrypt.Logic.ECTrivial
+import GaudisCrypt.Logic.ECIf
 
 /-!
 # pHL on an exact bound: EC's `rnd E`, `conseq`, `islossless`
@@ -630,6 +631,15 @@ theorem ENNReal.sum_one_div_card_eq_one (α : Type) [Fintype α] [Nonempty α] :
   rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, one_div]
   exact ENNReal.mul_inv_cancel (by simp [Fintype.card_ne_zero]) (ENNReal.natCast_ne_top _)
 
+/-- A conditional is lossless if each of its branches is lossless from every state (the lemma of
+the pull request #1, there for the precondition `True`). -/
+theorem phoareStmt_if_lossless {A : ProgramState → Prop} {c : Getter Bool ProgramState}
+    {t e : Stmt}
+    (ht : phoareStmt (fun _ => True) t (fun _ => 1) Eq (fun _ => 1))
+    (he : phoareStmt (fun _ => True) e (fun _ => 1) Eq (fun _ => 1)) :
+    phoareStmt A (StmtWithHoles.ifThenElse c t e) (fun _ => 1) Eq (fun _ => 1) :=
+  phoareStmt_if (phoareStmt_pre ht (by simp)) (phoareStmt_pre he (by simp))
+
 -- EC's hints `random` of its libraries: the coin, the uniform distribution, the words
 attribute [ec_random] EC.dbool_ll EC.uniform_ll EC.BitWord.dunifin_ll
 
@@ -657,9 +667,41 @@ partial def stmtLength (s₀ : Lean.Expr) : MetaM Nat := do
     return ← withLetDecl n ty val fun fv => stmtLength (body.instantiate1 fv)
   HoareSplit.seqLength s
 
+/-- Is `s` (under the `let`s of its local variables) a conditional? -/
+partial def isIf (s₀ : Lean.Expr) : MetaM Bool := do
+  let s ← TacticMisc.openStmt s₀
+  if let .letE n ty val body _ := s then
+    return ← withLetDecl n ty val fun fv => isIf (body.instantiate1 fv)
+  return s.isAppOf ``StmtWithHoles.ifThenElse
+
+/-- The statement of the goal is an assignment, or a sampling from a lossless distribution: the
+uniform one (its mass, a sum of `1 / card`), one with a hint `ec_random` (EC's `random`), or a
+hypothesis. -/
+def islosslessLeaf : TacticM Unit := do
+  let hints ← (← labelled `ec_random).mapM fun l =>
+    `(Lean.Parser.Tactic.tacticSeq| exact (EC.is_lossless_iff_expected _).mp $(mkIdent l))
+  -- (`phoare_auto` on `= 1` leaves `is_lossless d`: `Logic/PHoareRnd.lean`'s event rules)
+  let hints' ← (← labelled `ec_random).mapM fun l =>
+    `(Lean.Parser.Tactic.tacticSeq| exact $(mkIdent l))
+  evalTactic (← `(tactic| first
+    | (phoare_auto; done)
+    | (phoare_auto; intros
+       first
+         | assumption
+         $[| $hints']*)
+    | (phoare_auto; intros; exact ENNReal.sum_one_div_card_eq_one _)
+    | (phoare_auto; intros
+       first
+         | exact (EC.is_lossless_iff_expected _).mp (by assumption)
+         $[| $hints]*)
+    | fail "islossless: cannot show that a sampling is lossless (EC's hint `random`: tag \
+        the lemma `is_lossless d` with `ec_random`)"))
+
 /-- EC's `islossless` on `phoare[ c : P ==> 1 ] = 1`: the code statement by statement from the
 end (`phoare_seq_lossless … : True`), an assignment or a sampling by `phoare_auto`, a call by a
-new goal `islossless p` (`phoare_call`).  The calls' goals, the last call first. -/
+new goal `islossless p` (`phoare_call`).  A conditional that `phoare_auto` does not settle (one
+with a call in a branch) is lossless when both branches are (`phoareStmt_if_lossless`): the
+`else` branch first, then the `then` branch.  The calls' goals, the last call first. -/
 partial def islosslessLoop (fuel : Nat) (acc : Array MVarId) : TacticM (Array MVarId) := do
   if fuel == 0 then throwError "islossless: gave up"
   let g ← getMainGoal
@@ -677,27 +719,22 @@ partial def islosslessLoop (fuel : Nat) (acc : Array MVarId) : TacticM (Array MV
         throwError "islossless: the call's goal is left{indentExpr ty}"
       return acc.push hp.mvarId!
     | none =>
-      -- an assignment, or a sampling from a lossless distribution: the uniform one (its mass,
-      -- a sum of `1 / card`), one with a hint `ec_random` (EC's `random`), or a hypothesis
-      let hints ← (← labelled `ec_random).mapM fun l =>
-        `(Lean.Parser.Tactic.tacticSeq| exact (EC.is_lossless_iff_expected _).mp $(mkIdent l))
-      -- (`phoare_auto` on `= 1` leaves `is_lossless d`: `Logic/PHoareRnd.lean`'s event rules)
-      let hints' ← (← labelled `ec_random).mapM fun l =>
-        `(Lean.Parser.Tactic.tacticSeq| exact $(mkIdent l))
-      evalTactic (← `(tactic| first
-        | (phoare_auto; done)
-        | (phoare_auto; intros
-           first
-             | assumption
-             $[| $hints']*)
-        | (phoare_auto; intros; exact ENNReal.sum_one_div_card_eq_one _)
-        | (phoare_auto; intros
-           first
-             | exact (EC.is_lossless_iff_expected _).mp (by assumption)
-             $[| $hints]*)
-        | fail "islossless: cannot show that a sampling is lossless (EC's hint `random`: tag \
-            the lemma `is_lossless d` with `ec_random`)"))
-      return acc
+      unless ← g.withContext (isIf (ty.getArg! 1)) do
+        islosslessLeaf
+        return acc
+      -- a conditional: as before where that closes it; else its two branches
+      let saved ← saveState
+      try
+        islosslessLeaf
+        return acc
+      catch _ =>
+        saved.restore
+        evalTactic (← `(tactic| apply phoareStmt_if_lossless))
+        let [g₁, g₂] ← getGoals | throwError "islossless: `if` left other goals than two"
+        setGoals [g₂]
+        let acc ← islosslessLoop (fuel - 1) acc
+        setGoals [g₁]
+        islosslessLoop (fuel - 1) acc
   else
     evalTactic (← `(tactic| phoare_seq_lossless $(Syntax.mkNumLit (toString (n - 1))) : (True)))
     let [g₁, g₂] ← getGoals | throwError "islossless: `seq` left other goals than two"
