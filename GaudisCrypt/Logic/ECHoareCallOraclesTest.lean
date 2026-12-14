@@ -165,6 +165,78 @@ example : hoare[ Game1(A).main : True ==> 0 < §count ] := by
 
 end
 
+/-! ### An adversary with named procedures: `A(C, R).guess`
+
+EC's `module type Adv (C : Counter) (R : Reader) = { proc guess … }`: the same goals, for a call
+of the adversary's only procedure and of one of several. -/
+
+moduletype Guesser {
+  proc guess () -> Bool;
+}
+
+abbrev AdvG := Counter ×ₘ Reader →ₘ Guesser
+
+module GameG using (A : AdvG) {
+  proc main () : Bool {
+    var r : Bool;
+    count <- 1;
+    r <- call A(C, R).guess ();
+    return $r
+  };
+}
+
+section
+declare module A <: AdvG {-count}
+
+example : hoare[ GameG(A).main : True ==> 0 < §count ] := by
+  hoare_proc
+  hoare_call (: 0 < §count)
+  · show hoareProc _ (Reader.read R).procedure _
+    hoare_proc; ec_auto
+  · show hoareProc _ (Counter.inc C).procedure _
+    hoare_proc; ec_auto
+  · show hoareProc _ (Counter.reset C).procedure _
+    hoare_proc; ec_auto
+  · ec_auto
+
+end
+
+moduletype TwoProcs {
+  proc choose () -> ℕ;
+  proc guess (n : ℕ) -> Bool;
+}
+
+abbrev Adv2 := Counter →ₘ TwoProcs
+
+module Game2 using (A : Adv2) {
+  proc main () : Bool {
+    var n : ℕ, r : Bool;
+    count <- 1;
+    n <- call A(C).choose ();
+    r <- call A(C).guess ($n);
+    return $r
+  };
+}
+
+section
+declare module A <: Adv2 {-count}
+
+example : hoare[ Game2(A).main : True ==> 0 < §count ] := by
+  hoare_proc
+  hoare_call (: 0 < §count)
+  · show hoareProc _ (Counter.inc C).procedure _
+    hoare_proc; ec_auto
+  · show hoareProc _ (Counter.reset C).procedure _
+    hoare_proc; ec_auto
+  hoare_call (: 0 < §count)
+  · show hoareProc _ (Counter.inc C).procedure _
+    hoare_proc; ec_auto
+  · show hoareProc _ (Counter.reset C).procedure _
+    hoare_proc; ec_auto
+  · ec_auto
+
+end
+
 /-! ### A concrete callee: a clear message -/
 
 module GameC {
@@ -177,7 +249,7 @@ module GameC {
 }
 
 /--
-error: hoare_call (: inv): the callee is not an abstract module applied to its oracles (`A(O)`):
+error: hoare_call (: inv): the callee is not an abstract module applied to its oracles (`A(O)`, `A(O).f`):
   R.read
 -/
 #guard_msgs in

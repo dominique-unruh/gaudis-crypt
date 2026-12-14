@@ -7,7 +7,8 @@ import GaudisCrypt.Logic.FelTactic
     hoare_call (: 0 < §count)
 
 On a Hoare triple about a statement ending in `x <- call A(O) (…)`, `A` an abstract module applied
-to its oracles `O` (one module, or several: `A(C, R)`, a product of oracle interfaces): the
+to its oracles `O` (one module, or several: `A(C, R)`, a product of oracle interfaces), or in a
+call of a named procedure of it, `x <- call A(O).f (…)` (`hoareStmt_call_inv_accessor`): the
 oracles' procedures keep `inv`, and before the call `inv` holds and every result and globals
 keeping it give the postcondition (`hoareStmt_call_inv`).
 
@@ -35,6 +36,28 @@ theorem hoare_oracle_repr {T : Type 1} [IsModule T] {sig : ProcedureSignature}
     Module.Representable A ext :=
   Module.representable_of_firstOrder hT (fun n => hne.index n) ext hext A
 
+/-- `hoareStmt_call_inv` for a named procedure `A(O).f` of an abstract module (`A : T →ₘ B`, `B`
+a module type with procedures, `acc` its accessor `B.f`): the rule for the functor `B.f ∘ A` into
+a procedure, the accessor touching nothing. -/
+theorem hoareStmt_call_inv_accessor {Ω : Type} {L : Lens Ω VariableAssignment}
+    {T B : Type 1} [IsModule T] [IsModule B] {sig : ProcedureSignature} {holes : HoleSigs}
+    {acc : B → Module.Proc sig} (U : ModuleTypeUtilities B (Module.Proc sig) acc)
+    (D : Module.Arr T B) (ext : T → holes.Instantiation)
+    (hD : Module.Representable (Module.comp U.accessorModule D) ext)
+    (hacc : FVP.fvP U.accessorModule ≤ ⊥) (hdisj : FVP.fvP D ≤ (L.footprint)ᶜ)
+    (hc : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Countable sig'.ParamType)
+    (O : T) (I : Ω → Prop)
+    (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
+      hoareProc (fun _ g => I (L.get g)) ((ext O).lookup n) (fun _ g' => I (L.get g')))
+    {P Q : ProgramState → Prop} {s₀ : Stmt} {x : Setter sig.ret ProgramState}
+    {e : Getter sig.ParamType ProgramState}
+    (hpre : hoareStmt P s₀ fun σ => I (L.get σ.globals) ∧
+      ∀ r g, I (L.get g) → Q (x.set r (ProgramState.globalL.set g σ))) :
+    hoareStmt P (.seq s₀ (Stmt.call x (acc (Module.app D O)).procedure e)) Q := by
+  have h := hoareStmt_call_inv (L := L) (x := x) (e := e) (Module.comp U.accessorModule D) ext hD
+    (FVP.fvP_comp_le_of_pure hacc hdisj) hc O I horacle hpre
+  rwa [Module.app_comp, U.apply_simp] at h
+
 open Lean Meta Elab Tactic FelTactic ECCall in
 /-- **EC's `call (: inv)` on an abstract module**, in a Hoare triple about a statement ending in
 `x <- call A(O) (…)`: the oracles keep `inv` (goals `oracle`, one triple per oracle procedure),
@@ -49,13 +72,19 @@ elab "hoare_call" " (" ": " I:term ")" : tactic => focus do
     throwError "hoare_call (: inv): expected a goal `hoareStmt A s B`, got{indentExpr ty}"
   let some callee ← g.withContext (lastCalleeModule? (ty.getArg! 1))
     | throwError "hoare_call (: inv): the last statement is not a call of a module's procedure"
-  unless callee.isAppOfArity ``GaudisCrypt.Module.app 6 do
-    if (callee.find? (·.isAppOfArity ``GaudisCrypt.Module.app 6)).isSome then
-      throwError "hoare_call (: inv): a procedure of an abstract module with several \
-        procedures (`A(O).f`) is not supported yet:{indentExpr callee}"
-    throwError "hoare_call (: inv): the callee is not an abstract module applied to its \
-      oracles (`A(O)`):{indentExpr callee}"
-  let O := callee.getArg! 5
+  -- the callee: `A(O)` itself (`A` a functor into a procedure), or a named procedure `A(O).f`
+  -- (`A` a functor into a module type with procedures, `f` its accessor)
+  let (app, acc?) ← g.withContext do
+    if callee.isAppOfArity ``GaudisCrypt.Module.app 6 then pure (callee, none)
+    else if callee.isApp && callee.appArg!.isAppOfArity ``GaudisCrypt.Module.app 6 then
+      let some a ← accessorOfCall? (← mkAppM ``Module.Proc.procedure #[callee]) callee.appArg!
+        | throwError "hoare_call (: inv): the callee is not a procedure of a module type \
+            declared by `moduletype`:{indentExpr callee}"
+      pure (callee.appArg!, some a)
+    else
+      throwError "hoare_call (: inv): the callee is not an abstract module applied to its \
+        oracles (`A(O)`, `A(O).f`):{indentExpr callee}"
+  let O := app.getArg! 5
   -- `inv` as a function of the state, as `hoare_while` reads its invariant
   let IF ← g.withContext do
     let vars := (← ProgramSyntax.frameVars #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2] #[]).filter
@@ -74,8 +103,14 @@ elab "hoare_call" " (" ": " I:term ")" : tactic => focus do
   let (rule, comps) ← g.withContext do
     let TS ← Term.exprToSyntax T
     let ext ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
-    let rule ← `(tactic| refine hoareStmt_call_inv (L := $(← Term.exprToSyntax L)) _
-      $ext (hoare_oracle_repr _ $ext) ?hdisj ?hc _ $(← Term.exprToSyntax fs[0]!) ?oracle ?pre)
+    let LS ← Term.exprToSyntax L
+    let IS ← Term.exprToSyntax fs[0]!
+    let rule ← match acc? with
+      | none => `(tactic| refine hoareStmt_call_inv (L := $LS) _
+          $ext (hoare_oracle_repr _ $ext) ?hdisj ?hc _ $IS ?oracle ?pre)
+      | some (U, u) => `(tactic| refine hoareStmt_call_inv_accessor (L := $LS)
+          $(← Term.exprToSyntax U) _ $ext (Module.representable_comp_firstOrder _ _ $ext)
+          (by unfold $(mkIdent u):ident; dsimp only; fp_module) ?hdisj ?hc _ $IS ?oracle ?pre)
     pure (rule, ← components T O false)
   evalTactic rule
   untagGoals
