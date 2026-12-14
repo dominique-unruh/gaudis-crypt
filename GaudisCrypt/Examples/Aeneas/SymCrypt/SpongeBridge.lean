@@ -135,14 +135,14 @@ theorem ofblock_xor (a b : block) :
 omit [SLCommon.Params] [BlockSponge.Params] in
 /-- The bits of the zero string of the specification. -/
 theorem zero_getElem (i : ℕ) (hi : i < 1600) : (0 : Vector Bool 1600)[i] = false := by
-  show (Spec.Bits.ofNatLE 0 : Vector Bool 1600)[i] = false
+  change (Spec.Bits.ofNatLE 0 : Vector Bool 1600)[i] = false
   simp [Spec.Bits.ofNatLE]
 
 omit [SLCommon.Params] [BlockSponge.Params] in
 /-- The bits of the specification's exclusive or. -/
 theorem xor_getElem {n : ℕ} (a b : Vector Bool n) (i : ℕ) (hi : i < n) :
     (a ⊕ b)[i] = (a[i] != b[i]) := by
-  show (Vector.zipWith (· != ·) a b)[i] = _
+  change (Vector.zipWith (· != ·) a b)[i] = _
   simp
 
 omit [BlockSponge.Params] in
@@ -154,10 +154,10 @@ theorem enc_zero (hR : r = (R : ℤ)) (hC : c = 1600 - (R : ℤ)) (hRb : R < 160
   rw [zero_getElem i hi]
   by_cases h : i < R
   · rw [enc_getElem_lt hR hRb _ i h]
-    show (List.replicate _ false)[i]'_ = false
+    change (List.replicate _ false)[i]'_ = false
     simp
   · rw [enc_getElem_ge hR hC _ i (by omega) hi]
-    show (List.replicate _ false)[i - R]'_ = false
+    change (List.replicate _ false)[i - R]'_ = false
     simp
 
 omit [BlockSponge.Params] in
@@ -277,6 +277,18 @@ theorem absorb_eq (hR : r = (R : ℤ)) (hC : c = 1600 - (R : ℤ)) (hRb : 0 < R 
     enc_zero hR hC hRb.2]
   rfl
 
+omit [SLCommon.Params] [BlockSponge.Params] in
+/-- `getD` inside a vector's bounds (stated for any vector: nothing to compute). -/
+theorem vector_getD_eq_getElem {α : Type} {n : ℕ} (v : Vector α n) (i : ℕ) (h : i < n) (d : α) :
+    v.getD i d = v[i] := by
+  simp [Vector.getD, h]
+
+omit [SLCommon.Params] [BlockSponge.Params] in
+/-- `getD` inside a list's bounds. -/
+theorem list_getD_eq_getElem {α : Type} (l : List α) (i : ℕ) (h : i < l.length) (d : α) :
+    l.getD i d = l[i] := by
+  simp [List.getD_eq_getElem?_getD, h]
+
 omit [BlockSponge.Params] in
 /-- `k` squeezed blocks have `k * R` bits. -/
 theorem length_squeezeFun (hR : r = (R : ℤ)) (p : block × capacity → block × capacity) (k : ℕ)
@@ -299,11 +311,8 @@ theorem getD_squeezeFun (hR : r = (R : ℤ)) (hC : c = 1600 - (R : ℤ)) (hRb : 
     rw [squeezeFun]
     by_cases h : j < R
     · rw [List.getD_append _ _ _ _ (by omega), Nat.div_eq_of_lt h, Nat.mod_eq_of_lt h,
-        Function.iterate_zero, id]
-      have := enc_getElem_lt hR hRb.2 s j h
-      simp [Vector.getD, List.getD_eq_getElem?_getD,
-        List.getElem?_eq_getElem (by omega : j < (ofblock s.1).length),
-        Vector.getElem?_eq_getElem (by omega : j < 1600), this]
+        Function.iterate_zero, id, vector_getD_eq_getElem _ j (by omega),
+        enc_getElem_lt hR hRb.2 s j h, list_getD_eq_getElem _ j (by omega)]
     · rw [List.getD_append_right _ _ _ _ (by omega), hl,
         ih (onState f s) (j - R) (by rw [Nat.succ_mul] at hj; omega),
         enc_onState hR hC hRb.2, ← Function.iterate_succ_apply,
@@ -346,13 +355,9 @@ theorem spongeFun_eq_SPONGE (hR : r = (R : ℤ)) (hC : c = 1600 - (R : ℤ))
       Spec.SHA3.Trunc_getElem' _ _ j hjd, Vector.getElem_cast,
       Spec.SHA3.squeezeBlocks_getElem f R hRb.1 (le_of_lt hRb.2) _ _ j hjK]
     have hm : j % R < 1600 := by have := Nat.mod_lt j hRb.1; omega
-    simp only [List.getD_eq_getElem?_getD, Vector.getD,
-      List.getElem?_eq_getElem (by rw [length_squeezeFun hR]; exact hjK : j <
-        (squeezeFun (onState f) (((d : ℤ) + r - 1) / r).toNat
-          (absorbFun (onState f) (b0, c0) (pad2blocks N.toList))).length),
-      Option.getD_some] at hg
-    rw [hg]
-    simp [hm]
+    rw [list_getD_eq_getElem _ j (by rw [length_squeezeFun hR]; exact hjK),
+      vector_getD_eq_getElem _ _ hm] at hg
+    exact hg
 
 end
 end GaudisCrypt.Examples.SymCryptSha3

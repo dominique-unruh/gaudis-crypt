@@ -66,6 +66,7 @@ theorem bytesBits_rustSha3_256 (data : Slice U8) :
 section
 variable [SLCommon.Params] [BlockSponge.Params]
 
+omit [BlockSponge.Params] in
 /-- The pure statement: the sponge function of the security proof over Keccak-f, on the bits of
 the message followed by the suffix `01`, for 256 bits, is the digest of the Rust function. -/
 theorem spongeFun_rustSha3_256 (hR : r = 1088) (hC : c = 512) (data : Slice U8) :
