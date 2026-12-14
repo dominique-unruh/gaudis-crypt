@@ -4,6 +4,7 @@ import GaudisCrypt.Syntax.PrSyntax
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.FelTactic
+import GaudisCrypt.Logic.ECHoareCallOracles
 import GaudisCrypt.Logic.PHoareSeq
 import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Logic.ECProc

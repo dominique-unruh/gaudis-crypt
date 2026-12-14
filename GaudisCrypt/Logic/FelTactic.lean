@@ -229,62 +229,7 @@ elab "fel " cntr:term:max step:term:max q:term:max bad:term:max " [" pres:term,*
   let named ← order.filterMapM fun n => findTagged gs n
   setGoals (named ++ gs.filter (fun g => !named.contains g))
 
-open Lean Meta Elab Tactic FelTactic in
-/-- **EC's `call (: inv)` on an abstract module**, in a Hoare triple about a statement ending in
-`x <- call D(O) (…)` (`D` a declared module): the oracles keep `inv` (goal `oracle`, a triple
-about the oracle's procedure), and before the call `inv` holds and every result and globals
-keeping it give the postcondition (goal `pre`), in EC's order: `oracle`, then `pre`.  `inv` is written like the triple's conditions;
-the state view, the representation, the footprints and the countability are as for `fel`. -/
-elab "hoare_call" " (" ": " I:term ")" : tactic => do
-  liftMetaTactic1 fun g => some <$> Judgment.onStmt (HoareSplit.splitSeq 1) g
-  let g ← getMainGoal
-  let ty ← instantiateMVars (← g.getType)
-  unless ty.isAppOfArity ``GaudisCrypt.hoareStmt 3 do
-    throwError "hoare_call (: inv): expected a goal `hoareStmt A s B`, got{indentExpr ty}"
-  let (ext, _, C) ← abstractCall ty
-  -- `inv` as a function of the state, as `hoare_while` reads its invariant
-  let IF ← g.withContext do
-    let vars := (← ProgramSyntax.frameVars #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2] #[]).filter
-      (·.nameable)
-    let mut stx ← `((GaudiExpr[ $I ] : Getter Prop ProgramState).get)
-    for v in vars.reverse do
-      let some slot := v.slots[0]? | continue
-      stx ← `(letI $(mkIdent (.mkSimple v.name)) := $(← Term.exprToSyntax slot); $stx)
-    let e ← Term.elabTermEnsuringType stx (← mkArrow (mkConst ``GaudisCrypt.ProgramState)
-      (mkSort Level.zero))
-    Term.synthesizeSyntheticMVarsNoPostponing
-    instantiateMVars e
-  let (L, fs) ← g.withContext (inferView [IF])
-  evalTactic (← `(tactic| refine hoareStmt_call_inv (L := $(← Term.exprToSyntax L)) _
-      $(← Term.exprToSyntax ext)
-      (Module.Declared.ecModule _ $(← Term.exprToSyntax ext)).representable ?hdisj ?hc _
-      $(← Term.exprToSyntax fs[0]!) ?oracle ?pre))
-  untagGoals
-  closeTagged `hdisj (← `(tactic| ((try simp only [Footprint.lens_pair]); fp_disjoint)))
-  closeTagged `hc (← `(tactic| (apply HoleIndex.forall_single; first
-    | infer_instance
-    | (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))))
-  -- the oracle's triple, its procedure out of `T.ext` and the record (`T.f.mk_simp`)
-  let gs ← getGoals
-  if let some go ← gs.findM? (fun g => return (← g.getTag) == `oracle) then
-    let [go'] ← evalTacticAt (← `(tactic| apply HoleIndex.forall_single)) go
-      | throwError "hoare_call (: inv): one oracle expected"
-    let env ← getEnv
-    let mkSimps : Array Ident := match getStructureFields? env (C ++ `Structure) with
-      | some fs => fs.filterMap fun f =>
-          let n := C ++ f ++ `mk_simp
-          if env.contains n then some (mkIdent n) else none
-      | none => #[]
-    let extC := C ++ `ext
-    let rest ← evalTacticAt (← `(tactic|
-        simp only [$(mkIdent extC):ident, HoleSigs.Instantiation.lookup_zero_single,
-          $[$mkSimps:ident],*])) go'
-    setGoals (gs.filter (· != go) ++ rest)
-    for r in rest do r.setTag `oracle
-  untagGoals
-  -- EC's order: the oracle, then the code before the call
-  let gs ← getGoals
-  let named ← [`oracle, `pre].filterMapM fun n => gs.findM? fun g => return (← g.getTag) == n
-  setGoals (named ++ gs.filter (fun g => !named.contains g))
+-- EC's `call (: inv)` on an abstract module, in a Hoare triple (`hoare_call (: inv)`):
+-- `Logic/ECHoareCallOracles.lean`.
 
 end GaudisCrypt
