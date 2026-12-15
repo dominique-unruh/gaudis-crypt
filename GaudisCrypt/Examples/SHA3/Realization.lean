@@ -174,15 +174,15 @@ end GaudisCrypt.SHA3.Realization
 The classes of numeric parameters have instances as well, here for the rate 1088 and the
 capacity 512 of SHA3-256 with the bound `2 ^ 64`: `SLCommon.Params` (the rate, the capacity and
 the bound on the number of calls to the permutation), the class of the theorems of
-`MainTheorem.lean`, and with it `Impl.Sponge1600.Params`, the further class of the theorem about
-the Jasmin code (`Impl.Correctness.keccak_1600_sponge`).  That theorem takes `BlockSponge.Params`
-too, which has the instance above for every `SLCommon.Params`. -/
+`MainTheorem.lean`, and with it `Impl.Jasmin.Sponge1600.Params`, the further class of the
+theorem about the Jasmin code (`Impl.Jasmin.Correctness.keccak_1600_sponge`).  That theorem
+takes `BlockSponge.Params` too, which has the instance above for every `SLCommon.Params`. -/
 
 namespace GaudisCrypt.SHA3
 
-example : ∃ p : SLCommon.Params, @Impl.Sponge1600.Params p.toParams :=
+example : ∃ p : SLCommon.Params, @Impl.Jasmin.Sponge1600.Params p.toParams :=
   ⟨{ toParams := ⟨1088, 512, by norm_num, by norm_num⟩, max_size := 2 ^ 64,
      max_ge0 := by norm_num },
-    @Impl.Sponge1600.Params.mk (_) (by decide) (by decide) (by decide)⟩
+    @Impl.Jasmin.Sponge1600.Params.mk (_) (by decide) (by decide) (by decide)⟩
 
 end GaudisCrypt.SHA3

@@ -23,7 +23,7 @@ SHAKE256, restated here for the one-shot function), then `SpongeFun.sponge_f_fun
 `SpongeBridge.spongeFun_eq_SPONGE`, which hold for every rate and every length.
 -/
 
-namespace GaudisCrypt.Examples.SymCryptSha3
+namespace GaudisCrypt.SHA3.Impl.Rust
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3 GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.SpongeFun
@@ -146,4 +146,4 @@ theorem rust_shake256_sponge (hR : r = 1088) (hC : c = 512) : ∀ (P <: DPRIMITI
 
 end
 
-end GaudisCrypt.Examples.SymCryptSha3
+end GaudisCrypt.SHA3.Impl.Rust

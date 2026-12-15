@@ -22,7 +22,7 @@ and back), the lemmas through `map2` (`w8L2bits_xor`: the proofs that use them i
 compare bit by bit here) and on `split`.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.JWordList
+namespace GaudisCrypt.SHA3.Impl.Jasmin.JWordList
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin EclibExtra
 
@@ -372,4 +372,4 @@ theorem memread64S (mem : global_mem_t) (in_ i : ℤ) (hi : 0 ≤ i) :
     memread64 mem in_ (i + 1) = rcons (memread64 mem in_ i) (loadW64 mem (in_ + 8 * i)) := by
   rw [memread64_add _ _ _ _ hi (by norm_num), memread64_1, cats1]
 
-end GaudisCrypt.SHA3.Impl.JWordList
+end GaudisCrypt.SHA3.Impl.Jasmin.JWordList

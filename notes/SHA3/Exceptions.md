@@ -576,7 +576,7 @@ blocks plus one, otherwise the whole list and 1) and proves the six axioms for i
 of the two classes.  `Examples/SHA3/MainTheorem.lean` states `SHA3Indiff` and `SHA3OIndiff` for
 this parser; the only class they take is `SLCommon.Params` (the rate, the capacity and the bound
 on the calls to the permutation).  The numeric classes (`SLCommon.Params`,
-`Impl.Sponge1600.Params`) have a witness in `Realization.lean`.
+`Impl.Jasmin.Sponge1600.Params`) have a witness in `Realization.lean`.
 
 **What is left.** The classes `SHA3Security.Params` and `SHA3OSecurity.Params` (the output type
 `f_out` with `dout`, `to_list`, `of_list`) have no instance in the development yet.  The rule for

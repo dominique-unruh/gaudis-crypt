@@ -11,7 +11,7 @@ EasyCrypt are stated here by their elements, see there), the lemmas on `drop`, `
 `map2`.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.EclibExtra
+namespace GaudisCrypt.SHA3.Impl.Jasmin.EclibExtra
 
 open GaudisCrypt.EC
 
@@ -44,4 +44,4 @@ theorem isEmpty_eq_false_of_size (l : List α) (h : 0 < size l) : l.isEmpty = fa
   | nil => simp [size] at h
   | cons => rfl
 
-end GaudisCrypt.SHA3.Impl.EclibExtra
+end GaudisCrypt.SHA3.Impl.Jasmin.EclibExtra

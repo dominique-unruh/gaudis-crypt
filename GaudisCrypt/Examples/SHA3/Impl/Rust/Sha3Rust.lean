@@ -20,7 +20,7 @@ parameters of SHA3-256, in one equation.
 side talks about.
 -/
 
-namespace GaudisCrypt.Examples.SymCryptSha3
+namespace GaudisCrypt.SHA3.Impl.Rust
 
 open Aeneas Aeneas.Std Result
 open symcrust symcrust.sha3.sha3_impl symcrust.sha3.sha3_variants
@@ -93,4 +93,4 @@ theorem rustSha3_256_eq (data : Slice U8) : rustSha3_256 data = sha3_256 data.va
   rw [rustSha3_256, hr]
   exact h
 
-end GaudisCrypt.Examples.SymCryptSha3
+end GaudisCrypt.SHA3.Impl.Rust

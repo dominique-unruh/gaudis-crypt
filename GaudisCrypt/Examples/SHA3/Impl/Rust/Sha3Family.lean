@@ -23,7 +23,7 @@ SHAKE256 (the examples at the end check that their rates are rates of the sponge
 the Rust code's lane-wise absorption needs.
 -/
 
-namespace GaudisCrypt.Examples.SymCryptSha3
+namespace GaudisCrypt.SHA3.Impl.Rust
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3 GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.SpongeFun
@@ -200,4 +200,4 @@ example : IsRate (104#u32 : U32).val := by simp [IsRate, Spec.SHA3.b]  -- SHA3-3
 example : IsRate (72#u32 : U32).val := by simp [IsRate, Spec.SHA3.b]   -- SHA3-512
 example : IsRate (168#u32 : U32).val := by simp [IsRate, Spec.SHA3.b]  -- SHAKE128
 
-end GaudisCrypt.Examples.SymCryptSha3
+end GaudisCrypt.SHA3.Impl.Rust

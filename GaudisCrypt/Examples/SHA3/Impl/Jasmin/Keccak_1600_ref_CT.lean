@@ -5,7 +5,7 @@ open GaudisCrypt GaudisCrypt.Jasmin
 
 set_option maxRecDepth 100000
 
-namespace GaudisCrypt.SHA3.Impl.Keccak_1600_ref_CT
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT
 
 open SLH64
 
@@ -780,4 +780,4 @@ module M {
   };
 }
 
-end GaudisCrypt.SHA3.Impl.Keccak_1600_ref_CT
+end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT

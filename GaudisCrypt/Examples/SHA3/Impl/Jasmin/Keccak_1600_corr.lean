@@ -58,7 +58,7 @@ Gap list:
   They call `ec_trivial` now (`Logic/ECTrivial.lean`), and the fact is stated as in EasyCrypt.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Keccak_1600_corr
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_corr
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
 open EclibExtra
@@ -918,4 +918,4 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
 
 end
 
-end GaudisCrypt.SHA3.Impl.Keccak_1600_corr
+end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_corr

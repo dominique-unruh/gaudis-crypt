@@ -32,7 +32,7 @@ This is a statement of functional correctness.  The indifferentiability theorem 
 modelling assumption that Keccak-f behaves as a random permutation, which is not a theorem.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Correctness
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Correctness
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
 open EclibExtra Common Keccak_1600_corr
@@ -125,4 +125,4 @@ theorem keccak_1600_sponge : ∀ (P <: DPRIMITIVE {}),
 
 end
 
-end GaudisCrypt.SHA3.Impl.Correctness
+end GaudisCrypt.SHA3.Impl.Jasmin.Correctness

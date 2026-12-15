@@ -28,7 +28,7 @@ or a call inside the body is passed with `hoare_while (True)`, `hoare_call`), `f
 the callee's lemma.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Keccak_f1600_fun
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Keccak_f1600_fun
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref
 
@@ -297,4 +297,4 @@ theorem keccak_f1600_instantiation (mem : global_mem_t) (st : BArray200.t) :
   keccak_f1600_isFun.phoare fun a g (h : a = st ∧ Glob.mem.get g = mem) =>
     (⟨h.2, by rw [h.1]⟩ : Glob.mem.get g = mem ∧ keccak_f1600 a = keccak_f1600 st)
 
-end GaudisCrypt.SHA3.Impl.Keccak_f1600_fun
+end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_f1600_fun

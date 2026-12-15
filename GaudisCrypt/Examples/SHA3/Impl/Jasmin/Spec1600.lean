@@ -55,7 +55,7 @@ Translation:
 * The whole file is ported.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Spec1600
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Spec1600
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref JWordList Sponge1600
 open EclibExtra Common
@@ -1189,4 +1189,4 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
 
 end
 
-end GaudisCrypt.SHA3.Impl.Spec1600
+end GaudisCrypt.SHA3.Impl.Jasmin.Spec1600

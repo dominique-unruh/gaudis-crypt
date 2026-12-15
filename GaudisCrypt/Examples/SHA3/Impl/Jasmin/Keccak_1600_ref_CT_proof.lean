@@ -36,7 +36,7 @@ theorem.  The module here is the leakage-instrumented extraction, a different mo
 `Keccak_1600_ref.M`, of which the correctness theorems speak.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Keccak_1600_ref_CT_proof
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT_proof
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.Jasmin Keccak_1600_ref_CT
 
@@ -243,4 +243,4 @@ theorem keccak_1600_export_ct :
   equiv_call keccak_1600_ct
   equiv_auto
 
-end GaudisCrypt.SHA3.Impl.Keccak_1600_ref_CT_proof
+end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT_proof

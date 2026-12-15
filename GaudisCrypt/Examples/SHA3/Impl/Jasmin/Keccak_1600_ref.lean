@@ -2,7 +2,7 @@ import GaudisCrypt.Lib.Jasmin.JModel_x86
 
 open GaudisCrypt GaudisCrypt.Jasmin
 
-namespace GaudisCrypt.SHA3.Impl.Keccak_1600_ref
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref
 
 open SLH64
 
@@ -374,4 +374,4 @@ module M {
   };
 }
 
-end GaudisCrypt.SHA3.Impl.Keccak_1600_ref
+end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref

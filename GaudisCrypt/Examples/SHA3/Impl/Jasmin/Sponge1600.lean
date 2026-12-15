@@ -19,7 +19,7 @@ Translation:
   sponge again over the clone; here it is `Sponge.Sponge`, as said.
 -/
 
-namespace GaudisCrypt.SHA3.Impl.Sponge1600
+namespace GaudisCrypt.SHA3.Impl.Jasmin.Sponge1600
 
 /-- What EasyCrypt's `Sponge1600` fixes about the parameters of `Common`: its axioms
 `rate_bnds` and `rate_w64` on `op rate` (here `r`), and `c = 1600 - r`. -/
@@ -44,4 +44,4 @@ omit [Params] in
 /-- `lemma rate_ge2`. -/
 theorem rate_ge2 : 2 ≤ rate := Common.ge2_r
 
-end GaudisCrypt.SHA3.Impl.Sponge1600
+end GaudisCrypt.SHA3.Impl.Jasmin.Sponge1600

@@ -34,7 +34,7 @@ extraction by Charon and Aeneas, one axiom about the routine that wipes memory, 
 `native_decide` in its proofs.
 -/
 
-namespace GaudisCrypt.Examples.SymCryptSha3
+namespace GaudisCrypt.SHA3.Impl.Rust
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3 GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.Sponge
 open GaudisCrypt.SHA3.SpongeFun
@@ -150,4 +150,4 @@ example : ∃ p : SLCommon.Params, @r p.toParams = 1088 ∧ @c p.toParams = 512 
   ⟨{ toParams := ⟨1088, 512, by norm_num, by norm_num⟩, max_size := 2 ^ 64,
      max_ge0 := by norm_num }, rfl, rfl⟩
 
-end GaudisCrypt.Examples.SymCryptSha3
+end GaudisCrypt.SHA3.Impl.Rust

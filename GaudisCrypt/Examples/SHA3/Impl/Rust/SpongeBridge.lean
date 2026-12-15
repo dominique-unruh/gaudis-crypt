@@ -26,7 +26,7 @@ of the output is bit `j % R` of the state after `j / R` applications, on both si
 (SymCrypt's `squeezeBlocks_getElem`).
 -/
 
-namespace GaudisCrypt.Examples.SymCryptSha3
+namespace GaudisCrypt.SHA3.Impl.Rust
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.SHA3 GaudisCrypt.SHA3.Common GaudisCrypt.SHA3.SpongeFun
 open Spec.SHA3 (SPONGE KECCAK_f)
@@ -360,4 +360,4 @@ theorem spongeFun_eq_SPONGE (hR : r = (R : ℤ)) (hC : c = 1600 - (R : ℤ))
     exact hg
 
 end
-end GaudisCrypt.Examples.SymCryptSha3
+end GaudisCrypt.SHA3.Impl.Rust
