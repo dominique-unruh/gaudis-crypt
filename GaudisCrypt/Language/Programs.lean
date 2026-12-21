@@ -76,7 +76,31 @@ noncomputable instance {holes sig} : Fintype (HoleIndex holes sig) := by
       exact HoleIndex.toFin_inj (holes := holes) (sig := sig) i1 i2 h)
 
 abbrev Var a := Lens a VariableAssignment
-abbrev Expr a := Getter a VariableAssignment
+/-- `s` and `s'` agree on the global variables in `G` and on the local variables in `L`. -/
+def ProgramState.AgreeOn (G L : Set VariableName) (s s' : ProgramState) : Prop :=
+  (∀ v ∈ G, s.globals v = s'.globals v) ∧ (∀ v ∈ L, s.locals v = s'.locals v)
+
+structure RValue a where
+  /-- The global variables the getter may read. -/
+  globals : Finset VariableName
+  /-- The local variables the getter may read. -/
+  locals : Finset VariableName
+  getter : Getter a ProgramState
+  /-- The getter reads only `globals` and `locals`. -/
+  footprint : ∀ s s', s.AgreeOn globals locals s' → getter.get s = getter.get s'
+
+structure LValue a where
+  /-- The global variables the setter may write. -/
+  globals : Finset VariableName
+  /-- The local variables the setter may write. -/
+  locals : Finset VariableName
+  setter : Setter a ProgramState
+  /-- The setter writes only `globals` and `locals`: every other variable keeps its value. -/
+  footprint_writes : ∀ x s, (setter.set x s).AgreeOn (↑globals)ᶜ (↑locals)ᶜ s
+  /-- What the setter writes into `globals` and `locals` depends only on their old values. -/
+  footprint_reads : ∀ x s s', s.AgreeOn globals locals s' →
+    (setter.set x s).AgreeOn globals locals (setter.set x s')
+
 
 /-- Syntactic program (with arbitrary Lean terms as expressions).  Every statement runs on a
 `ProgramState`: the globals, and the locals of the running procedure (its parameters among

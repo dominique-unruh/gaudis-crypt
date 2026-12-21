@@ -540,11 +540,11 @@ Outside a statement, where `$`/`§` is available without a wrapper, a `Getter` p
 #check (Getter.mk (fun st : ProgramState => st.globals) : Getter VariableAssignment ProgramState)
 
 -- `GaudiExpr[ ]` can only build a getter over a `ProgramState` — its `CurrentState` instance
--- holds one — so a getter over the globals (an `Expr`) is left alone, or printing it
+-- holds one — so a getter over the globals is left alone, or printing it
 -- would not parse back
 /-- info: { get := fun st ↦ a.get st } : Getter ℕ VariableAssignment -/
 #guard_msgs in
-#check (Getter.mk (fun st => a.get st) : Expr Nat)
+#check (Getter.mk (fun st => a.get st) : Getter Nat VariableAssignment)
 
 -- the surface syntax steps aside when Lean is told to print the term as it is
 /-- info: StmtWithHoles.assign (liftLens a) { get := fun st ↦ 1 } : StmtWithHoles HoleSigs.empty -/

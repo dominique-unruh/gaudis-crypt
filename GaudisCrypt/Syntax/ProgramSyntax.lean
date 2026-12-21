@@ -826,7 +826,7 @@ built by `proc` prints as `proc (…) uses (…) : R { … }`, a statement print
 reads as the `§x` sigil, the printable spelling of `$x`).
 
 A `Getter` prints that way only over a `ProgramState`, the only carrier `GaudiExpr[ ]` can
-build — a `Getter a VariableAssignment` (an `Expr a`) would print as something that does not
+build — a `Getter a VariableAssignment` would print as something that does not
 elaborate back.  Inside a statement the expression slots are printed by `delabGaudiExpr`
 directly, with no `GaudiExpr[ ]` wrapper, since `$`/`§` already works there.
 
@@ -1125,7 +1125,7 @@ def delabStmtExpr : DelabM Term := do
 
 Restricted to getters over a `ProgramState`: that is the only carrier `GaudiExpr[ ]` can
 build, since the `CurrentState` instance it installs holds one.  Without the guard a
-`Getter a VariableAssignment` (an `Expr a`) would print as something that does not elaborate
+`Getter a VariableAssignment` would print as something that does not elaborate
 back. -/
 @[delab app.GaudisCrypt.Getter.mk]
 private def delabGaudiExprTerm : Delab := do
