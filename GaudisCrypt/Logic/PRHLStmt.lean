@@ -288,8 +288,8 @@ theorem prhlStmt_seq_det_right {upd : ProgramState → ProgramState} (hd : Stmt.
     exact SubProbability.satisfies_pure _ _ hB
 
 /-- A sampling's run: draw, then write. -/
-theorem programDenotation_sample_apply {α : Type} (x : Setter α ProgramState)
-    (e : Getter (SubProbability α) ProgramState) (σ : ProgramState) :
+theorem programDenotation_sample_apply {α : Type} (x : LValue α)
+    (e : RValue (SubProbability α)) (σ : ProgramState) :
     programDenotation (StmtWithHoles.sample x e) σ
       = (e.get σ).hbind fun a => pure ((), x.set a σ) :=
   SubProbability.ext_of_expected fun F => by
@@ -301,8 +301,8 @@ theorem programDenotation_sample_apply {α : Type} (x : Setter α ProgramState)
 
 /-- **Sampling on the left only** (EC's `rnd{1}`): a lossless distribution, and the
 postcondition for every value in its support. -/
-theorem prhlStmt_seq_sample_left {α : Type} {x : Setter α ProgramState}
-    {e : Getter (SubProbability α) ProgramState}
+theorem prhlStmt_seq_sample_left {α : Type} {x : LValue α}
+    {e : RValue (SubProbability α)}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       (e.get σ₁).expected (fun _ => 1) = 1 ∧ ∀ a ∈ (e.get σ₁).support, B (x.set a σ₁) σ₂) :
     prhlStmt A (.seq s₁ (.sample x e)) s₂ B := by
@@ -315,8 +315,8 @@ theorem prhlStmt_seq_sample_left {α : Type} {x : Setter α ProgramState}
       SubProbability.satisfies_pure _ _ (hB.2 a (SubProbability.mem_support_of_ne_zero ha))
 
 /-- **Sampling on the right only** (EC's `rnd{2}`). -/
-theorem prhlStmt_seq_sample_right {α : Type} {x : Setter α ProgramState}
-    {e : Getter (SubProbability α) ProgramState}
+theorem prhlStmt_seq_sample_right {α : Type} {x : LValue α}
+    {e : RValue (SubProbability α)}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       (e.get σ₂).expected (fun _ => 1) = 1 ∧ ∀ a ∈ (e.get σ₂).support, B σ₁ (x.set a σ₂)) :
     prhlStmt A s₁ (.seq s₂ (.sample x e)) B := by
@@ -325,7 +325,7 @@ theorem prhlStmt_seq_sample_right {α : Type} {x : Setter α ProgramState}
 
 /-- A loop terminates with probability `1` from the states of an invariant `I` under which its
 body is lossless and strictly decreases a variant `V` (EC's `while{i} I V`, the termination half). -/
-theorem Stmt.ewp_while_eq_one {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_eq_one {c : RValue Bool} {body : Stmt}
     (I : ProgramState → Prop) (V : ProgramState → ℕ)
     (hll : ∀ σ, I σ → c.get σ = true → body.ewp (fun _ => 1) σ = 1)
     (hvar : ∀ k, hoareStmt (fun σ => I σ ∧ c.get σ = true ∧ V σ = k) body
@@ -381,7 +381,7 @@ end CongrOn
 before it establishes `I` (for the left state as it ends), the loop terminates (its body lossless
 and decreasing the variant `V` under `I`; both may depend on the left state), keeps `I`, and `I` with the failed test gives `B`. -/
 theorem prhlStmt_seq_while_right {A B : ProgramState → ProgramState → Prop} {s₁ s₂ body : Stmt}
-    {c : Getter Bool ProgramState} (I : ProgramState → ProgramState → Prop)
+    {c : RValue Bool} (I : ProgramState → ProgramState → Prop)
     (V : ProgramState → ProgramState → ℕ)
     (hll : ∀ σ₁ σ, I σ₁ σ → c.get σ = true → body.ewp (fun _ => 1) σ = 1)
     (hvar : ∀ σ₁ k, hoareStmt (fun σ => I σ₁ σ ∧ c.get σ = true ∧ V σ₁ σ = k) body
@@ -399,7 +399,7 @@ theorem prhlStmt_seq_while_right {A B : ProgramState → ProgramState → Prop} 
 
 /-- **A loop on the left only** (EC's `while{1} I V`): `prhlStmt_seq_while_right`, mirrored. -/
 theorem prhlStmt_seq_while_left {A B : ProgramState → ProgramState → Prop} {s₁ s₂ body : Stmt}
-    {c : Getter Bool ProgramState} (I : ProgramState → ProgramState → Prop)
+    {c : RValue Bool} (I : ProgramState → ProgramState → Prop)
     (V : ProgramState → ProgramState → ℕ)
     (hll : ∀ σ₂ σ, I σ σ₂ → c.get σ = true → body.ewp (fun _ => 1) σ = 1)
     (hvar : ∀ σ₂ k, hoareStmt (fun σ => I σ σ₂ ∧ c.get σ = true ∧ V σ σ₂ = k) body
@@ -421,8 +421,8 @@ variable {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
 /-- **Coupled samplings**: the two draws coupled along `f` (which may depend on the two states
 before the draws), which must push the left distribution to the right one; the postcondition
 for every left value in the support, paired with its image. -/
-theorem prhlStmt_seq_sample {α β : Type} {x₁ : Setter α ProgramState} {x₂ : Setter β ProgramState}
-    {e₁ : Getter (SubProbability α) ProgramState} {e₂ : Getter (SubProbability β) ProgramState}
+theorem prhlStmt_seq_sample {α β : Type} {x₁ : LValue α} {x₂ : LValue β}
+    {e₁ : RValue (SubProbability α)} {e₂ : RValue (SubProbability β)}
     (f : ProgramState → ProgramState → α → β)
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       ((e₁.get σ₁ >>= fun a => pure (f σ₁ σ₂ a)) = e₂.get σ₂) ∧
@@ -446,8 +446,8 @@ theorem prhlStmt_seq_sample {α β : Type} {x₁ : Setter α ProgramState} {x₂
 /-- **A sampling against code that samples the same**: `x₁ <$ d` on the left, on the right any
 statement `t` whose run (from the state before it) draws from `d` and writes the draw to `x₂`
 (EC's `rnd` after rewriting the right side into one sampling, e.g. a two-step sampling). -/
-theorem prhlStmt_seq_sample_run_right {α : Type} {x₁ x₂ : Setter α ProgramState}
-    {e₁ : Getter (SubProbability α) ProgramState} {t : Stmt}
+theorem prhlStmt_seq_sample_run_right {α : Type} {x₁ x₂ : LValue α}
+    {e₁ : RValue (SubProbability α)} {t : Stmt}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       programDenotation t σ₂ = (e₁.get σ₁).hbind (fun a => pure ((), x₂.set a σ₂)) ∧
         ∀ a ∈ (e₁.get σ₁).support, B (x₁.set a σ₁) (x₂.set a σ₂)) :
@@ -468,8 +468,8 @@ theorem prhlStmt_seq_sample_run_right {α : Type} {x₁ x₂ : Setter α Program
 /-- **A sampling against code that samples a preimage**: `x₁ <$ d` on the left, on the right a
 statement `t` whose run draws `b` from `μ` and writes it to `x₂`, with `d` the image of `μ` by `f`
 (`prhlStmt_seq_sample_run_right` with a map; e.g. a block against a loop of bits). -/
-theorem prhlStmt_seq_sample_run_map_right {α β : Type} {x₁ : Setter α ProgramState}
-    {x₂ : Setter β ProgramState} {e₁ : Getter (SubProbability α) ProgramState} {t : Stmt}
+theorem prhlStmt_seq_sample_run_map_right {α β : Type} {x₁ : LValue α}
+    {x₂ : LValue β} {e₁ : RValue (SubProbability α)} {t : Stmt}
     (μ : ProgramState → ProgramState → SubProbability β) (f : β → α)
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       programDenotation t σ₂ = (μ σ₁ σ₂).hbind (fun b => pure ((), x₂.set b σ₂)) ∧
@@ -553,7 +553,7 @@ end Sample
 
 section While
 
-variable {I B : ProgramState → ProgramState → Prop} {c₁ c₂ : Getter Bool ProgramState}
+variable {I B : ProgramState → ProgramState → Prop} {c₁ c₂ : RValue Bool}
   {b₁ b₂ : Stmt}
 
 /-- **Synchronized loops**: under the invariant the guards agree, and the bodies keep the
@@ -581,7 +581,7 @@ theorem prhlStmt_seq_while {A : ProgramState → ProgramState → Prop} {s₁ s�
 end While
 
 /-- The fixed-point equation of a loop, on denotations. -/
-theorem programDenotation_while_unfold (c : Getter Bool ProgramState) (body : Stmt)
+theorem programDenotation_while_unfold (c : RValue Bool) (body : Stmt)
     (σ : ProgramState) :
     programDenotation (StmtWithHoles.while c body) σ =
       if c.get σ = true then
@@ -596,7 +596,7 @@ theorem programDenotation_while_unfold (c : Getter Bool ProgramState) (body : St
   · rw [h, if_neg hc, expected_pure]
 
 /-- A loop whose guard is false does nothing. -/
-theorem programDenotation_while_of_false {c : Getter Bool ProgramState} {body : Stmt}
+theorem programDenotation_while_of_false {c : RValue Bool} {body : Stmt}
     {σ : ProgramState} (hc : c.get σ = false) :
     programDenotation (StmtWithHoles.while c body) σ = pure ((), σ) :=
   SubProbability.ext_of_expected fun F => by
@@ -608,7 +608,7 @@ theorem programDenotation_while_of_false {c : Getter Bool ProgramState} {body : 
 /-- **A loop on the left that does not run** (EC's `rcondf{1}`, for a trailing loop): its guard
 is false where it starts. -/
 theorem prhlStmt_seq_while_false_left {A B : ProgramState → ProgramState → Prop}
-    {c : Getter Bool ProgramState} {body s₁ s₂ : Stmt}
+    {c : RValue Bool} {body s₁ s₂ : Stmt}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ => c.get σ₁ = false ∧ B σ₁ σ₂) :
     prhlStmt A (.seq s₁ (.while c body)) s₂ B := by
   refine prhlStmt_seq_left (prhlStmt_post h fun σ₁ σ₂ ⟨hc, hB⟩ => ⟨?_, ?_⟩)
@@ -618,7 +618,7 @@ theorem prhlStmt_seq_while_false_left {A B : ProgramState → ProgramState → P
 
 /-- **A loop on the right that does not run** (EC's `rcondf{2}`). -/
 theorem prhlStmt_seq_while_false_right {A B : ProgramState → ProgramState → Prop}
-    {c : Getter Bool ProgramState} {body s₁ s₂ : Stmt}
+    {c : RValue Bool} {body s₁ s₂ : Stmt}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ => c.get σ₂ = false ∧ B σ₁ σ₂) :
     prhlStmt A s₁ (.seq s₂ (.while c body)) B :=
   (prhlStmt_seq_while_false_left (A := fun σ₂ σ₁ => A σ₁ σ₂) (B := fun σ₂ σ₁ => B σ₁ σ₂)
@@ -628,7 +628,7 @@ theorem prhlStmt_seq_while_false_right {A B : ProgramState → ProgramState → 
 
 section If
 
-variable {A B : ProgramState → ProgramState → Prop} {c₁ c₂ : Getter Bool ProgramState}
+variable {A B : ProgramState → ProgramState → Prop} {c₁ c₂ : RValue Bool}
   {t₁ t₂ e₁ e₂ : Stmt}
 
 /-- **Synchronized conditionals**: the guards agree, and the branches are related. -/
@@ -648,7 +648,7 @@ theorem prhlStmt_if (hg : ∀ σ₁ σ₂, A σ₁ σ₂ → c₁.get σ₁ = c�
   · exact ht σ₁ σ₂ ⟨hA, hc⟩
 
 /-- A conditional runs one of its branches. -/
-theorem programDenotation_ifThenElse_apply (c : Getter Bool ProgramState) (t e : Stmt)
+theorem programDenotation_ifThenElse_apply (c : RValue Bool) (t e : Stmt)
     (σ : ProgramState) :
     programDenotation (StmtWithHoles.ifThenElse c t e) σ
       = if c.get σ then programDenotation t σ else programDenotation e σ :=
@@ -740,8 +740,8 @@ end Transport
 section Proc
 
 /-- A call statement's run: the callee's, its result written to `x` and its globals kept. -/
-theorem programDenotation_call_apply {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
-    (p : Procedure sig) (args : Getter sig.ParamType ProgramState) (σ : ProgramState) :
+theorem programDenotation_call_apply {sig : ProcedureSignature} (x : LValue sig.ret)
+    (p : Procedure sig) (args : RValue sig.ParamType) (σ : ProgramState) :
     programDenotation (Stmt.call x p args) σ
       = (procedureDenotation p (args.get σ) σ.globals).hbind fun r =>
           pure ((), x.set r.1 (ProgramState.globalL.set r.2 σ)) :=
@@ -759,7 +759,7 @@ variable {sig₁ sig₂ : ProcedureSignature}
 
 /-- A call of a lossless procedure terminates (the losslessness half of EC's `call{1} p_ll`). -/
 theorem Stmt.call_wp_one {sig : ProcedureSignature} {p : Procedure sig} (hp : p.IsLossless)
-    (x : Setter sig.ret ProgramState) (args : Getter sig.ParamType ProgramState)
+    (x : LValue sig.ret) (args : RValue sig.ParamType)
     (σ : ProgramState) : (programDenotation (Stmt.call x p args)).wp (fun _ => 1) σ = 1 := by
   have h := congrFun (Stmt.ewp_call x p args (fun _ => 1)) σ
   simp only [Stmt.ewp] at h
@@ -768,7 +768,7 @@ theorem Stmt.call_wp_one {sig : ProcedureSignature} {p : Procedure sig} (hp : p.
 /-- Every outcome of a call is the caller's state with the callee's result and globals written
 back, for an outcome of the callee. -/
 theorem Stmt.call_satisfies {sig : ProcedureSignature} {p : Procedure sig}
-    {x : Setter sig.ret ProgramState} {args : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {args : RValue sig.ParamType}
     {σ : ProgramState} {B : Unit × ProgramState → Prop}
     (h : (procedureDenotation p (args.get σ) σ.globals).satisfies fun r =>
       B ((), x.set r.1 (ProgramState.globalL.set r.2 σ))) :
@@ -784,8 +784,10 @@ theorem prhlProc_of_prhlStmt (resL₁ : Lens sig₁.ret VariableAssignment)
     (argsL₂ : Lens sig₂.ParamType VariableAssignment)
     (h : prhlStmt
       (fun σ₁ σ₂ => A (argsL₁.get σ₁.locals) σ₁.globals (argsL₂.get σ₂.locals) σ₂.globals)
-      (Stmt.call resL₁.intoLocal p₁ argsL₁.intoLocal)
-      (Stmt.call resL₂.intoLocal p₂ argsL₂.intoLocal)
+      (Stmt.call (unsafe_make_lvalue resL₁.intoLocal) p₁
+        (unsafe_make_rvalue argsL₁.intoLocal))
+      (Stmt.call (unsafe_make_lvalue resL₂.intoLocal) p₂
+        (unsafe_make_rvalue argsL₂.intoLocal))
       (fun σ₁ σ₂ => B (resL₁.get σ₁.locals) σ₁.globals (resL₂.get σ₂.locals) σ₂.globals)) :
     prhlProc A p₁ p₂ B := by
   intro a₁ a₂ g₁ g₂ hA
@@ -799,13 +801,13 @@ theorem prhlProc_of_prhlStmt (resL₁ : Lens sig₁.ret VariableAssignment)
       SubProbability.expected_fst_of_marginal hm1 (fun u => F (resL₁.get u.2.locals, u.2.globals)),
       programDenotation_call_apply, SubProbability.expected_hbind]
     simp only [expected_pure]
-    simp [σ₁, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL, Lens.set_get]
+    simp [σ₁, RValue.get, LValue.set, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL, Lens.set_get]
   · refine SubProbability.marginal_snd_eq fun F => ?_
     rw [SubProbability.expected_map,
       SubProbability.expected_snd_of_marginal hm2 (fun u => F (resL₂.get u.2.locals, u.2.globals)),
       programDenotation_call_apply, SubProbability.expected_hbind]
     simp only [expected_pure]
-    simp [σ₂, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL, Lens.set_get]
+    simp [σ₂, RValue.get, LValue.set, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL, Lens.set_get]
   · exact SubProbability.satisfies_bind _ fun x hx => SubProbability.satisfies_pure _ _ (hsat x hx)
 
 /-- **EC's `byequiv`, for expectations**: expectations that agree on related outcomes are equal. -/
@@ -892,9 +894,9 @@ theorem Procedure.Pr_abs_sub_le_of_prhlProc_upto (h : prhlProc A p₁ p₂ B)
 /-- **Calls on both sides, with a procedure judgment** (EC's `call (_ : P ==> Q)`): the callees'
 runs coupled by `h`, from the arguments and globals before the calls; the postcondition for
 every results and globals `h` relates, written back. -/
-theorem prhlStmt_seq_call (h : prhlProc A p₁ p₂ B) {x₁ : Setter sig₁.ret ProgramState}
-    {e₁ : Getter sig₁.ParamType ProgramState} {x₂ : Setter sig₂.ret ProgramState}
-    {e₂ : Getter sig₂.ParamType ProgramState} {A' B' : ProgramState → ProgramState → Prop}
+theorem prhlStmt_seq_call (h : prhlProc A p₁ p₂ B) {x₁ : LValue sig₁.ret}
+    {e₁ : RValue sig₁.ParamType} {x₂ : LValue sig₂.ret}
+    {e₂ : RValue sig₂.ParamType} {A' B' : ProgramState → ProgramState → Prop}
     {s₁ s₂ : Stmt}
     (hpre : prhlStmt A' s₁ s₂ fun σ₁ σ₂ => A (e₁.get σ₁) σ₁.globals (e₂.get σ₂) σ₂.globals ∧
       ∀ r₁ g₁ r₂ g₂, B r₁ g₁ r₂ g₂ →
@@ -963,7 +965,7 @@ equal arguments and equal globals, the two calls return the same result and the 
 (`prhlProc_refl`), so the postcondition must hold for every result `r` and globals `g` written
 back on both sides. -/
 theorem prhlStmt_seq_call_refl {sig : ProcedureSignature} {p : Procedure sig}
-    {x₁ x₂ : Setter sig.ret ProgramState} {e₁ e₂ : Getter sig.ParamType ProgramState}
+    {x₁ x₂ : LValue sig.ret} {e₁ e₂ : RValue sig.ParamType}
     {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e₁.get σ₁ = e₂.get σ₂ ∧ σ₁.globals = σ₂.globals ∧
       ∀ r g, B (x₁.set r (ProgramState.globalL.set g σ₁))
@@ -975,7 +977,7 @@ theorem prhlStmt_seq_call_refl {sig : ProcedureSignature} {p : Procedure sig}
 /-- `prhlStmt_seq_call_refl` for callees that are equal but not spelled the same (modules built
 differently that reduce to the same procedure): their equality is a premise. -/
 theorem prhlStmt_seq_call_eq {sig : ProcedureSignature} {p₁ p₂ : Procedure sig} (hp : p₁ = p₂)
-    {x₁ x₂ : Setter sig.ret ProgramState} {e₁ e₂ : Getter sig.ParamType ProgramState}
+    {x₁ x₂ : LValue sig.ret} {e₁ e₂ : RValue sig.ParamType}
     {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e₁.get σ₁ = e₂.get σ₂ ∧ σ₁.globals = σ₂.globals ∧
       ∀ r g, B (x₁.set r (ProgramState.globalL.set g σ₁))

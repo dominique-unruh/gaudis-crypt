@@ -25,7 +25,7 @@ open Classical in
 /-- **EC's `call (: P ==> Q)`** in an upper bound, with a frame `Fr` the callee keeps: the event
 after the call bounded by the callee's for the globals in the frame of the ones before. -/
 theorem phoareStmt_call_le_frame {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {M : Module.Proc sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {M : Module.Proc sig} {a : RValue sig.ParamType}
     {g r : ProgramState → ENNReal} {P : sig.ParamType → VariableAssignment → Prop}
     {G : sig.ret → VariableAssignment → ENNReal} {R : sig.ParamType → VariableAssignment → ENNReal}
     {Fr : VariableAssignment → VariableAssignment → Prop} (hFr : M.Frame Fr)
@@ -55,7 +55,7 @@ theorem phoareStmt_call_le_frame {sig} {A : ProgramState → Prop} {pre : Stmt}
 keeps: the event `B` after the call holds with probability `1` when, before it, `B` holds after
 the call for every result and every globals in the frame of the current ones. -/
 theorem phoareStmt_call_lossless_frame {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {M : Module.Proc sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {M : Module.Proc sig} {a : RValue sig.ParamType}
     {B : ProgramState → Prop} {Fr : VariableAssignment → VariableAssignment → Prop}
     (hFr : M.Frame Fr) (hll : M.procedure.IsLossless)
     (h' : phoareStmt A pre (fun σ => indicatorE (∀ v gl, Fr σ.globals gl →
@@ -94,8 +94,8 @@ theorem hoareProc_and_frame {sig} {M : Module.Proc sig}
 /-- **EC's `call (: P ==> Q)` in a Hoare triple, with EC's frame**: the postcondition after the
 call for every result and every globals that `Q` allows *and that are in the frame `Fr` of the
 current ones* (what the callee does not write keeps its value). -/
-theorem hoare_call_wp_frame {sig} (x : Setter sig.ret ProgramState)
-    (M : Module.Proc sig) (args : Getter sig.ParamType ProgramState)
+theorem hoare_call_wp_frame {sig} (x : LValue sig.ret)
+    (M : Module.Proc sig) (args : RValue sig.ParamType)
     {P : sig.ParamType → VariableAssignment → Prop} {Q : sig.ret → VariableAssignment → Prop}
     {Fr : VariableAssignment → VariableAssignment → Prop} (hFr : M.Frame Fr)
     (hp : hoareProc P M.procedure Q) (B : ProgramState → Prop) :

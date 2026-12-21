@@ -76,7 +76,7 @@ nothing on the right.  The precondition: the postcondition for every result `r` 
 globals `g` in the frame `Fr` of the left state's. -/
 theorem prhlStmt_seq_call_left_lossless (hll : M.procedure.IsLossless)
     {Fr : VariableAssignment → VariableAssignment → Prop} (hFr : M.Frame Fr)
-    {x₁ : Setter sig.ret ProgramState} {e₁ : Getter sig.ParamType ProgramState}
+    {x₁ : LValue sig.ret} {e₁ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => ∀ r g, Fr σ₁.globals g →
       B (x₁.set r (ProgramState.globalL.set g σ₁)) σ₂) :
     prhlStmt A (.seq s₁ (Stmt.call x₁ M.procedure e₁)) s₂ B :=
@@ -86,7 +86,7 @@ theorem prhlStmt_seq_call_left_lossless (hll : M.procedure.IsLossless)
 /-- **EC's `call{2} H`**: the mirror of `prhlStmt_seq_call_left_lossless`. -/
 theorem prhlStmt_seq_call_right_lossless (hll : M.procedure.IsLossless)
     {Fr : VariableAssignment → VariableAssignment → Prop} (hFr : M.Frame Fr)
-    {x₂ : Setter sig.ret ProgramState} {e₂ : Getter sig.ParamType ProgramState}
+    {x₂ : LValue sig.ret} {e₂ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => ∀ r g, Fr σ₂.globals g →
       B σ₁ (x₂.set r (ProgramState.globalL.set g σ₂))) :
     prhlStmt A s₁ (.seq s₂ (Stmt.call x₂ M.procedure e₂)) B :=

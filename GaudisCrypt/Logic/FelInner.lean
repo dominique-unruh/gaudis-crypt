@@ -121,8 +121,8 @@ theorem phoareStmt_fel_inner {T : Type 1} [IsModule T] {sig : ProcedureSignature
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       StmtWithHoles.ExpDecr (fun g => L.get g) (felPotential cntr step q bad inv)
         ((ext O).lookup n).body)
-    {A : ProgramState → Prop} {s₀ : Stmt} {x : Setter sig.ret ProgramState}
-    {e : Getter sig.ParamType ProgramState} {r : ENNReal} {E : ProgramState → ENNReal}
+    {A : ProgramState → Prop} {s₀ : Stmt} {x : LValue sig.ret}
+    {e : RValue sig.ParamType} {r : ENNReal} {E : ProgramState → ENNReal}
     (hx : ∀ v τ, L.get (x.set v τ).globals = L.get τ.globals)
     (hE : ∀ τ, E τ ≤ indicatorE (bad (L.get τ.globals)))
     (hinit : hoareStmt A s₀ fun τ => inv (L.get τ.globals) ∧ ¬ bad (L.get τ.globals) ∧
@@ -162,8 +162,8 @@ theorem phoareStmt_fel_inner_rest {T : Type 1} [IsModule T] {sig : ProcedureSign
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       StmtWithHoles.ExpDecr (fun g => L.get g) (felPotential cntr step q bad inv)
         ((ext O).lookup n).body)
-    {A : ProgramState → Prop} {s₀ s₁ : Stmt} {x : Setter sig.ret ProgramState}
-    {e : Getter sig.ParamType ProgramState} {r : ENNReal} {E : ProgramState → ENNReal}
+    {A : ProgramState → Prop} {s₀ s₁ : Stmt} {x : LValue sig.ret}
+    {e : RValue sig.ParamType} {r : ENNReal} {E : ProgramState → ENNReal}
     (hx : ∀ v τ, L.get (x.set v τ).globals = L.get τ.globals)
     (hrest : StmtWithHoles.ExpDecr (fun g => L.get g) (felPotential cntr step q bad inv) s₁)
     (hE : ∀ τ, E τ ≤ indicatorE (bad (L.get τ.globals)))

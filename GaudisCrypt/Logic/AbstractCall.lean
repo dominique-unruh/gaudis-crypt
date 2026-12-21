@@ -178,8 +178,8 @@ theorem hhole_of_prhl2 {P : state → state → Prop} {holes : HoleSigs}
       ProgramDenotation.prhl2 P (procedureDenotation (inst₁.lookup n) a)
         (procedureDenotation (inst₂.lookup n) a) (liftPost P))
     {sig' : ProcedureSignature} (n : HoleIndex holes sig')
-    (x : Setter sig'.ret ProgramState) (p : Getter sig'.ParamType ProgramState)
-    (hp : GetOK P p)
+    (x : LValue sig'.ret) (p : RValue sig'.ParamType)
+    (hp : GetOK P p.getter)
     (hx : ∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
         (ProgramDenotation.set x ret) (liftRelPost P)) :
     ProgramDenotation.prhl2 (liftRel P)

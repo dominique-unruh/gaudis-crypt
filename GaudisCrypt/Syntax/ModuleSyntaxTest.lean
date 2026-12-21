@@ -359,7 +359,7 @@ example : (GaudiProg[ call NoTypeNoParams (); ] : Stmt) =
   rfl
 -- a procedure is called as it is
 example (p : Procedure (procsig () -> Unit)) :
-    (GaudiProg[ call p (); ] : Stmt) = StmtWithHoles.call Setter.throwaway p GaudiExpr[ () ] :=
+    (GaudiProg[ call p (); ] : Stmt) = StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) p (unsafe_make_rvalue GaudiExpr[ () ]) :=
   rfl
 
 

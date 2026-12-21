@@ -32,8 +32,8 @@ theorem prhlStmt_seq_ecall {sig₁ sig₂ : ProcedureSignature}
     (h : ∀ σ₁ σ₂, prhlProc (P σ₁ σ₂) M₁.procedure M₂.procedure (Q σ₁ σ₂))
     {Fr₁ Fr₂ : VariableAssignment → VariableAssignment → Prop}
     (hFr₁ : M₁.Frame Fr₁) (hFr₂ : M₂.Frame Fr₂)
-    {x₁ : Setter sig₁.ret ProgramState} {e₁ : Getter sig₁.ParamType ProgramState}
-    {x₂ : Setter sig₂.ret ProgramState} {e₂ : Getter sig₂.ParamType ProgramState}
+    {x₁ : LValue sig₁.ret} {e₁ : RValue sig₁.ParamType}
+    {x₂ : LValue sig₂.ret} {e₂ : RValue sig₂.ParamType}
     {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       P σ₁ σ₂ (e₁.get σ₁) σ₁.globals (e₂.get σ₂) σ₂.globals ∧

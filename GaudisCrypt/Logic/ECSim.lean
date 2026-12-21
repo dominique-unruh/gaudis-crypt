@@ -41,7 +41,7 @@ namespace GaudisCrypt
 
 section Rules
 
-variable {A Aₜ Aₑ B : ProgramState → ProgramState → Prop} {c₁ c₂ : Getter Bool ProgramState}
+variable {A Aₜ Aₑ B : ProgramState → ProgramState → Prop} {c₁ c₂ : RValue Bool}
   {s₁ s₂ t₁ t₂ e₁ e₂ : Stmt}
 
 /-- **Conditionals on both sides, backwards** (EC's `sim` on `if`s): the branches related from
@@ -63,7 +63,7 @@ was (`prhlProc_self_equal_outside_module`): after the call, the same globals `g`
 but for each side's own `L`. -/
 theorem prhlStmt_seq_call_outside {Ω : Type} (L : Lens Ω VariableAssignment)
     {sig : ProcedureSignature} {M : Module.Proc sig} (hM : FVP.fvP M ≤ (L.footprint)ᶜ)
-    {x₁ x₂ : Setter sig.ret ProgramState} {e₁ e₂ : Getter sig.ParamType ProgramState}
+    {x₁ x₂ : LValue sig.ret} {e₁ e₂ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e₁.get σ₁ = e₂.get σ₂ ∧
       L.equal_outside σ₁.globals σ₂.globals ∧
       ∀ r g, B (x₁.set r (ProgramState.globalL.set (L.set (L.get σ₁.globals) g) σ₁))

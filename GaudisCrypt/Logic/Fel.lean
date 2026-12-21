@@ -182,8 +182,8 @@ theorem phoareStmt_fel {T : Type 1} [IsModule T] {sig : ProcedureSignature} {hol
     (O : T) (pre : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Ω → Prop)
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       FelOracle L cntr step q bad inv (pre n) ((ext O).lookup n))
-    {A : ProgramState → Prop} {s₀ : Stmt} {x : Setter sig.ret ProgramState}
-    {e : Getter sig.ParamType ProgramState} {r : ENNReal}
+    {A : ProgramState → Prop} {s₀ : Stmt} {x : LValue sig.ret}
+    {e : RValue sig.ParamType} {r : ENNReal}
     (hx : ∀ v τ, L.get (x.set v τ).globals = L.get τ.globals)
     (hinit : hoareStmt A s₀ fun τ => inv (L.get τ.globals) ∧ ¬ bad (L.get τ.globals) ∧
       cntr (L.get τ.globals) = 0)
@@ -213,8 +213,8 @@ theorem hoareStmt_call_inv {T : Type 1} [IsModule T] {sig : ProcedureSignature} 
     (O : T) (I : Ω → Prop)
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       hoareProc (fun _ g => I (L.get g)) ((ext O).lookup n) (fun _ g' => I (L.get g')))
-    {A B : ProgramState → Prop} {s₀ : Stmt} {x : Setter sig.ret ProgramState}
-    {e : Getter sig.ParamType ProgramState}
+    {A B : ProgramState → Prop} {s₀ : Stmt} {x : LValue sig.ret}
+    {e : RValue sig.ParamType}
     (hpre : hoareStmt A s₀ fun σ => I (L.get σ.globals) ∧
       ∀ r g, I (L.get g) → B (x.set r (ProgramState.globalL.set g σ))) :
     hoareStmt A (.seq s₀ (Stmt.call x (Module.app D O).procedure e)) B :=

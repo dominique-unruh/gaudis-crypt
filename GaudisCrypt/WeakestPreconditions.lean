@@ -550,7 +550,7 @@ theorem procedureDenotation_eq_procWrap {sig : ProcedureSignature}
   rfl
 
 theorem wp_procWrap {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (init : VariableAssignment)
+    (rv : RValue sig.ret) (init : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit)
     (f : ProgramDenotation.Post VariableAssignment sig.ret) :
     (procWrap rv init B).wp f

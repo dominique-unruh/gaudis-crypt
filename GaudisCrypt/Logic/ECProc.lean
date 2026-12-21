@@ -165,8 +165,8 @@ def procStep (g : MVarId) : MetaM MVarId := g.withContext do
           let c := C.beta #[← v₁ σ₁, ← globalsOf σ₁, ← v₂ σ₂, ← globalsOf σ₂]
           mkLambdaFVars #[σ₁, σ₂] (← reduceArgProjections (← zetaReduce c))
       let pre ← cond args[2]! (mkTupleRead · s₁.argSlots) (mkTupleRead · s₂.argSlots)
-      let post ← cond args[5]! (fun σ => mkAppM ``Getter.get #[s₁.ret, σ])
-        (fun σ => mkAppM ``Getter.get #[s₂.ret, σ])
+      let post ← cond args[5]! (fun σ => mkRValueGet s₁.ret #[σ])
+        (fun σ => mkRValueGet s₂.ret #[σ])
       mkAppM ``prhlStmt #[pre, s₁.body, s₂.body, post]
     else do
       let s := sides.head!
@@ -176,7 +176,7 @@ def procStep (g : MVarId) : MetaM MVarId := g.withContext do
           mkLambdaFVars #[σ] (← reduceArgProjections (← zetaReduce c))
         mkAppM ``Getter.get #[← ProgramSyntax.getterViaState f]
       let readArgs := (mkTupleRead · s.argSlots)
-      let readRet := fun σ => mkAppM ``Getter.get #[s.ret, σ]
+      let readRet := fun σ => mkRValueGet s.ret #[σ]
       let pre ← cond args[1]! readArgs
       if ty.isAppOf ``phoareProc then
         mkAppM ``phoareStmt #[pre, s.body, ← cond args[3]! readRet, args[4]!,

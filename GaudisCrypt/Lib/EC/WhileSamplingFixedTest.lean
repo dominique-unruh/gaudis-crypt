@@ -41,7 +41,7 @@ namespace GaudisCrypt
 /-- A sampling followed by a statement `w`, from a judgment about `w` whose bound is a
 function of the state: the bound is its expected value over the sampling. -/
 theorem phoareStmt_sample_seq {α : Type} {A I : ProgramState → Prop}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState} {w : Stmt}
+    {x : LValue α} {e : RValue (SubProbability α)} {w : Stmt}
     {Q r r' : ProgramState → ENNReal}
     (ih : phoareStmt I w Q Eq r')
     (hI : ∀ σ, A σ → ∀ a, I (x.set a σ))

@@ -26,17 +26,17 @@ expectation is the original's by the least-fixed-point property of loops alone
 namespace GaudisCrypt
 
 /-- **`splitwhile`**, on expectations, for every loop: a loop is the same loop run first while
-`e` also holds, then on. -/
-theorem Stmt.ewp_splitwhile' (c e : Getter Bool ProgramState) (body : Stmt)
-    (g : ProgramState → ENNReal) (σ : ProgramState) :
+`e` also holds (the guard `G`, any condition that reads as `c && e`), then on. -/
+theorem Stmt.ewp_splitwhile' (c e G : RValue Bool) (hG : ∀ τ, G.get τ = (c.get τ && e.get τ))
+    (body : Stmt) (g : ProgramState → ENNReal) (σ : ProgramState) :
     Stmt.ewp (StmtWithHoles.while c body) g σ =
-      Stmt.ewp (StmtWithHoles.seq (StmtWithHoles.while (c.andB e) body)
+      Stmt.ewp (StmtWithHoles.seq (StmtWithHoles.while G body)
         (StmtWithHoles.while c body)) g σ := by
   rw [Stmt.ewp_seq]
   set W := Stmt.ewp (StmtWithHoles.while c body) g with hW
-  set L := Stmt.ewp (StmtWithHoles.while (c.andB e) body) W with hL
-  have hfix : ∀ τ, (c.andB e).get τ = true → body.ewp W τ = W τ := fun τ hτ => by
-    have hc : c.get τ = true := by simp only [Getter.andB_get, Bool.and_eq_true] at hτ; exact hτ.1
+  set L := Stmt.ewp (StmtWithHoles.while G body) W with hL
+  have hfix : ∀ τ, G.get τ = true → body.ewp W τ = W τ := fun τ hτ => by
+    have hc : c.get τ = true := by rw [hG, Bool.and_eq_true] at hτ; exact hτ.1
     rw [hW, Stmt.ewp_while_unfold c body g τ, if_pos hc]
   -- the split loop's expectation is at most the loop's: `W` is a fixed point of its rounds
   have hLW : ∀ τ, L τ ≤ W τ := fun τ =>
@@ -45,28 +45,29 @@ theorem Stmt.ewp_splitwhile' (c e : Getter Bool ProgramState) (body : Stmt)
   -- and at least: `L` is a prefixed point of the loop's rounds
   refine Stmt.ewp_while_le L g (fun τ hc => ?_) (fun τ hc => ?_) σ
   · cases he : e.get τ
-    · have hce : (c.andB e).get τ = false := by
-        rw [Getter.andB_get, he, Bool.and_false]
-      rw [hL, Stmt.ewp_while_unfold (c.andB e) body W τ,
+    · have hce : G.get τ = false := by
+        rw [hG, he, Bool.and_false]
+      rw [hL, Stmt.ewp_while_unfold G body W τ,
         if_neg (by rw [hce]; exact Bool.false_ne_true), hW,
         Stmt.ewp_while_unfold c body g τ, if_pos hc]
       exact Stmt.ewp_mono _ hLW τ
-    · have hce : (c.andB e).get τ = true := by
-        rw [Getter.andB_get, hc, he]; rfl
-      rw [hL, Stmt.ewp_while_unfold (c.andB e) body W τ, if_pos hce]
-  · have hce : (c.andB e).get τ = false := by
-      rw [Getter.andB_get, hc, Bool.false_and]
-    rw [hL, Stmt.ewp_while_unfold (c.andB e) body W τ,
+    · have hce : G.get τ = true := by
+        rw [hG, hc, he]; rfl
+      rw [hL, Stmt.ewp_while_unfold G body W τ, if_pos hce]
+  · have hce : G.get τ = false := by
+      rw [hG, hc, Bool.false_and]
+    rw [hL, Stmt.ewp_while_unfold G body W τ,
       if_neg (by rw [hce]; exact Bool.false_ne_true), hW,
       Stmt.ewp_while_unfold c body g τ, if_neg (by rw [hc]; exact Bool.false_ne_true)]
 
 /-- **`splitwhile`** (EC's `splitwhile … : e`), as an equivalence of statements, for every
 loop. -/
-theorem Stmt.Equiv.splitwhile' (c e : Getter Bool ProgramState) (body : Stmt) :
+theorem Stmt.Equiv.splitwhile' (c e G : RValue Bool) (hG : ∀ τ, G.get τ = (c.get τ && e.get τ))
+    (body : Stmt) :
     (StmtWithHoles.while c body).Equiv
-      (StmtWithHoles.seq (StmtWithHoles.while (c.andB e) body) (StmtWithHoles.while c body)) :=
+      (StmtWithHoles.seq (StmtWithHoles.while G body) (StmtWithHoles.while c body)) :=
   Stmt.Equiv.of_denotation_eq fun σ =>
-    Stmt.denotation_eq_of_ewp (fun g σ => Stmt.ewp_splitwhile' c e body g σ) σ
+    Stmt.denotation_eq_of_ewp (fun g σ => Stmt.ewp_splitwhile' c e G hG body g σ) σ
 
 
 namespace ECLoop
@@ -119,26 +120,40 @@ variable that the code left does not mention, a parameter of the procedure say).
 def elabStmtCond (s : Lean.Expr) (stx : Term) (more : Array Lean.Expr := #[]) :
     TacticM Lean.Expr := do
   let vars := (← ProgramSyntax.frameVars (#[s] ++ more) #[]).filter (·.nameable)
-  let mut t ← `((GaudiExpr[ decide ($stx) ] : Getter Bool ProgramState))
+  let mut t ← `(unsafe_make_rvalue (GaudiExpr[ decide ($stx) ] : Getter Bool ProgramState))
   for v in vars.reverse do
     let some slot := v.slots[0]? | continue
     t ← `(letI $(mkIdent (.mkSimple v.name)) := $(← Term.exprToSyntax slot); $t)
   let e ← Term.elabTermEnsuringType t
-    (← mkAppM ``Getter #[mkConst ``Bool, mkConst ``ProgramState])
+    (← mkAppM ``RValue #[mkConst ``Bool])
   Term.synthesizeSyntheticMVarsNoPostponing
   instantiateMVars e
 
-/-- The guard `c /\ e` of the first loop of a split: for two condition getters `Getter.mk f`,
-`Getter.mk g` (what `GaudiExpr[ ]` gives) the getter of `f st && g st`, whose reads the
-tactics see (and which prints as a condition); `Getter.andB c e` otherwise. -/
+/-- The guard `c /\ e` of the first loop of a split: for two conditions
+`unsafe_make_rvalue (Getter.mk f)`, `unsafe_make_rvalue (Getter.mk g)` (what `GaudiExpr[ ]` gives)
+the condition of `f st && g st`, whose reads the tactics see (and which prints as a condition);
+`RValue.andB c e` otherwise. -/
 def andGetter (c e : Lean.Expr) : MetaM Lean.Expr := do
   let c ← instantiateMVars c
   let e ← instantiateMVars e
-  unless c.isAppOfArity ``Getter.mk 3 && e.isAppOfArity ``Getter.mk 3 do
-    return ← mkAppM ``Getter.andB #[c, e]
+  let (c', e') := (c.unwrapUnsafeValue, e.unwrapUnsafeValue)
+  unless c.isAppOfArity ``unsafe_make_rvalue 2 && e.isAppOfArity ``unsafe_make_rvalue 2 &&
+      c'.isAppOfArity ``Getter.mk 3 && e'.isAppOfArity ``Getter.mk 3 do
+    return ← mkAppM ``RValue.andB #[c, e]
   withLocalDeclD `st (mkConst ``ProgramState) fun st => do
-    let b ← mkAppM ``Bool.and #[(mkApp c.appArg! st).headBeta, (mkApp e.appArg! st).headBeta]
-    mkAppM ``Getter.mk #[← mkLambdaFVars #[st] b]
+    let b ← mkAppM ``Bool.and #[(mkApp c'.appArg! st).headBeta, (mkApp e'.appArg! st).headBeta]
+    mkAppM ``unsafe_make_rvalue #[← mkAppM ``Getter.mk #[← mkLambdaFVars #[st] b]]
+
+/-- The proof that the guard `G` (from `andGetter c e`) reads as `c && e`: by definition. -/
+def andGetterProof (c e G : Lean.Expr) : MetaM Lean.Expr := do
+  let ps := mkConst ``ProgramState
+  let ty ← withLocalDeclD `τ ps fun τ => do
+    mkForallFVars #[τ] (← mkEq (← mkAppM ``RValue.get #[G, τ])
+      (← mkAppM ``Bool.and #[← mkAppM ``RValue.get #[c, τ], ← mkAppM ``RValue.get #[e, τ]]))
+  let pf ← withLocalDeclD `τ ps fun τ => do
+    mkLambdaFVars #[τ] (← mkEqRefl (← mkAppM ``RValue.get #[G, τ]))
+  unless ← isDefEq (← inferType pf) ty do throwError "andGetterProof: not by definition"
+  mkExpectedTypeHint pf ty
 
 /-- Is the statement at our position `p` (from 0) of the statement `s₀` a loop? -/
 partial def isLoopAt (p : Nat) (s₀ : Lean.Expr) : MetaM Bool := do
@@ -183,12 +198,9 @@ elab "stmt_splitwhile" s:(Judgment.judgmentSide)? ppSpace n:num " : " e:term : t
     let (c, body) ← loopOf "splitwhile" a
     let G ← andGetter c eE
     let w₁ ← mkAppM ``StmtWithHoles.while #[G, body]
-    let pr ← mkAppM ``Stmt.Equiv.splitwhile' #[c, eE, body]
-    -- the guard as `andGetter` spells it (by definition `Getter.andB c e`)
-    let andB ← mkAppM ``Getter.andB #[c, eE]
-    let ty := (← inferType pr).replace fun x => if x == andB then some G else none
+    let pr ← mkAppM ``Stmt.Equiv.splitwhile' #[c, eE, G, ← andGetterProof c eE G, body]
     return (← mkAppM ``StmtWithHoles.seq #[w₁, ← mkAppM ``StmtWithHoles.while #[c, body]],
-            ← mkExpectedTypeHint pr ty)) g side?
+            pr)) g side?
   -- the two loops are two statements of the code, as in EC (a loop that is not last would
   -- otherwise be left as one block, and the positions after it would be off by one)
   liftMetaTactic1 fun g => do

@@ -18,10 +18,10 @@ open GaudisCrypt GaudisCrypt.EC
 on the left, `x₁ <$ d1; x₂ <$ d2` on the right, `d = d1 \`*\` d2` (`d2` not reading `x₁`), coupled
 by the identity. -/
 theorem prhlStmt_seq_sample_dprod {t1 t2 : Type} {A B : ProgramState → ProgramState → Prop}
-    {s₁ s₂ : Stmt} {x : Setter (t1 × t2) ProgramState}
-    {e : Getter (SubProbability (t1 × t2)) ProgramState}
-    {x₁ : Setter t1 ProgramState} {e₁ : Getter (SubProbability t1) ProgramState}
-    {x₂ : Setter t2 ProgramState} {e₂ : Getter (SubProbability t2) ProgramState}
+    {s₁ s₂ : Stmt} {x : LValue (t1 × t2)}
+    {e : RValue (SubProbability (t1 × t2))}
+    {x₁ : LValue t1} {e₁ : RValue (SubProbability t1)}
+    {x₂ : LValue t2} {e₂ : RValue (SubProbability t2)}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e.get σ₁ = dprod (e₁.get σ₂) (e₂.get σ₂) ∧
       (∀ a, e₂.get (x₁.set a σ₂) = e₂.get σ₂) ∧
       ∀ p ∈ (e.get σ₁).support, B (x.set p σ₁) (x₂.set p.2 (x₁.set p.1 σ₂))) :
@@ -46,10 +46,10 @@ theorem prhlStmt_seq_sample_dprod {t1 t2 : Type} {A B : ProgramState → Program
 
 /-- `prhlStmt_seq_sample_dprod` the other way round: the two samplings on the left. -/
 theorem prhlStmt_seq_sample_dprod_left {t1 t2 : Type} {A B : ProgramState → ProgramState → Prop}
-    {s₁ s₂ : Stmt} {x : Setter (t1 × t2) ProgramState}
-    {e : Getter (SubProbability (t1 × t2)) ProgramState}
-    {x₁ : Setter t1 ProgramState} {e₁ : Getter (SubProbability t1) ProgramState}
-    {x₂ : Setter t2 ProgramState} {e₂ : Getter (SubProbability t2) ProgramState}
+    {s₁ s₂ : Stmt} {x : LValue (t1 × t2)}
+    {e : RValue (SubProbability (t1 × t2))}
+    {x₁ : LValue t1} {e₁ : RValue (SubProbability t1)}
+    {x₂ : LValue t2} {e₂ : RValue (SubProbability t2)}
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e.get σ₂ = dprod (e₁.get σ₁) (e₂.get σ₁) ∧
       (∀ a, e₂.get (x₁.set a σ₁) = e₂.get σ₁) ∧
       ∀ p ∈ (e.get σ₂).support, B (x₂.set p.2 (x₁.set p.1 σ₁)) (x.set p σ₂)) :

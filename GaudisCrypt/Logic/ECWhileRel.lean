@@ -26,7 +26,7 @@ namespace GaudisCrypt
 
 /-- **EC's `while I`** on two loops (see the module docstring). -/
 theorem prhlStmt_seq_while_ec {A Q I : ProgramState → ProgramState → Prop} {s₁ s₂ b₁ b₂ : Stmt}
-    {c₁ c₂ : Getter Bool ProgramState} (F₁ F₂ : ProgramState → ProgramState → Prop)
+    {c₁ c₂ : RValue Bool} (F₁ F₂ : ProgramState → ProgramState → Prop)
     (hF₁ : ∀ σ, (programDenotation (.while c₁ b₁) σ).satisfies fun r => F₁ σ r.2)
     (hF₂ : ∀ σ, (programDenotation (.while c₂ b₂) σ).satisfies fun r => F₂ σ r.2)
     (hb : prhlStmt (fun σ₁ σ₂ => I σ₁ σ₂ ∧ c₁.get σ₁ = true ∧ c₂.get σ₂ = true) b₁ b₂
@@ -50,7 +50,7 @@ Its exit goes into the precondition goal under EC's frame `F` of the loop (what 
 code before establishes `I` and, for every final state `τ` of the loop that `F` allows, `I` and
 a false guard give `B`. -/
 theorem prhlStmt_seq_while_right_ec {A B : ProgramState → ProgramState → Prop} {s₁ s₂ body : Stmt}
-    {c : Getter Bool ProgramState} (F : ProgramState → ProgramState → Prop)
+    {c : RValue Bool} (F : ProgramState → ProgramState → Prop)
     (hF : ∀ σ, (programDenotation (.while c body) σ).satisfies fun r => F σ r.2)
     (I : ProgramState → ProgramState → Prop) (V : ProgramState → ProgramState → ℕ)
     (hll : ∀ σ₁ σ, I σ₁ σ → c.get σ = true → body.ewp (fun _ => 1) σ = 1)
@@ -71,7 +71,7 @@ theorem prhlStmt_seq_while_right_ec {A B : ProgramState → ProgramState → Pro
 
 /-- **EC's one-sided `while{1} I V`**: `prhlStmt_seq_while_right_ec` on the left side. -/
 theorem prhlStmt_seq_while_left_ec {A B : ProgramState → ProgramState → Prop} {s₁ s₂ body : Stmt}
-    {c : Getter Bool ProgramState} (F : ProgramState → ProgramState → Prop)
+    {c : RValue Bool} (F : ProgramState → ProgramState → Prop)
     (hF : ∀ σ, (programDenotation (.while c body) σ).satisfies fun r => F σ r.2)
     (I : ProgramState → ProgramState → Prop) (V : ProgramState → ProgramState → ℕ)
     (hll : ∀ σ₂ σ, I σ σ₂ → c.get σ = true → body.ewp (fun _ => 1) σ = 1)

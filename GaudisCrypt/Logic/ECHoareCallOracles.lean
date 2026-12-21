@@ -49,8 +49,8 @@ theorem hoareStmt_call_inv_accessor {Ω : Type} {L : Lens Ω VariableAssignment}
     (O : T) (I : Ω → Prop)
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       hoareProc (fun _ g => I (L.get g)) ((ext O).lookup n) (fun _ g' => I (L.get g')))
-    {P Q : ProgramState → Prop} {s₀ : Stmt} {x : Setter sig.ret ProgramState}
-    {e : Getter sig.ParamType ProgramState}
+    {P Q : ProgramState → Prop} {s₀ : Stmt} {x : LValue sig.ret}
+    {e : RValue sig.ParamType}
     (hpre : hoareStmt P s₀ fun σ => I (L.get σ.globals) ∧
       ∀ r g, I (L.get g) → Q (x.set r (ProgramState.globalL.set g σ))) :
     hoareStmt P (.seq s₀ (Stmt.call x (acc (Module.app D O)).procedure e)) Q := by

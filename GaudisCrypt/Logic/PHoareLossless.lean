@@ -17,7 +17,7 @@ namespace GaudisCrypt
 
 /-- **Conditional, lower bound**: one judgment per branch, each with the test's value in its
 precondition. -/
-theorem phoareStmt_if_ge {A : ProgramState → Prop} {c : Getter Bool ProgramState}
+theorem phoareStmt_if_ge {A : ProgramState → Prop} {c : RValue Bool}
     {t e : Stmt} {g r : ProgramState → ENNReal}
     (ht : phoareStmt (fun σ => A σ ∧ c.get σ = true) t g GE.ge r)
     (he : phoareStmt (fun σ => A σ ∧ c.get σ = false) e g GE.ge r) :

@@ -1444,7 +1444,7 @@ theorem eq_Direct_Indirect :
   refine congrArg uD.expected (funext fun a => ?_)
   by_cases ha : X₁ a
   · simp only [ha, decide_true, if_true, programDenotation_sample_apply,
-      SubProbability.expected_hbind, expected_pure]
+      SubProbability.expected_hbind, expected_pure, unsafe_make_rvalue_get, unsafe_make_lvalue_set]
     simp only [(localVarLens "r" D).set_set]
     simp_reads
     rw [hXτ]

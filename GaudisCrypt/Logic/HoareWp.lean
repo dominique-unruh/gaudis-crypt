@@ -75,7 +75,8 @@ open Lean Meta TacticMisc
 
 /-- The simp set of `simpReads`: theorems are rewritten with, definitions unfolded. -/
 def simpReadsDecls : List Name :=
-  [``liftLens, ``LiftLens.lift, ``eval_lens_full, ``eval_getter_full, ``Lens.pair, ``Lens.set_get,
+  [``unsafe_make_rvalue_get, ``unsafe_make_lvalue_set, ``unsafe_make_rvalue_getter,
+   ``unsafe_make_lvalue_setter, ``liftLens, ``LiftLens.lift, ``eval_lens_full, ``eval_getter_full, ``Lens.pair, ``Lens.set_get,
    ``Lens.get_of_disjoint_set, ``intoLocal_varLens_get_resetSetter, ``Set.mem_union,
    ``Set.mem_insert_iff, ``Set.mem_singleton_iff, ``Set.mem_sdiff, ``mem_stringsStartingWith_iff,
    ``if_pos, ``if_neg, ``not_false_eq_true,

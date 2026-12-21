@@ -63,34 +63,34 @@ theorem «skip» : Stmt.Keeps x StmtWithHoles.skip := fun _ => hoare_skip_of_imp
 theorem seq {p q : Stmt} (hp : Stmt.Keeps x p) (hq : Stmt.Keeps x q) :
     Stmt.Keeps x (.seq p q) := fun c => hoare_seq (hq c) (hp c)
 
-theorem ite {b : Getter Bool ProgramState} {p q : Stmt} (hp : Stmt.Keeps x p)
+theorem ite {b : RValue Bool} {p q : Stmt} (hp : Stmt.Keeps x p)
     (hq : Stmt.Keeps x q) : Stmt.Keeps x (.ifThenElse b p q) := fun c =>
   hoare_pre (hoare_if_wp (hp c) (hq c)) fun _ h => ⟨fun _ => h, fun _ => h⟩
 
-theorem «while» {b : Getter Bool ProgramState} {body : Stmt} (h : Stmt.Keeps x body) :
+theorem «while» {b : RValue Bool} {body : Stmt} (h : Stmt.Keeps x body) :
     Stmt.Keeps x (.while b body) := fun c =>
   hoare_while _ (hoare_pre (h c) fun _ h => h.1) fun _ h _ => h
 
-theorem assign {β : Type} {y : Setter β ProgramState} {e : Getter β ProgramState}
+theorem assign {β : Type} {y : LValue β} {e : RValue β}
     (hy : ∀ v σ, x.get (y.set v σ) = x.get σ) : Stmt.Keeps x (.assign y e) := fun _ =>
   hoare_pre (hoare_assign_wp y e _) fun σ h => (hy _ σ).trans h
 
-theorem sample {β : Type} {y : Setter β ProgramState} {e : Getter (SubProbability β) ProgramState}
+theorem sample {β : Type} {y : LValue β} {e : RValue (SubProbability β)}
     (hy : ∀ v σ, x.get (y.set v σ) = x.get σ) : Stmt.Keeps x (.sample y e) := fun _ =>
   hoare_pre (hoare_sample_wp y _) fun σ h a _ => (hy a σ).trans h
 
 /-- A call keeps what neither its result nor the globals it leaves hold (a local other than the
 result). -/
-theorem «call» {sig : ProcedureSignature} {y : Setter sig.ret ProgramState} {p : Procedure sig}
-    {args : Getter sig.ParamType ProgramState}
+theorem «call» {sig : ProcedureSignature} {y : LValue sig.ret} {p : Procedure sig}
+    {args : RValue sig.ParamType}
     (hy : ∀ r g σ, x.get (y.set r (ProgramState.globalL.set g σ)) = x.get σ) :
     Stmt.Keeps x (Stmt.call y p args) := fun _ =>
   hoare_pre (hoare_call_wp y p args (hoareProc_const p True) _) fun σ h =>
     ⟨trivial, fun r g _ => (hy r g σ).trans h⟩
 
 /-- A call keeps a global `L` outside the callee's footprint. -/
-theorem call_frame {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState} {γ : Type}
+theorem call_frame {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType} {γ : Type}
     (L : Lens γ VariableAssignment)
     (hp : ∀ a, (procedureDenotation p a).inFootprint (L.footprint)ᶜ)
     (hy : ∀ r g σ, L.get g = L.get σ.globals →
@@ -99,8 +99,8 @@ theorem call_frame {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
   hoare_pre (hoare_call_frame L hp) fun σ h r g hg => (hy r g σ hg).trans h
 
 /-- A call keeps a global `L` outside the callee's footprint, its result written elsewhere. -/
-theorem call_global {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState} {γ : Type}
+theorem call_global {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType} {γ : Type}
     (L : Lens γ VariableAssignment)
     (hp : ∀ a, (procedureDenotation p a).inFootprint (L.footprint)ᶜ)
     (hy : ∀ r σ, L.get (y.set r σ).globals = L.get σ.globals) :
@@ -112,8 +112,8 @@ theorem call_global {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
 /-- A call keeps a global `L` that every write of the callee keeps (EC's frame by writes: a callee
 that reads `L`, or whose module touches it elsewhere, without writing it), its result written
 elsewhere. -/
-theorem call_writes {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState} {γ : Type}
+theorem call_writes {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType} {γ : Type}
     (L : Lens γ VariableAssignment) (hp : StmtWithHoles.WritesKeep L.get p.body)
     (hy : ∀ r σ, L.get (y.set r σ).globals = L.get σ.globals) :
     Stmt.Keeps L.intoGlobal (Stmt.call y p args) := fun c =>
@@ -133,7 +133,7 @@ theorem call_app_writes {T : Type 1} [IsModule T] {sig : ProcedureSignature} {ho
     (O : T)
     (hO : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       StmtWithHoles.WritesKeep L.get ((ext O).lookup n).body)
-    {y : Setter sig.ret ProgramState} {args : Getter sig.ParamType ProgramState}
+    {y : LValue sig.ret} {args : RValue sig.ParamType}
     (hy : ∀ r σ, L.get (y.set r σ).globals = L.get σ.globals) :
     Stmt.Keeps L.intoGlobal (Stmt.call y (Module.app D O).procedure args) := fun c =>
   hoare_pre (hoare_call_wp y _ args
@@ -165,28 +165,28 @@ theorem «skip» : Stmt.KeepsRegion F StmtWithHoles.skip := fun _ => hoare_skip_
 theorem seq {p q : Stmt} (hp : Stmt.KeepsRegion F p) (hq : Stmt.KeepsRegion F q) :
     Stmt.KeepsRegion F (.seq p q) := fun c => hoare_seq (hq c) (hp c)
 
-theorem ite {b : Getter Bool ProgramState} {p q : Stmt} (hp : Stmt.KeepsRegion F p)
+theorem ite {b : RValue Bool} {p q : Stmt} (hp : Stmt.KeepsRegion F p)
     (hq : Stmt.KeepsRegion F q) : Stmt.KeepsRegion F (.ifThenElse b p q) := fun c =>
   hoare_pre (hoare_if_wp (hp c) (hq c)) fun _ h => ⟨fun _ => h, fun _ => h⟩
 
-theorem «while» {b : Getter Bool ProgramState} {body : Stmt} (h : Stmt.KeepsRegion F body) :
+theorem «while» {b : RValue Bool} {body : Stmt} (h : Stmt.KeepsRegion F body) :
     Stmt.KeepsRegion F (.while b body) := fun c =>
   hoare_while _ (hoare_pre (h c) fun _ h => h.1) fun _ h _ => h
 
-theorem assign {β : Type} {y : Setter β ProgramState} {e : Getter β ProgramState}
+theorem assign {β : Type} {y : LValue β} {e : RValue β}
     (hy : ∀ v σ, F.touched_getter.get (y.set v σ).globals = F.touched_getter.get σ.globals) :
     Stmt.KeepsRegion F (.assign y e) := fun _ =>
   hoare_pre (hoare_assign_wp y e _) fun σ h => (hy _ σ).trans h
 
-theorem sample {β : Type} {y : Setter β ProgramState} {e : Getter (SubProbability β) ProgramState}
+theorem sample {β : Type} {y : LValue β} {e : RValue (SubProbability β)}
     (hy : ∀ v σ, F.touched_getter.get (y.set v σ).globals = F.touched_getter.get σ.globals) :
     Stmt.KeepsRegion F (.sample y e) := fun _ =>
   hoare_pre (hoare_sample_wp y _) fun σ h a _ => (hy a σ).trans h
 
 /-- A call of a module's procedure staying out of `F.glob` keeps `F` (EC's `glob A` across a call
 of a concrete procedure outside `A`), its result written where `F` does not look. -/
-theorem «call» {sig : ProcedureSignature} {y : Setter sig.ret ProgramState} {M : Module.Proc sig}
-    {args : Getter sig.ParamType ProgramState} (hF : F.FinitelySupported)
+theorem «call» {sig : ProcedureSignature} {y : LValue sig.ret} {M : Module.Proc sig}
+    {args : RValue sig.ParamType} (hF : F.FinitelySupported)
     (hM : FVP.fvP M ≤ F.globᶜ)
     (hy : ∀ r σ, F.touched_getter.get (y.set r σ).globals = F.touched_getter.get σ.globals) :
     Stmt.KeepsRegion F (Stmt.call y M.procedure args) := by
@@ -250,7 +250,7 @@ theorem hoareStmt_conseq_frame {A A' B B' : ProgramState → Prop} {c : Stmt}
 the code before establishes `I` and, for every final state `τ` of the loop that its frame `F`
 allows (what the loop keeps), `I` and a false guard give the postcondition. -/
 theorem hoareStmt_seq_while_ec {A Q I : ProgramState → Prop} {s body : Stmt}
-    {c : Getter Bool ProgramState} (F : ProgramState → ProgramState → Prop)
+    {c : RValue Bool} (F : ProgramState → ProgramState → Prop)
     (hF : ∀ σ, (programDenotation (.while c body) σ).satisfies fun r => F σ r.2)
     (hb : hoareStmt (fun σ => I σ ∧ c.get σ = true) body I)
     (hpre : hoareStmt A s fun σ => I σ ∧ ∀ τ, F σ τ → I τ → c.get τ = false → Q τ) :

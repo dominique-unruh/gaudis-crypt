@@ -222,7 +222,7 @@ open Lean Meta Elab Tactic PRHLWp
 
 /-- The lens an assignment's setter writes through (`Lens.toSetter X`, `liftLens X`), if any. -/
 def lensOfSetter? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let x ← instantiateMVars x
+  let x := (← instantiateMVars x).unwrapUnsafeValue
   if x.isAppOfArity ``Lens.toSetter 3 then return some x.appArg!
   if x.isAppOfArity `GaudisCrypt.liftLens 4 then
     let X := x.appArg!
@@ -261,7 +261,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) :=
     let f := stripLets first
     if !f.isAppOf ``StmtWithHoles.assign then pure none else
     let some X ← lensOfSetter? (f.getArg! (f.getAppNumArgs - 2)) | pure none
-    let E ← mkAppM ``Getter.get #[f.appArg!]
+    let E ← mkRValueGet f.appArg!
     let rlem := if ty.isAppOf ``hoareStmt then ``hoareStmt_sp_read
       else if ty.isAppOf ``phoareStmt then ``phoareStmt_sp_read
       else if side? == some 2 then ``prhlStmt_sp_right_read else ``prhlStmt_sp_left_read
@@ -319,7 +319,7 @@ def spOne (g : MVarId) (side? : Option Nat) : MetaM (Option (List MVarId)) :=
     let f := stripLets first
     if !f.isAppOf ``StmtWithHoles.assign then pure none else
     let some X ← lensOfSetter? (f.getArg! (f.getAppNumArgs - 2)) | pure none
-    let E ← mkAppM ``Getter.get #[f.appArg!]
+    let E ← mkRValueGet f.appArg!
     let elem := if ty.isAppOf ``hoareStmt then ``hoareStmt_sp_exval
       else if ty.isAppOf ``phoareStmt then ``phoareStmt_sp_exval
       else if side? == some 2 then ``prhlStmt_sp_right_exval else ``prhlStmt_sp_left_exval

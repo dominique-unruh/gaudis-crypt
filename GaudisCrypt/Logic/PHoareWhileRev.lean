@@ -44,7 +44,7 @@ theorem Stmt.ewp_one_of_certain (s : Stmt) {Ψ : ProgramState → Prop} {σ : Pr
     (hΨ.symm.le.trans (Stmt.ewp_mono s (fun _ => indicatorE_le_one _) σ))
 
 /-- `Stmt.ewp_while_one_of_variant` for `ε ≤ 1`. -/
-private theorem Stmt.ewp_while_one_of_variant_aux {c : Getter Bool ProgramState} {body : Stmt}
+private theorem Stmt.ewp_while_one_of_variant_aux {c : RValue Bool} {body : Stmt}
     (I : ProgramState → Prop) (V : ProgramState → ℤ) (k : ℤ) (ε : ENNReal) (hε0 : ε ≠ 0)
     (hε1 : ε ≤ 1)
     (hterm : ∀ σ, I σ → V σ ≤ k ∧ (V σ ≤ 0 → c.get σ = false))
@@ -140,7 +140,7 @@ private theorem Stmt.ewp_while_one_of_variant_aux {c : Getter Bool ProgramState}
 with a variant `V` that is at most `k` on `I` and positive where the test passes, if one round
 keeps `I` with probability `1` and decreases `V` with probability at least `ε > 0`, the loop
 terminates with probability `1`. -/
-theorem Stmt.ewp_while_one_of_variant {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_one_of_variant {c : RValue Bool} {body : Stmt}
     (I : ProgramState → Prop) (V : ProgramState → ℤ) (k : ℤ) (ε : ENNReal) (hε0 : ε ≠ 0)
     (hterm : ∀ σ, I σ → V σ ≤ k ∧ (V σ ≤ 0 → c.get σ = false))
     (hinv : ∀ σ, I σ → c.get σ = true → body.ewp (fun τ => indicatorE (I τ)) σ = 1)
@@ -155,8 +155,8 @@ theorem Stmt.ewp_while_one_of_variant {c : Getter Bool ProgramState} {body : Stm
 `J σ`, fail otherwise.  (The stand-in for EC's abstract statement in the loop rule below.) -/
 noncomputable def Stmt.jumpWith (J : ProgramState → ENNReal) (hJ : ∀ σ, J σ ≤ 1)
     (τ₁ : ProgramState) : Stmt :=
-  StmtWithHoles.sample (⟨fun _ _ => τ₁, fun _ _ _ => rfl⟩ : Setter Unit ProgramState)
-    (Getter.mk fun σ => SubProbability.scale (J σ) (pure ()) (by
+  StmtWithHoles.sample (unsafe_make_lvalue (⟨fun _ _ => τ₁, fun _ _ _ => rfl⟩ : Setter Unit ProgramState))
+    (unsafe_make_rvalue <| Getter.mk fun σ => SubProbability.scale (J σ) (pure ()) (by
       have h1 : (pure () : SubProbability Unit).1 Set.univ ≤ 1 := by
         simpa using (pure () : SubProbability Unit).2.1
       calc J σ * (pure () : SubProbability Unit).1 Set.univ ≤ 1 * 1 :=
@@ -188,7 +188,7 @@ bound other than `0`, and `hbody` holds for want of one — `while (b) b <- fals
 the postcondition `false` would pass the six conditions for any bound.  (In EC the judgment
 about `w` is a hypothesis that can only be used, not refuted.) -/
 theorem phoareStmt_while_rev_eq {P : ProgramState → Prop} {body : Stmt}
-    {c : Getter Bool ProgramState} {g bd : ProgramState → ENNReal}
+    {c : RValue Bool} {g bd : ProgramState → ENNReal}
     (I : ProgramState → Prop) (V : ProgramState → ℤ) (k : ℤ) (ε : ENNReal)
     (hpre : ∀ σ, P σ → I σ)
     (hbound : ∀ σ, P σ → c.get σ = false → bd σ = g σ)
@@ -264,7 +264,7 @@ theorem phoareStmt_while_rev_eq {P : ProgramState → Prop} {body : Stmt}
 
 /-- `phoareStmt_while_rev_eq` with the rate a real, as EC writes it. -/
 theorem phoareStmt_while_rev_eq_ofReal {P : ProgramState → Prop} {body : Stmt}
-    {c : Getter Bool ProgramState} {g bd : ProgramState → ENNReal}
+    {c : RValue Bool} {g bd : ProgramState → ENNReal}
     (I : ProgramState → Prop) (V : ProgramState → ℤ) (k : ℤ) (ε : ℝ)
     (hpre : ∀ σ, P σ → I σ)
     (hbound : ∀ σ, P σ → c.get σ = false → bd σ = g σ)

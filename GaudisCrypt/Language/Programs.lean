@@ -100,29 +100,83 @@ structure LValue a where
   footprint_reads : ∀ x s s', s.AgreeOn globals locals s' →
     (setter.set x s).AgreeOn globals locals (setter.set x s')
 
+/-- **Unsound, temporary.**  Any getter as an `RValue` with empty variable sets; its footprint is
+admitted (`sorry`), and false for any getter that reads a variable.  Used by the parser until it
+computes real footprints. -/
+def unsafe_make_rvalue {a : Type _} (g : Getter a ProgramState) : RValue a where
+  globals := ∅
+  locals := ∅
+  getter := g
+  footprint := sorry
+
+/-- **Unsound, temporary.**  Any setter as an `LValue` with empty variable sets; its footprint is
+admitted (`sorry`), and false for any setter that writes a variable.  Used by the parser until it
+computes real footprints. -/
+def unsafe_make_lvalue {a : Type _} (x : Setter a ProgramState) : LValue a where
+  globals := ∅
+  locals := ∅
+  setter := x
+  footprint_writes := sorry
+  footprint_reads := sorry
+
+@[simp] theorem unsafe_make_lvalue_setter {a : Type _} (x : Setter a ProgramState) :
+    (unsafe_make_lvalue x).setter = x := rfl
+
+
+/-- The value of an `RValue` in a state. -/
+abbrev RValue.get {a : Type _} (e : RValue a) : ProgramState → a := e.getter.get
+
+/-- Writing through an `LValue`. -/
+abbrev LValue.set {a : Type _} (x : LValue a) : a → ProgramState → ProgramState := x.setter.set
+
+@[simp] theorem unsafe_make_rvalue_getter {a : Type _} (g : Getter a ProgramState) :
+    (unsafe_make_rvalue g).getter = g := rfl
+
+@[simp] theorem unsafe_make_rvalue_get {a : Type _} (g : Getter a ProgramState) :
+    (unsafe_make_rvalue g).get = g.get := rfl
+
+@[simp] theorem unsafe_make_lvalue_set {a : Type _} (x : Setter a ProgramState) :
+    (unsafe_make_lvalue x).set = x.set := rfl
+
+
+instance {a : Type _} : AsGetter (RValue a) a ProgramState := ⟨RValue.getter⟩
+instance {a : Type _} : AsSetter (LValue a) a ProgramState := ⟨LValue.setter⟩
+
+/-- For meta code: the getter or setter inside `unsafe_make_rvalue g` / `unsafe_make_lvalue x`,
+and any other expression unchanged. -/
+def _root_.Lean.Expr.unwrapUnsafeValue (e : Lean.Expr) : Lean.Expr :=
+  if e.isAppOfArity ``unsafe_make_rvalue 2 || e.isAppOfArity ``unsafe_make_lvalue 2 then
+    e.appArg!
+  else e
+
+open Lean Meta in
+/-- For meta code: the read `e.get` of an r-value `e` (applied to `args`), as `g.get` when `e` is
+`unsafe_make_rvalue g`; `e.get` also for a getter `e`. -/
+def mkRValueGet (e : Lean.Expr) (args : Array Lean.Expr := #[]) : MetaM Lean.Expr := do
+  if e.isAppOfArity ``unsafe_make_rvalue 2 then return ← mkAppM ``Getter.get (#[e.appArg!] ++ args)
+  if (← whnfR (← inferType e)).isAppOf ``Getter then return ← mkAppM ``Getter.get (#[e] ++ args)
+  mkAppM ``RValue.get (#[e] ++ args)
 
 /-- Syntactic program (with arbitrary Lean terms as expressions).  Every statement runs on a
 `ProgramState`: the globals, and the locals of the running procedure (its parameters among
 them). -/
 inductive StmtWithHoles : HoleSigs → Type _ where
   | skip : StmtWithHoles h
-  | sample {a : Type} : Setter a ProgramState → Getter (SubProbability a) ProgramState →
-      StmtWithHoles h
+  | sample {a : Type} : LValue a → RValue (SubProbability a) → StmtWithHoles h
   | call' {sig : ProcedureSignature} :
       -- We have to spell out all parts of the procedure, unfortunately
       -- (Lean forbids the mutual induction with `Procedure`)
-      Setter sig.ret ProgramState
+      LValue sig.ret
         → (parameterNames : List String) → parameterNames.length = sig.params.length
         → parameterNames.Nodup
         → StmtWithHoles .empty                    -- callee body
-        → Getter sig.ret ProgramState             -- callee return value
-        → Getter sig.ParamType ProgramState       -- arguments, read in the caller's state
+        → RValue sig.ret                          -- callee return value
+        → RValue sig.ParamType                    -- arguments, read in the caller's state
         → StmtWithHoles h
-  | hole {sig} (n : HoleIndex h sig) : Setter sig.ret ProgramState →
-      Getter sig.ParamType ProgramState → StmtWithHoles h
+  | hole {sig} (n : HoleIndex h sig) : LValue sig.ret → RValue sig.ParamType → StmtWithHoles h
   | seq : StmtWithHoles h → StmtWithHoles h → StmtWithHoles h                   -- c1; c2
-  | ifThenElse : Getter Bool ProgramState → StmtWithHoles h → StmtWithHoles h → StmtWithHoles h
-  | while : Getter Bool ProgramState → StmtWithHoles h → StmtWithHoles h          -- while b do c
+  | ifThenElse : RValue Bool → StmtWithHoles h → StmtWithHoles h → StmtWithHoles h
+  | while : RValue Bool → StmtWithHoles h → StmtWithHoles h          -- while b do c
 
 def Stmt := StmtWithHoles .empty
 
@@ -134,7 +188,7 @@ structure ProcedureWithHoles (holeSigs : HoleSigs) (sig : ProcedureSignature) wh
   parameterNames_length : parameterNames.length = sig.params.length := by rfl
   parameterNames_nodup : parameterNames.Nodup := by decide
   body : StmtWithHoles holeSigs
-  return_val : Getter sig.ret ProgramState
+  return_val : RValue sig.ret
 
 def Procedure sig := ProcedureWithHoles .empty sig
 
@@ -151,15 +205,56 @@ noncomputable def ProcedureWithHoles.initLocals {holes sig} (p : ProcedureWithHo
     VariableAssignment.init
 
 @[match_pattern]
-def StmtWithHoles.call {sig} (x : Setter sig.ret ProgramState) (proc : Procedure sig)
-      (params : Getter sig.ParamType ProgramState) : StmtWithHoles h :=
+def StmtWithHoles.call {sig} (x : LValue sig.ret) (proc : Procedure sig)
+      (params : RValue sig.ParamType) : StmtWithHoles h :=
   StmtWithHoles.call' x proc.parameterNames proc.parameterNames_length proc.parameterNames_nodup
     proc.body proc.return_val params
 
+/-- The point distribution on an `RValue`, reading what it reads. -/
+noncomputable def RValue.pure {a : Type} (e : RValue a) : RValue (SubProbability a) where
+  globals := e.globals
+  locals := e.locals
+  getter := ⟨fun st => Pure.pure (e.getter.get st)⟩
+  footprint s s' h := by simp only [e.footprint s s' h]
+
+private def chainRValueName : Lean.Name := `GaudisCrypt.Lens.chainRValue
+private def chainLValueName : Lean.Name := `GaudisCrypt.Lens.chainLValue
+
+open Lean Meta in
+/-- For meta code: rewrite, by definitional unfolding, the reads and writes through the
+`unsafe_make_*` wrappers to the getter and setter inside (`(unsafe_make_rvalue g).get` to
+`g.get`, `(unsafe_make_lvalue x).set` to `x.set`, and `.getter`/`.setter` of a wrapper to its
+argument; `Lens.chainRValue`/`chainLValue` are unfolded to their wrappers first). -/
+def stripUnsafeValues (e : Lean.Expr) : MetaM Lean.Expr := do
+  if (e.find? fun t => t.isConstOf ``unsafe_make_rvalue || t.isConstOf ``unsafe_make_lvalue ||
+      t.isConstOf ``RValue.pure || t.isConstOf chainRValueName ||
+      t.isConstOf chainLValueName).isNone
+  then return e
+  Meta.transform e (post := fun t => do
+    let args := t.getAppArgs
+    -- `Lens.chainRValue`/`chainLValue` (`Logic/StmtEquiv.lean`): unfolded to their wrappers
+    if t.isAppOfArity chainRValueName 3 || t.isAppOfArity chainLValueName 3 then
+      if let some u ← unfoldDefinition? t then return .visit u
+    let rebuild (head : Name) : MetaM TransformStep := do
+      let inner := args[1]!.appArg!
+      return .done (mkAppN (← mkAppM head #[inner]) (args.extract 2 args.size))
+    if (t.isAppOf ``RValue.get && args.size ≥ 2 && args[1]!.isAppOfArity ``unsafe_make_rvalue 2)
+    then return ← rebuild ``Getter.get
+    if (t.isAppOf ``LValue.set && args.size ≥ 2 && args[1]!.isAppOfArity ``unsafe_make_lvalue 2)
+    then return ← rebuild ``Setter.set
+    -- the getter of `e.pure`: unfolded, `⟨fun st => pure (e.get st)⟩`
+    if t.isAppOfArity ``RValue.getter 2 && args[1]!.isAppOfArity ``RValue.pure 2 then
+      if let some u ← unfoldDefinition? args[1]! then
+        return .visit (← whnfR (mkAppN t.getAppFn #[args[0]!, u]))
+    if (t.isAppOfArity ``RValue.getter 2 && args[1]!.isAppOfArity ``unsafe_make_rvalue 2) ||
+        (t.isAppOfArity ``LValue.setter 2 && args[1]!.isAppOfArity ``unsafe_make_lvalue 2) then
+      return .done args[1]!.appArg!
+    return .continue)
+
+
 noncomputable
-def StmtWithHoles.assign
-  (x : Setter a ProgramState) (e : Getter a ProgramState) : StmtWithHoles h :=
-  StmtWithHoles.sample x ⟨fun st => pure (e.get st)⟩
+def StmtWithHoles.assign (x : LValue a) (e : RValue a) : StmtWithHoles h :=
+  StmtWithHoles.sample x e.pure
 
 open Classical in
 /-- The setter that puts the local variables with a name in `S` (of every type) back to
@@ -177,8 +272,8 @@ def resetSetter (S : Set String) : Setter Unit ProgramState where
     funext v
     by_cases h : v.name ∈ S <;> simp [h]
 
-def Stmt.call {sig} (x : Setter sig.ret ProgramState) (proc : Procedure sig)
-      (params : Getter sig.ParamType ProgramState) : Stmt
+def Stmt.call {sig} (x : LValue sig.ret) (proc : Procedure sig)
+      (params : RValue sig.ParamType) : Stmt
      := StmtWithHoles.call x proc params
 
 /-- The procedures filling the holes `holes`, as a **tuple**: right-nested, with `HoleIndex.zero`
@@ -324,7 +419,7 @@ def programDenotation : Stmt → ProgramDenotation ProgramState Unit
 | .ifThenElse c p q => do if ← ProgramDenotation.get c then programDenotation p else
     programDenotation q
 | .while c p => while_loop (ProgramDenotation.get c) (programDenotation p)
-| .call' (sig:=sig) (x : Setter sig.ret _) names hlen hnodup body ret args => do
+| .call' (sig:=sig) (x : LValue sig.ret) names hlen hnodup body ret args => do
     let proc : Procedure sig := ⟨names, hlen, hnodup, body, ret⟩
     let argValues <- ProgramDenotation.get args
     -- `procedureDenotation proc argValues`, spelled out (see there)
@@ -349,9 +444,9 @@ def procedureDenotation {sig} (proc : Procedure sig) (args : sig.ParamType) :
 /-- The `call'` case of `programDenotation`, with the callee run folded into
 `procedureDenotation`. -/
 -- TODO-CLAUDE Analogue theorem programDenotation_call for call instead of call'
-theorem programDenotation_call' {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
-    (names hlen hnodup) (body : Stmt) (ret : Getter sig.ret ProgramState)
-    (args : Getter sig.ParamType ProgramState) :
+theorem programDenotation_call' {sig : ProcedureSignature} (x : LValue sig.ret)
+    (names hlen hnodup) (body : Stmt) (ret : RValue sig.ret)
+    (args : RValue sig.ParamType) :
     programDenotation (.call' x names hlen hnodup body ret args) = (do
       let argValues <- ProgramDenotation.get args
       let retVal <- ProgramDenotation.zoom ProgramState.globalL
@@ -361,7 +456,7 @@ theorem programDenotation_call' {sig : ProcedureSignature} (x : Setter sig.ret P
 /-- The procedure denotation as an explicit wrapper: initialise locals, run the
     body, extract `(return_val, globals)`. -/
 noncomputable def procWrap {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (initL : VariableAssignment)
+    (rv : RValue sig.ret) (initL : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit) : ProgramDenotation VariableAssignment sig.ret :=
   fun st => (B ⟨st, initL⟩).hbind fun p => pure (rv.get p.2, p.2.globals)
 

@@ -490,21 +490,21 @@ def InductiveFunctionGettersSetters.transfer
 def InductiveFunctionGettersSetters.stmt (ind : InductiveFunctionGettersSetters T) {holes} :
   StmtWithHoles holes → T ProgramState
 | .skip => ind.nothing
-| .sample x e => ind.join (ind.setter x) (ind.getter e)
+| .sample x e => ind.join (ind.setter x.setter) (ind.getter e.getter)
 | .call' x _ _ _ b r p =>
-    ind.join (ind.setter x)
+    ind.join (ind.setter x.setter)
     (ind.join (ind.transfer (ind.stmt b))
-    (ind.join (ind.transfer (ind.getter r)) (ind.getter p)))
-| .hole _ x p => ind.join (ind.setter x) (ind.getter p)
+    (ind.join (ind.transfer (ind.getter r.getter)) (ind.getter p.getter)))
+| .hole _ x p => ind.join (ind.setter x.setter) (ind.getter p.getter)
 | .seq s1 s2 => ind.join (ind.stmt s1) (ind.stmt s2)
-| .ifThenElse c t e => ind.join (ind.getter c) (ind.join (ind.stmt t) (ind.stmt e))
-| .while c t => ind.join (ind.getter c) (ind.stmt t)
+| .ifThenElse c t e => ind.join (ind.getter c.getter) (ind.join (ind.stmt t) (ind.stmt e))
+| .while c t => ind.join (ind.getter c.getter) (ind.stmt t)
 
 def InductiveFunctionGettersSetters.proc (ind : InductiveFunctionGettersSetters T) {sig holes}
   (proc : ProcedureWithHoles holes sig) : T VariableAssignment :=
   ind.join
   (ind.reduce ProgramState.globalL (ind.stmt proc.body))
-  (ind.reduce ProgramState.globalL (ind.getter proc.return_val))
+  (ind.reduce ProgramState.globalL (ind.getter proc.return_val.getter))
 
 
 class ReducibleGettersSetters {T : Type 1 → Type _} (ind : InductiveFunctionGettersSetters T) where
@@ -659,7 +659,7 @@ private theorem stmt_instantiate_le (ind : InductiveFunctionGettersSetters T) [r
           ≤ args.toList.foldr (fun p acc => ind.join (ind.proc p.2) acc)
               (ind.nothing : T VariableAssignment) :=
         le_trans (red.le_join_left _ _) hmem
-      have hr : ind.reduce ProgramState.globalL (ind.getter (args.lookup n).return_val)
+      have hr : ind.reduce ProgramState.globalL (ind.getter (args.lookup n).return_val.getter)
           ≤ args.toList.foldr (fun p acc => ind.join (ind.proc p.2) acc)
               (ind.nothing : T VariableAssignment) :=
         le_trans (le_join_right _ _) hmem
@@ -703,10 +703,10 @@ private theorem proc_instantiate (ind : InductiveFunctionGettersSetters T) [red 
     exact le_trans (red.reduce_join _) (join_mono_right (red.extend_reduce _ _))
   refine le_trans ?_ (foldr_sup_base ind (ind.proc proc) args.toList)
   change ind.join (ind.reduce ProgramState.globalL (ind.stmt (proc.body.instantiate args)))
-        (ind.reduce ProgramState.globalL (ind.getter proc.return_val))
+        (ind.reduce ProgramState.globalL (ind.getter proc.return_val.getter))
       ≤ ind.join
           (ind.join (ind.reduce ProgramState.globalL (ind.stmt proc.body))
-            (ind.reduce ProgramState.globalL (ind.getter proc.return_val)))
+            (ind.reduce ProgramState.globalL (ind.getter proc.return_val.getter)))
           (args.toList.foldr (fun p acc => ind.join (ind.proc p.2) acc)
             (ind.nothing : T VariableAssignment))
   refine join_le ?_ ?_

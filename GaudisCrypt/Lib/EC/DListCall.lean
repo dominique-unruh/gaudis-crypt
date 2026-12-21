@@ -23,8 +23,8 @@ open GaudisCrypt
 variable {t : Type} [Inhabited t] (params : Params (t := t))
 
 /-- The call `x <@ LoopSnoc.sample(n)` runs as the sampling `x <$ dlist d n`. -/
-theorem LoopSnoc.call_denotation (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    (e : Getter (SubProbability (List t)) ProgramState) (he : ∀ σ, e.get σ = dlist d (n.get σ))
+theorem LoopSnoc.call_denotation (x : LValue (List t)) (n : RValue ℤ)
+    (e : RValue (SubProbability (List t))) (he : ∀ σ, e.get σ = dlist d (n.get σ))
     (σ : ProgramState) :
     programDenotation (Stmt.call x (LoopSnoc.sample).procedure n) σ =
       programDenotation (StmtWithHoles.sample x e) σ := by
@@ -37,16 +37,16 @@ theorem LoopSnoc.call_denotation (x : Setter (List t) ProgramState) (n : Getter 
 /-- EC's `transitivity{1} { x <@ LoopSnoc.sample(n); } (true ==> ={x}) (…)`: a leading sampling of
 `dlist d n` on the left is replaced by the call of `LoopSnoc.sample(n)` (`Sample_LoopSnoc_eq`). -/
 theorem prhlStmt_seq_dlist_left {A B : ProgramState → ProgramState → Prop} {b c₂ : Stmt}
-    (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    {e : Getter (SubProbability (List t)) ProgramState} (he : ∀ σ, e.get σ = dlist d (n.get σ))
+    (x : LValue (List t)) (n : RValue ℤ)
+    {e : RValue (SubProbability (List t))} (he : ∀ σ, e.get σ = dlist d (n.get σ))
     (h : prhlStmt A (.seq (Stmt.call x (LoopSnoc.sample).procedure n) b) c₂ B) :
     prhlStmt A (.seq (StmtWithHoles.sample x e) b) c₂ B :=
   prhlStmt_seq_congr_left (fun σ₁ _ _ => (LoopSnoc.call_denotation x n e he σ₁).symm) h
 
 /-- `prhlStmt_seq_dlist_left` for a left statement that is the sampling alone. -/
 theorem prhlStmt_dlist_left {A B : ProgramState → ProgramState → Prop} {c₂ : Stmt}
-    (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    {e : Getter (SubProbability (List t)) ProgramState} (he : ∀ σ, e.get σ = dlist d (n.get σ))
+    (x : LValue (List t)) (n : RValue ℤ)
+    {e : RValue (SubProbability (List t))} (he : ∀ σ, e.get σ = dlist d (n.get σ))
     (h : prhlStmt A (Stmt.call x (LoopSnoc.sample).procedure n) c₂ B) :
     prhlStmt A (StmtWithHoles.sample x e) c₂ B := by
   unfold prhlStmt at h ⊢

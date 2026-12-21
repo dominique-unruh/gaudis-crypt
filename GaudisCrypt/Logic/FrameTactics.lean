@@ -64,7 +64,7 @@ theorem hoareProc_const {sig} (p : Procedure sig) (P : Prop) :
   · exact fun _ _ h => absurd h hP
 
 /-- A conditional keeps an invariant when both branches do. -/
-theorem hoare_if_inv {c : Getter Bool ProgramState} {p q : Stmt} {J B : ProgramState → Prop}
+theorem hoare_if_inv {c : RValue Bool} {p q : Stmt} {J B : ProgramState → Prop}
     (ht : hoareStmt J p B) (he : hoareStmt J q B) : hoareStmt J (.ifThenElse c p q) B :=
   hoare_pre (hoare_if_wp ht he) fun _ h => ⟨fun _ => h, fun _ => h⟩
 

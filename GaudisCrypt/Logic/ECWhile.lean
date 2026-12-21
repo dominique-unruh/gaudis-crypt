@@ -39,7 +39,7 @@ macro "le_one" : tactic => `(tactic| repeat' (first
 /-- **A loop with a variant runs out**: from `I`, if every round from `I` and the test ends in
 `I` with a smaller variant with probability `1`, the loop's expectation of `g` (at most `1`, and
 `1` on leaving the loop from `I`) is `1`. -/
-theorem Stmt.ewp_while_eq_one_of_phoare {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_eq_one_of_phoare {c : RValue Bool} {body : Stmt}
     (I : ProgramState → Prop) (V : ProgramState → ℕ) {g : ProgramState → ENNReal}
     (hbody : ∀ k σ, I σ → c.get σ = true → V σ = k →
       body.ewp (fun τ => indicatorE (I τ ∧ V τ < k)) σ = 1)
@@ -64,7 +64,7 @@ theorem Stmt.ewp_while_eq_one_of_phoare {c : Getter Bool ProgramState} {body : S
 `I`, the test and `V = k`, to `I` and `V < k`), the code before the loop (to `I`), both with
 probability `1`. -/
 theorem phoareStmt_while_eq_one {A : ProgramState → Prop} {pre body : Stmt}
-    {c : Getter Bool ProgramState} {g : ProgramState → ENNReal} (I : ProgramState → Prop)
+    {c : RValue Bool} {g : ProgramState → ENNReal} (I : ProgramState → Prop)
     (V : ProgramState → ℕ)
     (hbody : ∀ k, phoareStmt (fun σ => I σ ∧ c.get σ = true ∧ V σ = k) body
       (fun τ => indicatorE (I τ ∧ V τ < k)) Eq (fun _ => 1))

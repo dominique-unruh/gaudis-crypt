@@ -126,40 +126,40 @@ theorem hoare_seq {A B C : ProgramState → Prop} {p q : Stmt} (hq : hoareStmt B
 
 /-- The wp rule for sampling: the postcondition must hold after writing any value in the
     support of the sampled distribution. -/
-theorem hoare_sample_wp {α} {e : Getter (SubProbability α) ProgramState}
-    (x : Setter α ProgramState) (B : ProgramState → Prop) :
+theorem hoare_sample_wp {α} {e : RValue (SubProbability α)}
+    (x : LValue α) (B : ProgramState → Prop) :
     hoareStmt (fun σ => ∀ a ∈ (e.get σ).support, B (x.set a σ)) (.sample x e) B := by
   refine hoareStmt_of_wp fun σ hA => ?_
-  simp only [programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g, AsGetter.toG,
+  simp only [programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g, AsGetter.toG, RValue.get, LValue.set,
     AsSetter.toS, id_eq]
   exact SubProbability.expected_eq_zero_of_support fun a ha =>
     Set.indicator_of_notMem (not_not.mpr (hA a ha)) _
 
 /-- The wp rule for assignment: the postcondition, at the state with the value written. -/
-theorem hoare_assign_wp {α} (x : Setter α ProgramState) (e : Getter α ProgramState)
+theorem hoare_assign_wp {α} (x : LValue α) (e : RValue α)
     (B : ProgramState → Prop) :
     hoareStmt (fun σ => B (x.set (e.get σ) σ)) (.assign x e) B := by
   refine hoareStmt_of_wp fun σ hA => ?_
-  simp only [StmtWithHoles.assign, programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g,
-    AsGetter.toG, AsSetter.toS, id_eq, expected_pure]
+  simp only [StmtWithHoles.assign, RValue.pure, programDenotation, wp_bind, wp_get_g, wp_lift,
+    wp_set_g, AsGetter.toG, RValue.get, LValue.set, AsSetter.toS, id_eq, expected_pure]
   exact Set.indicator_of_notMem (not_not.mpr hA) _
 
 /-- The wp rule for a conditional: each branch's precondition, under its outcome of the test. -/
-theorem hoare_if_wp {c : Getter Bool ProgramState} {p q : Stmt} {At Ae B : ProgramState → Prop}
+theorem hoare_if_wp {c : RValue Bool} {p q : Stmt} {At Ae B : ProgramState → Prop}
     (ht : hoareStmt At p B) (he : hoareStmt Ae q B) :
     hoareStmt (fun σ => (c.get σ = true → At σ) ∧ (c.get σ = false → Ae σ))
       (.ifThenElse c p q) B := by
   rw [hoareStmt_iff_wp] at ht he ⊢
   intro σ ⟨hAt, hAe⟩
-  simp only [programDenotation, wp_bind, wp_get_g, AsGetter.toG, id_eq, wp_ite]
-  cases hc : c.get σ
+  simp only [programDenotation, wp_bind, wp_get_g, AsGetter.toG, RValue.get, LValue.set, id_eq, wp_ite]
+  cases hc : c.getter.get σ
   · simpa using he σ (hAe hc)
   · simpa using ht σ (hAt hc)
 
 /-- The rule for a loop, with the invariant `I`: if the body preserves `I` whenever the test
     passes, and `I` with a failed test implies `B`, then the loop goes from `I` to `B`.  Partial
     correctness, so nothing is asked about termination. -/
-theorem hoare_while {c : Getter Bool ProgramState} {body : Stmt} (I : ProgramState → Prop)
+theorem hoare_while {c : RValue Bool} {body : Stmt} (I : ProgramState → Prop)
     {B : ProgramState → Prop}
     (hbody : hoareStmt (fun σ => I σ ∧ c.get σ = true) body I)
     (hexit : ∀ σ, I σ → c.get σ = false → B σ) :
@@ -174,7 +174,7 @@ theorem hoare_while {c : Getter Bool ProgramState} {body : Stmt} (I : ProgramSta
     refine wp_while_invariant _ _ J _ fun τ => ?_
     by_cases hIτ : I τ
     · simp only [wp_get_g, AsGetter.toG, id_eq, J, if_pos hIτ, nonpos_iff_eq_zero]
-      cases hc : c.get τ
+      cases hc : c.getter.get τ
       · simpa using hexit τ hIτ hc
       · simp only [if_true]
         exact SubProbability.expected_eq_zero_of_null (hbody τ ⟨hIτ, hc⟩)
@@ -194,8 +194,8 @@ theorem hoareProc_true {sig} (p : Procedure sig) :
     after writing *any* result and globals that `Q` allows.  The callee is not looked into, so
     this is the rule for an abstract procedure (an adversary); with `hoareProc_true` it is the
     rule for a call whose specification does not matter. -/
-theorem hoare_call_wp {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState)
+theorem hoare_call_wp {sig} (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType)
     {P : sig.ParamType → VariableAssignment → Prop} {Q : sig.ret → VariableAssignment → Prop}
     (hp : hoareProc P p Q) (B : ProgramState → Prop) :
     hoareStmt
@@ -204,7 +204,7 @@ theorem hoare_call_wp {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig
       (Stmt.call x p args) B := by
   refine hoareStmt_of_wp fun σ ⟨hP, hQ⟩ => ?_
   simp only [Stmt.call, StmtWithHoles.call, programDenotation, procedureWithHoles_eta,
-    wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, AsSetter.toS, id_eq]
+    wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, RValue.get, LValue.set, AsSetter.toS, id_eq]
   refine SubProbability.expected_eq_zero_of_null (hp _ _ hP) fun r hr => ?_
   exact Set.indicator_of_notMem (by simpa using hQ _ _ (not_not.mp hr)) _
 
@@ -225,19 +225,20 @@ theorem hoareProc_as_hoareStmt {sig : ProcedureSignature}
     hoareProc A p B ↔
       hoareStmt
         (fun σ => A (argsL.get σ.locals) σ.globals)
-        (Stmt.call resL.intoLocal p argsL.intoLocal)
+        (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))
         (fun σ => B (resL.get σ.locals) σ.globals) := by
   rw [hoareProc_iff_wp, hoareStmt_iff_wp]
   -- The statement's `wp` is the procedure's own: reading `args` and writing `res` are both
   -- deterministic, and neither touches the global state the postcondition looks at.
   have key : ∀ σ : ProgramState,
-      (programDenotation (Stmt.call resL.intoLocal p argsL.intoLocal)).wp
+      (programDenotation (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))).wp
           (Set.indicator {r | ¬ B (resL.get r.2.locals) r.2.globals} fun _ => 1) σ
         = (procedureDenotation p (argsL.get σ.locals)).wp
             (Set.indicator {r | ¬ B r.1 r.2} fun _ => 1) σ.globals := by
     intro σ
     simp only [Stmt.call, StmtWithHoles.call, programDenotation, procedureWithHoles_eta,
-      wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, AsSetter.toS, id_eq]
+      wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, RValue.get, LValue.set,
+      AsSetter.toS, id_eq, unsafe_make_lvalue_setter, unsafe_make_rvalue_getter]
     congr 1
     funext as'
     -- the failure events correspond: `res` reads back `as'.1`, and writing it leaves the global

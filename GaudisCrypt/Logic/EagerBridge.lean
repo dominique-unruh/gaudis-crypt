@@ -117,7 +117,7 @@ theorem prhlProc_refl_of_inFootprint {sig : ProcedureSignature} (p : Procedure s
 
 /-- `prhlProc_refl_of_inFootprint` for a procedure within `X` (`within_lens`). -/
 theorem prhlProc_refl_of_within {sig : ProcedureSignature} (p : Procedure sig)
-    (hb : p.body.Within X) (hr : p.return_val.Within X) :
+    (hb : p.body.Within X) (hr : p.return_val.getter.Within X) :
     prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ X.get g₁ = X.get g₂) p p
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ X.get g₁ = X.get g₂) :=
   prhlProc_refl_of_inFootprint X p fun a => procedureDenotation_inFootprint_of_within p hb hr a
@@ -152,8 +152,8 @@ theorem ProgramDenotation.prhl2_lossless_left {α β : Type}
 
 /-- `programDenotation_call_apply`, for `StmtWithHoles.call` (the form the program syntax and the
 inliner use). -/
-theorem programDenotation_hcall_apply {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
-    (p : Procedure sig) (args : Getter sig.ParamType ProgramState) (σ : ProgramState) :
+theorem programDenotation_hcall_apply {sig : ProcedureSignature} (x : LValue sig.ret)
+    (p : Procedure sig) (args : RValue sig.ParamType) (σ : ProgramState) :
     programDenotation (StmtWithHoles.call (h := .empty) x p args) σ
       = (procedureDenotation p (args.get σ) σ.globals).hbind fun r =>
           pure ((), x.set r.1 (ProgramState.globalL.set r.2 σ)) :=
@@ -166,13 +166,13 @@ variable {sig : ProcedureSignature} (R : Procedure ⟨[], Unit⟩) (p q : Proced
 
 /-- `_ <- R(); y <- p(a)`: the eager side's composite, as a statement. -/
 def eagerLeftStmt : Stmt :=
-  StmtWithHoles.seq (StmtWithHoles.call Setter.throwaway R ⟨fun _ => ()⟩)
-    (StmtWithHoles.call y.toSetter p ⟨fun _ => a⟩)
+  StmtWithHoles.seq (StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) R (unsafe_make_rvalue ⟨fun _ => ()⟩))
+    (StmtWithHoles.call (unsafe_make_lvalue y.toSetter) p (unsafe_make_rvalue ⟨fun _ => a⟩))
 
 /-- `y <- q(a); _ <- R()`: the lazy side's composite, as a statement. -/
 def eagerRightStmt : Stmt :=
-  StmtWithHoles.seq (StmtWithHoles.call y.toSetter q ⟨fun _ => a⟩)
-    (StmtWithHoles.call Setter.throwaway R ⟨fun _ => ()⟩)
+  StmtWithHoles.seq (StmtWithHoles.call (unsafe_make_lvalue y.toSetter) q (unsafe_make_rvalue ⟨fun _ => a⟩))
+    (StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) R (unsafe_make_rvalue ⟨fun _ => ()⟩))
 
 variable {y} (hy : ∀ v σ, (y.set v σ).globals = σ.globals)
 include hy
@@ -184,7 +184,7 @@ theorem eagerLeftStmt_denotation (g loc : VariableAssignment) :
   refine SubProbability.ext_of_expected fun F => ?_
   simp only [eagerLeftStmt, ProgramDenotation.bind_apply, programDenotation_seq,
     programDenotation_hcall_apply, SubProbability.expected_bind, SubProbability.expected_hbind,
-    expected_pure]
+    expected_pure, unsafe_make_lvalue_set, unsafe_make_rvalue_get]
   congr 1; funext r
   congr 1; funext r'
   simp only [Setter.throwaway, y.set_get, hy]
@@ -198,7 +198,7 @@ theorem eagerRightStmt_denotation
   refine SubProbability.ext_of_expected fun F => ?_
   simp only [eagerRightStmt, ProgramDenotation.bind_apply, programDenotation_seq,
     programDenotation_hcall_apply, SubProbability.expected_bind, SubProbability.expected_hbind,
-    expected_pure, ProgramDenotation.pure_apply]
+    expected_pure, ProgramDenotation.pure_apply, unsafe_make_lvalue_set, unsafe_make_rvalue_get]
   congr 1; funext r
   rw [hy]
   congr 1; funext r'

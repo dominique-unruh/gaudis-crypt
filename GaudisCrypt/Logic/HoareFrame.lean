@@ -25,8 +25,8 @@ theorem hoareProc_frame {sig} (p : Procedure sig) {γ : Type*} (L : Lens γ Vari
 /-- The wp rule for a call to a procedure that does not touch `L`: `B` must hold after writing
     any result and any globals that agree with the old ones on `L`.  Use it with `hoare_call`:
     `hoare_call (hoare_call_frame L hp)`. -/
-theorem hoare_call_frame {sig} {x : Setter sig.ret ProgramState} {p : Procedure sig}
-    {args : Getter sig.ParamType ProgramState} {γ : Type*} (L : Lens γ VariableAssignment)
+theorem hoare_call_frame {sig} {x : LValue sig.ret} {p : Procedure sig}
+    {args : RValue sig.ParamType} {γ : Type*} (L : Lens γ VariableAssignment)
     (hp : ∀ a, (procedureDenotation p a).inFootprint (L.footprint)ᶜ) {B : ProgramState → Prop} :
     hoareStmt
       (fun σ => ∀ r g, L.get g = L.get σ.globals → B (x.set r (ProgramState.globalL.set g σ)))

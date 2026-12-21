@@ -58,8 +58,8 @@ theorem phoareStmt_of_equiv {A : ProgramState → Prop} {s s' : Stmt}
   (phoareStmt_iff_of_equivInLens h).mpr h'
 
 /-- `Stmt.ewp_call`, at the spelling the statements carry. -/
-theorem StmtWithHoles.ewp_call {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState) (g : ProgramState → ENNReal) :
+theorem StmtWithHoles.ewp_call {sig} (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType) (g : ProgramState → ENNReal) :
     Stmt.ewp (StmtWithHoles.call x p args) g
       = fun σ => p.ewp (args.get σ) (fun v gl => g (x.set v (ProgramState.globalL.set gl σ)))
           σ.globals :=
@@ -78,7 +78,7 @@ theorem phoareStmt_seq_det {A : ProgramState → Prop} {s d : Stmt}
 
 /-- A trailing sampling: the average over the distribution. -/
 theorem phoareStmt_seq_sample {α} {A : ProgramState → Prop} {s : Stmt}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     {g r : ProgramState → ENNReal} {ρ : ENNReal → ENNReal → Prop}
     (h : phoareStmt A s (fun σ => (e.get σ).expected fun a => g (x.set a σ)) ρ r) :
     phoareStmt A (.seq s (.sample x e)) g ρ r := by
@@ -87,8 +87,8 @@ theorem phoareStmt_seq_sample {α} {A : ProgramState → Prop} {s : Stmt}
 
 /-- A trailing call, without a specification: the callee's expectation, symbolically. -/
 theorem phoareStmt_seq_call {sig} {A : ProgramState → Prop} {s : Stmt}
-    {x : Setter sig.ret ProgramState} {p : Procedure sig}
-    {args : Getter sig.ParamType ProgramState} {g r : ProgramState → ENNReal}
+    {x : LValue sig.ret} {p : Procedure sig}
+    {args : RValue sig.ParamType} {g r : ProgramState → ENNReal}
     {ρ : ENNReal → ENNReal → Prop}
     (h : phoareStmt A s (fun σ => p.ewp (args.get σ)
       (fun v gl => g (x.set v (ProgramState.globalL.set gl σ))) σ.globals) ρ r) :
@@ -99,7 +99,7 @@ theorem phoareStmt_seq_call {sig} {A : ProgramState → Prop} {s : Stmt}
 /-- A trailing conditional with calls or samplings in its branches: the branches' expectations,
 by cases on the condition (`postSimp` then computes them). -/
 theorem phoareStmt_seq_if {A : ProgramState → Prop} {s t e : Stmt}
-    {c : Getter Bool ProgramState} {g r : ProgramState → ENNReal} {ρ : ENNReal → ENNReal → Prop}
+    {c : RValue Bool} {g r : ProgramState → ENNReal} {ρ : ENNReal → ENNReal → Prop}
     (h : phoareStmt A s (fun σ => if c.get σ then t.ewp g σ else e.ewp g σ) ρ r) :
     phoareStmt A (.seq s (.ifThenElse c t e)) g ρ r := by
   rw [phoareStmt_seq_iff, Stmt.ewp_ifThenElse]
@@ -131,7 +131,7 @@ theorem ite_eq_zero_iff' {c : Prop} [Decidable c] (a b : ENNReal) :
 
 /-- The wp rule for a trailing conditional with samplings or calls in its branches, for Hoare
 triples: in each branch, the outcomes off `B` have probability `0`. -/
-theorem hoare_seq_if {A B : ProgramState → Prop} {s t e : Stmt} {c : Getter Bool ProgramState}
+theorem hoare_seq_if {A B : ProgramState → Prop} {s t e : Stmt} {c : RValue Bool}
     (h : hoareStmt A s (fun σ => if c.get σ then t.ewp (fun τ => indicatorE (¬ B τ)) σ = 0
       else e.ewp (fun τ => indicatorE (¬ B τ)) σ = 0)) :
     hoareStmt A (.seq s (.ifThenElse c t e)) B := by
@@ -140,12 +140,15 @@ theorem hoare_seq_if {A B : ProgramState → Prop} {s t e : Stmt} {c : Getter Bo
       (Ae := fun σ => e.ewp (fun τ => indicatorE (¬ B τ)) σ = 0)
       (hoareStmt_iff_phoareStmt.mpr fun σ hσ => hσ)
       (hoareStmt_iff_phoareStmt.mpr fun σ hσ => hσ))
-    fun σ hσ => ⟨fun hc => by simpa [hc] using hσ, fun hc => by simpa [hc] using hσ⟩) h
+    fun σ hσ => ⟨fun hc => by rw [if_pos hc] at hσ; exact hσ,
+      fun hc => by rw [if_neg (by rw [hc]; decide)] at hσ; exact hσ⟩) h
 
 /-- What `postSimp` adds for Hoare triples, to compute a branch's expectation (`hoare_seq_if`): the
 `Stmt.ewp` lemmas, and back from an expectation `= 0` to a condition. -/
 def hoareIfDecls : List Lean.Name :=
-  [``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
+  [``unsafe_make_rvalue_get, ``unsafe_make_lvalue_set, ``unsafe_make_rvalue_getter,
+   ``unsafe_make_lvalue_setter,
+   ``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
    ``Stmt.ewp_ifThenElse, ``indicatorE_true, ``indicatorE_false,
    ``SubProbability.expected_eq_zero_iff, ``indicatorE_eq_zero_iff, ``ite_eq_zero_iff', ``not_not]
 
@@ -196,7 +199,9 @@ elab "phoare_split " k:num : tactic =>
 /-- The simp set computing an expectation: the exact expectations of the statements, the reads of
 `simpReads`, and the uniform distribution's average. -/
 def ewpDecls : List Name :=
-  [``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
+  [``unsafe_make_rvalue_get, ``unsafe_make_lvalue_set, ``unsafe_make_rvalue_getter,
+   ``unsafe_make_lvalue_setter,
+   ``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
    ``Stmt.ewp_ifThenElse, ``StmtWithHoles.ewp_call, ``Stmt.ewp_call,
    ``uniform_expected, ``Fintype.sum_bool, ``Fintype.card_bool, ``Nat.cast_ofNat,
    ``Bool.true_eq_false, ``Bool.false_eq_true, ``if_true, ``if_false,

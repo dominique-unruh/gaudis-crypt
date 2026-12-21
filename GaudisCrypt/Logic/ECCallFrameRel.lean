@@ -29,9 +29,9 @@ theorem prhlStmt_seq_call_frame {sig₁ sig₂ : ProcedureSignature} {M₁ : Mod
     {Q : sig₁.ret → VariableAssignment → sig₂.ret → VariableAssignment → Prop}
     (h : prhlProc P M₁.procedure M₂.procedure Q)
     {Fr₁ Fr₂ : VariableAssignment → VariableAssignment → Prop} (hFr₁ : M₁.Frame Fr₁)
-    (hFr₂ : M₂.Frame Fr₂) {x₁ : Setter sig₁.ret ProgramState}
-    {e₁ : Getter sig₁.ParamType ProgramState} {x₂ : Setter sig₂.ret ProgramState}
-    {e₂ : Getter sig₂.ParamType ProgramState} {A B : ProgramState → ProgramState → Prop}
+    (hFr₂ : M₂.Frame Fr₂) {x₁ : LValue sig₁.ret}
+    {e₁ : RValue sig₁.ParamType} {x₂ : LValue sig₂.ret}
+    {e₂ : RValue sig₂.ParamType} {A B : ProgramState → ProgramState → Prop}
     {s₁ s₂ : Stmt}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => P (e₁.get σ₁) σ₁.globals (e₂.get σ₂) σ₂.globals ∧
       ∀ r₁ g₁ r₂ g₂, Fr₁ σ₁.globals g₁ → Fr₂ σ₂.globals g₂ → Q r₁ g₁ r₂ g₂ →

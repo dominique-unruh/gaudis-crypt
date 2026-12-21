@@ -51,9 +51,9 @@ noncomputable def iterDen (f : t → ProgramDenotation VariableAssignment Unit) 
 
 /-- A loop calling `f` on the head of the list in slot `lv` and dropping it, from a state whose
 slot holds `xs`: the calls of `f` on `xs`, the slot emptied. -/
-theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : Getter Bool ProgramState)
-    (f : Procedure (procsig (t) → Unit)) (args : Getter t ProgramState)
-    (y : Setter (List t) ProgramState) (e : Getter (List t) ProgramState)
+theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : RValue Bool)
+    (f : Procedure (procsig (t) → Unit)) (args : RValue t)
+    (y : LValue (List t)) (e : RValue (List t))
     (get : VariableAssignment → List t) (set : List t → VariableAssignment → VariableAssignment)
     (hset_get : ∀ v m, get (set v m) = v) (hset_set : ∀ v w m, set w (set v m) = set w m)
     (hget_set : ∀ m, set (get m) m = m)
@@ -63,7 +63,7 @@ theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : Getter Bool 
     (he : ∀ σ, e.get σ = EC.drop 1 (get σ.locals)) :
     ∀ (xs : List t) (τ : ProgramState), get τ.locals = xs →
       programDenotation (StmtWithHoles.while c
-          (StmtWithHoles.seq (Stmt.call Setter.throwaway f args) (StmtWithHoles.assign y e))) τ =
+          (StmtWithHoles.seq (Stmt.call (unsafe_make_lvalue Setter.throwaway) f args) (StmtWithHoles.assign y e))) τ =
         (iterDen (fun x => procedureDenotation f x) xs τ.globals).hbind fun r =>
           pure ((), ⟨r.2, set [] τ.locals⟩)
   | [], τ, hl => by
@@ -78,7 +78,7 @@ theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : Getter Bool 
       have hx : args.get τ = x := by rw [ha, hl]; rfl
       have key : ∀ z : Unit × ProgramState,
           programDenotation (StmtWithHoles.while c
-            (StmtWithHoles.seq (Stmt.call Setter.throwaway f args) (StmtWithHoles.assign y e)))
+            (StmtWithHoles.seq (Stmt.call (unsafe_make_lvalue Setter.throwaway) f args) (StmtWithHoles.assign y e)))
             (y.set (e.get (Setter.throwaway.set (f.return_val.get z.2)
                 (ProgramState.globalL.set z.2.globals τ)))
               (Setter.throwaway.set (f.return_val.get z.2)

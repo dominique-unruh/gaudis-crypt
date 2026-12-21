@@ -170,37 +170,37 @@ theorem Stmt.ewp_seq (p q : Stmt) (g : ProgramState → ENNReal) :
     Stmt.ewp (StmtWithHoles.seq p q) g = p.ewp (q.ewp g) := by
   simp only [Stmt.ewp, programDenotation, wp_bind]
 
-theorem Stmt.ewp_assign {α} (x : Setter α ProgramState) (e : Getter α ProgramState)
+theorem Stmt.ewp_assign {α} (x : LValue α) (e : RValue α)
     (g : ProgramState → ENNReal) :
     Stmt.ewp (StmtWithHoles.assign x e) g = fun σ => g (x.set (e.get σ) σ) := by
   funext σ
-  simp only [Stmt.ewp, StmtWithHoles.assign, programDenotation, wp_bind, wp_get_g, wp_lift,
-    wp_set_g, AsGetter.toG, AsSetter.toS, id_eq, expected_pure]
+  simp only [Stmt.ewp, StmtWithHoles.assign, RValue.pure, programDenotation, wp_bind, wp_get_g, wp_lift,
+    wp_set_g, AsGetter.toG, RValue.get, LValue.set, AsSetter.toS, id_eq, expected_pure]
 
-theorem Stmt.ewp_sample {α} (x : Setter α ProgramState) (e : Getter (SubProbability α) ProgramState)
+theorem Stmt.ewp_sample {α} (x : LValue α) (e : RValue (SubProbability α))
     (g : ProgramState → ENNReal) :
     Stmt.ewp (StmtWithHoles.sample x e) g = fun σ => (e.get σ).expected fun a => g (x.set a σ) := by
   funext σ
-  simp only [Stmt.ewp, programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g, AsGetter.toG,
+  simp only [Stmt.ewp, programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g, AsGetter.toG, RValue.get, LValue.set,
     AsSetter.toS, id_eq]
 
-theorem Stmt.ewp_ifThenElse (c : Getter Bool ProgramState) (p q : Stmt)
+theorem Stmt.ewp_ifThenElse (c : RValue Bool) (p q : Stmt)
     (g : ProgramState → ENNReal) :
     Stmt.ewp (StmtWithHoles.ifThenElse c p q) g
       = fun σ => if c.get σ then p.ewp g σ else q.ewp g σ := by
   funext σ
-  simp only [Stmt.ewp, programDenotation, wp_bind, wp_get_g, AsGetter.toG, id_eq, wp_ite]
+  simp only [Stmt.ewp, programDenotation, wp_bind, wp_get_g, AsGetter.toG, RValue.get, LValue.set, id_eq, wp_ite]
 
 /-- A call's expectation is the callee's, at the arguments, of `g` after writing the result and
     the globals back.  For an abstract callee this stays a symbolic term. -/
-theorem Stmt.ewp_call {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState) (g : ProgramState → ENNReal) :
+theorem Stmt.ewp_call {sig} (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType) (g : ProgramState → ENNReal) :
     (Stmt.call x p args).ewp g
       = fun σ => p.ewp (args.get σ) (fun v gl => g (x.set v (ProgramState.globalL.set gl σ)))
           σ.globals := by
   funext σ
   simp only [Stmt.ewp, Stmt.call, StmtWithHoles.call, programDenotation, procedureWithHoles_eta,
-    wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, AsSetter.toS, id_eq, Procedure.ewp]
+    wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, RValue.get, LValue.set, AsSetter.toS, id_eq, Procedure.ewp]
   rfl
 
 /-! ## Expectation algebra
@@ -288,7 +288,7 @@ relation needs.  Where the condition fails, the bound is the trivial one (`⊤` 
 open Classical in
 /-- The call rule for upper bounds. -/
 theorem phoareStmt_call_le {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {p : Procedure sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {p : Procedure sig} {a : RValue sig.ParamType}
     {g r : ProgramState → ENNReal} {P : sig.ParamType → VariableAssignment → Prop}
     {G : sig.ret → VariableAssignment → ENNReal} {R : sig.ParamType → VariableAssignment → ENNReal}
     (h : phoareProc P p G LE.le R)
@@ -307,7 +307,7 @@ theorem phoareStmt_call_le {sig} {A : ProgramState → Prop} {pre : Stmt}
 open Classical in
 /-- The call rule for lower bounds. -/
 theorem phoareStmt_call_ge {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {p : Procedure sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {p : Procedure sig} {a : RValue sig.ParamType}
     {g r : ProgramState → ENNReal} {P : sig.ParamType → VariableAssignment → Prop}
     {G : sig.ret → VariableAssignment → ENNReal} {R : sig.ParamType → VariableAssignment → ENNReal}
     (h : phoareProc P p G GE.ge R)
@@ -327,7 +327,7 @@ open Classical in
 /-- The call rule for exact values: where the condition holds the call's expectation *is* the
     bound, elsewhere it stays as it was. -/
 theorem phoareStmt_call_eq {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {p : Procedure sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {p : Procedure sig} {a : RValue sig.ParamType}
     {g r : ProgramState → ENNReal} {ρ : ENNReal → ENNReal → Prop}
     {P : sig.ParamType → VariableAssignment → Prop}
     {G : sig.ret → VariableAssignment → ENNReal} {R : sig.ParamType → VariableAssignment → ENNReal}
@@ -392,15 +392,15 @@ test fails — `I` is a pre-fixed point of the loop's wp functional (`wp_while_i
 qualitative invariant `inv` is folded in as `if inv then ‹potential› else ⊤`. -/
 
 /-- The loop's expectation of `g` is below the invariant `I`. -/
-theorem Stmt.ewp_while_le {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_le {c : RValue Bool} {body : Stmt}
     (I g : ProgramState → ENNReal)
     (hbody : ∀ σ, c.get σ = true → body.ewp I σ ≤ I σ)
     (hexit : ∀ σ, c.get σ = false → g σ ≤ I σ) (σ : ProgramState) :
     Stmt.ewp (StmtWithHoles.while c body) g σ ≤ I σ := by
   have h := wp_while_invariant (ProgramDenotation.get c) (programDenotation body) I
     (fun r => g r.2) fun st => by
-      simp only [wp_get_g, AsGetter.toG, id_eq]
-      cases hc : c.get st
+      simp only [wp_get_g, AsGetter.toG, RValue.get, LValue.set, id_eq]
+      cases hc : c.getter.get st
       · exact hexit st hc
       · exact hbody st hc
   simp only [Stmt.ewp, programDenotation]
@@ -410,7 +410,7 @@ theorem Stmt.ewp_while_le {c : Getter Bool ProgramState} {body : Stmt}
     (as an upper bound, from the states where the test passes), the expectation is below `I` where
     the test fails, and the code before the loop is judged with `I` as its expectation. -/
 theorem phoareStmt_while_le {A : ProgramState → Prop} {pre body : Stmt}
-    {c : Getter Bool ProgramState} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
+    {c : RValue Bool} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
     (hbody : phoareStmt (fun σ => c.get σ = true) body I LE.le I)
     (hexit : ∀ σ, c.get σ = false → g σ ≤ I σ)
     (hpre : phoareStmt A pre I LE.le r) :
@@ -443,18 +443,18 @@ theorem Stmt.ewp_const_le (s : Stmt) (c : ENNReal) (σ : ProgramState) :
   ProgramDenotation.wp_const_le _ c σ
 
 /-- The fixed-point equation of a loop. -/
-theorem Stmt.ewp_while_unfold (c : Getter Bool ProgramState) (body : Stmt)
+theorem Stmt.ewp_while_unfold (c : RValue Bool) (body : Stmt)
     (g : ProgramState → ENNReal) (σ : ProgramState) :
     Stmt.ewp (StmtWithHoles.while c body) g σ
       = if c.get σ then body.ewp (Stmt.ewp (StmtWithHoles.while c body) g) σ else g σ := by
   simp only [Stmt.ewp, programDenotation]
   conv_lhs => rw [wp_while_unfold]
-  simp only [wp_get_g, AsGetter.toG, id_eq]
+  simp only [wp_get_g, AsGetter.toG, RValue.get, LValue.set, id_eq]
 
 /-- **Almost-sure termination** (the zero-one argument): if the body is lossless and exits the
     loop with probability at least `ε > 0` from every state where the test passes, the loop
     terminates with probability `1`. -/
-theorem Stmt.ewp_while_one {c : Getter Bool ProgramState} {body : Stmt} (ε : ENNReal)
+theorem Stmt.ewp_while_one {c : RValue Bool} {body : Stmt} (ε : ENNReal)
     (hε0 : ε ≠ 0) (hε1 : ε ≤ 1)
     (hll : ∀ σ, c.get σ = true → body.ewp (fun _ => 1) σ = 1)
     (hprog : ∀ σ, c.get σ = true → ε ≤ body.ewp (fun τ => indicatorE (c.get τ = false)) σ)
@@ -515,7 +515,7 @@ theorem Stmt.ewp_one_sub (s : Stmt) {g : ProgramState → ENNReal} (hg : ∀ τ,
     (where the test passes) and that is below `g` where the test fails is a lower bound for the
     loop's expectation of `g ≤ 1`, provided the loop terminates almost surely
     (`Stmt.ewp_while_one`). -/
-theorem Stmt.ewp_while_ge {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_ge {c : RValue Bool} {body : Stmt}
     (I g : ProgramState → ENNReal) (hI1 : ∀ τ, I τ ≤ 1) (hg1 : ∀ τ, g τ ≤ 1)
     (hll : ∀ σ, c.get σ = true → body.ewp (fun _ => 1) σ = 1)
     (hterm : ∀ σ, Stmt.ewp (StmtWithHoles.while c body) (fun _ => 1) σ = 1)
@@ -545,7 +545,7 @@ theorem Stmt.ewp_while_ge {c : Getter Bool ProgramState} {body : Stmt}
     probability at least `ε > 0` (`Stmt.ewp_while_one`).  The code before the loop is judged with
     `I` as its expectation. -/
 theorem phoareStmt_while_ge {A : ProgramState → Prop} {pre body : Stmt}
-    {c : Getter Bool ProgramState} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
+    {c : RValue Bool} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
     (ε : ENNReal)
     (hbody : phoareStmt (fun σ => c.get σ = true) body I GE.ge I)
     (hexit : ∀ σ, c.get σ = false → I σ ≤ g σ)
@@ -593,7 +593,7 @@ theorem Stmt.ewp_mono_of_hoare {s : Stmt} {B : ProgramState → Prop} {σ : Prog
 /-- **Lower bounds with a variant**: if every round strictly decreases the variant `V` (on every
     outcome of the body), an `I` that the body does not decrease (from the states where the test
     passes) and that is below `g` where it fails bounds the loop from below. -/
-theorem Stmt.ewp_while_ge_variant {c : Getter Bool ProgramState} {body : Stmt}
+theorem Stmt.ewp_while_ge_variant {c : RValue Bool} {body : Stmt}
     (I g : ProgramState → ENNReal) (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => c.get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (hbody : ∀ σ, c.get σ = true → I σ ≤ body.ewp I σ)
@@ -613,7 +613,7 @@ theorem Stmt.ewp_while_ge_variant {c : Getter Bool ProgramState} {body : Stmt}
 /-- **The loop rule for lower bounds, with a variant** (`Stmt.ewp_while_ge_variant`), for a
     trailing loop.  The code before the loop is judged with `I` as its expectation. -/
 theorem phoareStmt_while_ge_variant {A : ProgramState → Prop} {pre body : Stmt}
-    {c : Getter Bool ProgramState} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
+    {c : RValue Bool} {g r : ProgramState → ENNReal} (I : ProgramState → ENNReal)
     (V : ProgramState → ℕ)
     (hbody : phoareStmt (fun σ => c.get σ = true) body I GE.ge I)
     (hexit : ∀ σ, c.get σ = false → I σ ≤ g σ)
@@ -643,17 +643,17 @@ theorem phoareProc_as_phoareStmt {sig : ProcedureSignature}
     phoareProc A p G ρ r ↔
       phoareStmt
         (fun σ => A (argsL.get σ.locals) σ.globals)
-        (Stmt.call resL.intoLocal p argsL.intoLocal)
+        (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))
         (fun σ => G (resL.get σ.locals) σ.globals) ρ
         (fun σ => r (argsL.get σ.locals) σ.globals) := by
   -- the statement's expectation is the procedure's: the result slot reads back the result
   have key : ∀ σ : ProgramState,
-      (Stmt.call resL.intoLocal p argsL.intoLocal).ewp
+      (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal)).ewp
           (fun σ => G (resL.get σ.locals) σ.globals) σ
         = p.ewp (argsL.get σ.locals) G σ.globals := by
     intro σ
     rw [Stmt.ewp_call]
-    simp only [Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL,
+    simp only [unsafe_make_lvalue_set, unsafe_make_rvalue_get, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL,
       Lens.set_get]
   constructor
   · intro h σ hA

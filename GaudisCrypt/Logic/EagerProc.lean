@@ -76,8 +76,8 @@ theorem eager_body (S : ProgramDenotation VariableAssignment Unit) :
       (A : StmtWithHoles holes) (eagerInst lazyInst : holes.Instantiation),
       SwapLoc (ProgramDenotation.zoom ProgramState.globalL S) A →
       (∀ {sig : ProcedureSignature} (n : HoleIndex holes sig)
-          (x : Setter sig.ret ProgramState)
-          (p : Getter sig.ParamType ProgramState),
+          (x : LValue sig.ret)
+          (p : RValue sig.ParamType),
           ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)
             (ProgramDenotation.get p) (ProgramDenotation.get p) →
           (∀ ret, ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)
@@ -139,7 +139,7 @@ theorem eager_body (S : ProgramDenotation VariableAssignment Unit) :
     before the body, inside the wrapper.  Structural. -/
 theorem procWrap_block_in {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit)
-    (rv : Getter sig.ret ProgramState) (initL : VariableAssignment)
+    (rv : RValue sig.ret) (initL : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit) :
     procWrap rv initL (ProgramDenotation.zoom ProgramState.globalL S >>= fun _ => B)
       = (S >>= fun _ => procWrap rv initL B) := by
@@ -154,7 +154,7 @@ theorem procWrap_block_in {sig : ProcedureSignature}
 
 /-- `ProgramDenotation.get rv` reads `rv` and threads the state through unchanged. -/
 theorem programGet_eq' {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) :
+    (rv : RValue sig.ret) :
     (ProgramDenotation.get rv : ProgramDenotation ProgramState sig.ret)
       = fun ps => pure (rv.get ps, ps) := rfl
 
@@ -162,7 +162,7 @@ theorem programGet_eq' {sig : ProcedureSignature}
     (clean form). -/
 theorem rv_block_stable {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit)
-    (rv : Getter sig.ret ProgramState)
+    (rv : RValue sig.ret)
     (hret : ProgramDenotation.transferBy
       (ProgramDenotation.zoom ProgramState.globalL S)
       (ProgramDenotation.get rv) (ProgramDenotation.get rv))
@@ -178,7 +178,7 @@ theorem rv_block_stable {sig : ProcedureSignature}
 /-- Reading `rv` is invariant under the block changing the global component. -/
 theorem rv_block_invariant {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit)
-    (rv : Getter sig.ret ProgramState)
+    (rv : RValue sig.ret)
     (hret : ProgramDenotation.transferBy
       (ProgramDenotation.zoom ProgramState.globalL S)
       (ProgramDenotation.get rv) (ProgramDenotation.get rv))
@@ -205,7 +205,7 @@ set_option maxHeartbeats 1000000 in
     block, so reading it commutes with the block changing the globals). -/
 theorem procWrap_block_out {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit)
-    (rv : Getter sig.ret ProgramState) (initL : VariableAssignment)
+    (rv : RValue sig.ret) (initL : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit)
     (hret : ProgramDenotation.transferBy
       (ProgramDenotation.zoom ProgramState.globalL S)
@@ -288,8 +288,8 @@ theorem eager_call {holes : HoleSigs} {sig : ProcedureSignature}
       (ProgramDenotation.zoom ProgramState.globalL S)
       (ProgramDenotation.get A.return_val) (ProgramDenotation.get A.return_val))
     (hhole : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig')
-        (x : Setter sig'.ret ProgramState)
-        (p : Getter sig'.ParamType ProgramState),
+        (x : LValue sig'.ret)
+        (p : RValue sig'.ParamType),
         ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)
           (ProgramDenotation.get p) (ProgramDenotation.get p) →
         (∀ ret, ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)
@@ -314,8 +314,8 @@ theorem eager_call {holes : HoleSigs} {sig : ProcedureSignature}
     zoomed into the globals, write the result.  (Local copy of
     `Lib.RO.Instantiate.denote_call`, which this file cannot import.) -/
 private theorem denote_call {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (proc : Procedure sig)
-    (p : Getter sig.ParamType ProgramState) :
+    (x : LValue sig.ret) (proc : Procedure sig)
+    (p : RValue sig.ParamType) :
     programDenotation (StmtWithHoles.call x proc p)
       = (ProgramDenotation.get p >>= fun args =>
           ProgramDenotation.zoom ProgramState.globalL (procedureDenotation proc args)
@@ -327,7 +327,7 @@ private theorem denote_call {sig : ProcedureSignature}
     argument read and result write. -/
 theorem eagerR_call {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit) (f f' : Procedure sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState)
+    (x : LValue sig.ret) (p : RValue sig.ParamType)
     (hspec : ∀ args : sig.ParamType,
       ProgramDenotation.eagerR S S (fun σ₁ σ₂ : VariableAssignment => σ₁ = σ₂)
         (procedureDenotation f args) (procedureDenotation f' args)
@@ -352,7 +352,7 @@ theorem eagerR_call {sig : ProcedureSignature}
     strengthened by a framing self-coupling of the lazy call site. -/
 theorem eagerR_call_inv {sig : ProcedureSignature}
     (S : ProgramDenotation VariableAssignment Unit) (f f' : Procedure sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState)
+    (x : LValue sig.ret) (p : RValue sig.ParamType)
     {P : ProgramState → ProgramState → Prop}
     {Q : Unit × ProgramState → Unit × ProgramState → Prop}
     (hspec : ∀ args : sig.ParamType,
@@ -391,8 +391,8 @@ theorem eager_call_inv {holes : HoleSigs} {sig : ProcedureSignature}
       (ProgramDenotation.zoom ProgramState.globalL S)
       (ProgramDenotation.get A.return_val) (ProgramDenotation.get A.return_val))
     (hhole : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig')
-        (x : Setter sig'.ret ProgramState)
-        (p : Getter sig'.ParamType ProgramState),
+        (x : LValue sig'.ret)
+        (p : RValue sig'.ParamType),
         ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)
           (ProgramDenotation.get p) (ProgramDenotation.get p) →
         (∀ ret, ProgramDenotation.transferBy (ProgramDenotation.zoom ProgramState.globalL S)

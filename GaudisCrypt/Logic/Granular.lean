@@ -172,7 +172,7 @@ footprint. -/
 theorem prhlStmt_seq_call_refl_frame {sig : ProcedureSignature} {p : Procedure sig}
     {R : Footprint VariableAssignment} (hp : ∀ a, (procedureDenotation p a).inFootprint R)
     {β : Type} (X : Lens β VariableAssignment) (hX : X.footprint ≤ Rᶜ)
-    {x₁ x₂ : Setter sig.ret ProgramState} {e₁ e₂ : Getter sig.ParamType ProgramState}
+    {x₁ x₂ : LValue sig.ret} {e₁ e₂ : RValue sig.ParamType}
     {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e₁.get σ₁ = e₂.get σ₂ ∧ σ₁.globals = σ₂.globals ∧
       ∀ r g, X.get g = X.get σ₁.globals →

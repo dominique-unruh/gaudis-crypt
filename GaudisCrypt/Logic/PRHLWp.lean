@@ -333,8 +333,9 @@ def equivProcToStmt (g : MVarId) : MetaM MVarId := g.withContext do
       | [l] => mkAppM ``Lens.toGetter #[l]
       | _ => withLocalDeclD `st ps fun st => do
           mkAppM ``Getter.mk #[← mkLambdaFVars #[st] (← mkTupleRead st argSlots)]
-    let body ← mkAppOptM ``Stmt.call #[some sig, some (← mkAppM ``Lens.toSetter #[resPS]),
-      some p, some argsGetter]
+    let body ← mkAppOptM ``Stmt.call #[some sig,
+      some (← mkAppM ``unsafe_make_lvalue #[← mkAppM ``Lens.toSetter #[resPS]]),
+      some p, some (← mkAppM ``unsafe_make_rvalue #[argsGetter])]
     return (resVA, resPS, argsVA, argSlots, body)
   let (resVA₁, resPS₁, argsVA₁, argSlots₁, body₁) ← side sig₁ p₁
   let (resVA₂, resPS₂, argsVA₂, argSlots₂, body₂) ← side sig₂ p₂
@@ -462,7 +463,7 @@ elab "equiv_rnd_run" k:num : tactic => withMainContext do
         right side's type:{indentExpr ty}"
     -- the variable the right side samples into: by default the left side's
     let setters ← ms.filterM fun m => do
-      return (← instantiateMVars (← inferType m)).isAppOf ``Setter
+      return (← instantiateMVars (← inferType m)).isAppOf ``LValue
     if h : setters.size = 2 then
       let x₂ := setters[1]
       unless (← instantiateMVars x₂).isMVar == false do
@@ -715,6 +716,7 @@ elab "equiv_call_frame " X:term : tactic => withMainContext do
 (`relSimpDecls`: a variable read after writes to other variables, resets, the globals written by a
 call), for goals left after unfolding expectations or judgments by hand. -/
 elab "simp_reads" : tactic => liftMetaTactic1 fun g => do
+  let g ← g.replaceTargetDefEq (← stripUnsafeValues (← instantiateMVars (← g.getType)))
   let ty ← instantiateMVars (← g.getType)
   let r ← Judgment.simpWithNames relSimpDecls [] ty
   applySimpResultToTarget g ty r

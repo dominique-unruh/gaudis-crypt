@@ -68,14 +68,15 @@ open Flatten in
 /-- The call of a procedure with holes `q`, flattened into the caller: reset the callee frame,
 write the arguments, run `q`'s body in the frame `emb`, store the return value. -/
 noncomputable def StmtWithHoles.flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (q : ProcedureWithHoles h sig)
-    (args : Getter sig.ParamType ProgramState) : StmtWithHoles h :=
-  ((StmtWithHoles.assign (emb.chainSetter (resetSetter Set.univ)) ⟨fun _st => ()⟩).seq
+    (x : LValue sig.ret) (q : ProcedureWithHoles h sig)
+    (args : RValue sig.ParamType) : StmtWithHoles h :=
+  ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
+      (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
     (StmtWithHoles.assign (a := typeListToTuple sig.params)
-      (paramWriter q.parameterNames sig.params q.parameterNames_length)
-      (trafo.chainGetter args))).seq
+      (unsafe_make_lvalue (paramWriter q.parameterNames sig.params q.parameterNames_length))
+      (trafo.chainRValue args))).seq
     ((q.body.applyLens emb).seq
-      (StmtWithHoles.assign (trafo.chainSetter x) (emb.chainGetter q.return_val)))
+      (StmtWithHoles.assign (trafo.chainLValue x) (emb.chainRValue q.return_val)))
 
 open Flatten in
 /-- **Flattening the call of a procedure with holes**: calling `q` filled with `inst` is
@@ -83,8 +84,8 @@ equivalent, along `trafo`, to `q`'s flattened call filled with `inst`.  This is
 `StmtWithHoles.equivInLens_flattenCall` at the instantiated body, with `applyLens` commuted past
 the instantiation. -/
 theorem equivInLens_flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (q : ProcedureWithHoles h sig)
-    (args : Getter sig.ParamType ProgramState) (inst : h.Instantiation) :
+    (x : LValue sig.ret) (q : ProcedureWithHoles h sig)
+    (args : RValue sig.ParamType) (inst : h.Instantiation) :
     (programDenotation (Stmt.call x (q.instantiate inst) args)).EquivInLens
       (programDenotation ((StmtWithHoles.flattenedCall x q args).instantiate inst)) trafo := by
   let P := paramWriter q.parameterNames sig.params q.parameterNames_length
@@ -99,8 +100,9 @@ theorem equivInLens_flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
   have hpre := StmtWithHoles.equivInLens_flattenCall (hCtx := .empty) trafo emb
     trafo_chain_globalL emb_chain_globalL trafo_get_emb_set x q.parameterNames
     q.parameterNames_length q.parameterNames_nodup args (q.body.instantiate inst) q.return_val
-    ((StmtWithHoles.assign (emb.chainSetter (resetSetter Set.univ)) ⟨fun _st => ()⟩).seq
-      (StmtWithHoles.assign P (trafo.chainGetter args))) f
+    ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
+        (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
+      (StmtWithHoles.assign (unsafe_make_lvalue P) (trafo.chainRValue args))) f
     (fun _ τ => programDenotation_seq_apply_det (programDenotation_assign_apply _ _)
       (programDenotation_assign_apply _ _) τ)
     (fun τ => by
@@ -128,12 +130,12 @@ noncomputable def StmtWithHoles.substHoles {h h' : HoleSigs}
     (q : ∀ {sig : ProcedureSignature}, HoleIndex h sig → ProcedureWithHoles h' sig) :
     StmtWithHoles h → StmtWithHoles h'
   | .skip => .skip
-  | .sample x e => .sample (trafo.chainSetter x) (trafo.chainGetter e)
-  | .call' x ns hl hn b r p => .call' (trafo.chainSetter x) ns hl hn b r (trafo.chainGetter p)
+  | .sample x e => .sample (trafo.chainLValue x) (trafo.chainRValue e)
+  | .call' x ns hl hn b r p => .call' (trafo.chainLValue x) ns hl hn b r (trafo.chainRValue p)
   | .hole n x p => StmtWithHoles.flattenedCall x (q n) p
   | .seq s t => .seq (substHoles q s) (substHoles q t)
-  | .ifThenElse c t e => .ifThenElse (trafo.chainGetter c) (substHoles q t) (substHoles q e)
-  | .while c t => .while (trafo.chainGetter c) (substHoles q t)
+  | .ifThenElse c t e => .ifThenElse (trafo.chainRValue c) (substHoles q t) (substHoles q e)
+  | .while c t => .while (trafo.chainRValue c) (substHoles q t)
 
 open Flatten in
 /-- **The substitution is sound**: filling the holes of `s` with the `q n` filled with `inst'` is
@@ -169,14 +171,14 @@ theorem StmtWithHoles.equivInLens_substHoles {h h' : HoleSigs}
         fun _ => StmtWithHoles.equivInLens_substHoles q inst inst' hinst t
   | .ifThenElse c t e => by
       simp only [StmtWithHoles.substHoles, StmtWithHoles.instantiate, programDenotation]
-      refine ProgramDenotation.EquivInLens.bind (ProgramDenotation.EquivInLens.get trafo c)
+      refine ProgramDenotation.EquivInLens.bind (ProgramDenotation.EquivInLens.get trafo c.getter)
         fun bv => ?_
       cases bv
       · simpa using StmtWithHoles.equivInLens_substHoles q inst inst' hinst e
       · simpa using StmtWithHoles.equivInLens_substHoles q inst inst' hinst t
   | .while c t => by
       simp only [StmtWithHoles.substHoles, StmtWithHoles.instantiate, programDenotation]
-      exact ProgramDenotation.EquivInLens.while_loop (ProgramDenotation.EquivInLens.get trafo c)
+      exact ProgramDenotation.EquivInLens.while_loop (ProgramDenotation.EquivInLens.get trafo c.getter)
         (StmtWithHoles.equivInLens_substHoles q inst inst' hinst t)
 
 /-- A slot update on both sides of the renaming `ι`: slot `n` on the right, slot `ι n` on the
@@ -242,13 +244,13 @@ of `names'` as that of `names`. -/
 theorem Flatten.procedureDenotation_congr_rename {sig : ProcedureSignature}
     (names names' : List String) (hlen : names.length = sig.params.length)
     (hlen' : names'.length = sig.params.length) (hnodup : names.Nodup) (hnodup' : names'.Nodup)
-    (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : Getter sig.ret ProgramState)
+    (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : RValue sig.ret)
     (hb : b.EquivInLens b' l)
     (hinit : ∀ (st : VariableAssignment) (args : typeListToTuple sig.params),
       l.get ⟨st, VariableAssignment.setParams names' sig.params hlen' args VariableAssignment.init⟩
         = ⟨st, VariableAssignment.setParams names sig.params hlen args VariableAssignment.init⟩)
     (hglobL : l.chain ProgramState.globalL = ProgramState.globalL) :
-    procedureDenotation (⟨names', hlen', hnodup', b', l.chainGetter r⟩ : Procedure sig)
+    procedureDenotation (⟨names', hlen', hnodup', b', l.chainRValue r⟩ : Procedure sig)
       = procedureDenotation (⟨names, hlen, hnodup, b, r⟩ : Procedure sig) := by
   have hglob : ∀ τ, (l.get τ).globals = τ.globals := fun τ =>
     congrArg (fun L : Lens VariableAssignment ProgramState => L.get τ) hglobL
@@ -272,7 +274,7 @@ noncomputable def ProcedureWithHoles.substHoles {h h' : HoleSigs} {sig : Procedu
     ProcedureWithHoles h' sig :=
   ⟨p.parameterNames.map escape, by simp [p.parameterNames_length],
     p.parameterNames_nodup.map escape_injective, p.body.substHoles q,
-    trafo.chainGetter p.return_val⟩
+    trafo.chainRValue p.return_val⟩
 
 open Flatten in
 /-- **The substitution is sound for procedures**: `p` with its holes substituted by the `q n`,
@@ -600,18 +602,18 @@ theorem reduce_globalL_stmt_applyLens_le {h : HoleSigs} :
   | .sample x e => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, fvpGS_setter, Lens.reduceFootprint_sup]
-      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x)
-        (reduce_globalL_getter_chain_le l hl e)
+      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x.setter)
+        (reduce_globalL_getter_chain_le l hl e.getter)
   | .call' x ns hl' hn b r p => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, fvpGS_setter, Lens.reduceFootprint_sup]
-      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x)
-        (sup_le_sup le_rfl (sup_le_sup le_rfl (reduce_globalL_getter_chain_le l hl p)))
+      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x.setter)
+        (sup_le_sup le_rfl (sup_le_sup le_rfl (reduce_globalL_getter_chain_le l hl p.getter)))
   | .hole n x p => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, fvpGS_setter, Lens.reduceFootprint_sup]
-      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x)
-        (reduce_globalL_getter_chain_le l hl p)
+      exact sup_le_sup (reduce_globalL_setter_chain_le l hl x.setter)
+        (reduce_globalL_getter_chain_le l hl p.getter)
   | .seq s t => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         Lens.reduceFootprint_sup]
@@ -619,12 +621,12 @@ theorem reduce_globalL_stmt_applyLens_le {h : HoleSigs} :
   | .ifThenElse c t e => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, Lens.reduceFootprint_sup]
-      exact sup_le_sup (reduce_globalL_getter_chain_le l hl c)
+      exact sup_le_sup (reduce_globalL_getter_chain_le l hl c.getter)
         (sup_le_sup (reduce_globalL_stmt_applyLens_le t) (reduce_globalL_stmt_applyLens_le e))
   | .while c t => by
       simp only [StmtWithHoles.applyLens, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, Lens.reduceFootprint_sup]
-      exact sup_le_sup (reduce_globalL_getter_chain_le l hl c) (reduce_globalL_stmt_applyLens_le t)
+      exact sup_le_sup (reduce_globalL_getter_chain_le l hl c.getter) (reduce_globalL_stmt_applyLens_le t)
 
 omit hl in
 /-- A program on the locals alone, zoomed into the program state, is outside the globals. -/
@@ -724,11 +726,13 @@ theorem reduce_globalL_stmt_substHoles_le {h h' : HoleSigs}
       simp only [FVP.fvP_proc, InductiveFunctionGettersSetters.proc, fvpGS_reduce] at hq
       simp only [StmtWithHoles.substHoles, StmtWithHoles.flattenedCall, StmtWithHoles.assign,
         InductiveFunctionGettersSetters.stmt, fvpGS_join, fvpGS_getter, fvpGS_setter,
-        Lens.reduceFootprint_sup]
+        Lens.reduceFootprint_sup, RValue.pure, Lens.chainRValue_getter, Lens.chainLValue_setter,
+        unsafe_make_lvalue_setter, unsafe_make_rvalue_getter]
       refine sup_le (sup_le (sup_le ?_ ?_) (sup_le ?_ ?_)) (sup_le ?_ (sup_le ?_ ?_))
       · exact reduce_globalL_le_of_le_compl (footprint'_set_le_of_locals _
           (fun _ loc => (VariableAssignment.embed tag tag_injective).set VariableAssignment.init loc)
-          (fun v σ => by cases v; rw [emb_chainSetter_resetSetter_univ_set]; rfl)) _
+          (fun v σ => by
+            cases v; rw [emb_chainSetter_resetSetter_univ_set]; rfl)) _
       · exact reduce_globalL_le_of_le_compl (footprint_get_const_le _ _) _
       · exact reduce_globalL_le_of_le_compl (footprint'_set_le_of_locals _
           (fun a loc => (VariableAssignment.embed tag tag_injective).set
@@ -737,10 +741,10 @@ theorem reduce_globalL_stmt_substHoles_le {h h' : HoleSigs}
           (fun _ _ => rfl)) _
       · exact ((reduce_globalL_getter_chain_le trafo trafo_chain_globalL
           (⟨fun st => pure (p.get st)⟩ : Getter (SubProbability _) ProgramState)).trans
-          ((reduce_globalL_getter_pure_le p).trans le_sup_right)).trans le_sup_left
+          ((reduce_globalL_getter_pure_le p.getter).trans le_sup_right)).trans le_sup_left
       · exact ((reduce_globalL_stmt_applyLens_le emb emb_chain_globalL _).trans
           (le_sup_left.trans hq)).trans le_sup_right
-      · exact ((reduce_globalL_setter_chain_le trafo trafo_chain_globalL x).trans
+      · exact ((reduce_globalL_setter_chain_le trafo trafo_chain_globalL x.setter).trans
           le_sup_left).trans le_sup_left
       · exact ((reduce_globalL_getter_chain_le emb emb_chain_globalL
           (⟨fun st => pure ((q n).return_val.get st)⟩ : Getter (SubProbability _) ProgramState)).trans
@@ -754,7 +758,7 @@ theorem reduce_globalL_stmt_substHoles_le {h h' : HoleSigs}
   | .ifThenElse c t e => by
       simp only [StmtWithHoles.substHoles, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, Lens.reduceFootprint_sup]
-      refine sup_le ((reduce_globalL_getter_chain_le trafo trafo_chain_globalL c).trans
+      refine sup_le ((reduce_globalL_getter_chain_le trafo trafo_chain_globalL c.getter).trans
         (le_sup_left.trans le_sup_left)) (sup_le ?_ ?_)
       · exact (reduce_globalL_stmt_substHoles_le q Q hQ t).trans
           (sup_le_sup_right (le_sup_left.trans le_sup_right) _)
@@ -763,7 +767,7 @@ theorem reduce_globalL_stmt_substHoles_le {h h' : HoleSigs}
   | .while c t => by
       simp only [StmtWithHoles.substHoles, InductiveFunctionGettersSetters.stmt, fvpGS_join,
         fvpGS_getter, Lens.reduceFootprint_sup]
-      exact sup_le ((reduce_globalL_getter_chain_le trafo trafo_chain_globalL c).trans
+      exact sup_le ((reduce_globalL_getter_chain_le trafo trafo_chain_globalL c.getter).trans
         (le_sup_left.trans le_sup_left))
         ((reduce_globalL_stmt_substHoles_le q Q hQ t).trans (sup_le_sup_right le_sup_right _))
 
@@ -781,7 +785,7 @@ theorem FVP.fvP_proc_substHoles_le {h h' : HoleSigs} {sig : ProcedureSignature}
     ProcedureWithHoles.substHoles]
   refine sup_le ((reduce_globalL_stmt_substHoles_le q Q hQ p.body).trans
     (sup_le_sup_right le_sup_left _)) ?_
-  exact (reduce_globalL_getter_chain_le trafo trafo_chain_globalL p.return_val).trans
+  exact (reduce_globalL_getter_chain_le trafo trafo_chain_globalL p.return_val.getter).trans
     (le_sup_right.trans le_sup_left)
 
 end SubstFootprint
@@ -1005,9 +1009,9 @@ noncomputable def ProcedureWithHoles.ofHole {H : HoleSigs} {sig : ProcedureSigna
   parameterNames := wNames sig.params 0
   parameterNames_length := wNames_length _ _
   parameterNames_nodup := wNames_nodup _ _
-  body := .hole n (varLens (.mk "" sig.ret)).intoLocal.toSetter
-    ⟨fun σ => wGet sig.params hp 0 σ.locals⟩
-  return_val := ⟨fun σ => σ.locals (.mk "" sig.ret)⟩
+  body := .hole n (unsafe_make_lvalue (varLens (.mk "" sig.ret)).intoLocal.toSetter)
+    (unsafe_make_rvalue ⟨fun σ => wGet sig.params hp 0 σ.locals⟩)
+  return_val := unsafe_make_rvalue ⟨fun σ => σ.locals (.mk "" sig.ret)⟩
 
 /-- The wrapper of hole `n`, filled, computes what the procedure in hole `n` computes. -/
 theorem ProcedureWithHoles.procedureDenotation_ofHole {H : HoleSigs} {sig : ProcedureSignature}
@@ -1024,7 +1028,8 @@ theorem ProcedureWithHoles.procedureDenotation_ofHole {H : HoleSigs} {sig : Proc
         (Wrapper.wNames sig.params 0) sig.params (Wrapper.wNames_length _ _) a
         VariableAssignment.init⟩).hbind _ = _
   rw [programDenotation_call'_apply]
-  simp only [hargs, SubProbability.bind_hbind, SubProbability.pure_hbind]
+  simp only [unsafe_make_rvalue_get, unsafe_make_lvalue_set, hargs, SubProbability.bind_hbind,
+    SubProbability.pure_hbind]
   change _ = (programDenotation (inst.lookup n).body ⟨g, (inst.lookup n).initLocals a⟩).hbind
     fun p => pure ((inst.lookup n).return_val.get p.2, p.2.globals)
   congr 1; funext x

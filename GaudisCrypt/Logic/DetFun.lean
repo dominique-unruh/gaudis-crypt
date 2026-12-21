@@ -37,7 +37,7 @@ namespace Stmt.FunL
 variable {p q body : Stmt} {up uq u : VariableAssignment → VariableAssignment}
 
 /-- An assignment that reads and writes locals only. -/
-theorem assign {α} (x : Setter α ProgramState) (e : Getter α ProgramState)
+theorem assign {α} (x : LValue α) (e : RValue α)
     (h : ∀ gl l, x.set (e.get ⟨gl, l⟩) ⟨gl, l⟩ =
       ⟨gl, (x.set (e.get ⟨VariableAssignment.init, l⟩) ⟨VariableAssignment.init, l⟩).locals⟩) :
     Stmt.FunL (StmtWithHoles.assign x e) (fun l =>
@@ -56,7 +56,7 @@ theorem seq (hp : Stmt.FunL p up) (hq : Stmt.FunL q uq) :
   rw [Stmt.ewp_seq, hp, hq]
 
 /-- A conditional whose test reads locals only. -/
-theorem ite {c : Getter Bool ProgramState}
+theorem ite {c : RValue Bool}
     (hc : ∀ gl l, c.get ⟨gl, l⟩ = c.get ⟨VariableAssignment.init, l⟩)
     (hp : Stmt.FunL p up) (hq : Stmt.FunL q uq) :
     Stmt.FunL (StmtWithHoles.ifThenElse c p q)
@@ -67,9 +67,9 @@ theorem ite {c : Getter Bool ProgramState}
   simp only [Stmt.ewp] at hp' hq' ⊢
   simp only [programDenotation, wp_bind, wp_get_g, AsGetter.toG, id_eq, wp_ite]
   rw [← hc σ.globals σ.locals]
-  cases c.get σ
-  · simpa using hq'
-  · simpa using hp'
+  by_cases h : c.getter.get σ = true
+  · simp only [RValue.get, h, if_true]; exact hp'
+  · simp only [RValue.get, h, if_false]; exact hq'
 
 /-- What a Hoare triple says of a statement that runs as a function. -/
 theorem of_hoare (hb : Stmt.FunL body u) {A B : ProgramState → Prop} (h : hoareStmt A body B)
@@ -101,7 +101,7 @@ namespace Stmt.FunL
 variable {body : Stmt} {u : VariableAssignment → VariableAssignment}
 
 /-- A loop whose test reads locals only and whose body decreases the variant `V`. -/
-theorem while_of_variant {c : Getter Bool ProgramState}
+theorem while_of_variant {c : RValue Bool}
     (hc : ∀ gl l, c.get ⟨gl, l⟩ = c.get ⟨VariableAssignment.init, l⟩)
     (hb : Stmt.FunL body u) (V : VariableAssignment → ℕ)
     (hV : ∀ l, c.get ⟨VariableAssignment.init, l⟩ = true → V (u l) < V l) :
@@ -124,7 +124,7 @@ theorem while_of_variant {c : Getter Bool ProgramState}
 /-- `while_of_variant`, the variant's decrease given as a Hoare triple about the body (proven
 with the tactics of the logic).  The variant `V` is written over the program state; it is read
 at the locals. -/
-theorem while_of_hoare {c : Getter Bool ProgramState}
+theorem while_of_hoare {c : RValue Bool}
     (hc : ∀ gl l, c.get ⟨gl, l⟩ = c.get ⟨VariableAssignment.init, l⟩)
     (hb : Stmt.FunL body u) (V : ProgramState → ℕ)
     (hV : ∀ z, hoareStmt (fun σ => c.get σ = true ∧ V σ = z) body (fun σ => V σ < z)) :
@@ -156,7 +156,7 @@ theorem Procedure.IsFun.of_body {sig} {p : Procedure sig}
 
 /-- A call of a procedure that computes a function, with arguments and result in locals. -/
 theorem Stmt.FunL.call {sig} {p : Procedure sig} {F : sig.ParamType → sig.ret} (hp : p.IsFun F)
-    (x : Setter sig.ret ProgramState) (args : Getter sig.ParamType ProgramState)
+    (x : LValue sig.ret) (args : RValue sig.ParamType)
     (h : ∀ gl l, x.set (F (args.get ⟨gl, l⟩)) ⟨gl, l⟩ =
       ⟨gl, (x.set (F (args.get ⟨VariableAssignment.init, l⟩))
         ⟨VariableAssignment.init, l⟩).locals⟩) :

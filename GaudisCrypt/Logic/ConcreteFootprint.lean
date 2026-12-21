@@ -63,12 +63,13 @@ theorem Setter.LocalsOnly.footprint'_le {α : Type} {x : Setter α ProgramState}
 /-- Every read and write of the statement, its callees' included, is on the locals alone. -/
 def StmtWithHoles.LocalsOnly {h : HoleSigs} : StmtWithHoles h → Prop
   | .skip => True
-  | .sample x e => x.LocalsOnly ∧ e.LocalsOnly
-  | .call' x _ _ _ b r p => x.LocalsOnly ∧ b.LocalsOnly ∧ r.LocalsOnly ∧ p.LocalsOnly
-  | .hole _ x p => x.LocalsOnly ∧ p.LocalsOnly
+  | .sample x e => x.setter.LocalsOnly ∧ e.getter.LocalsOnly
+  | .call' x _ _ _ b r p =>
+      x.setter.LocalsOnly ∧ b.LocalsOnly ∧ r.getter.LocalsOnly ∧ p.getter.LocalsOnly
+  | .hole _ x p => x.setter.LocalsOnly ∧ p.getter.LocalsOnly
   | .seq s t => s.LocalsOnly ∧ t.LocalsOnly
-  | .ifThenElse c t e => c.LocalsOnly ∧ t.LocalsOnly ∧ e.LocalsOnly
-  | .while c t => c.LocalsOnly ∧ t.LocalsOnly
+  | .ifThenElse c t e => c.getter.LocalsOnly ∧ t.LocalsOnly ∧ e.LocalsOnly
+  | .while c t => c.getter.LocalsOnly ∧ t.LocalsOnly
 
 local notation "rg" => Lens.reduceFootprint ProgramState.globalL
 
@@ -123,7 +124,7 @@ decreasing_by all_goals simp [StmtWithHoles.depth]; try omega
 
 /-- **A procedure on the locals alone touches no globals.** -/
 theorem FVP.fvP_proc_le_of_localsOnly {h : HoleSigs} {sig : ProcedureSignature}
-    (p : ProcedureWithHoles h sig) (hb : p.body.LocalsOnly) (hr : p.return_val.LocalsOnly)
+    (p : ProcedureWithHoles h sig) (hb : p.body.LocalsOnly) (hr : p.return_val.getter.LocalsOnly)
     (R : Footprint VariableAssignment) : FVP.fvP_proc p ≤ R := by
   simp only [FVP.fvP_proc, InductiveFunctionGettersSetters.proc, fvpGS_reduce, fvpGS_getter]
   exact sup_le (StmtWithHoles.LocalsOnly.reduce_le R _ hb)
@@ -293,12 +294,12 @@ through `X`. -/
 def StmtWithHoles.Within (X : Lens Ω VariableAssignment) {h : HoleSigs} :
     StmtWithHoles h → Prop
   | .skip => True
-  | .sample x e => x.Within X ∧ e.Within X
-  | .call' x _ _ _ b r p => x.Within X ∧ b.Within X ∧ r.Within X ∧ p.Within X
-  | .hole _ x p => x.Within X ∧ p.Within X
+  | .sample x e => x.setter.Within X ∧ e.getter.Within X
+  | .call' x _ _ _ b r p => x.setter.Within X ∧ b.Within X ∧ r.getter.Within X ∧ p.getter.Within X
+  | .hole _ x p => x.setter.Within X ∧ p.getter.Within X
   | .seq s t => s.Within X ∧ t.Within X
-  | .ifThenElse c t e => c.Within X ∧ t.Within X ∧ e.Within X
-  | .while c t => c.Within X ∧ t.Within X
+  | .ifThenElse c t e => c.getter.Within X ∧ t.Within X ∧ e.Within X
+  | .while c t => c.getter.Within X ∧ t.Within X
 
 /-- **A statement within `X` has its globals' share in `X`.** -/
 theorem StmtWithHoles.Within.reduce_le {h : HoleSigs} :
@@ -344,14 +345,14 @@ decreasing_by all_goals simp [StmtWithHoles.depth]; try omega
 
 /-- **A procedure within `X` touches only `X`.** -/
 theorem FVP.fvP_proc_le_of_within {h : HoleSigs} {sig : ProcedureSignature}
-    (p : ProcedureWithHoles h sig) (hb : p.body.Within X) (hr : p.return_val.Within X) :
+    (p : ProcedureWithHoles h sig) (hb : p.body.Within X) (hr : p.return_val.getter.Within X) :
     FVP.fvP_proc p ≤ X.footprint := by
   simp only [FVP.fvP_proc, InductiveFunctionGettersSetters.proc, fvpGS_reduce, fvpGS_getter]
   exact sup_le (StmtWithHoles.Within.reduce_le _ hb) hr.reduce_le
 
 /-- A procedure within `X` runs confined to `X`. -/
 theorem procedureDenotation_inFootprint_of_within {sig : ProcedureSignature} (p : Procedure sig)
-    (hb : p.body.Within X) (hr : p.return_val.Within X) (a : sig.ParamType) :
+    (hb : p.body.Within X) (hr : p.return_val.getter.Within X) (a : sig.ParamType) :
     (procedureDenotation p a).inFootprint X.footprint :=
   ProgramDenotation.inFootprint_mono
     (Lib.RO.Instantiate.procedureDenotation_inFootprint_fvP_proc p a)
@@ -385,8 +386,11 @@ partial def unfoldReturnVals (g : MVarId) (fuel : Nat := 16) : MetaM MVarId := d
       | some p => p.getAppFn.isConst && !p.isAppOf ``ProcedureWithHoles.mk
       | none => false
   let some e := ty.find? isTarget | return g
-  let e' ← whnf e
-  if e' == e then return g
+  -- the procedure spelled out, its return value taken from it (not `whnf e`, which would go on
+  -- unfolding the return value itself, an `unsafe_make_rvalue` into its structure)
+  let pW ← whnf e.getAppArgs.back!
+  unless pW.isAppOfArity ``ProcedureWithHoles.mk 7 do return g
+  let e' := pW.getArg! 6
   let g ← g.replaceTargetDefEq (ty.replace fun x => if x == e then some e' else none)
   unfoldReturnVals g (fuel - 1)
 

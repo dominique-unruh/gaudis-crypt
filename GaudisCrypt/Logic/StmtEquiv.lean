@@ -27,6 +27,30 @@ def Lens.chainSetter {a : Type u} {s : Type v} {t : Type w} (l : Lens s t) (x : 
   set v τ := l.set (x.set v (l.get τ)) τ
   set_set σ u v := by simp [l.set_get, x.set_set, l.set_set]
 
+/-- `Lens.chainGetter` on an `RValue`.  UNSOUND for now: the variable sets are left empty
+    (via `unsafe_make_rvalue`). -/
+def Lens.chainRValue {a : Type} (l : Lens ProgramState ProgramState) (c : RValue a) : RValue a :=
+  unsafe_make_rvalue (l.chainGetter c.getter)
+
+/-- `Lens.chainSetter` on an `LValue`.  UNSOUND for now: the variable sets are left empty
+    (via `unsafe_make_lvalue`). -/
+def Lens.chainLValue {a : Type} (l : Lens ProgramState ProgramState) (x : LValue a) : LValue a :=
+  unsafe_make_lvalue (l.chainSetter x.setter)
+
+@[simp] theorem Lens.chainRValue_getter {a : Type} (l : Lens ProgramState ProgramState)
+    (c : RValue a) : (l.chainRValue c).getter = l.chainGetter c.getter := rfl
+
+@[simp] theorem Lens.chainRValue_unsafe {a : Type} (l : Lens ProgramState ProgramState)
+    (g : Getter a ProgramState) :
+    l.chainRValue (unsafe_make_rvalue g) = unsafe_make_rvalue (l.chainGetter g) := rfl
+
+@[simp] theorem Lens.chainLValue_unsafe {a : Type} (l : Lens ProgramState ProgramState)
+    (x : Setter a ProgramState) :
+    l.chainLValue (unsafe_make_lvalue x) = unsafe_make_lvalue (l.chainSetter x) := rfl
+
+@[simp] theorem Lens.chainLValue_setter {a : Type} (l : Lens ProgramState ProgramState)
+    (x : LValue a) : (l.chainLValue x).setter = l.chainSetter x.setter := rfl
+
 @[simp] theorem Lens.id_chain {a : Type u} {m : Type v} (y : Lens a m) :
     Lens.chain Lens.id y = y := rfl
 
@@ -78,6 +102,14 @@ theorem ProgramDenotation.get_apply' {s : Type u} {a : Type v} (g : Getter a s) 
 `ProgramDenotation.set_apply` (which is stated for a `Lens`). -/
 theorem ProgramDenotation.set_apply' {s : Type u} {a : Type v} (x : Setter a s) (v : a)
     (st : s) : ProgramDenotation.set x v st = pure ((), x.set v st) := rfl
+
+/-- `ProgramDenotation.get` of an `RValue`, applied at a state. -/
+theorem ProgramDenotation.get_apply_rvalue {a : Type v} (e : RValue a) (st : ProgramState) :
+    ProgramDenotation.get e st = pure (e.get st, st) := rfl
+
+/-- `ProgramDenotation.set` of an `LValue`, applied at a state. -/
+theorem ProgramDenotation.set_apply_lvalue {a : Type v} (x : LValue a) (v : a)
+    (st : ProgramState) : ProgramDenotation.set x v st = pure ((), x.set v st) := rfl
 
 /-! ## `EquivInLens` is a congruence
 
@@ -275,24 +307,24 @@ theorem StmtWithHoles.EquivInLens.seq {hCtx : HoleSigs} {l : Lens ProgramState P
 
 /-- Branching; the condition is re-targeted by composing it with the lens. -/
 theorem StmtWithHoles.EquivInLens.ifThenElse {hCtx : HoleSigs}
-    {l : Lens ProgramState ProgramState} (c : Getter Bool ProgramState)
+    {l : Lens ProgramState ProgramState} (c : RValue Bool)
     {a b a' b' : StmtWithHoles hCtx} (ha : a.EquivInLens a' l) (hb : b.EquivInLens b' l) :
     (StmtWithHoles.ifThenElse c a b).EquivInLens
-      (StmtWithHoles.ifThenElse (l.chainGetter c) a' b') l := by
+      (StmtWithHoles.ifThenElse (l.chainRValue c) a' b') l := by
   intro inst
   simp only [StmtWithHoles.instantiate, programDenotation]
-  refine ProgramDenotation.EquivInLens.bind (ProgramDenotation.EquivInLens.get l c) fun bv => ?_
+  refine ProgramDenotation.EquivInLens.bind (ProgramDenotation.EquivInLens.get l c.getter) fun bv => ?_
   cases bv
   · simpa using hb inst
   · simpa using ha inst
 
 /-- Looping; the condition is re-targeted by composing it with the lens. -/
 theorem StmtWithHoles.EquivInLens.while {hCtx : HoleSigs} {l : Lens ProgramState ProgramState}
-    (c : Getter Bool ProgramState) {b b' : StmtWithHoles hCtx} (hb : b.EquivInLens b' l) :
-    (StmtWithHoles.while c b).EquivInLens (StmtWithHoles.while (l.chainGetter c) b') l := by
+    (c : RValue Bool) {b b' : StmtWithHoles hCtx} (hb : b.EquivInLens b' l) :
+    (StmtWithHoles.while c b).EquivInLens (StmtWithHoles.while (l.chainRValue c) b') l := by
   intro inst
   simp only [StmtWithHoles.instantiate, programDenotation]
-  exact ProgramDenotation.EquivInLens.while_loop (ProgramDenotation.EquivInLens.get l c) (hb inst)
+  exact ProgramDenotation.EquivInLens.while_loop (ProgramDenotation.EquivInLens.get l c.getter) (hb inst)
 
 /-- Statement equivalences compose — how the flattener's passes are stitched together. -/
 theorem StmtWithHoles.EquivInLens.trans {hCtx : HoleSigs} {l m : Lens ProgramState ProgramState}
@@ -315,25 +347,26 @@ theorem StmtWithHoles.Equiv.seq_assoc {hCtx : HoleSigs} (a b c : StmtWithHoles h
 /-! ## Deterministic statements -/
 
 /-- An assignment, run at a state: a deterministic write. -/
-theorem programDenotation_assign_apply {a : Type} (y : Setter a ProgramState)
-    (e : Getter a ProgramState) (τ : ProgramState) :
+theorem programDenotation_assign_apply {a : Type} (y : LValue a)
+    (e : RValue a) (τ : ProgramState) :
     programDenotation (StmtWithHoles.assign (h := .empty) y e) τ
       = Pure.pure ((), y.set (e.get τ) τ) := by
   simp only [StmtWithHoles.assign, programDenotation]
-  rw [ProgramDenotation.bind_apply, ProgramDenotation.get_apply', SubProbability.pure_bind,
+  rw [ProgramDenotation.bind_apply, ProgramDenotation.get_apply_rvalue, SubProbability.pure_bind,
     ProgramDenotation.bind_apply]
   change ((Pure.pure (e.get τ) : SubProbability a).hbind fun v => Pure.pure (v, τ))
       >>= (fun p => ProgramDenotation.set y p.1 p.2) = _
-  rw [SubProbability.pure_hbind, SubProbability.pure_bind, ProgramDenotation.set_apply']
+  rw [SubProbability.pure_hbind, SubProbability.pure_bind, ProgramDenotation.set_apply_lvalue]
 
 /-- An assignment is a read followed by a write. -/
-theorem programDenotation_assign {a : Type} (y : Setter a ProgramState)
-    (e : Getter a ProgramState) :
+theorem programDenotation_assign {a : Type} (y : LValue a)
+    (e : RValue a) :
     programDenotation (StmtWithHoles.assign (h := .empty) y e)
       = ProgramDenotation.get e >>= fun v => ProgramDenotation.set y v := by
   funext τ
   rw [programDenotation_assign_apply, ProgramDenotation.bind_apply,
-    ProgramDenotation.get_apply', SubProbability.pure_bind, ProgramDenotation.set_apply']
+    ProgramDenotation.get_apply_rvalue, SubProbability.pure_bind,
+    ProgramDenotation.set_apply_lvalue]
 
 /-- `skip` is the identity state map. -/
 theorem programDenotation_skip_apply (τ : ProgramState) :
@@ -375,8 +408,8 @@ theorem StmtWithHoles.Equiv.seq_skip {hCtx : HoleSigs} (a : StmtWithHoles hCtx) 
   exact ProgramDenotation.EquivInLens.refl _
 
 /-- An assignment to `_` does nothing. -/
-theorem programDenotation_assign_throwaway {a : Type} (e : Getter a ProgramState) :
-    programDenotation (StmtWithHoles.assign (h := .empty) Setter.throwaway e)
+theorem programDenotation_assign_throwaway {a : Type} (e : RValue a) :
+    programDenotation (StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e)
       = ProgramDenotation.skip := by
   funext τ
   rw [programDenotation_assign_apply]
@@ -384,11 +417,11 @@ theorem programDenotation_assign_throwaway {a : Type} (e : Getter a ProgramState
 
 /-- A leading assignment to `_` can be dropped (a call with no parameters writes its argument
 `()` to `_`). -/
-theorem StmtWithHoles.Equiv.throwaway_seq {hCtx : HoleSigs} {α : Type} (e : Getter α ProgramState)
+theorem StmtWithHoles.Equiv.throwaway_seq {hCtx : HoleSigs} {α : Type} (e : RValue α)
     (a : StmtWithHoles hCtx) :
-    ((StmtWithHoles.assign Setter.throwaway e).seq a).Equiv a := by
+    ((StmtWithHoles.assign (unsafe_make_lvalue Setter.throwaway) e).seq a).Equiv a := by
   intro inst
-  change (programDenotation ((StmtWithHoles.assign (h := .empty) Setter.throwaway e).seq
+  change (programDenotation ((StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e).seq
     (a.instantiate inst))).EquivInLens _ _
   rw [programDenotation_seq, programDenotation_assign_throwaway, ProgramDenotation.skip,
     ProgramDenotation.pure_bind]
@@ -397,26 +430,35 @@ theorem StmtWithHoles.Equiv.throwaway_seq {hCtx : HoleSigs} {α : Type} (e : Get
 /-- A trailing assignment to `_` can be dropped (a call whose result is discarded stores it to
 `_`). -/
 theorem StmtWithHoles.Equiv.seq_throwaway {hCtx : HoleSigs} {α : Type}
-    (a : StmtWithHoles hCtx) (e : Getter α ProgramState) :
-    (a.seq (StmtWithHoles.assign Setter.throwaway e)).Equiv a := by
+    (a : StmtWithHoles hCtx) (e : RValue α) :
+    (a.seq (StmtWithHoles.assign (unsafe_make_lvalue Setter.throwaway) e)).Equiv a := by
   intro inst
   change (programDenotation ((a.instantiate inst).seq
-    (StmtWithHoles.assign (h := .empty) Setter.throwaway e))).EquivInLens _ _
+    (StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e))).EquivInLens _ _
   rw [programDenotation_seq, programDenotation_assign_throwaway, ProgramDenotation.skip,
     ProgramDenotation.bind_pure]
   exact ProgramDenotation.EquivInLens.refl _
 
 /-- Branching, at the identity lens. -/
-theorem StmtWithHoles.Equiv.ifThenElse {hCtx : HoleSigs} (c : Getter Bool ProgramState)
+theorem StmtWithHoles.Equiv.ifThenElse {hCtx : HoleSigs} (c : RValue Bool)
     {a b a' b' : StmtWithHoles hCtx} (ha : a.Equiv a') (hb : b.Equiv b') :
-    (StmtWithHoles.ifThenElse c a b).Equiv (StmtWithHoles.ifThenElse c a' b') :=
-  StmtWithHoles.EquivInLens.ifThenElse c ha hb
+    (StmtWithHoles.ifThenElse c a b).Equiv (StmtWithHoles.ifThenElse c a' b') := by
+  intro inst
+  simp only [StmtWithHoles.instantiate, programDenotation]
+  refine ProgramDenotation.EquivInLens.bind (ProgramDenotation.EquivInLens.get Lens.id c.getter)
+    fun bv => ?_
+  cases bv
+  · simpa using hb inst
+  · simpa using ha inst
 
 /-- Looping, at the identity lens. -/
-theorem StmtWithHoles.Equiv.while {hCtx : HoleSigs} (c : Getter Bool ProgramState)
+theorem StmtWithHoles.Equiv.while {hCtx : HoleSigs} (c : RValue Bool)
     {b b' : StmtWithHoles hCtx} (hb : b.Equiv b') :
-    (StmtWithHoles.while c b).Equiv (StmtWithHoles.while c b') :=
-  StmtWithHoles.EquivInLens.while c hb
+    (StmtWithHoles.while c b).Equiv (StmtWithHoles.while c b') := by
+  intro inst
+  simp only [StmtWithHoles.instantiate, programDenotation]
+  exact ProgramDenotation.EquivInLens.while_loop
+    (ProgramDenotation.EquivInLens.get Lens.id c.getter) (hb inst)
 
 /-- Transitivity, at the identity lens (`Lens.id.chain Lens.id` is `Lens.id`). -/
 theorem StmtWithHoles.Equiv.trans {hCtx : HoleSigs} {a b c : StmtWithHoles hCtx}

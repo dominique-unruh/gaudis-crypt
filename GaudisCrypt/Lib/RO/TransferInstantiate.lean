@@ -77,8 +77,8 @@ theorem body_transfer_gen :
       (lazyInst eagerInst : holes.Instantiation),
       Loc A →
       (∀ {sig} (n : HoleIndex holes sig)
-          (x : Setter sig.ret ProgramState)
-          (p : Getter sig.ParamType ProgramState),
+          (x : LValue sig.ret)
+          (p : RValue sig.ParamType),
           Stable (ProgramDenotation.get p) → (∀ ret, Stable (ProgramDenotation.set x ret)) →
           transferBy convertL (programDenotation (StmtWithHoles.call x (lazyInst.lookup n) p))
             (programDenotation (StmtWithHoles.call x (eagerInst.lookup n) p))) →
@@ -128,7 +128,7 @@ theorem body_transfer_gen :
     `transferBy_zoom`), and the bridges identify the procedures with the
     semantic queries. -/
 theorem ro_hhole {sig : ProcedureSignature} (n : HoleIndex roHoles sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState)
+    (x : LValue sig.ret) (p : RValue sig.ParamType)
     (hp : Stable (ProgramDenotation.get p)) (hx : ∀ ret, Stable (ProgramDenotation.set x ret)) :
     transferBy convertL (programDenotation (StmtWithHoles.call x (RO_lazy.lookup n) p))
       (programDenotation (StmtWithHoles.call x (RO_eager.lookup n) p)) := by
@@ -156,7 +156,7 @@ theorem transfer_instantiate_body (A : StmtWithHoles roHoles) (hloc : Loc A) :
 /-- **`convertL` slides in**: `convert` before the wrapper = `convertL` before the
     body, inside the wrapper.  Structural (no return-value hypothesis). -/
 theorem procWrap_convertL_in {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (initL : VariableAssignment)
+    (rv : RValue sig.ret) (initL : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit) :
     procWrap rv initL (convertL >>= fun _ => B) = (convert >>= fun _ => procWrap rv initL B) := by
   funext st
@@ -170,14 +170,14 @@ theorem procWrap_convertL_in {sig : ProcedureSignature}
 
 
 /-- `ProgramDenotation.get rv` reads `rv` and threads the state through unchanged. -/
-theorem programGet_eq {sig : ProcedureSignature} (rv : Getter sig.ret ProgramState) :
+theorem programGet_eq {sig : ProcedureSignature} (rv : RValue sig.ret) :
     (ProgramDenotation.get rv : ProgramDenotation ProgramState sig.ret) = fun ps => pure
         (rv.get ps, ps) := rfl
 
 
 /-- From `hret`: reading `rv` commutes with `convertL` (clean `convertL`-form). -/
 theorem rv_convertL_stable {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (hret : Stable (ProgramDenotation.get rv))
+    (rv : RValue sig.ret) (hret : Stable (ProgramDenotation.get rv))
     (ps : ProgramState) :
     (convertL ps >>= fun q => pure (rv.get ps, q.2)) = (convertL ps >>= fun q => pure (rv.get q.2, q.2)) := by
   have h := congrFun hret ps
@@ -188,7 +188,7 @@ theorem rv_convertL_stable {sig : ProcedureSignature}
 /-- `key`: reading `rv` is invariant under `convert` changing the table (the global
     component of `rv_convertL_stable`). -/
 theorem rv_convert_invariant {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (hret : Stable (ProgramDenotation.get rv))
+    (rv : RValue sig.ret) (hret : Stable (ProgramDenotation.get rv))
     (ps : ProgramState) :
     (convert ps.globals >>= fun w => pure (rv.get ps, w.2))
       = (convert ps.globals >>= fun w => pure (rv.get ⟨w.2, ps.locals⟩, w.2)) := by
@@ -209,7 +209,7 @@ set_option maxHeartbeats 1000000 in
     body, inside the wrapper.  Consumes `hret` (the return value is RO-disjoint,
     so reading it commutes with `convert` changing the table) via `rv_convert_invariant`. -/
 theorem procWrap_convert_out {sig : ProcedureSignature}
-    (rv : Getter sig.ret ProgramState) (initL : VariableAssignment)
+    (rv : RValue sig.ret) (initL : VariableAssignment)
     (B : ProgramDenotation ProgramState Unit)
     (hret : Stable (ProgramDenotation.get rv)) :
     (procWrap rv initL B >>= fun r => convert >>= fun _ => pure r)
@@ -314,7 +314,7 @@ theorem ProgramDenotation.transfer_instantiate_of_fvP {sig : ProcedureSignature}
         (confinedP_of_fv (fvP_proc A) roHole_paramType_countable A.body
           (fvP_stmt_body_le_fvP_proc A))))
     (stable_of_confinedP_footprint (fvP_proc A) hdisj
-      (get_confinedP_of_fv A.return_val (get_return_val_le_fvP_proc A)))
+      (get_confinedP_of_fv A.return_val.getter (get_return_val_le_fvP_proc A)))
 
 /-! ## Whole-game form: initialisations included, coupling output
 

@@ -28,7 +28,7 @@ variable {t : Type} [Inhabited t] (params : Params (t := t))
 theorem Sample_LoopSnoc_eq :
     equiv[ Sample.sample (n) ~ LoopSnoc.sample (n) : ={n} ==> ={res} ] := by
   equiv_proc
-  refine prhlStmt_dlist_left _ (localVarLens "n" ℤ).toGetter (fun _ => rfl) ?_
+  refine prhlStmt_dlist_left _ (unsafe_make_rvalue (localVarLens "n" ℤ).toGetter) (fun _ => rfl) ?_
   stmt_inline{1} (LoopSnoc.sample)
   sim
 

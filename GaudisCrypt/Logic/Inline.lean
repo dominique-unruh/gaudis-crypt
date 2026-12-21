@@ -562,12 +562,12 @@ does not touch. -/
 def StmtWithHoles.applyLens {h : HoleSigs} (l : Lens ProgramState ProgramState) :
     StmtWithHoles h → StmtWithHoles h
   | .skip                   => .skip
-  | .sample x e             => .sample (l.chainSetter x) (l.chainGetter e)
-  | .call' x ns hl hn b r p => .call' (l.chainSetter x) ns hl hn b r (l.chainGetter p)
-  | .hole n x p             => .hole n (l.chainSetter x) (l.chainGetter p)
+  | .sample x e             => .sample (l.chainLValue x) (l.chainRValue e)
+  | .call' x ns hl hn b r p => .call' (l.chainLValue x) ns hl hn b r (l.chainRValue p)
+  | .hole n x p             => .hole n (l.chainLValue x) (l.chainRValue p)
   | .seq s₁ s₂              => .seq (s₁.applyLens l) (s₂.applyLens l)
-  | .ifThenElse c t e       => .ifThenElse (l.chainGetter c) (t.applyLens l) (e.applyLens l)
-  | .while c b              => .while (l.chainGetter c) (b.applyLens l)
+  | .ifThenElse c t e       => .ifThenElse (l.chainRValue c) (t.applyLens l) (e.applyLens l)
+  | .while c b              => .while (l.chainRValue c) (b.applyLens l)
 
 /-- `applyLens` commutes with hole instantiation: it never touches a hole's index, and the
 `hole ↦ call` step only re-tags the same setter and getter. -/
@@ -626,6 +626,20 @@ theorem ProgramDenotation.zoom_set {s t : Type u} {a : Type v} (l : Lens s t) (x
     = ProgramDenotation.set (l.chainSetter x) v tv
   rw [ProgramDenotation.set_apply', ProgramDenotation.set_apply', SubProbability.pure_hbind]
   rfl
+
+/-- `ProgramDenotation.zoom_get` for an `RValue`. -/
+theorem ProgramDenotation.zoom_get_rvalue {a : Type} (l : Lens ProgramState ProgramState)
+    (g : RValue a) :
+    ProgramDenotation.zoom l (ProgramDenotation.get g)
+      = ProgramDenotation.get (l.chainRValue g) :=
+  ProgramDenotation.zoom_get l g.getter
+
+/-- `ProgramDenotation.zoom_set` for an `LValue`. -/
+theorem ProgramDenotation.zoom_set_lvalue {a : Type} (l : Lens ProgramState ProgramState)
+    (x : LValue a) (v : a) :
+    ProgramDenotation.zoom l (ProgramDenotation.set x v)
+      = ProgramDenotation.set (l.chainLValue x) v :=
+  ProgramDenotation.zoom_set l x.setter v
 
 /-- A state-blind draw is unaffected by zooming. -/
 theorem ProgramDenotation.zoom_lift {s t : Type u} {a : Type v} (l : Lens s t)
@@ -729,18 +743,18 @@ theorem programDenotation_applyLens (l : Lens ProgramState ProgramState)
       exact (ProgramDenotation.zoom_pure l ()).symm
   | .sample x e => by
       simp only [StmtWithHoles.applyLens, programDenotation]
-      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get]
+      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get_rvalue]
       congr 1; funext μ
       rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_lift]
       congr 1; funext v
-      rw [ProgramDenotation.zoom_set]
+      rw [ProgramDenotation.zoom_set_lvalue]
   | .call' x ns hl hn b r p => by
       simp only [StmtWithHoles.applyLens, programDenotation_call']
-      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get]
+      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get_rvalue]
       congr 1; funext args
       rw [ProgramDenotation.zoom_bind, ← ProgramDenotation.zoom_chain, hglob]
       congr 1; funext ret
-      rw [ProgramDenotation.zoom_set]
+      rw [ProgramDenotation.zoom_set_lvalue]
   | .seq s₁ s₂ => by
       simp only [StmtWithHoles.applyLens, programDenotation,
         programDenotation_applyLens l hglob s₁, programDenotation_applyLens l hglob s₂]
@@ -748,13 +762,13 @@ theorem programDenotation_applyLens (l : Lens ProgramState ProgramState)
   | .ifThenElse c s₁ s₂ => by
       simp only [StmtWithHoles.applyLens, programDenotation,
         programDenotation_applyLens l hglob s₁, programDenotation_applyLens l hglob s₂]
-      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get]
+      rw [ProgramDenotation.zoom_bind, ProgramDenotation.zoom_get_rvalue]
       congr 1; funext bv
       cases bv <;> simp
   | .while c s => by
       simp only [StmtWithHoles.applyLens, programDenotation,
         programDenotation_applyLens l hglob s]
-      rw [ProgramDenotation.zoom_while, ProgramDenotation.zoom_get]
+      rw [ProgramDenotation.zoom_while, ProgramDenotation.zoom_get_rvalue]
   termination_by s => s.depth
   decreasing_by all_goals simp only [StmtWithHoles.depth]; omega
 
@@ -824,16 +838,16 @@ The one step with real content.  Everything else above is congruence and transpo
 /-- A `call` statement, run at a state: run the callee's body on fresh locals holding the
 arguments, then store its return value. -/
 theorem programDenotation_call'_apply {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (names : List String)
+    (x : LValue sig.ret) (names : List String)
     (hlen : names.length = sig.params.length) (hnodup : names.Nodup) (b : Stmt)
-    (r : Getter sig.ret ProgramState) (args : Getter sig.ParamType ProgramState)
+    (r : RValue sig.ret) (args : RValue sig.ParamType)
     (s : ProgramState) :
     programDenotation (StmtWithHoles.call' (h := .empty) x names hlen hnodup b r args) s
       = programDenotation b ⟨s.globals, VariableAssignment.setParams names sig.params hlen
             (args.get s) VariableAssignment.init⟩
           >>= fun z => Pure.pure ((), x.set (r.get z.2)
                 (ProgramState.globalL.set z.2.globals s)) := by
-  rw [programDenotation_call', ProgramDenotation.bind_apply, ProgramDenotation.get_apply',
+  rw [programDenotation_call', ProgramDenotation.bind_apply, ProgramDenotation.get_apply_rvalue,
     SubProbability.pure_bind, ProgramDenotation.bind_apply]
   change (((programDenotation b ⟨s.globals, VariableAssignment.setParams names sig.params hlen
         (args.get s) VariableAssignment.init⟩).hbind
@@ -842,18 +856,18 @@ theorem programDenotation_call'_apply {sig : ProcedureSignature}
       >>= (fun q => ProgramDenotation.set x q.1 q.2) = _
   rw [SubProbability.hbind_assoc, SubProbability.hbind_bind]
   congr 1; funext z
-  rw [SubProbability.pure_hbind, SubProbability.pure_bind, ProgramDenotation.set_apply']
+  rw [SubProbability.pure_hbind, SubProbability.pure_bind, ProgramDenotation.set_apply_lvalue]
 
 /-- The expansion of a call, run at a state: after the prelude `f`, the callee's body runs in
 `emb`, and its return value is stored through the caller's setter. -/
 theorem flattenedCall_apply {sig : ProcedureSignature} (trafo emb : Lens ProgramState ProgramState)
     (heg : emb.chain ProgramState.globalL = ProgramState.globalL)
-    (x : Setter sig.ret ProgramState) (b : Stmt) (r : Getter sig.ret ProgramState)
+    (x : LValue sig.ret) (b : Stmt) (r : RValue sig.ret)
     (f : ProgramState → ProgramState) (τ : ProgramState) :
     ((fun σ => Pure.pure ((), f σ)) >>= fun _ =>
         programDenotation (b.applyLens emb) >>= fun _ =>
-          ProgramDenotation.get (emb.chainGetter r) >>= fun v =>
-            ProgramDenotation.set (trafo.chainSetter x) v) τ
+          ProgramDenotation.get (emb.chainRValue r) >>= fun v =>
+            ProgramDenotation.set (trafo.chainLValue x) v) τ
       = programDenotation b (emb.get (f τ)) >>= fun w =>
           Pure.pure ((), trafo.set (x.set (r.get w.2) (trafo.get (emb.set w.2 (f τ))))
             (emb.set w.2 (f τ))) := by
@@ -863,9 +877,10 @@ theorem flattenedCall_apply {sig : ProcedureSignature} (trafo emb : Lens Program
       >>= _ = _
   rw [SubProbability.hbind_bind]
   congr 1; funext w
-  rw [SubProbability.pure_bind, ProgramDenotation.bind_apply, ProgramDenotation.get_apply',
-    SubProbability.pure_bind, ProgramDenotation.set_apply']
-  simp only [Lens.chainGetter, Lens.chainSetter, emb.set_get]
+  rw [SubProbability.pure_bind, ProgramDenotation.bind_apply, ProgramDenotation.get_apply_rvalue,
+    SubProbability.pure_bind, ProgramDenotation.set_apply_lvalue]
+  simp only [Lens.chainRValue, Lens.chainLValue, unsafe_make_rvalue_get, unsafe_make_lvalue_set,
+    RValue.get, LValue.set, Lens.chainGetter, Lens.chainSetter, emb.set_get]
 
 /-- **Flattening a call is sound.**  A `call` is denotationally equivalent, along `trafo`, to
 
@@ -882,9 +897,9 @@ theorem equivInLens_flattenCall {sig : ProcedureSignature}
     (heg : emb.chain ProgramState.globalL = ProgramState.globalL)
     (hdisj : ∀ v τ, trafo.get (emb.set v τ)
       = ProgramState.globalL.set v.globals (trafo.get τ))
-    (x : Setter sig.ret ProgramState) (names : List String)
+    (x : LValue sig.ret) (names : List String)
     (hlen : names.length = sig.params.length) (hnodup : names.Nodup)
-    (args : Getter sig.ParamType ProgramState) (b : Stmt) (r : Getter sig.ret ProgramState)
+    (args : RValue sig.ParamType) (b : Stmt) (r : RValue sig.ret)
     (f : ProgramState → ProgramState)
     (hpre_get : ∀ τ, emb.get (f τ) = ⟨τ.globals, VariableAssignment.setParams names sig.params
       hlen (args.get (trafo.get τ)) VariableAssignment.init⟩)
@@ -892,8 +907,8 @@ theorem equivInLens_flattenCall {sig : ProcedureSignature}
     (programDenotation (StmtWithHoles.call' (h := .empty) x names hlen hnodup b r args)).EquivInLens
       ((fun σ => Pure.pure ((), f σ)) >>= fun _ =>
         programDenotation (b.applyLens emb) >>= fun _ =>
-          ProgramDenotation.get (emb.chainGetter r) >>= fun v =>
-            ProgramDenotation.set (trafo.chainSetter x) v) trafo := by
+          ProgramDenotation.get (emb.chainRValue r) >>= fun v =>
+            ProgramDenotation.set (trafo.chainLValue x) v) trafo := by
   rintro sa τ rfl
   have hglob : (trafo.get τ).globals = τ.globals :=
     congrArg (fun L : Lens VariableAssignment ProgramState => L.get τ) htg
@@ -909,9 +924,9 @@ theorem StmtWithHoles.equivInLens_flattenCall {hCtx : HoleSigs} {sig : Procedure
     (heg : emb.chain ProgramState.globalL = ProgramState.globalL)
     (hdisj : ∀ v τ, trafo.get (emb.set v τ)
       = ProgramState.globalL.set v.globals (trafo.get τ))
-    (x : Setter sig.ret ProgramState) (names : List String)
+    (x : LValue sig.ret) (names : List String)
     (hlen : names.length = sig.params.length) (hnodup : names.Nodup)
-    (args : Getter sig.ParamType ProgramState) (b : Stmt) (r : Getter sig.ret ProgramState)
+    (args : RValue sig.ParamType) (b : Stmt) (r : RValue sig.ret)
     (pre : StmtWithHoles hCtx) (f : ProgramState → ProgramState)
     (hpre : ∀ inst τ, programDenotation (pre.instantiate inst) τ = Pure.pure ((), f τ))
     (hpre_get : ∀ τ, emb.get (f τ) = ⟨τ.globals, VariableAssignment.setParams names sig.params
@@ -919,7 +934,7 @@ theorem StmtWithHoles.equivInLens_flattenCall {hCtx : HoleSigs} {sig : Procedure
     (hpre_vis : ∀ τ, trafo.get (f τ) = trafo.get τ) :
     (StmtWithHoles.call' (h := hCtx) x names hlen hnodup b r args).EquivInLens
       (pre.seq ((StmtWithHoles.weaken (b.applyLens emb)).seq
-        (StmtWithHoles.assign (trafo.chainSetter x) (emb.chainGetter r)))) trafo := by
+        (StmtWithHoles.assign (trafo.chainLValue x) (emb.chainRValue r)))) trafo := by
   intro inst
   have hpre' : programDenotation (pre.instantiate inst) = fun σ => Pure.pure ((), f σ) :=
     funext (hpre inst)
@@ -984,17 +999,19 @@ theorem isParamWriter_cons (emb : Lens ProgramState ProgramState) (n n' : String
 equal by definition, but only the former reduces at the transparency `simp` matches at, and the
 cleaning lemmas have to see the parameters' types inside `P` when a later round renames them. -/
 theorem equivInLens_call {hCtx : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (names : List String)
+    (x : LValue sig.ret) (names : List String)
     (hlen : names.length = sig.params.length) (hnodup : names.Nodup) (b : Stmt)
-    (r : Getter sig.ret ProgramState) (args : Getter sig.ParamType ProgramState)
+    (r : RValue sig.ret) (args : RValue sig.ParamType)
     (P : Setter (typeListToTuple sig.params) ProgramState)
     (hP : IsParamWriter emb names sig.params hlen P) :
     (StmtWithHoles.call' (h := hCtx) x names hlen hnodup b r args).EquivInLens
       -- the binder is named: an anonymous one is `x✝`, which the printer takes for an `x`
-      ((StmtWithHoles.assign (emb.chainSetter (resetSetter Set.univ)) ⟨fun _st => ()⟩).seq
-        ((StmtWithHoles.assign (a := typeListToTuple sig.params) P (trafo.chainGetter args)).seq
+      ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
+          (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
+        ((StmtWithHoles.assign (a := typeListToTuple sig.params) (unsafe_make_lvalue P)
+            (trafo.chainRValue args)).seq
           ((StmtWithHoles.weaken (b.applyLens emb)).seq
-            (StmtWithHoles.assign (trafo.chainSetter x) (emb.chainGetter r)))))
+            (StmtWithHoles.assign (trafo.chainLValue x) (emb.chainRValue r)))))
       trafo := by
   -- the frame after the reset, and after the arguments are written
   let σ₁ : ProgramState → ProgramState := fun τ =>
@@ -1007,8 +1024,9 @@ theorem equivInLens_call {hCtx : HoleSigs} {sig : ProcedureSignature}
     simp only [σ₁, emb_chainSetter_resetSetter_univ_set, emb.set_get]
   have hpre := StmtWithHoles.equivInLens_flattenCall (hCtx := hCtx) trafo emb
     trafo_chain_globalL emb_chain_globalL trafo_get_emb_set x names hlen hnodup
-    args b r ((StmtWithHoles.assign (emb.chainSetter (resetSetter Set.univ)) ⟨fun _st => ()⟩).seq
-      (StmtWithHoles.assign P (trafo.chainGetter args))) f
+    args b r ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
+        (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
+      (StmtWithHoles.assign (unsafe_make_lvalue P) (trafo.chainRValue args))) f
     (fun _ τ => programDenotation_seq_apply_det (programDenotation_assign_apply _ _)
       (programDenotation_assign_apply _ _) τ)
   have h := StmtWithHoles.EquivInLens.trans (hpre (fun τ => ?_) (fun τ => ?_))
@@ -1069,10 +1087,10 @@ theorem FixesEntry.chain {names : List String} {tys : List Type}
 computes, given that the renaming leaves the entry state and the globals alone. -/
 theorem procedureDenotation_congr {sig : ProcedureSignature} (names : List String)
     (hlen : names.length = sig.params.length) (hnodup : names.Nodup)
-    (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : Getter sig.ret ProgramState)
+    (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : RValue sig.ret)
     (hb : b.EquivInLens b' l) (hinit : FixesEntry names sig.params hlen l)
     (hglobL : l.chain ProgramState.globalL = ProgramState.globalL) :
-    procedureDenotation (⟨names, hlen, hnodup, b', l.chainGetter r⟩ : Procedure sig)
+    procedureDenotation (⟨names, hlen, hnodup, b', l.chainRValue r⟩ : Procedure sig)
       = procedureDenotation (⟨names, hlen, hnodup, b, r⟩ : Procedure sig) := by
   have hglob : ∀ τ, (l.get τ).globals = τ.globals := fun τ =>
     congrArg (fun L : Lens VariableAssignment ProgramState => L.get τ) hglobL
@@ -1107,57 +1125,57 @@ section Clean
     (StmtWithHoles.skip (h := h)).applyLens l = StmtWithHoles.skip := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_sample {h : HoleSigs} {A : Type}
-    (l : Lens ProgramState ProgramState) (x : Setter A ProgramState)
-    (e : Getter (SubProbability A) ProgramState) :
+    (l : Lens ProgramState ProgramState) (x : LValue A)
+    (e : RValue (SubProbability A)) :
     (StmtWithHoles.sample (h := h) x e).applyLens l
-      = StmtWithHoles.sample (l.chainSetter x) (l.chainGetter e) := rfl
+      = StmtWithHoles.sample (l.chainLValue x) (l.chainRValue e) := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_assign {h : HoleSigs} {A : Type}
-    (l : Lens ProgramState ProgramState) (x : Setter A ProgramState) (e : Getter A ProgramState) :
+    (l : Lens ProgramState ProgramState) (x : LValue A) (e : RValue A) :
     (StmtWithHoles.assign (h := h) x e).applyLens l
-      = StmtWithHoles.assign (l.chainSetter x) (l.chainGetter e) := rfl
+      = StmtWithHoles.assign (l.chainLValue x) (l.chainRValue e) := rfl
 
 
 @[simp] theorem StmtWithHoles.applyLens_call' {h : HoleSigs} {sig : ProcedureSignature}
-    (l : Lens ProgramState ProgramState) (x : Setter sig.ret ProgramState) (ns : List String)
+    (l : Lens ProgramState ProgramState) (x : LValue sig.ret) (ns : List String)
     (hl : ns.length = sig.params.length) (hn : ns.Nodup) (b : Stmt)
-    (r : Getter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState) :
+    (r : RValue sig.ret) (p : RValue sig.ParamType) :
     (StmtWithHoles.call' (h := h) x ns hl hn b r p).applyLens l
-      = StmtWithHoles.call' (l.chainSetter x) ns hl hn b r (l.chainGetter p) := rfl
+      = StmtWithHoles.call' (l.chainLValue x) ns hl hn b r (l.chainRValue p) := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_call {h : HoleSigs} {sig : ProcedureSignature}
-    (l : Lens ProgramState ProgramState) (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState) :
+    (l : Lens ProgramState ProgramState) (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType) :
     (StmtWithHoles.call (h := h) x p args).applyLens l
-      = StmtWithHoles.call (l.chainSetter x) p (l.chainGetter args) := rfl
+      = StmtWithHoles.call (l.chainLValue x) p (l.chainRValue args) := rfl
 
 /-- `Stmt.call` (the call at no holes, as the rules about statements state it: what `swap`
 leaves) under a renaming, as `StmtWithHoles.applyLens_call`. -/
 @[simp] theorem Stmt.applyLens_call {sig : ProcedureSignature}
-    (l : Lens ProgramState ProgramState) (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState) :
+    (l : Lens ProgramState ProgramState) (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType) :
     (Stmt.call x p args).applyLens l
-      = Stmt.call (l.chainSetter x) p (l.chainGetter args) := rfl
+      = Stmt.call (l.chainLValue x) p (l.chainRValue args) := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_hole {h : HoleSigs} {sig : ProcedureSignature}
-    (l : Lens ProgramState ProgramState) (n : HoleIndex h sig) (x : Setter sig.ret ProgramState)
-    (p : Getter sig.ParamType ProgramState) :
+    (l : Lens ProgramState ProgramState) (n : HoleIndex h sig) (x : LValue sig.ret)
+    (p : RValue sig.ParamType) :
     (StmtWithHoles.hole n x p).applyLens l
-      = StmtWithHoles.hole n (l.chainSetter x) (l.chainGetter p) := rfl
+      = StmtWithHoles.hole n (l.chainLValue x) (l.chainRValue p) := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_seq {h : HoleSigs} (l : Lens ProgramState ProgramState)
     (s₁ s₂ : StmtWithHoles h) : (s₁.seq s₂).applyLens l = (s₁.applyLens l).seq (s₂.applyLens l) :=
   rfl
 
 @[simp] theorem StmtWithHoles.applyLens_ifThenElse {h : HoleSigs}
-    (l : Lens ProgramState ProgramState) (c : Getter Bool ProgramState) (t e : StmtWithHoles h) :
+    (l : Lens ProgramState ProgramState) (c : RValue Bool) (t e : StmtWithHoles h) :
     (StmtWithHoles.ifThenElse c t e).applyLens l
-      = StmtWithHoles.ifThenElse (l.chainGetter c) (t.applyLens l) (e.applyLens l) := rfl
+      = StmtWithHoles.ifThenElse (l.chainRValue c) (t.applyLens l) (e.applyLens l) := rfl
 
 @[simp] theorem StmtWithHoles.applyLens_while {h : HoleSigs} (l : Lens ProgramState ProgramState)
-    (c : Getter Bool ProgramState) (b : StmtWithHoles h) :
+    (c : RValue Bool) (b : StmtWithHoles h) :
     (StmtWithHoles.while c b).applyLens l
-      = StmtWithHoles.while (l.chainGetter c) (b.applyLens l) := rfl
+      = StmtWithHoles.while (l.chainRValue c) (b.applyLens l) := rfl
 
 /-- Two nested re-targetings collapse into one — what a second flattening round leaves behind. -/
 @[simp] theorem StmtWithHoles.applyLens_applyLens {h : HoleSigs}
@@ -1180,27 +1198,27 @@ leaves) under a renaming, as `StmtWithHoles.applyLens_call`. -/
     StmtWithHoles.weaken (h := h) StmtWithHoles.skip = StmtWithHoles.skip := by
   simp only [StmtWithHoles.weaken]
 
-@[simp] theorem StmtWithHoles.weaken_sample {h : HoleSigs} {A : Type} (x : Setter A ProgramState)
-    (e : Getter (SubProbability A) ProgramState) :
+@[simp] theorem StmtWithHoles.weaken_sample {h : HoleSigs} {A : Type} (x : LValue A)
+    (e : RValue (SubProbability A)) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.sample x e) = StmtWithHoles.sample x e := by
   simp only [StmtWithHoles.weaken]
 
-@[simp] theorem StmtWithHoles.weaken_assign {h : HoleSigs} {A : Type} (x : Setter A ProgramState)
-    (e : Getter A ProgramState) :
+@[simp] theorem StmtWithHoles.weaken_assign {h : HoleSigs} {A : Type} (x : LValue A)
+    (e : RValue A) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.assign x e) = StmtWithHoles.assign x e := by
   simp only [StmtWithHoles.assign, StmtWithHoles.weaken]
 
 @[simp] theorem StmtWithHoles.weaken_call' {h : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (ns : List String) (hl : ns.length = sig.params.length)
-    (hn : ns.Nodup) (b : Stmt) (r : Getter sig.ret ProgramState)
-    (p : Getter sig.ParamType ProgramState) :
+    (x : LValue sig.ret) (ns : List String) (hl : ns.length = sig.params.length)
+    (hn : ns.Nodup) (b : Stmt) (r : RValue sig.ret)
+    (p : RValue sig.ParamType) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.call' x ns hl hn b r p)
       = StmtWithHoles.call' x ns hl hn b r p := by
   simp only [StmtWithHoles.weaken]
 
 @[simp] theorem StmtWithHoles.weaken_call {h : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState) :
+    (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.call x p args) = StmtWithHoles.call x p args := by
   simp only [StmtWithHoles.call, StmtWithHoles.weaken]
 
@@ -1209,13 +1227,13 @@ leaves) under a renaming, as `StmtWithHoles.applyLens_call`. -/
       = (StmtWithHoles.weaken s₁).seq (StmtWithHoles.weaken s₂) := by
   simp only [StmtWithHoles.weaken]
 
-@[simp] theorem StmtWithHoles.weaken_ifThenElse {h : HoleSigs} (c : Getter Bool ProgramState)
+@[simp] theorem StmtWithHoles.weaken_ifThenElse {h : HoleSigs} (c : RValue Bool)
     (t e : Stmt) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.ifThenElse c t e)
       = StmtWithHoles.ifThenElse c (StmtWithHoles.weaken t) (StmtWithHoles.weaken e) := by
   simp only [StmtWithHoles.weaken]
 
-@[simp] theorem StmtWithHoles.weaken_while {h : HoleSigs} (c : Getter Bool ProgramState)
+@[simp] theorem StmtWithHoles.weaken_while {h : HoleSigs} (c : RValue Bool)
     (b : Stmt) :
     StmtWithHoles.weaken (h := h) (StmtWithHoles.while c b)
       = StmtWithHoles.while c (StmtWithHoles.weaken b) := by
@@ -1649,6 +1667,32 @@ simproc_decl reduceChainPair (Lens.chain _ (Lens.pair _ _)) := fun e => do
   let pair ← mkAppOptM ``Lens.pair #[none, none, none, some rx.expr, some ry.expr, none]
   return .done { expr := pair, proof? := some proof }
 
+/-- `l.chainRValue (unsafe_make_rvalue g)` ↦ `unsafe_make_rvalue (l.chainGetter g)`, and the same
+for `chainLValue`/`unsafe_make_lvalue`/`chainSetter` (by definition).  Not the plain lemmas
+`Lens.chainRValue_unsafe`/`_unsafe`: the value type of the outer term may be spelled differently
+from the inner one (`typeListToTuple [t]` against `t`), which `simp` does not unify. -/
+def reduceChainValueCore (e : Expr) : SimpM Simp.Step := do
+  let (wrap, chain) ←
+    if e.isAppOfArity ``Lens.chainRValue 3 then pure (``unsafe_make_rvalue, ``Lens.chainGetter)
+    else if e.isAppOfArity ``Lens.chainLValue 3 then pure (``unsafe_make_lvalue, ``Lens.chainSetter)
+    else return .continue
+  let A := e.getArg! 0
+  let l := e.getArg! 1
+  let v := e.getArg! 2
+  unless v.isAppOfArity wrap 2 do return .continue
+  -- (at default transparency: the two spellings of the value type are equal only by unfolding)
+  let (r, proof) ← withTransparency .default do
+    let inner ← mkAppOptM chain #[some A, none, none, some l, some v.appArg!]
+    let r ← mkAppOptM wrap #[some A, some inner]
+    return (r, ← mkExpectedTypeHint (← mkEqRefl e) (← mkEq e r))
+  return .visit { expr := r, proof? := some proof }
+
+/-- See `reduceChainValueCore`. -/
+simproc_decl reduceChainRValue (Lens.chainRValue _ _) := reduceChainValueCore
+
+/-- See `reduceChainValueCore`. -/
+simproc_decl reduceChainLValue (Lens.chainLValue _ _) := reduceChainValueCore
+
 /-! ## Statements -/
 
 /-- What one flattening step produces: the rewritten statement, the renaming lens, and a proof
@@ -1978,7 +2022,7 @@ partial def rebuildPath (hCtx : Expr) (idx : Nat) (stmt₀ : Expr) : MetaM PathR
             pure (res, t', pt, res.stmt, res.proof)
         return { res with
           stmt := ← mkAppM ``StmtWithHoles.ifThenElse
-            #[← mkAppM ``Lens.chainGetter #[res.plan.trafo, c], t', e'],
+            #[← mkAppM ``Lens.chainRValue #[res.plan.trafo, c], t', e'],
           proof := ← mkAppM ``StmtWithHoles.EquivInLens.ifThenElse #[c, pt, pe] }
     | some ``StmtWithHoles.while =>
         let c := args[1]!
@@ -1986,7 +2030,7 @@ partial def rebuildPath (hCtx : Expr) (idx : Nat) (stmt₀ : Expr) : MetaM PathR
         let res ← rebuildPath hCtx idx b
         return { res with
           stmt := ← mkAppM ``StmtWithHoles.while
-            #[← mkAppM ``Lens.chainGetter #[res.plan.trafo, c], res.stmt],
+            #[← mkAppM ``Lens.chainRValue #[res.plan.trafo, c], res.stmt],
           proof := ← mkAppM ``StmtWithHoles.EquivInLens.while #[c, res.proof] }
     | _ => throwError "no call here:{indentExpr stmt}"
 
@@ -2053,7 +2097,8 @@ def cleanLemmas : List Name :=
    ``eval_trafo_global_getter, ``eval_emb_global_getter, ``eval_rename_global_getter]
 
 /-- The lemmas of the cleaning pass that have to apply before `Lens.chainGetter` is unfolded. -/
-def cleanPreLemmas : List Name := [``Lens.chainGetter_toGetter]
+def cleanPreLemmas : List Name :=
+  [``Lens.chainGetter_toGetter]
 
 /-- The definitions the cleaning pass unfolds: `Lens.chainGetter`, and `typeListToTuple`, which
 the content type of the parameter writer is spelled with (`Flatten.equivInLens_call`) — a
@@ -2063,7 +2108,8 @@ def cleanUnfold : List Name := [``Lens.chainGetter, ``typeListToTuple]
 /-- The simprocs of the cleaning pass: evaluating the new names, renaming inside a tuple, the reset
 regions, and rewriting under `decide`. -/
 def cleanSimprocs : List Name :=
-  [``reduceVarName, ``reduceChainPair, ``reduceNameSet, ``GaudisCrypt.reduceDecide]
+  [``reduceVarName, ``reduceChainPair, ``reduceNameSet, ``GaudisCrypt.reduceDecide,
+   ``reduceChainRValue, ``reduceChainLValue]
 
 /-- The simp context and simprocs of the cleaning pass, and nothing else.  The theorem set and
 the simprocs are kept once built (`ProofMemo.builtSet`): the inliner asks for them at every
@@ -2300,7 +2346,7 @@ def inProcedure {α : Type} (p : Expr) (pass : Expr → Array String → MetaM (
   let (names, hlen, hnodup, body, retVal) := (pa[2]!, pa[3]!, pa[4]!, pa[5]!, pa[6]!)
   let (res, a) ← pass body (← stringListLit names).toArray
   -- the return value travels along the lens and is cleaned like the body
-  let r ← cleanStmt (← mkAppM ``Lens.chainGetter #[res.trafo, retVal])
+  let r ← cleanStmt (← mkAppM ``Lens.chainRValue #[res.trafo, retVal])
   let tys ← mkAppM ``ProcedureSignature.params #[sig]
   let hinit ← fixesEntryProof names tys hlen res.trafo
   let proof ← mkAppOptM ``procedureDenotation_congr
@@ -2833,7 +2879,11 @@ def judgmentInline (n : Nat) (g : MVarId) (side? : Option Nat := none) : MetaM M
       unless stmtArgs.contains i do avoid := namesIn args[i]! avoid
     let step ← inlineProcedure n (args[d.stmtArg]!) avoid
     Judgment.applyTransport d d.transportLemma g ty step.proof fun lhs => do
-      let r ← cleanStmt lhs
+      -- (the parser's wrappers seen through: the cleaning lemmas are about the getters inside)
+      let lhs' ← stripUnsafeValues lhs
+      let r ← cleanStmt lhs'
+      let r ← if lhs' == lhs then pure r else do
+        pure { r with proof? := some (← mkExpectedTypeHint (← r.getProof) (← mkEq lhs r.expr)) }
       if d.condSimp.isEmpty && d.condSimprocs.isEmpty then return r
       -- (in strict mode with the proofs of the rewrites by `rfl`, `Judgment.simpWithNames`:
       -- the conditions read through the renaming an inlined call leaves are where the check

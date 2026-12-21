@@ -76,9 +76,9 @@ variable {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
 
 /-- **EC's `rnd f g`**: the two samplings coupled along `f` with inverse `g`; EC's three
 conditions (see the module docstring). -/
-theorem prhlStmt_seq_sample_inv {α β : Type} {x₁ : Setter α ProgramState}
-    {x₂ : Setter β ProgramState} {e₁ : Getter (SubProbability α) ProgramState}
-    {e₂ : Getter (SubProbability β) ProgramState}
+theorem prhlStmt_seq_sample_inv {α β : Type} {x₁ : LValue α}
+    {x₂ : LValue β} {e₁ : RValue (SubProbability α)}
+    {e₂ : RValue (SubProbability β)}
     (f : ProgramState → ProgramState → α → β) (g : ProgramState → ProgramState → β → α)
     (h : prhlStmt A s₁ s₂ fun σ₁ σ₂ =>
       (∀ b ∈ (e₂.get σ₂).support, b = f σ₁ σ₂ (g σ₁ σ₂ b)) ∧

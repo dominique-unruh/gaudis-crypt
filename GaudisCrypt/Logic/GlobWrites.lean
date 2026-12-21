@@ -159,30 +159,30 @@ theorem transfer {a : Type} {T : Footprint ProgramState} {X : Lens a VariableAss
   simp only [Lens.liftSubProbability, SubProbability.pure_hbind]
   rfl
 
-theorem sample {h : HoleSigs} {α : Type} (x : Setter α ProgramState)
-    (e : Getter (SubProbability α) ProgramState) {β : Type} {Y : Lens β ProgramState}
+theorem sample {h : HoleSigs} {α : Type} (x : LValue α)
+    (e : RValue (SubProbability α)) {β : Type} {Y : Lens β ProgramState}
     (hx : (ProgramDenotation.footprint' (ProgramDenotation.set x)).HasWrites Y) :
     (st (StmtWithHoles.sample (h := h) x e)).HasWrites Y :=
   hx.mono le_sup_left
 
-theorem call_set {h : HoleSigs} {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
+theorem call_set {h : HoleSigs} {sig : ProcedureSignature} (x : LValue sig.ret)
     (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup)
-    (b : StmtWithHoles .empty) (r : Getter sig.ret ProgramState)
-    (p : Getter sig.ParamType ProgramState) {β : Type} {Y : Lens β ProgramState}
+    (b : StmtWithHoles .empty) (r : RValue sig.ret)
+    (p : RValue sig.ParamType) {β : Type} {Y : Lens β ProgramState}
     (hx : (ProgramDenotation.footprint' (ProgramDenotation.set x)).HasWrites Y) :
     (st (StmtWithHoles.call' (h := h) x ns hl hn b r p)).HasWrites Y :=
   hx.mono le_sup_left
 
-theorem call_body {h : HoleSigs} {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
+theorem call_body {h : HoleSigs} {sig : ProcedureSignature} (x : LValue sig.ret)
     (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup)
-    (b : StmtWithHoles .empty) (r : Getter sig.ret ProgramState)
-    (p : Getter sig.ParamType ProgramState) {β : Type} {X : Lens β VariableAssignment}
+    (b : StmtWithHoles .empty) (r : RValue sig.ret)
+    (p : RValue sig.ParamType) {β : Type} {X : Lens β VariableAssignment}
     (hb : (st b).HasWrites X.intoGlobal) :
     (st (StmtWithHoles.call' (h := h) x ns hl hn b r p)).HasWrites X.intoGlobal :=
   (transfer hb).mono (le_sup_left.trans le_sup_right)
 
 theorem hole {h : HoleSigs} {sig : ProcedureSignature} (n : HoleIndex h sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState) {β : Type}
+    (x : LValue sig.ret) (p : RValue sig.ParamType) {β : Type}
     {Y : Lens β ProgramState}
     (hx : (ProgramDenotation.footprint' (ProgramDenotation.set x)).HasWrites Y) :
     (st (StmtWithHoles.hole n x p)).HasWrites Y :=
@@ -196,17 +196,17 @@ theorem seq_right {h : HoleSigs} (s t : StmtWithHoles h) {β : Type} {Y : Lens �
     (ht : (st t).HasWrites Y) : (st (StmtWithHoles.seq s t)).HasWrites Y :=
   ht.mono le_sup_right
 
-theorem ite_left {h : HoleSigs} (c : Getter Bool ProgramState) (s t : StmtWithHoles h) {β : Type}
+theorem ite_left {h : HoleSigs} (c : RValue Bool) (s t : StmtWithHoles h) {β : Type}
     {Y : Lens β ProgramState} (hs : (st s).HasWrites Y) :
     (st (StmtWithHoles.ifThenElse c s t)).HasWrites Y :=
   hs.mono (le_sup_left.trans le_sup_right)
 
-theorem ite_right {h : HoleSigs} (c : Getter Bool ProgramState) (s t : StmtWithHoles h)
+theorem ite_right {h : HoleSigs} (c : RValue Bool) (s t : StmtWithHoles h)
     {β : Type} {Y : Lens β ProgramState} (ht : (st t).HasWrites Y) :
     (st (StmtWithHoles.ifThenElse c s t)).HasWrites Y :=
   ht.mono (le_sup_right.trans le_sup_right)
 
-theorem while_body {h : HoleSigs} (c : Getter Bool ProgramState) (s : StmtWithHoles h) {β : Type}
+theorem while_body {h : HoleSigs} (c : RValue Bool) (s : StmtWithHoles h) {β : Type}
     {Y : Lens β ProgramState} (hs : (st s).HasWrites Y) :
     (st (StmtWithHoles.while c s)).HasWrites Y :=
   hs.mono le_sup_right
@@ -283,6 +283,7 @@ partial def goStmt (g : MVarId) (fuel : Nat := 256) : MetaM Unit := g.withContex
   -- an assignment of `Y`: `liftLens X` (the assignment syntax's), `X` the variable (reducibly:
   -- comparing other variables' lenses unfolds them deeply)
   let leaf (lem : Name) (x : Lean.Expr) : MetaM Unit := do
+    let x := x.unwrapUnsafeValue
     unless x.isAppOf ``liftLens do throwError "fp_writes: not a variable's assignment"
     let_expr Lens.intoGlobal _ X := Y | throwError "fp_writes: not a global"
     unless ← withReducible (isDefEq x.appArg! X) do throwError "fp_writes: another variable"
@@ -356,6 +357,7 @@ partial def writesOfStmt (s : Lean.Expr) (acc : IO.Ref (Array Lean.Expr)) (fuel 
   if fuel == 0 then throwError "fp_writes: gave up"
   let s' ← whnf s
   let add (x : Lean.Expr) : MetaM Unit := do
+    let x := x.unwrapUnsafeValue
     unless x.isAppOf ``liftLens && (x.getArg! 1).isConstOf ``VariableAssignment do return
     let X := x.appArg!
     if X.hasLooseBVars then return

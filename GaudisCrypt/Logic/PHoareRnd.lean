@@ -58,7 +58,7 @@ theorem Stmt.ewp_eq_of_certain (s : Stmt) {Ψ : ProgramState → Prop} {h : Prog
 probability `1`, a state in which `E` has probability `r` under the distribution and, on its
 support, `E` is the postcondition. -/
 theorem phoareStmt_rnd_eq {A : ProgramState → Prop} {c : Stmt} {α : Type}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     (E : ProgramState → α → Prop) {Q : ProgramState → Prop} {r : ENNReal}
     (h : phoareStmt A c (fun τ => indicatorE
         (((e.get τ).expected fun v => indicatorE (E τ v)) = r ∧
@@ -109,7 +109,7 @@ theorem EC.dbool1E_mu1 (b : Bool) : EC.mu1 EC.dbool b = 1 / 2 := by
 /-- `phoareStmt_rnd_eq` for a real bound (`Pr[ … ] = r`): the event's probability as EC's
 `mu d E`. -/
 theorem phoareStmt_rnd_eq_ofReal {A : ProgramState → Prop} {c : Stmt} {α : Type}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     (E : ProgramState → α → Prop) {Q : ProgramState → Prop} {r : ℝ}
     (h : phoareStmt A c (fun τ => indicatorE
         (EC.mu (e.get τ) (E τ) = r ∧
@@ -126,7 +126,7 @@ theorem phoareStmt_rnd_eq_ofReal {A : ProgramState → Prop} {c : Stmt} {α : Ty
 the sampling reaches, with probability `1`, a state in which `E` has probability at least `r`
 and, on the distribution's support, implies the postcondition. -/
 theorem phoareStmt_rnd_ge_ofReal {A : ProgramState → Prop} {c : Stmt} {α : Type}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     (E : ProgramState → α → Prop) {Q : ProgramState → Prop} {r : ℝ}
     (h : phoareStmt A c (fun τ => indicatorE
         (r ≤ EC.mu (e.get τ) (E τ) ∧
@@ -171,7 +171,7 @@ theorem phoareStmt_rnd_ge_ofReal {A : ProgramState → Prop} {c : Stmt} {α : Ty
 /-- `phoareStmt_rnd_ge_ofReal` with the postcondition itself as the event (EC's `rnd` on a
 lower bound). -/
 theorem phoareStmt_rnd_ge_post {A : ProgramState → Prop} {c : Stmt} {α : Type}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     {Q : ProgramState → Prop} {r : ℝ}
     (h : phoareStmt A c (fun τ => indicatorE
         (r ≤ EC.mu (e.get τ) (fun v => Q (x.set v τ)))) Eq (fun _τ => 1)) :
@@ -197,7 +197,7 @@ theorem indicatorE_ite_fold (c : Prop) [Decidable c] (P Q : Prop) :
 code before the call reaches, with probability `1`, a state from which `Q` holds whatever the
 call returns (and whatever globals it leaves). -/
 theorem phoareStmt_call_lossless_eq_one {sig} {A : ProgramState → Prop} {pre : Stmt}
-    {x : Setter sig.ret ProgramState} {p : Procedure sig} {a : Getter sig.ParamType ProgramState}
+    {x : LValue sig.ret} {p : Procedure sig} {a : RValue sig.ParamType}
     {Q : ProgramState → Prop} (hp : p.IsLossless)
     (h : phoareStmt A pre (fun σ => indicatorE
       (∀ v gl, Q (x.set v (ProgramState.globalL.set gl σ)))) Eq (fun _τ => 1)) :
@@ -217,7 +217,7 @@ theorem phoareStmt_call_lossless_eq_one {sig} {A : ProgramState → Prop} {pre :
 /-- **EC's pHL `rnd`** (`rnd predT`) on `phoare[ c; x <$ d : P ==> Q ] = 1`: the distribution is
 lossless and `Q` holds on its support. -/
 theorem phoareStmt_rnd_lossless_eq_one {A : ProgramState → Prop} {c : Stmt} {α : Type}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+    {x : LValue α} {e : RValue (SubProbability α)}
     {Q : ProgramState → Prop}
     (h : phoareStmt A c (fun τ => indicatorE
         (EC.is_lossless (e.get τ) ∧ ∀ v ∈ (e.get τ).support, Q (x.set v τ))) Eq (fun _τ => 1)) :
@@ -633,7 +633,7 @@ theorem ENNReal.sum_one_div_card_eq_one (α : Type) [Fintype α] [Nonempty α] :
 
 /-- A conditional is lossless if each of its branches is lossless from every state (the lemma of
 the pull request #1, there for the precondition `True`). -/
-theorem phoareStmt_if_lossless {A : ProgramState → Prop} {c : Getter Bool ProgramState}
+theorem phoareStmt_if_lossless {A : ProgramState → Prop} {c : RValue Bool}
     {t e : Stmt}
     (ht : phoareStmt (fun _ => True) t (fun _ => 1) Eq (fun _ => 1))
     (he : phoareStmt (fun _ => True) e (fun _ => 1) Eq (fun _ => 1)) :

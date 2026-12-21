@@ -252,8 +252,9 @@ def phoareProcToStmt (e : Lean.Expr) : MetaM Simp.Result := do
     | [l] => mkAppM ``Lens.toGetter #[l]
     | _ => withLocalDeclD `st ps fun st => do
         mkAppM ``Getter.mk #[← mkLambdaFVars #[st] (← mkTupleRead st argSlots)]
-  let body ← mkAppOptM ``Stmt.call #[some sig, some (← mkAppM ``Lens.toSetter #[resPS]),
-    some p, some argsGetter]
+  let body ← mkAppOptM ``Stmt.call #[some sig,
+    some (← mkAppM ``unsafe_make_lvalue #[← mkAppM ``Lens.toSetter #[resPS]]),
+    some p, some (← mkAppM ``unsafe_make_rvalue #[argsGetter])]
   let rhs ← mkAppM ``phoareStmt #[pre, body, post, ρ, bound]
   let pf ← mkAppOptM ``phoareProc_as_phoareStmt
     #[some sig, some resVA, some argsVA, some A, some p, some G, some ρ, some r]

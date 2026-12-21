@@ -67,7 +67,7 @@ theorem seq_left {a₁ a₂ b : Stmt} (h₁ : Stmt.Swaps a₁ b) (h₂ : Stmt.Sw
 
 /-- A statement that keeps the guard of a conditional (`F` relates its start to its end, and the
 guard is the same over `F`) and swaps with both branches swaps with the conditional. -/
-theorem ite_right {a t e : Stmt} {c : Getter Bool ProgramState}
+theorem ite_right {a t e : Stmt} {c : RValue Bool}
     (F : ProgramState → ProgramState → Prop)
     (hF : ∀ σ, (programDenotation a σ).satisfies fun r => F σ r.2)
     (hc : ∀ σ τ, F σ τ → c.get τ = c.get σ)
@@ -89,7 +89,7 @@ theorem ite_right {a t e : Stmt} {c : Getter Bool ProgramState}
   · simp only [h, if_true]; exact et
   · simp only [h]; exact ee
 
-theorem ite_left {a t e : Stmt} {c : Getter Bool ProgramState}
+theorem ite_left {a t e : Stmt} {c : RValue Bool}
     (F : ProgramState → ProgramState → Prop)
     (hF : ∀ σ, (programDenotation a σ).satisfies fun r => F σ r.2)
     (hc : ∀ σ τ, F σ τ → c.get τ = c.get σ)
@@ -118,9 +118,9 @@ arguments read (`F₁`, `F₂` relate a call's start to its end: the two calls m
 local, EC's `swap` asks only that neither writes what the other reads), and the result variables
 are two variables outside the globals. -/
 theorem Stmt.Swaps.call_call {sig₁ sig₂ : ProcedureSignature}
-    {y₁ : Setter sig₁.ret ProgramState} {y₂ : Setter sig₂.ret ProgramState}
+    {y₁ : LValue sig₁.ret} {y₂ : LValue sig₂.ret}
     {p₁ : Procedure sig₁} {p₂ : Procedure sig₂}
-    {a₁ : Getter sig₁.ParamType ProgramState} {a₂ : Getter sig₂.ParamType ProgramState}
+    {a₁ : RValue sig₁.ParamType} {a₂ : RValue sig₂.ParamType}
     {R₁ R₂ : Footprint VariableAssignment}
     (h₁ : ∀ a, (procedureDenotation p₁ a).inFootprint R₁)
     (h₂ : ∀ a, (procedureDenotation p₂ a).inFootprint R₂) (hd : R₁ ≤ R₂ᶜ)
@@ -180,9 +180,9 @@ def keeps (s e : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr × Lean.Expr) := do
   let he ← withLocalDeclD `σ ps fun σ => withLocalDeclD `τ ps fun τ =>
     withLocalDeclD `hF (F.beta #[σ, τ]) fun h => do
       let eqs := (← ECConseqAuto.conjuncts h (← inferType h)).map (·.1)
-      let r₁ ← Judgment.simpWithNames PRHLWp.relSimpDecls [] (← mkAppM ``Getter.get #[e, τ])
+      let r₁ ← Judgment.simpWithNames PRHLWp.relSimpDecls [] (← mkRValueGet e #[τ])
       let r₂ ← r₁.mkEqTrans (← ECConseqAuto.simpRules r₁.expr eqs [])
-      let r₃ ← Judgment.simpWithNames PRHLWp.relSimpDecls [] (← mkAppM ``Getter.get #[e, σ])
+      let r₃ ← Judgment.simpWithNames PRHLWp.relSimpDecls [] (← mkRValueGet e #[σ])
       unless ← isDefEq r₂.expr r₃.expr do
         throwError "stmt_swap: the statement{indentExpr s}\nmay write what{indentExpr e}\n\
           reads"

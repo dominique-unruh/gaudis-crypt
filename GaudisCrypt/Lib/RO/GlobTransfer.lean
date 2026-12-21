@@ -173,8 +173,8 @@ theorem ro_hhole_prhl_lazy {P : state → state → Prop}
     (h : ∀ inp : input, ProgramDenotation.prhl2 P (lazy_query inp) (lazy_query inp)
         (liftPost P))
     {sig : ProcedureSignature} (n : HoleIndex roHoles sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState)
-    (hp : GetOK P p)
+    (x : LValue sig.ret) (p : RValue sig.ParamType)
+    (hp : GetOK P p.getter)
     (hx : ∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
         (ProgramDenotation.set x ret) (liftRelPost P)) :
     ProgramDenotation.prhl2 (liftRel P)

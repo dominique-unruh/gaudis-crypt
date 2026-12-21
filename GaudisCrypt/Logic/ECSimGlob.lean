@@ -32,7 +32,7 @@ equal on `R`, and each side's globals in the frame `Fr` of its own before the ca
 theorem prhlStmt_seq_call_glob (R : Footprint VariableAssignment) {sig : ProcedureSignature}
     {M : Module.Proc sig} (hM : FVP.fvP M ≤ R)
     {Fr : VariableAssignment → VariableAssignment → Prop} (hFr : M.Frame Fr)
-    {x₁ x₂ : Setter sig.ret ProgramState} {e₁ e₂ : Getter sig.ParamType ProgramState}
+    {x₁ x₂ : LValue sig.ret} {e₁ e₂ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => e₁.get σ₁ = e₂.get σ₂ ∧
       R.touched_getter.get σ₁.globals = R.touched_getter.get σ₂.globals ∧
       ∀ r g₁ g₂, R.touched_getter.get g₁ = R.touched_getter.get g₂ →

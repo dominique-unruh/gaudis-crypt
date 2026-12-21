@@ -21,8 +21,8 @@ namespace GaudisCrypt
 
 /-- The wp rule for a call whose specification is chosen by the state before it (EC's
 `ecall`): `hoare_call_wp` with the triple `hp σ` at the state `σ`. -/
-theorem hoare_ecall_wp {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig)
-    (args : Getter sig.ParamType ProgramState)
+theorem hoare_ecall_wp {sig} (x : LValue sig.ret) (p : Procedure sig)
+    (args : RValue sig.ParamType)
     {P : ProgramState → sig.ParamType → VariableAssignment → Prop}
     {Q : ProgramState → sig.ret → VariableAssignment → Prop}
     (hp : ∀ σ, hoareProc (P σ) p (Q σ)) (B : ProgramState → Prop) :

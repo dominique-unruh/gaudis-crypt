@@ -39,16 +39,26 @@ theorem Stmt.denotation_eq_of_ewp {a b : Stmt}
 
 /-! ## `splitwhile` -/
 
+open Classical in
 /-- The guard `c /\ e` of the first loop of a split. -/
-def Getter.andB (c e : Getter Bool ProgramState) : Getter Bool ProgramState :=
-  ⟨fun σ => c.get σ && e.get σ⟩
+noncomputable def RValue.andB (c e : RValue Bool) : RValue Bool where
+  globals := c.globals ∪ e.globals
+  locals := c.locals ∪ e.locals
+  getter := ⟨fun σ => c.get σ && e.get σ⟩
+  footprint s s' h := by
+    have hc : s.AgreeOn c.globals c.locals s' :=
+      ⟨fun v hv => h.1 v (by simp [hv]), fun v hv => h.2 v (by simp [hv])⟩
+    have he : s.AgreeOn e.globals e.locals s' :=
+      ⟨fun v hv => h.1 v (by simp [hv]), fun v hv => h.2 v (by simp [hv])⟩
+    change (c.getter.get s && e.getter.get s) = (c.getter.get s' && e.getter.get s')
+    rw [c.footprint s s' hc, e.footprint s s' he]
 
-@[simp] theorem Getter.andB_get (c e : Getter Bool ProgramState) (σ : ProgramState) :
+@[simp] theorem RValue.andB_get (c e : RValue Bool) (σ : ProgramState) :
     (c.andB e).get σ = (c.get σ && e.get σ) := rfl
 
 /-- **`splitwhile`**, on expectations: a loop is the same loop run first while `e` also holds,
 then on.  `V` decreases on every round of the first loop. -/
-theorem Stmt.ewp_splitwhile (c e : Getter Bool ProgramState) (body : Stmt)
+theorem Stmt.ewp_splitwhile (c e : RValue Bool) (body : Stmt)
     (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (g : ProgramState → ENNReal) (σ : ProgramState) :
@@ -58,14 +68,14 @@ theorem Stmt.ewp_splitwhile (c e : Getter Bool ProgramState) (body : Stmt)
   rw [Stmt.ewp_seq]
   set h := Stmt.ewp (StmtWithHoles.while c body) g with hh
   have hfix : ∀ τ, (c.andB e).get τ = true → body.ewp h τ = h τ := fun τ hτ => by
-    have hc : c.get τ = true := by simp only [Getter.andB_get, Bool.and_eq_true] at hτ; exact hτ.1
+    have hc : c.get τ = true := by simp only [RValue.andB_get, Bool.and_eq_true] at hτ; exact hτ.1
     rw [hh, Stmt.ewp_while_unfold c body g τ, if_pos hc]
   refine le_antisymm ?_ ?_
   · exact Stmt.ewp_while_ge_variant h h V hvar (fun τ hτ => (hfix τ hτ).ge) (fun _ _ => le_rfl) σ
   · exact Stmt.ewp_while_le h h (fun τ hτ => (hfix τ hτ).le) (fun _ _ => le_rfl) σ
 
 /-- **`splitwhile`** (EC's `splitwhile … : e`), as an equivalence of statements. -/
-theorem Stmt.Equiv.splitwhile (c e : Getter Bool ProgramState) (body : Stmt)
+theorem Stmt.Equiv.splitwhile (c e : RValue Bool) (body : Stmt)
     (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body
       (fun τ => V τ < k)) :
@@ -77,7 +87,7 @@ theorem Stmt.Equiv.splitwhile (c e : Getter Bool ProgramState) (body : Stmt)
 /-! ## `unroll` -/
 
 /-- **`unroll`** (EC's `unroll`): one round of a loop, peeled off as a conditional. -/
-theorem Stmt.Equiv.unroll (c : Getter Bool ProgramState) (body : Stmt) :
+theorem Stmt.Equiv.unroll (c : RValue Bool) (body : Stmt) :
     (StmtWithHoles.while c body).Equiv
       (StmtWithHoles.ifThenElse c (StmtWithHoles.seq body (StmtWithHoles.while c body))
         StmtWithHoles.skip) :=
@@ -91,7 +101,7 @@ theorem Stmt.Equiv.unroll (c : Getter Bool ProgramState) (body : Stmt) :
 
 /-- The code after a conditional goes into both branches (what EC's `if` does with the rest of the
 code). -/
-theorem Stmt.Equiv.seq_ite (c : Getter Bool ProgramState) (t e s : Stmt) :
+theorem Stmt.Equiv.seq_ite (c : RValue Bool) (t e s : Stmt) :
     (StmtWithHoles.seq (StmtWithHoles.ifThenElse c t e) s).Equiv
       (StmtWithHoles.ifThenElse c (StmtWithHoles.seq t s) (StmtWithHoles.seq e s)) :=
   Stmt.Equiv.of_denotation_eq fun σ => by
@@ -104,8 +114,8 @@ theorem Stmt.Equiv.seq_ite (c : Getter Bool ProgramState) (t e s : Stmt) :
 variable {A B : ProgramState → ProgramState → Prop}
 
 /-- `splitwhile{1}` on a trailing loop. -/
-theorem prhlStmt_seq_splitwhile_left {s₁ s₂ body : Stmt} {c : Getter Bool ProgramState}
-    (e : Getter Bool ProgramState) (V : ProgramState → ℕ)
+theorem prhlStmt_seq_splitwhile_left {s₁ s₂ body : Stmt} {c : RValue Bool}
+    (e : RValue Bool) (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (h : prhlStmt A (.seq s₁ (.seq (.while (c.andB e) body) (.while c body))) s₂ B) :
     prhlStmt A (.seq s₁ (.while c body)) s₂ B :=
@@ -114,8 +124,8 @@ theorem prhlStmt_seq_splitwhile_left {s₁ s₂ body : Stmt} {c : Getter Bool Pr
       (Stmt.Equiv.splitwhile c e body V hvar)) h
 
 /-- `splitwhile{2}` on a trailing loop. -/
-theorem prhlStmt_seq_splitwhile_right {s₁ s₂ body : Stmt} {c : Getter Bool ProgramState}
-    (e : Getter Bool ProgramState) (V : ProgramState → ℕ)
+theorem prhlStmt_seq_splitwhile_right {s₁ s₂ body : Stmt} {c : RValue Bool}
+    (e : RValue Bool) (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (h : prhlStmt A s₁ (.seq s₂ (.seq (.while (c.andB e) body) (.while c body))) B) :
     prhlStmt A s₁ (.seq s₂ (.while c body)) B :=
@@ -124,43 +134,43 @@ theorem prhlStmt_seq_splitwhile_right {s₁ s₂ body : Stmt} {c : Getter Bool P
       (Stmt.Equiv.splitwhile c e body V hvar)) h
 
 /-- `unroll{1}` on a trailing loop. -/
-theorem prhlStmt_seq_unroll_left {s₁ s₂ body : Stmt} {c : Getter Bool ProgramState}
+theorem prhlStmt_seq_unroll_left {s₁ s₂ body : Stmt} {c : RValue Bool}
     (h : prhlStmt A (.seq s₁ (.ifThenElse c (.seq body (.while c body)) .skip)) s₂ B) :
     prhlStmt A (.seq s₁ (.while c body)) s₂ B :=
   prhlStmt_of_equiv_left
     (StmtWithHoles.EquivInLens.seq (StmtWithHoles.Equiv.refl s₁) (Stmt.Equiv.unroll c body)) h
 
 /-- `unroll{2}` on a trailing loop. -/
-theorem prhlStmt_seq_unroll_right {s₁ s₂ body : Stmt} {c : Getter Bool ProgramState}
+theorem prhlStmt_seq_unroll_right {s₁ s₂ body : Stmt} {c : RValue Bool}
     (h : prhlStmt A s₁ (.seq s₂ (.ifThenElse c (.seq body (.while c body)) .skip)) B) :
     prhlStmt A s₁ (.seq s₂ (.while c body)) B :=
   prhlStmt_of_equiv_right
     (StmtWithHoles.EquivInLens.seq (StmtWithHoles.Equiv.refl s₂) (Stmt.Equiv.unroll c body)) h
 
 /-- `splitwhile{1}` on a loop that is the whole left statement. -/
-theorem prhlStmt_splitwhile_left {s₂ body : Stmt} {c : Getter Bool ProgramState}
-    (e : Getter Bool ProgramState) (V : ProgramState → ℕ)
+theorem prhlStmt_splitwhile_left {s₂ body : Stmt} {c : RValue Bool}
+    (e : RValue Bool) (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (h : prhlStmt A (.seq (.while (c.andB e) body) (.while c body)) s₂ B) :
     prhlStmt A (.while c body) s₂ B :=
   prhlStmt_of_equiv_left (Stmt.Equiv.splitwhile c e body V hvar) h
 
 /-- `splitwhile{2}` on a loop that is the whole right statement. -/
-theorem prhlStmt_splitwhile_right {s₁ body : Stmt} {c : Getter Bool ProgramState}
-    (e : Getter Bool ProgramState) (V : ProgramState → ℕ)
+theorem prhlStmt_splitwhile_right {s₁ body : Stmt} {c : RValue Bool}
+    (e : RValue Bool) (V : ProgramState → ℕ)
     (hvar : ∀ k, hoareStmt (fun σ => (c.andB e).get σ = true ∧ V σ = k) body (fun τ => V τ < k))
     (h : prhlStmt A s₁ (.seq (.while (c.andB e) body) (.while c body)) B) :
     prhlStmt A s₁ (.while c body) B :=
   prhlStmt_of_equiv_right (Stmt.Equiv.splitwhile c e body V hvar) h
 
 /-- `unroll{1}` on a loop that is the whole left statement. -/
-theorem prhlStmt_unroll_left {s₂ body : Stmt} {c : Getter Bool ProgramState}
+theorem prhlStmt_unroll_left {s₂ body : Stmt} {c : RValue Bool}
     (h : prhlStmt A (.ifThenElse c (.seq body (.while c body)) .skip) s₂ B) :
     prhlStmt A (.while c body) s₂ B :=
   prhlStmt_of_equiv_left (Stmt.Equiv.unroll c body) h
 
 /-- `unroll{2}` on a loop that is the whole right statement. -/
-theorem prhlStmt_unroll_right {s₁ body : Stmt} {c : Getter Bool ProgramState}
+theorem prhlStmt_unroll_right {s₁ body : Stmt} {c : RValue Bool}
     (h : prhlStmt A s₁ (.ifThenElse c (.seq body (.while c body)) .skip) B) :
     prhlStmt A s₁ (.while c body) B :=
   prhlStmt_of_equiv_right (Stmt.Equiv.unroll c body) h

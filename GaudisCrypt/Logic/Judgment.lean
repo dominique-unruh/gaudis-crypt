@@ -113,10 +113,10 @@ def Stmt.Det (d : Stmt) (upd : ProgramState → ProgramState) : Prop :=
 theorem Stmt.Det.skip : Stmt.Det (StmtWithHoles.skip) id := fun f σ => by
   simp only [programDenotation, ProgramDenotation.skip, wp_pure, id]
 
-theorem Stmt.Det.assign {α} (x : Setter α ProgramState) (e : Getter α ProgramState) :
+theorem Stmt.Det.assign {α} (x : LValue α) (e : RValue α) :
     Stmt.Det (StmtWithHoles.assign x e) (fun σ => x.set (e.get σ) σ) := fun f σ => by
-  simp only [StmtWithHoles.assign, programDenotation, wp_bind, wp_get_g, wp_lift, wp_set_g,
-    AsGetter.toG, AsSetter.toS, id_eq, expected_pure]
+  simp only [StmtWithHoles.assign, RValue.pure, programDenotation, wp_bind, wp_get_g, wp_lift,
+    wp_set_g, AsGetter.toG, RValue.get, LValue.set, AsSetter.toS, id_eq, expected_pure]
 
 theorem Stmt.Det.seq {p q : Stmt} {up uq : ProgramState → ProgramState} (hp : Stmt.Det p up)
     (hq : Stmt.Det q uq) : Stmt.Det (StmtWithHoles.seq p q) (fun σ => uq (up σ)) := fun f σ => by
@@ -124,14 +124,14 @@ theorem Stmt.Det.seq {p q : Stmt} {up uq : ProgramState → ProgramState} (hp : 
   rw [hp]
   exact hq f (up σ)
 
-theorem Stmt.Det.ite {c : Getter Bool ProgramState} {p q : Stmt}
+theorem Stmt.Det.ite {c : RValue Bool} {p q : Stmt}
     {up uq : ProgramState → ProgramState} (hp : Stmt.Det p up) (hq : Stmt.Det q uq) :
     Stmt.Det (StmtWithHoles.ifThenElse c p q) (fun σ => if c.get σ then up σ else uq σ) :=
   fun f σ => by
-    simp only [programDenotation, wp_bind, wp_get_g, AsGetter.toG, id_eq, wp_ite]
-    cases c.get σ
-    · exact hq f σ
-    · exact hp f σ
+    simp only [programDenotation, wp_bind, wp_get_g, AsGetter.toG, RValue.get, id_eq, wp_ite]
+    by_cases h : c.getter.get σ = true
+    · simp only [RValue.get, h, if_true]; exact hp f σ
+    · simp only [RValue.get, h, if_false]; exact hq f σ
 
 /-- A read of a conditional state is the conditional of the reads — what a deterministic `if`
 leaves in a postcondition (`Stmt.Det.ite` updates the state conditionally). -/

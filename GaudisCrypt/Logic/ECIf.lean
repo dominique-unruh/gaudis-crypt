@@ -21,7 +21,7 @@ rule (the tests agree), then `then`, `else` (the precondition with the test true
 namespace GaudisCrypt
 
 /-- A conditional followed by `r`: `r` in both branches. -/
-theorem StmtWithHoles.Equiv.ifThenElse_seq {hCtx : HoleSigs} (c : Getter Bool ProgramState)
+theorem StmtWithHoles.Equiv.ifThenElse_seq {hCtx : HoleSigs} (c : RValue Bool)
     (t e r : StmtWithHoles hCtx) :
     ((StmtWithHoles.ifThenElse c t e).seq r).Equiv
       (StmtWithHoles.ifThenElse c (t.seq r) (e.seq r)) := by
@@ -39,7 +39,7 @@ theorem StmtWithHoles.Equiv.ifThenElse_seq {hCtx : HoleSigs} (c : Getter Bool Pr
   exact ProgramDenotation.EquivInLens.refl _
 
 /-- **EC's `if`** on a Hoare triple whose statement is a conditional. -/
-theorem hoareStmt_if {A B : ProgramState → Prop} {c : Getter Bool ProgramState} {t e : Stmt}
+theorem hoareStmt_if {A B : ProgramState → Prop} {c : RValue Bool} {t e : Stmt}
     (ht : hoareStmt (fun σ => A σ ∧ c.get σ = true) t B)
     (he : hoareStmt (fun σ => A σ ∧ c.get σ = false) e B) :
     hoareStmt A (StmtWithHoles.ifThenElse c t e) B := by
@@ -52,7 +52,7 @@ theorem hoareStmt_if {A B : ProgramState → Prop} {c : Getter Bool ProgramState
 
 /-- **EC's `if`** on a `phoare` judgment whose statement is a conditional (any relation `ρ` to the
 bound). -/
-theorem phoareStmt_if {A : ProgramState → Prop} {c : Getter Bool ProgramState} {t e : Stmt}
+theorem phoareStmt_if {A : ProgramState → Prop} {c : RValue Bool} {t e : Stmt}
     {g : ProgramState → ENNReal} {ρ : ENNReal → ENNReal → Prop} {r : ProgramState → ENNReal}
     (ht : phoareStmt (fun σ => A σ ∧ c.get σ = true) t g ρ r)
     (he : phoareStmt (fun σ => A σ ∧ c.get σ = false) e g ρ r) :
@@ -72,7 +72,7 @@ loop unrolled first (`Stmt.Equiv.unroll`): `rcondt` leaves its body before the l
 nothing. -/
 
 /-- A conditional run where its test is `b`: the branch `b` selects. -/
-theorem programDenotation_ifThenElse_of {c : Getter Bool ProgramState} {t e : Stmt}
+theorem programDenotation_ifThenElse_of {c : RValue Bool} {t e : Stmt}
     {τ : ProgramState} {b : Bool} (hc : c.get τ = b) :
     programDenotation (StmtWithHoles.ifThenElse c t e) τ
       = programDenotation (if b then t else e) τ := by
@@ -84,7 +84,7 @@ theorem programDenotation_ifThenElse_of {c : Getter Bool ProgramState} {t e : St
 
 /-- The core of `rcondt`/`rcondf`: from states where `p`'s runs end with the test `b`,
 `p; (if c then t else e); r` runs as `p; (branch b); r`. -/
-theorem programDenotation_rcond {p t e r : Stmt} {c : Getter Bool ProgramState}
+theorem programDenotation_rcond {p t e r : Stmt} {c : RValue Bool}
     {P : ProgramState → Prop} (b : Bool) (hp : hoareStmt P p fun σ => c.get σ = b)
     {σ : ProgramState} (hσ : P σ) :
     programDenotation (p.seq ((StmtWithHoles.ifThenElse c t e).seq r)) σ
@@ -94,7 +94,7 @@ theorem programDenotation_rcond {p t e r : Stmt} {c : Getter Bool ProgramState}
   have hc : c.get u.2 = b := hp.satisfies hσ u hu
   rw [programDenotation_ifThenElse_of hc]
 
-variable {A B : ProgramState → Prop} {p t e r : Stmt} {c : Getter Bool ProgramState}
+variable {A B : ProgramState → Prop} {p t e r : Stmt} {c : RValue Bool}
 
 /-- **EC's `rcondt`/`rcondf`** on a Hoare triple. -/
 theorem hoareStmt_rcond (b : Bool) (hp : hoareStmt A p fun σ => c.get σ = b)

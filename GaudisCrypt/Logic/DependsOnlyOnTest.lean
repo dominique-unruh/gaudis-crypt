@@ -29,9 +29,22 @@ open GaudisCrypt
 abbrev sig : ProcedureSignature := ⟨[], Unit⟩
 abbrev holes : HoleSigs := .cons sig .empty
 
-def x0 : Setter sig.ret ProgramState := { set := fun _ σ => σ, set_set := fun _ _ _ => rfl }
-def a0 : Getter sig.ParamType ProgramState := ⟨fun _ => ()⟩
-def r0 : Getter sig.ret ProgramState := ⟨fun _ => ()⟩
+def x0 : LValue sig.ret where
+  globals := ∅
+  locals := ∅
+  setter := { set := fun _ σ => σ, set_set := fun _ _ _ => rfl }
+  footprint_writes _ _ := ⟨fun _ _ => rfl, fun _ _ => rfl⟩
+  footprint_reads _ _ _ h := h
+def a0 : RValue sig.ParamType where
+  globals := ∅
+  locals := ∅
+  getter := ⟨fun _ => ()⟩
+  footprint _ _ _ := rfl
+def r0 : RValue sig.ret where
+  globals := ∅
+  locals := ∅
+  getter := ⟨fun _ => ()⟩
+  footprint _ _ _ := rfl
 
 def skipP : Procedure sig :=
   ({ parameterNames := [], body := .skip, return_val := r0 } : ProcedureWithHoles .empty sig)

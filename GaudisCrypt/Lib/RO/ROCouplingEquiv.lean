@@ -76,12 +76,12 @@ def LocP {holes : HoleSigs} (P : state → state → Prop) : StmtWithHoles holes
   | .call' x ns hl hn b r p => ProgramDenotation.prhl2 (liftRel P)
       (programDenotation (StmtWithHoles.call' x ns hl hn b r p : Stmt))
       (programDenotation (StmtWithHoles.call' x ns hl hn b r p : Stmt)) (liftRelPost P)
-  | .hole _ x p => GetOK P p ∧
+  | .hole _ x p => GetOK P p.getter ∧
       (∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
           (ProgramDenotation.set x ret) (liftRelPost P))
   | .seq s1 s2 => LocP P s1 ∧ LocP P s2
-  | .ifThenElse c t e => GetOK P c ∧ LocP P t ∧ LocP P e
-  | .while c t => GetOK P c ∧ LocP P t
+  | .ifThenElse c t e => GetOK P c.getter ∧ LocP P t ∧ LocP P e
+  | .while c t => GetOK P c.getter ∧ LocP P t
 
 
 /-- **Footprint-level compatibility with `liftRel P`** (lens-free).  A region `R` is `P`-compatible
@@ -108,9 +108,9 @@ theorem body_prhl2_gen :
       (eagerInst lazyInst : holes.Instantiation),
       LocP P A →
       (∀ {sig} (n : HoleIndex holes sig)
-          (x : Setter sig.ret ProgramState)
-          (p : Getter sig.ParamType ProgramState),
-          GetOK P p →
+          (x : LValue sig.ret)
+          (p : RValue sig.ParamType),
+          GetOK P p.getter →
           (∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
               (ProgramDenotation.set x ret) (liftRelPost P)) →
           ProgramDenotation.prhl2 (liftRel P)
@@ -196,8 +196,8 @@ theorem ro_hhole_prhl
     (h : ∀ inp : input, ProgramDenotation.prhl2 P (random_oracle_query inp) (lazy_query inp)
         (liftPost P))
     {sig : ProcedureSignature} (n : HoleIndex roHoles sig)
-    (x : Setter sig.ret ProgramState) (p : Getter sig.ParamType ProgramState)
-    (hp : GetOK P p)
+    (x : LValue sig.ret) (p : RValue sig.ParamType)
+    (hp : GetOK P p.getter)
     (hx : ∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
         (ProgramDenotation.set x ret) (liftRelPost P)) :
     ProgramDenotation.prhl2 (liftRel P)
@@ -450,9 +450,9 @@ theorem instantiate_of_fvP_gen {holes : HoleSigs} {sig : ProcedureSignature}
     (hcompat : FootprintCompat P (fvP_proc A))
     (hc : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Countable sig'.ParamType)
     (hhole : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig')
-        (x : Setter sig'.ret ProgramState)
-        (p : Getter sig'.ParamType ProgramState),
-        GetOK P p →
+        (x : LValue sig'.ret)
+        (p : RValue sig'.ParamType),
+        GetOK P p.getter →
         (∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
             (ProgramDenotation.set x ret) (liftRelPost P)) →
         ProgramDenotation.prhl2 (liftRel P)
@@ -498,9 +498,9 @@ theorem instantiate_of_glob_gen {holes : HoleSigs} {sig : ProcedureSignature}
         O.touched_getter.get v = O.touched_getter.get b → liftRel P u v)
     (hc : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Countable sig'.ParamType)
     (hhole : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig')
-        (x : Setter sig'.ret ProgramState)
-        (p : Getter sig'.ParamType ProgramState),
-        GetOK P p →
+        (x : LValue sig'.ret)
+        (p : RValue sig'.ParamType),
+        GetOK P p.getter →
         (∀ ret, ProgramDenotation.prhl2 (liftRel P) (ProgramDenotation.set x ret)
             (ProgramDenotation.set x ret) (liftRelPost P)) →
         ProgramDenotation.prhl2 (liftRel P)

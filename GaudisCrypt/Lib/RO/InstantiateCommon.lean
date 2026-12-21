@@ -64,33 +64,34 @@ noncomputable def roG : Lens (input → Option output) ProgramState :=
     the table entry. Two clean-lens statements; denotes to `lazy_query`. -/
 noncomputable def RO_lazy_body : Stmt :=
   StmtWithHoles.seq
-    (StmtWithHoles.sample outL
-      ⟨fun ps => match (roG.get ps) (inpL.get ps) with
+    (StmtWithHoles.sample (unsafe_make_lvalue outL)
+      (unsafe_make_rvalue ⟨fun ps => match (roG.get ps) (inpL.get ps) with
                  | some y => pure y
-                 | none   => SubProbability.uniform⟩)
-    (StmtWithHoles.assign roG
-      ⟨fun ps => fun j => if j = inpL.get ps then some (outL.get ps) else (roG.get ps) j⟩)
+                 | none   => SubProbability.uniform⟩))
+    (StmtWithHoles.assign (unsafe_make_lvalue roG)
+      (unsafe_make_rvalue
+        ⟨fun ps => fun j => if j = inpL.get ps then some (outL.get ps) else (roG.get ps) j⟩))
 
 
 /-- Eager body: read the (pre-sampled) table entry into the result. Denotes to
     `random_oracle_query`. -/
 noncomputable def RO_eager_body : Stmt :=
-  StmtWithHoles.assign outL
-    ⟨fun ps => ((roG.get ps) (inpL.get ps)).getD default⟩
+  StmtWithHoles.assign (unsafe_make_lvalue outL)
+    (unsafe_make_rvalue ⟨fun ps => ((roG.get ps) (inpL.get ps)).getD default⟩)
 
 
 /-- The lazy oracle as a closed procedure. -/
 noncomputable def RO_lazy_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_lazy_body
-  return_val := outL.toGetter
+  return_val := unsafe_make_rvalue outL.toGetter
 
 
 /-- The eager oracle as a closed procedure. -/
 noncomputable def RO_eager_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_eager_body
-  return_val := outL.toGetter
+  return_val := unsafe_make_rvalue outL.toGetter
 
 
 /-- The lazy instantiation of the single oracle hole. -/
@@ -146,13 +147,14 @@ theorem procDenotation_RO_eager (args : roSig.ParamType) :
   have hinp := inpL_get_entry_eager st args
   simp only [procedureDenotation]
   generalize RO_eager_proc.initLocals args = I at hinp ⊢
-  simp only [RO_eager_proc, RO_eager_body, StmtWithHoles.assign,
+  simp only [RO_eager_proc, RO_eager_body, StmtWithHoles.assign, RValue.pure,
     programDenotation, random_oracle_query, ProgramDenotation.get, ProgramDenotation.set,
     bind, pure,
     SubProbability.toProgramDenotation, SubProbability.hbind,
     MeasureTheory.Measure.dirac_bind measurable_from_top]
   refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq,
+  simp only [AsGetter.toG, AsSetter.toS, id_eq, unsafe_make_lvalue_setter,
+    unsafe_make_rvalue_getter, unsafe_make_rvalue_get, unsafe_make_lvalue_set,
     MeasureTheory.Measure.dirac_bind measurable_from_top, outL_get_outL_set, hinp]
   rfl
 
@@ -163,14 +165,15 @@ theorem procDenotation_RO_lazy (args : roSig.ParamType) :
   have hinp := inpL_get_entry st args
   simp only [procedureDenotation]
   generalize RO_lazy_proc.initLocals args = I at hinp ⊢
-  simp only [RO_lazy_proc, RO_lazy_body, StmtWithHoles.assign,
+  simp only [RO_lazy_proc, RO_lazy_body, StmtWithHoles.assign, RValue.pure,
     programDenotation, lazy_query, ProgramDenotation.get, ProgramDenotation.set,
         ProgramDenotation.uniform,
     bind, pure,
     SubProbability.toProgramDenotation, SubProbability.hbind,
     MeasureTheory.Measure.dirac_bind measurable_from_top]
   refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq, hinp, roG_get]
+  simp only [AsGetter.toG, AsSetter.toS, id_eq, unsafe_make_lvalue_setter,
+    unsafe_make_rvalue_getter, unsafe_make_rvalue_get, unsafe_make_lvalue_set, hinp, roG_get]
   cases hc : random_oracle_state.get st args with
   | some y =>
       simp only [MeasureTheory.Measure.dirac_bind measurable_from_top, inpL_get_outL_set,
@@ -194,8 +197,8 @@ theorem procDenotation_RO_lazy (args : roSig.ParamType) :
     (`programDenotation` reconstructs `proc` from its fields, which is `proc` by
     structure-eta). -/
 theorem denote_call {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState) (proc : Procedure sig)
-    (p : Getter sig.ParamType ProgramState) :
+    (x : LValue sig.ret) (proc : Procedure sig)
+    (p : RValue sig.ParamType) :
     programDenotation (StmtWithHoles.call x proc p)
       = (ProgramDenotation.get p >>= fun args =>
           ProgramDenotation.zoom ProgramState.globalL (procedureDenotation proc args)
@@ -395,19 +398,19 @@ theorem confinedP_of_fv {holes : HoleSigs}
       exact ProgramDenotation.inFootprint_of_footprint_le h
   | .hole n x p, h =>
       haveI := hc n
-      ⟨get_confinedP_of_fv p (le_sup_left.trans h),
-        fun ret => set_confinedP_of_fv x ret
+      ⟨get_confinedP_of_fv p.getter (le_sup_left.trans h),
+        fun ret => set_confinedP_of_fv x.setter ret
           ((le_iSup (fun ret => (ProgramDenotation.set x ret).footprint) ret).trans
               (le_sup_right.trans h))⟩
   | .seq s1 s2, h =>
       ⟨confinedP_of_fv R hc s1 (le_sup_left.trans h),
         confinedP_of_fv R hc s2 (le_sup_right.trans h)⟩
   | .ifThenElse c t e, h =>
-      ⟨get_confinedP_of_fv c (le_sup_left.trans (le_sup_left.trans h)),
+      ⟨get_confinedP_of_fv c.getter (le_sup_left.trans (le_sup_left.trans h)),
         confinedP_of_fv R hc t (le_sup_right.trans (le_sup_left.trans h)),
         confinedP_of_fv R hc e (le_sup_right.trans h)⟩
   | .«while» c t, h =>
-      ⟨get_confinedP_of_fv c (le_sup_left.trans h),
+      ⟨get_confinedP_of_fv c.getter (le_sup_left.trans h),
         confinedP_of_fv R hc t (le_sup_right.trans h)⟩
 
 
@@ -511,7 +514,7 @@ open MeasureTheory in
     with `globalL.liftSubProbability f`, the reduced procedure denotation commutes with `f` — the
     heart of the `procedureDenotation` footprint bound. -/
 theorem procDenot_core {sig : ProcedureSignature}
-    (r : Getter sig.ret ProgramState)
+    (r : RValue sig.ret)
     (σ : state)
     (f : state → SubProbability state)
     (pb : ProgramDenotation ProgramState Unit)
@@ -598,7 +601,7 @@ theorem procDenot_core {sig : ProcedureSignature}
 theorem procedureDenotation_inFootprint_reduce {sig : ProcedureSignature}
     (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup)
     (b : Stmt)
-    (r : Getter sig.ret ProgramState)
+    (r : RValue sig.ret)
     (av : sig.ParamType)
     (Y : Footprint ProgramState)
     (hb : (programDenotation b).footprint ≤ Y)
@@ -638,11 +641,11 @@ theorem procedureDenotation_inFootprint_reduce {sig : ProcedureSignature}
     the body — and the transferred sub-body/return footprints match FV's `transfer` summands.  Takes
     the body's FV soundness `hbody` as a hypothesis (from the recursive `fvP_stmt_le_FVP`). -/
 theorem fvP_stmt_call_le {holes : HoleSigs} {sig : ProcedureSignature}
-    (x : Setter sig.ret ProgramState)
+    (x : LValue sig.ret)
     (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup)
     (b : Stmt)
-    (r : Getter sig.ret ProgramState)
-    (p : Getter sig.ParamType ProgramState)
+    (r : RValue sig.ret)
+    (p : RValue sig.ParamType)
     (hbody : fvP_stmt b ≤ FVP.fvP_stmt b) :
     fvP_stmt (StmtWithHoles.call' (h := holes) x ns hl hn b r p)
       ≤ FVP.fvP_stmt (StmtWithHoles.call' (h := holes) x ns hl hn b r p) := by
@@ -683,8 +686,8 @@ theorem fvP_stmt_call_le {holes : HoleSigs} {sig : ProcedureSignature}
     soundness, isolated (so unification never has to reduce `programDenotation` while matching the
     outer join).  The inner `sample`-body `μ.toProgramDenotation >>= set x` lands in `setter x` (its
     sampled part is `⊥`), and the leading `get e` in `getter e`. -/
-theorem fvP_stmt_sample_le {holes : HoleSigs} {a : Type} (x : Setter a ProgramState)
-    (e : Getter (SubProbability a) ProgramState) :
+theorem fvP_stmt_sample_le {holes : HoleSigs} {a : Type} (x : LValue a)
+    (e : RValue (SubProbability a)) :
     fvP_stmt (StmtWithHoles.sample (h := holes) x e)
       ≤ FVP.fvP_stmt (StmtWithHoles.sample (h := holes) x e) := by
   rw [show FVP.fvP_stmt (StmtWithHoles.sample (h := holes) x e) =

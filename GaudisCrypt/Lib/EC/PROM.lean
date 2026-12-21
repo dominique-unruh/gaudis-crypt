@@ -774,15 +774,17 @@ theorem RRO.resample_denotation (g : VariableAssignment) :
 
 /-- `RRO.resample()` as the call of `Iter(RRO.I).iter` it makes. -/
 theorem RRO.resample_call_eq :
-    programDenotation (StmtWithHoles.call (h := .empty) Setter.throwaway
-        (RRO.own.resample).procedure ⟨fun _ => ()⟩) =
-      programDenotation (StmtWithHoles.call (h := .empty) Setter.throwaway
+    programDenotation (StmtWithHoles.call (h := .empty) (unsafe_make_lvalue Setter.throwaway)
+        (RRO.own.resample).procedure (unsafe_make_rvalue ⟨fun _ => ()⟩)) =
+      programDenotation (StmtWithHoles.call (h := .empty) (unsafe_make_lvalue Setter.throwaway)
         (Module.app (IterProc.Iter.iter in_t) (RRO.I)).procedure
-        GaudiExpr[ (FMap.fdom (FMap.restr Unknown ($FRO.m : FMap in_t (out_t × flag)))).toList ]) :=
+        (unsafe_make_rvalue
+          GaudiExpr[ (FMap.fdom (FMap.restr Unknown ($FRO.m : FMap in_t (out_t × flag)))).toList ])) :=
     by
   funext σ
-  rw [programDenotation_hcall_apply, programDenotation_hcall_apply,
-    RRO.resample_denotation]
+  rw [programDenotation_hcall_apply, programDenotation_hcall_apply]
+  simp only [unsafe_make_rvalue_get, unsafe_make_lvalue_set]
+  rw [RRO.resample_denotation]
   simp_reads
   trivial
 
@@ -791,15 +793,16 @@ the iteration over the other `Unknown` entries (EC's `Iter(RRO.I).iter_1s(x, ele
 Unknown FRO.m) `\` fset1 x))`, by `iter1_perm RRO.I iter_perm2`). -/
 theorem RRO.resample_call_split (x : in_t) (σ : ProgramState)
     (hx : FMap.in_dom_with (FRO.m.get σ.globals) x Unknown) :
-    programDenotation (StmtWithHoles.call (h := .empty) Setter.throwaway
-        (RRO.own.resample).procedure ⟨fun _ => ()⟩) σ =
+    programDenotation (StmtWithHoles.call (h := .empty) (unsafe_make_lvalue Setter.throwaway)
+        (RRO.own.resample).procedure (unsafe_make_rvalue ⟨fun _ => ()⟩)) σ =
       programDenotation (StmtWithHoles.seq
-        (StmtWithHoles.call (h := .empty) Setter.throwaway
-          (IterProc.Orcl.f in_t (RRO.I)).procedure ⟨fun _ => x⟩)
-        (StmtWithHoles.call (h := .empty) Setter.throwaway
+        (StmtWithHoles.call (h := .empty) (unsafe_make_lvalue Setter.throwaway)
+          (IterProc.Orcl.f in_t (RRO.I)).procedure (unsafe_make_rvalue ⟨fun _ => x⟩))
+        (StmtWithHoles.call (h := .empty) (unsafe_make_lvalue Setter.throwaway)
           (Module.app (IterProc.Iter.iter in_t) (RRO.I)).procedure
-          GaudiExpr[ (FMap.fdom (FMap.restr Unknown ($FRO.m : FMap in_t (out_t × flag))) \ {x}
-            ).toList ])) σ := by
+          (unsafe_make_rvalue
+            GaudiExpr[ (FMap.fdom (FMap.restr Unknown ($FRO.m : FMap in_t (out_t × flag))) \ {x}
+              ).toList ]))) σ := by
   set S := FMap.fdom (FMap.restr Unknown (FRO.m.get σ.globals)) with hSdef
   have hS : x ∈ S := (FMap.mem_fdom _ _).mpr ((FMap.dom_restr _ _ _).mpr hx)
   have hperm : (x :: (S \ {x}).toList).Perm S.toList := by

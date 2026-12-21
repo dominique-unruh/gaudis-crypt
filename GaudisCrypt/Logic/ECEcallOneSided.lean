@@ -45,8 +45,8 @@ theorem Procedure.ewp_one_of_phoareProc_eq_one
       _ ≤ p.ewp a (fun _ _ => 1) g := Procedure.ewp_mono p a (fun _ _ => indicatorE_le_one _) g
 
 /-- A call terminates when its callee does, from the arguments and globals of the call. -/
-theorem Stmt.call_wp_one_at (x : Setter sig.ret ProgramState)
-    (args : Getter sig.ParamType ProgramState) (σ : ProgramState)
+theorem Stmt.call_wp_one_at (x : LValue sig.ret)
+    (args : RValue sig.ParamType) (σ : ProgramState)
     (hp : p.ewp (args.get σ) (fun _ _ => 1) σ.globals = 1) :
     (programDenotation (Stmt.call x p args)).wp (fun _ => 1) σ = 1 := by
   have h := congrFun (Stmt.ewp_call x p args (fun _ => 1)) σ
@@ -63,7 +63,7 @@ theorem prhlStmt_seq_ecall_left
     {Q : ProgramState → ProgramState → sig.ret → VariableAssignment → Prop}
     (hp : ∀ σ₁ σ₂, phoareProc (P σ₁ σ₂) p (fun r g => indicatorE (Q σ₁ σ₂ r g)) Eq
       (fun _ _ => 1))
-    {x₁ : Setter sig.ret ProgramState} {e₁ : Getter sig.ParamType ProgramState}
+    {x₁ : LValue sig.ret} {e₁ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => P σ₁ σ₂ (e₁.get σ₁) σ₁.globals ∧
       ∀ r g, Q σ₁ σ₂ r g → B (x₁.set r (ProgramState.globalL.set g σ₁)) σ₂) :
     prhlStmt A (.seq s₁ (Stmt.call x₁ p e₁)) s₂ B :=
@@ -78,7 +78,7 @@ theorem prhlStmt_seq_ecall_right
     {Q : ProgramState → ProgramState → sig.ret → VariableAssignment → Prop}
     (hp : ∀ σ₁ σ₂, phoareProc (P σ₁ σ₂) p (fun r g => indicatorE (Q σ₁ σ₂ r g)) Eq
       (fun _ _ => 1))
-    {x₂ : Setter sig.ret ProgramState} {e₂ : Getter sig.ParamType ProgramState}
+    {x₂ : LValue sig.ret} {e₂ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => P σ₁ σ₂ (e₂.get σ₂) σ₂.globals ∧
       ∀ r g, Q σ₁ σ₂ r g → B σ₁ (x₂.set r (ProgramState.globalL.set g σ₂))) :
     prhlStmt A s₁ (.seq s₂ (Stmt.call x₂ p e₂)) B :=
@@ -93,7 +93,7 @@ theorem prhlStmt_seq_ecall_left_frame {β : Type} (G : VariableAssignment → β
     {Q : ProgramState → ProgramState → sig.ret → VariableAssignment → Prop}
     (hp : ∀ σ₁ σ₂, phoareProc (P σ₁ σ₂) p (fun r g => indicatorE (Q σ₁ σ₂ r g)) Eq
       (fun _ _ => 1))
-    {x₁ : Setter sig.ret ProgramState} {e₁ : Getter sig.ParamType ProgramState}
+    {x₁ : LValue sig.ret} {e₁ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => P σ₁ σ₂ (e₁.get σ₁) σ₁.globals ∧
       ∀ r g, G g = G σ₁.globals → Q σ₁ σ₂ r g →
         B (x₁.set r (ProgramState.globalL.set g σ₁)) σ₂) :
@@ -111,7 +111,7 @@ theorem prhlStmt_seq_ecall_right_frame {β : Type} (G : VariableAssignment → �
     {Q : ProgramState → ProgramState → sig.ret → VariableAssignment → Prop}
     (hp : ∀ σ₁ σ₂, phoareProc (P σ₁ σ₂) p (fun r g => indicatorE (Q σ₁ σ₂ r g)) Eq
       (fun _ _ => 1))
-    {x₂ : Setter sig.ret ProgramState} {e₂ : Getter sig.ParamType ProgramState}
+    {x₂ : LValue sig.ret} {e₂ : RValue sig.ParamType}
     (hpre : prhlStmt A s₁ s₂ fun σ₁ σ₂ => P σ₁ σ₂ (e₂.get σ₂) σ₂.globals ∧
       ∀ r g, G g = G σ₂.globals → Q σ₁ σ₂ r g →
         B σ₁ (x₂.set r (ProgramState.globalL.set g σ₂))) :

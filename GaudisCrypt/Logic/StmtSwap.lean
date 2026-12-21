@@ -67,17 +67,17 @@ theorem seq {s₁ s₂ : Stmt} (h₁ : s₁.CommutesWith u) (h₂ : s₂.Commute
   funext τ
   exact h₂ g τ
 
-theorem sample {α : Type} {y : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState}
+theorem sample {α : Type} {y : LValue α} {e : RValue (SubProbability α)}
     (he : ∀ σ, e.get (u σ) = e.get σ) (hy : ∀ v σ, y.set v (u σ) = u (y.set v σ)) :
     Stmt.CommutesWith (.sample y e) u := fun g σ => by
   simp only [Stmt.ewp_sample, he, hy]
 
-theorem assign {α : Type} {y : Setter α ProgramState} {e : Getter α ProgramState}
+theorem assign {α : Type} {y : LValue α} {e : RValue α}
     (h : ∀ σ, y.set (e.get (u σ)) (u σ) = u (y.set (e.get σ) σ)) :
     Stmt.CommutesWith (StmtWithHoles.assign y e) u := fun g σ => by
   simp only [Stmt.ewp_assign, h]
 
-theorem ite {c : Getter Bool ProgramState} {t e : Stmt} (hc : ∀ σ, c.get (u σ) = c.get σ)
+theorem ite {c : RValue Bool} {t e : Stmt} (hc : ∀ σ, c.get (u σ) = c.get σ)
     (ht : t.CommutesWith u) (he : e.CommutesWith u) :
     Stmt.CommutesWith (.ifThenElse c t e) u := fun g σ => by
   simp only [Stmt.ewp_ifThenElse, hc]
@@ -87,7 +87,7 @@ theorem ite {c : Getter Bool ProgramState} {t e : Stmt} (hc : ∀ σ, c.get (u �
 
 /-- A loop commutes with `u` when its guard does not see `u` and its body commutes with it
 (`ProgramDenotation.CommutesU.while_loop`, the Kleene argument). -/
-theorem «while» {c : Getter Bool ProgramState} {b : Stmt} (hc : ∀ σ, c.get (u σ) = c.get σ)
+theorem «while» {c : RValue Bool} {b : Stmt} (hc : ∀ σ, c.get (u σ) = c.get σ)
     (hb : b.CommutesWith u) : Stmt.CommutesWith (StmtWithHoles.while c b) u := by
   have hbU : (programDenotation b).CommutesU u := fun σ =>
     SubProbability.ext_of_expected fun F => by
@@ -95,13 +95,14 @@ theorem «while» {c : Getter Bool ProgramState} {b : Stmt} (hc : ∀ σ, c.get 
       have h := hb (fun τ => F ((), τ)) σ
       simp only [Stmt.ewp, ProgramDenotation.wp] at h
       exact h
-  have hL := ProgramDenotation.CommutesU.while_loop (ProgramDenotation.CommutesU.get c hc) hbU
+  have hL : (while_loop (ProgramDenotation.get c) (programDenotation b)).CommutesU u :=
+    ProgramDenotation.CommutesU.while_loop (ProgramDenotation.CommutesU.get c.getter hc) hbU
   intro g σ
   simp only [Stmt.ewp, ProgramDenotation.wp, programDenotation]
   rw [hL σ, SubProbability.expected_mapState]
 
-theorem «call» {sig : ProcedureSignature} {y : Setter sig.ret ProgramState} {p : Procedure sig}
-    {args : Getter sig.ParamType ProgramState} (ha : ∀ σ, args.get (u σ) = args.get σ)
+theorem «call» {sig : ProcedureSignature} {y : LValue sig.ret} {p : Procedure sig}
+    {args : RValue sig.ParamType} (ha : ∀ σ, args.get (u σ) = args.get σ)
     (hg : ∀ σ, (u σ).globals = σ.globals)
     (hy : ∀ v gl σ, y.set v (ProgramState.globalL.set gl (u σ))
       = u (y.set v (ProgramState.globalL.set gl σ))) :
@@ -113,8 +114,8 @@ theorem «call» {sig : ProcedureSignature} {y : Setter sig.ret ProgramState} {p
 on every argument, the update `u` applies `f` to the globals, and `f` is a deterministic update
 from `Rᶜ`, so it can be applied before the call or after it.  The arguments must not see `u`, and
 the result variable must not interfere with it. -/
-theorem call_footprint {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+theorem call_footprint {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} (hp : ∀ a, (procedureDenotation p a).inFootprint R)
     {f : ProgramState → VariableAssignment → VariableAssignment}
     (hf : ∀ σ, (fun g => (pure (f σ g) : SubProbability VariableAssignment)) ∈ Rᶜ.updates)
@@ -134,8 +135,8 @@ theorem call_footprint {sig : ProcedureSignature} {y : Setter sig.ret ProgramSta
 /-- `call_footprint` for the update of an assignment `X <- e` to a global variable `X` outside the
 callee's footprint (`X.footprint ≤ Rᶜ`).  `X` and `e` come first, for the tactic to supply. -/
 theorem call_assign_global {α : Type} (X : Lens α VariableAssignment)
-    (e : Getter α ProgramState) {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+    (e : RValue α) {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} {u : ProgramState → ProgramState}
     (hp : ∀ a, (procedureDenotation p a).inFootprint R) (hX : X.footprint ≤ Rᶜ)
     (hu : ∀ σ, u σ = ProgramState.globalL.set (X.set (e.get σ) σ.globals) σ)
@@ -150,8 +151,8 @@ theorem call_assign_global {α : Type} (X : Lens α VariableAssignment)
 of `X <- X || f(K)` past a call that stays out of `X` and `K`): the write commutes for the
 globals `gl` a run of the callee ends in, which keep `K` (`Procedure.satisfies_frame`). -/
 theorem call_assign_global_frame {α : Type} (X : Lens α VariableAssignment)
-    (e : Getter α ProgramState) {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+    (e : RValue α) {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} {u : ProgramState → ProgramState}
     (hp : ∀ a, (procedureDenotation p a).inFootprint R) (hX : X.footprint ≤ Rᶜ)
     {β : Type} (K : Lens β VariableAssignment) (hK : K.footprint ≤ Rᶜ)
@@ -179,8 +180,8 @@ write it (EC's `swap`, by read and write sets: `C.c <- C.c + f(C.queries)` past 
 `C.queries`): `K` is kept by every write of the callee's code (`StmtWithHoles.WritesKeep`), not
 outside its footprint. -/
 theorem call_assign_global_keeps {α : Type} (X : Lens α VariableAssignment)
-    (e : Getter α ProgramState) {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+    (e : RValue α) {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} {u : ProgramState → ProgramState}
     (hp : ∀ a, (procedureDenotation p a).inFootprint R) (hX : X.footprint ≤ Rᶜ)
     {β : Type} (K : Lens β VariableAssignment) (hK : StmtWithHoles.WritesKeep K.get p.body)
@@ -207,8 +208,8 @@ theorem call_assign_global_keeps {α : Type} (X : Lens α VariableAssignment)
 write commutes with `u` whenever a lens `K` outside the callee's footprint has kept its value
 (EC's `swap` of a call past `x <- e`, `e` reading a global the callee cannot touch: the callee's
 run keeps `K`, `Procedure.satisfies_frame`). -/
-theorem call_frame {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+theorem call_frame {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} (hp : ∀ a, (procedureDenotation p a).inFootprint R)
     {β : Type} (K : Lens β VariableAssignment) (hK : K.footprint ≤ Rᶜ)
     (hg : ∀ σ, (u σ).globals = σ.globals) (ha : ∀ σ, args.get (u σ) = args.get σ)
@@ -233,11 +234,11 @@ theorem comp {s : Stmt} {u₁ u₂ : ProgramState → ProgramState} (h₁ : s.Co
 both branches' updates and keeps the condition: what the condition reads is the caller's locals
 other than the result, and globals `K` outside the callee's footprint (EC's `swap` of a call past
 `if (…) {X <- …}`, `X` outside the callee). -/
-theorem call_ite {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+theorem call_ite {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
     {R : Footprint VariableAssignment} (hp : ∀ a, (procedureDenotation p a).inFootprint R)
     {β : Type} (K : Lens β VariableAssignment) (hK : K.footprint ≤ Rᶜ)
-    {c : Getter Bool ProgramState} {u₁ u₂ : ProgramState → ProgramState}
+    {c : RValue Bool} {u₁ u₂ : ProgramState → ProgramState}
     (h₁ : (Stmt.call y p args).CommutesWith u₁) (h₂ : (Stmt.call y p args).CommutesWith u₂)
     (hc : ∀ v gl σ, K.get gl = K.get σ.globals →
       c.get (y.set v (ProgramState.globalL.set gl σ)) = c.get σ) :
@@ -261,9 +262,9 @@ theorem call_ite {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
 
 /-- `call_ite` for a condition that reads no globals (only the caller's locals other than the
 result). -/
-theorem call_ite_local {sig : ProcedureSignature} {y : Setter sig.ret ProgramState}
-    {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
-    {c : Getter Bool ProgramState} {u₁ u₂ : ProgramState → ProgramState}
+theorem call_ite_local {sig : ProcedureSignature} {y : LValue sig.ret}
+    {p : Procedure sig} {args : RValue sig.ParamType}
+    {c : RValue Bool} {u₁ u₂ : ProgramState → ProgramState}
     (h₁ : (Stmt.call y p args).CommutesWith u₁) (h₂ : (Stmt.call y p args).CommutesWith u₂)
     (hc : ∀ v gl σ, c.get (y.set v (ProgramState.globalL.set gl σ)) = c.get σ) :
     (Stmt.call y p args).CommutesWith fun σ => if c.get σ then u₁ σ else u₂ σ := fun g σ => by
@@ -313,8 +314,8 @@ theorem Stmt.swap_det {d s : Stmt} {u : ProgramState → ProgramState} (hd : Stm
 
 /-- **Swap a sampling** from a distribution that does not depend on the state with a statement
 that commutes with every write to the sampled variable. -/
-theorem Stmt.swap_sample {α : Type} {x : Setter α ProgramState}
-    {e : Getter (SubProbability α) ProgramState} {s : Stmt} (he : ∀ σ τ, e.get σ = e.get τ)
+theorem Stmt.swap_sample {α : Type} {x : LValue α}
+    {e : RValue (SubProbability α)} {s : Stmt} (he : ∀ σ τ, e.get σ = e.get τ)
     (hs : ∀ a, s.CommutesWith (x.set a)) :
     StmtWithHoles.Equiv (.seq (.sample x e) s : Stmt) (.seq s (.sample x e)) :=
   Stmt.equiv_of_ewp fun g σ => by
@@ -329,9 +330,9 @@ theorem Stmt.swap_sample {α : Type} {x : Setter α ProgramState}
 /-- **Swap a sampling with a call** whose write-back leaves the distribution unchanged (it reads
 only what the call keeps: the caller's locals, say), the call commuting with every write to the
 sampled variable.  EC's `swap` of `c <$ dout x` past a call that does not write `x`. -/
-theorem Stmt.swap_sample_call {α : Type} {x : Setter α ProgramState}
-    {e : Getter (SubProbability α) ProgramState} {sig : ProcedureSignature}
-    {y : Setter sig.ret ProgramState} {p : Procedure sig} {args : Getter sig.ParamType ProgramState}
+theorem Stmt.swap_sample_call {α : Type} {x : LValue α}
+    {e : RValue (SubProbability α)} {sig : ProcedureSignature}
+    {y : LValue sig.ret} {p : Procedure sig} {args : RValue sig.ParamType}
     (he : ∀ v gl σ, e.get (y.set v (ProgramState.globalL.set gl σ)) = e.get σ)
     (hs : ∀ a, (Stmt.call y p args).CommutesWith (x.set a)) :
     StmtWithHoles.Equiv (.seq (.sample x e) (Stmt.call y p args) : Stmt)
@@ -346,14 +347,16 @@ theorem Stmt.swap_sample_call {α : Type} {x : Setter α ProgramState}
 /-- **Split a pair assignment** `(x, y) <- e` into `x <- e.1; y <- e.2`, when the second
 component does not read `x`. -/
 theorem Stmt.split_pair {α β : Type} {x : Lens α ProgramState} {y : Lens β ProgramState}
-    [hxy : Lens.Disjoint x y] {e : Getter (α × β) ProgramState}
+    [hxy : Lens.Disjoint x y] {e : RValue (α × β)}
     (h2 : ∀ v σ, (e.get (x.set v σ)).2 = (e.get σ).2) :
-    StmtWithHoles.Equiv (StmtWithHoles.assign (Lens.pair x y).toSetter e : Stmt)
-      (.seq (StmtWithHoles.assign x.toSetter ⟨fun σ => (e.get σ).1⟩)
-        (StmtWithHoles.assign y.toSetter ⟨fun σ => (e.get σ).2⟩)) :=
+    StmtWithHoles.Equiv (StmtWithHoles.assign (unsafe_make_lvalue (Lens.pair x y).toSetter) e : Stmt)
+      (.seq (StmtWithHoles.assign (unsafe_make_lvalue x.toSetter)
+          (unsafe_make_rvalue ⟨fun σ => (e.get σ).1⟩))
+        (StmtWithHoles.assign (unsafe_make_lvalue y.toSetter)
+          (unsafe_make_rvalue ⟨fun σ => (e.get σ).2⟩))) :=
   Stmt.equiv_of_ewp fun g σ => by
     rw [Stmt.ewp_seq, Stmt.ewp_assign, Stmt.ewp_assign, Stmt.ewp_assign]
-    simp only [h2]
+    simp only [unsafe_make_rvalue_get, unsafe_make_lvalue_set, h2]
     change g (x.set _ (y.set _ σ)) = _
     rw [hxy.commute]
 
@@ -445,7 +448,7 @@ open Lean Meta Elab Tactic TacticMisc
 /-- The lens (into the program state) behind a setter: `Lens.toSetter X`, or an l-value
 `liftLens X` (`X` itself for a lens into the program state, `X.intoGlobal` for a global). -/
 def lensOfSetter? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let x ← instantiateMVars x
+  let x := (← instantiateMVars x).unwrapUnsafeValue
   if x.isAppOfArity ``Lens.toSetter 3 then return some x.appArg!
   if x.isAppOfArity `GaudisCrypt.liftLens 4 then
     let X := x.appArg!
@@ -932,8 +935,8 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
     let heTy ← withLocalDeclD `σ (mkConst ``ProgramState) fun σ =>
       withLocalDeclD `τ (mkConst ``ProgramState) fun τ => do
         mkForallFVars #[σ, τ]
-          (← mkEq (← mkAppM ``Getter.get #[e, σ]) (← mkAppM ``Getter.get #[e, τ]))
-    let .forallE _ α _ _ ← whnf (← inferType (← mkAppM ``Setter.set #[x])) | failure
+          (← mkEq (← mkAppM ``RValue.get #[e, σ]) (← mkAppM ``RValue.get #[e, τ]))
+    let .forallE _ α _ _ ← whnf (← inferType (← mkAppM ``LValue.set #[x])) | failure
     let hs ← withLocalDeclD `a α fun av => do
       -- a sampling into a global variable, past a call: the write of the sampled value is the
       -- assignment of a constant (`callGlobal`: the variable outside the callee's footprint)
@@ -941,26 +944,27 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
         match X? with
         | some X =>
           if X.isAppOf ``Lens.intoGlobal then
-            return some (← mkAppM ``Getter.mk
-              #[Lean.Expr.lam `σ (mkConst ``ProgramState) av .default])
+            return some (← mkAppM ``unsafe_make_rvalue #[← mkAppM ``Getter.mk
+              #[Lean.Expr.lam `σ (mkConst ``ProgramState) av .default]])
           else return none
         | none => return none : MetaM (Option Lean.Expr))
-      mkLambdaFVars #[av] (← commutesOf s (← mkAppM ``Setter.set #[x, av]) X? e?)
+      mkLambdaFVars #[av] (← commutesOf s (← mkAppM ``LValue.set #[x, av]) X? e?)
     -- a distribution constant up to reducible unfolding (a clone's `op dout _ <- bdistr`: the
     -- sampling `r <$ dout x` does not read `x`), by `rfl`
     let constRefl? ← withLocalDeclD `σ (mkConst ``ProgramState) fun σ =>
       withLocalDeclD `τ (mkConst ``ProgramState) fun τ => do
-        let a ← mkAppM ``Getter.get #[e, σ]
-        let b ← mkAppM ``Getter.get #[e, τ]
+        let a ← mkAppM ``RValue.get #[e, σ]
+        let b ← mkAppM ``RValue.get #[e, τ]
         let st ← saveState
-        if ← withReducible (isDefEq a b) then
-          return some (← mkLambdaFVars #[σ, τ] (← mkEqRefl a))
+        if ← withReducible (isDefEq (← stripUnsafeValues a) (← stripUnsafeValues b)) then
+          return some (← mkLambdaFVars #[σ, τ]
+            (← mkExpectedTypeHint (← mkEqRefl a) (← mkEq a b)))
         st.restore; return none
     if let some he := constRefl? then
       return some (← mkAppM ``Stmt.swap_sample #[he, hs])
     let st ← saveState
     try
-      let he ← discharge heTy none
+      let he ← mkExpectedTypeHint (← discharge (← stripUnsafeValues heTy) none) heTy
       return some (← mkAppM ``Stmt.swap_sample #[he, hs])
     catch _ =>
       st.restore
@@ -970,15 +974,15 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
         throwError "stmt_swap: the distribution of{indentExpr smp}\ndepends on the state"
       let n := s'.getAppNumArgs
       let y := s'.getArg! (n - 3)
-      let .forallE _ β _ _ ← whnf (← inferType (← mkAppM ``Setter.set #[y])) | failure
+      let .forallE _ β _ _ ← whnf (← inferType (← mkAppM ``LValue.set #[y])) | failure
       let heTy ← withLocalDeclD `v β fun v =>
         withLocalDeclD `gl (mkConst ``VariableAssignment) fun gl =>
           withLocalDeclD `σ (mkConst ``ProgramState) fun σ => do
             let gset ← mkAppM ``Lens.toSetter #[mkConst ``ProgramState.globalL]
-            let st' ← mkAppM ``Setter.set #[y, v, ← mkAppM ``Setter.set #[gset, gl, σ]]
+            let st' ← mkAppM ``LValue.set #[y, v, ← mkAppM ``Setter.set #[gset, gl, σ]]
             mkForallFVars #[v, gl, σ]
-              (← mkEq (← mkAppM ``Getter.get #[e, st']) (← mkAppM ``Getter.get #[e, σ]))
-      let he ← try discharge heTy none
+              (← mkEq (← mkAppM ``RValue.get #[e, st']) (← mkAppM ``RValue.get #[e, σ]))
+      let he ← try mkExpectedTypeHint (← discharge (← stripUnsafeValues heTy) none) heTy
         catch _ => throwError "stmt_swap: the distribution of{indentExpr smp}\ndepends on what \
           the call{indentExpr s}\nwrites"
       let xTy ← whnf (← inferType x)
@@ -1220,7 +1224,7 @@ where
     let pf ← instantiateMVars (mkAppN c ms)
     let rhs := (← instantiateMVars concl).getArg! 2
     -- the components' getters, reduced (`(⟨fun σ => (f σ, g σ)⟩.get σ).1` is `f σ`)
-    let rhs ← Meta.transform rhs (post := fun e => do
+    let rhs ← Meta.transform (← stripUnsafeValues rhs) (post := fun e => do
       if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then
         let e' ← whnfR e
         if e' != e then return .visit e'

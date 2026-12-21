@@ -320,7 +320,7 @@ theorem eager_D {sig : ProcedureSignature}
         (confinedP_of_fv (fvP_proc A) roHole_paramType_countable A.body
           (fvP_stmt_body_le_fvP_proc A)))
   · exact stable_of_confinedP_footprint (fvP_proc A) hdisj'
-      (get_confinedP_of_fv A.return_val (get_return_val_le_fvP_proc A))
+      (get_confinedP_of_fv A.return_val.getter (get_return_val_le_fvP_proc A))
   · intro sig' n x p hp hx
     cases n with
     | zero =>
