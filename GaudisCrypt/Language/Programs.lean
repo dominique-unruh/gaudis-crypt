@@ -75,7 +75,6 @@ noncomputable instance {holes sig} : Fintype (HoleIndex holes sig) := by
       intro i1 i2 h
       exact HoleIndex.toFin_inj (holes := holes) (sig := sig) i1 i2 h)
 
-abbrev Var a := Lens a VariableAssignment
 /-- `s` and `s'` agree on the global variables in `G` and on the local variables in `L`. -/
 def ProgramState.AgreeOn (G L : Set VariableName) (s s' : ProgramState) : Prop :=
   (∀ v ∈ G, s.globals v = s'.globals v) ∧ (∀ v ∈ L, s.locals v = s'.locals v)
