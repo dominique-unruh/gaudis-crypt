@@ -52,6 +52,7 @@ inductive ParStep : ModuleExpression → ModuleExpression → Prop where
       ParStep (.procHoles ne p) (.procHoles ne p)
   | var (n : Nat) : ParStep (.var n) (.var n)
   | unit : ParStep .unit .unit
+  | varset (vs) : ParStep (.varset vs) (.varset vs)
   | abs {b b'} : ParStep b b' → ParStep (.abs b) (.abs b')
   | app {f f' a a'} : ParStep f f' → ParStep a a' → ParStep (.app f a) (.app f' a')
   | beta {b b' a a'} : ParStep b b' → ParStep a a' → ParStep (.app (.abs b) a) (b'.substitute a')
@@ -77,6 +78,7 @@ namespace ParStep
   | .abs b          => .abs (refl b)
   | .pair a b       => .pair (refl a) (refl b)
   | .unit           => .unit
+  | .varset vs      => .varset vs
 
 /-- A single reduction step is a parallel step. -/
 theorem of_reductionStep {m n : ModuleExpression} (h : m.ReductionStep n) : ParStep m n := by
@@ -100,6 +102,7 @@ theorem multiStepReduction {m n : ModuleExpression} (h : ParStep m n) : m.MultiS
   | procHoles ne p => exact .refl
   | var n => exact .refl
   | unit => exact .refl
+  | varset _ => exact .refl
   | abs _ ih => exact multiStepReduction_abs_cong ih
   | app _ _ ihf iha => exact multiStepReduction_app_cong ihf iha
   | beta _ _ ihb iha =>
@@ -122,6 +125,7 @@ theorem rename : ∀ {m n : ModuleExpression}, ParStep m n → ∀ ρ : Nat → 
   | procHoles ne p => intro ρ; exact .procHoles ne p
   | var n => intro ρ; exact .var _
   | unit => intro ρ; exact .unit
+  | varset vs => intro ρ; exact .varset vs
   | abs _ ih => intro ρ; exact .abs (ih _)
   | app _ _ ihf iha => intro ρ; exact .app (ihf _) (iha _)
   | beta _ _ ihb iha =>
@@ -154,6 +158,7 @@ theorem substituteSimultaneously : ∀ {m n : ModuleExpression}, ParStep m n →
   | procHoles ne p => intro σ τ _; exact .procHoles ne p
   | var n => intro σ τ hσ; exact hσ n
   | unit => intro σ τ _; exact .unit
+  | varset vs => intro σ τ _; exact .varset vs
   | abs _ ih => intro σ τ hσ; exact .abs (ih (liftSubst_of_forall hσ))
   | app _ _ ihf iha => intro σ τ hσ; exact .app (ihf hσ) (iha hσ)
   | beta _ _ ihb iha =>
@@ -235,6 +240,7 @@ noncomputable def completeDevelopment : ModuleExpression → ModuleExpression
   | .procHoles ne p => .procHoles ne p
   | .var n => .var n
   | .unit => .unit
+  | .varset vs => .varset vs
 
 /-- A δ-redex develops to its contractum. -/
 theorem completeDevelopment_delta {holes sigs} (ne : holes.NonEmpty)
@@ -266,6 +272,7 @@ theorem ParStep.triangle {m n : ModuleExpression} (h : ParStep m n) :
   | procHoles ne p => exact .procHoles ne p
   | var n => exact .var n
   | unit => exact .unit
+  | varset vs => exact .varset vs
   | abs _ ih => exact .abs ih
   | beta _ _ ihb iha => exact ihb.substitute iha
   | pair _ _ iha ihb => exact .pair iha ihb
@@ -298,6 +305,7 @@ theorem ParStep.triangle {m n : ModuleExpression} (h : ParStep m n) :
       | snd e => exact .app ihf iha
       | pair a₁ a₂ => exact .app ihf iha
       | unit => exact .app ihf iha
+      | varset _ => exact .app ihf iha
   | @fst e e' he ihe =>
       cases e with
       | pair a b =>
@@ -316,6 +324,7 @@ theorem ParStep.triangle {m n : ModuleExpression} (h : ParStep m n) :
       | snd e₁ => exact .fst ihe
       | abs b => exact .fst ihe
       | unit => exact .fst ihe
+      | varset _ => exact .fst ihe
   | @snd e e' he ihe =>
       cases e with
       | pair a b =>
@@ -334,6 +343,7 @@ theorem ParStep.triangle {m n : ModuleExpression} (h : ParStep m n) :
       | snd e₁ => exact .snd ihe
       | abs b => exact .snd ihe
       | unit => exact .snd ihe
+      | varset _ => exact .snd ihe
 
 /-! ## Confluence
 

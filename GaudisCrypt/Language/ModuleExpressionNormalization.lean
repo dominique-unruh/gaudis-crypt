@@ -41,6 +41,7 @@ theorem isProcTuple_of_rename {m : ModuleExpression} {ρ : Nat → Nat}
   | snd e _ => exact h
   | abs body _ => exact h
   | unit => trivial
+  | varset _ => exact h
   | pair a b _ ihb => cases a <;> first | exact ihb h | exact h
 
 mutual
@@ -54,6 +55,7 @@ theorem Normal.rename : ∀ {m : ModuleExpression}, m.Normal → ∀ ρ : Nat �
   | _, .proc,      _ => .proc
   | _, .procHoles, _ => .procHoles
   | _, .unit,      _ => .unit
+  | _, .varset,    _ => .varset
 
 /-- Neutral forms are stable under renaming. -/
 theorem Neutral.rename : ∀ {m : ModuleExpression}, m.Neutral → ∀ ρ : Nat → Nat,
@@ -159,6 +161,7 @@ end HasType
 def Red : ModuleTypeRep → ModuleContext → ModuleExpression → Prop
   | .proc sig => fun Γ m => m.HasType Γ (.proc sig) ∧ m.WeaklyNormalizing
   | .unit => fun Γ m => m.HasType Γ .unit ∧ m.WeaklyNormalizing
+  | .varset => fun Γ m => m.HasType Γ .varset ∧ m.WeaklyNormalizing
   | .prod A B => fun Γ m =>
       m.HasType Γ (.prod A B) ∧ m.WeaklyNormalizing ∧ Red A Γ (.fst m) ∧ Red B Γ (.snd m)
   | .arr A B => fun Γ m =>
@@ -177,6 +180,7 @@ theorem Red.weaklyNormalizing {T : ModuleTypeRep} {Γ : ModuleContext} {m : Modu
   cases T with
   | proc => exact h.2
   | unit => exact h.2
+  | varset => exact h.2
   | prod => exact h.2.1
   | arr => exact h.2.1
 
@@ -187,6 +191,7 @@ theorem Red.of_step : ∀ {T : ModuleTypeRep} {Γ : ModuleContext} {m m' : Modul
   induction T with
   | proc sig => intro Γ m m' hty hstep h; exact ⟨hty, .head hstep h.2⟩
   | unit => intro Γ m m' hty hstep h; exact ⟨hty, .head hstep h.2⟩
+  | varset => intro Γ m m' hty hstep h; exact ⟨hty, .head hstep h.2⟩
   | prod A B ihA ihB =>
       intro Γ m m' hty hstep h
       exact ⟨hty, .head hstep h.2.1, ihA (.fst hty) (.fst hstep) h.2.2.1,
@@ -212,6 +217,7 @@ theorem Red.of_neutral : ∀ {T : ModuleTypeRep} {Γ : ModuleContext} {m : Modul
   induction T with
   | proc sig => intro Γ m hne hty; exact ⟨hty, (Normal.neutral hne).weaklyNormalizing⟩
   | unit => intro Γ m hne hty; exact ⟨hty, (Normal.neutral hne).weaklyNormalizing⟩
+  | varset => intro Γ m hne hty; exact ⟨hty, (Normal.neutral hne).weaklyNormalizing⟩
   | prod A B ihA ihB =>
       intro Γ m hne hty
       exact ⟨hty, (Normal.neutral hne).weaklyNormalizing, ihA (.fst hne) (.fst hty),
@@ -235,6 +241,7 @@ theorem Red.rename : ∀ {T : ModuleTypeRep} {Γ Γ' : ModuleContext} {m : Modul
   induction T with
   | proc sig => intro Γ Γ' m ρ h hρ; exact ⟨h.1.rename hρ, h.2.rename ρ⟩
   | unit => intro Γ Γ' m ρ h hρ; exact ⟨h.1.rename hρ, h.2.rename ρ⟩
+  | varset => intro Γ Γ' m ρ h hρ; exact ⟨h.1.rename hρ, h.2.rename ρ⟩
   | prod A B ihA ihB =>
       intro Γ Γ' m ρ h hρ
       exact ⟨h.1.rename hρ, h.2.1.rename ρ, ihA h.2.2.1 hρ, ihB h.2.2.2 hρ⟩
@@ -276,6 +283,7 @@ theorem HasType.red_substituteSimultaneously {m : ModuleExpression} {Δ : Module
   induction h with
   | proc p => intro Γ σ _; exact ⟨.proc p, Normal.proc.weaklyNormalizing⟩
   | unit => intro Γ σ _; exact ⟨.unit, Normal.unit.weaklyNormalizing⟩
+  | varset vs => intro Γ σ _; exact ⟨.varset vs, Normal.varset.weaklyNormalizing⟩
   | var n hn => intro Γ σ hσ; exact hσ hn
   | @procHoles Δ holes sig ne p =>
       intro Γ σ _

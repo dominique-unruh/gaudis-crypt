@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.Inline
 import GaudisCrypt.FV
 import GaudisCrypt.Lib.RO.InstantiateCommon
 import GaudisCrypt.Logic.AbstractCall
+import GaudisCrypt.Logic.ModuleEquiv
 
 /-!
 # Representing functor modules by procedures with holes
@@ -292,18 +293,6 @@ theorem ProcedureWithHoles.procedureDenotation_substHoles {h h' : HoleSigs}
     p.parameterNames_nodup _ trafo _ _ p.return_val hb
     (fun st args => trafo_get_entry_escape _ _ _ _ args st) trafo_chain_globalL
 
-/-- First-order module types: products of procedures (and `unit`), no functors. -/
-def ModuleTypeRep.FirstOrder : ModuleTypeRep → Prop
-  | .proc _ => True
-  | .unit => True
-  | .prod a b => a.FirstOrder ∧ b.FirstOrder
-  | .arr _ _ => False
-
-theorem HoleSigs.toModuleTypeRepTuple_firstOrder :
-    ∀ holes : HoleSigs, holes.toModuleTypeRepTuple.FirstOrder
-  | .empty => trivial
-  | .cons _ h => ⟨trivial, HoleSigs.toModuleTypeRepTuple_firstOrder h⟩
-
 namespace ModuleExpression
 
 /-- A chain of projections of a variable: a component of a module parameter. -/
@@ -317,6 +306,7 @@ components of parameters, and procedures with holes applied to such (not literal
 inductive FONormal : ModuleExpression → Prop
   | «proc» {sig} (p : Procedure sig) : FONormal (.proc p)
   | unit : FONormal .unit
+  | varset {vs} : FONormal (.varset vs)
   | pair {a b} : FONormal a → FONormal b → FONormal (.pair a b)
   | proj {e} : FOProj e → FONormal e
   | appProcHoles {holes sig} (ne : holes.NonEmpty) (p : ProcedureWithHoles holes sig) {arg} :
@@ -337,6 +327,7 @@ theorem foNormal_of_hasType {Δ : ModuleContext} (hΔ : ∀ A ∈ Δ, A.FirstOrd
       obtain rfl := h.proc_inv
       exact ⟨fun _ _ => .proc p, fun hn => nomatch hn⟩
   | .unit, T, _ => ⟨fun _ _ => .unit, fun hn => nomatch hn⟩
+  | .varset _, T, _ => ⟨fun _ _ => .varset, fun hn => nomatch hn⟩
   | .procHoles ne p, T, h => by
       obtain rfl := h.procHoles_inv
       exact ⟨fun _ hT => hT.elim, fun hn => nomatch hn⟩
@@ -427,6 +418,7 @@ theorem Module.expression_shape {T : ModuleTypeRep} {sig : ProcedureSignature}
         (fun A hA => by simp at hA; exact hA ▸ hT) _ hbody).1 hb trivial, hbody⟩
   | pair => exact absurd ht.pair_inv (by rintro ⟨_, _, h, -⟩; cases h)
   | unit => exact absurd ht.unit_inv (by simp)
+  | varset => exact absurd ht.varset_inv (by simp)
 
 /-! ## The footprint of a substitution -/
 
@@ -1165,6 +1157,10 @@ theorem FONormal.extract {H : HoleSigs}
         refine ⟨.ofProc q, (by simp; rfl), fun inst => ⟨q, ?_, (by simp)⟩⟩
         exact reduce_proc q
       · exact absurd ht.proc_inv (HoleSigs.toModuleTypeRepTuple_ne_proc _ _)
+  | varset =>
+      refine ⟨fun ht => (by cases ht.varset_inv), fun {H'} ht => ?_⟩
+      have h := ht.varset_inv
+      cases H' <;> cases h
   | unit =>
       refine ⟨fun ht => (by cases ht.unit_inv), fun {H'} ht => ?_⟩
       cases H' with
@@ -1285,6 +1281,7 @@ theorem Module.exists_representation {H : HoleSigs} {sig : ProcedureSignature}
 def ModuleTypeRep.holesApp : ModuleTypeRep → HoleSigs → HoleSigs
   | .proc s, R => .cons s R
   | .unit, R => R
+  | .varset, R => R
   | .prod a b, R => a.holesApp (b.holesApp R)
   | .arr _ _, R => R
 
@@ -1311,15 +1308,18 @@ noncomputable def ModuleTypeRep.extOfApp :
       (T.holesApp R).Instantiation
   | .proc _, _, O, rest => HoleSigs.Instantiation.consInst (Module.Proc.procedure O) rest
   | .unit, _, _, rest => rest
+  | .varset, _, _, rest => rest
   | .prod a b, _, O, rest => a.extOfApp (Module.fst' O) (b.extOfApp (Module.snd' O) rest)
   | .arr _ _, _, _, rest => rest
 
 namespace ModuleExpression
 
-/-- Rebuild a value of type `T` from the front of a tuple `x`; the rest of the tuple second. -/
+/-- Rebuild a value of type `T` from the front of a tuple `x`; the rest of the tuple second.  The
+tuple holds procedures only, so a `varset` is rebuilt empty. -/
 def rebuild : ModuleTypeRep → ModuleExpression → ModuleExpression × ModuleExpression
   | .proc _, x => (.fst x, .snd x)
   | .unit, x => (.unit, x)
+  | .varset, x => (.varset ∅, x)
   | .prod a b, x =>
       let ra := rebuild a x
       let rb := rebuild b ra.2
@@ -1332,6 +1332,7 @@ theorem rebuild_hasType {Δ : ModuleContext} :
         (rebuild T x).1.HasType Δ T ∧ (rebuild T x).2.HasType Δ R.toModuleTypeRepTuple
   | .proc _, _, _, _, hx => ⟨.fst hx, .snd hx⟩
   | .unit, _, _, _, hx => ⟨.unit, hx⟩
+  | .varset, _, _, _, hx => ⟨.varset ∅, hx⟩
   | .prod a b, hT, _, _, hx => by
       obtain ⟨ha1, ha2⟩ := rebuild_hasType a hT.1 hx
       obtain ⟨hb1, hb2⟩ := rebuild_hasType b hT.2 ha2
@@ -1344,6 +1345,7 @@ theorem rebuild_substitute (σ : Nat → ModuleExpression) :
         rebuild T (x.substituteSimultaneously σ)
   | .proc _, _ => rfl
   | .unit, _ => rfl
+  | .varset, _ => rfl
   | .prod a b, x => by
       obtain ⟨ha1, ha2⟩ := Prod.mk.inj (rebuild_substitute σ a x)
       have hb := rebuild_substitute σ b (rebuild a x).2
@@ -1359,6 +1361,7 @@ theorem rebuild_reduce_cong :
         (rebuild T x).2.reduce = (rebuild T y).2.reduce
   | .proc _, _, _, h => ⟨reduce_fst_cong _ _ h, reduce_snd_cong _ _ h⟩
   | .unit, _, _, h => ⟨rfl, h⟩
+  | .varset, _, _, h => ⟨rfl, h⟩
   | .prod a b, _, _, h => by
       obtain ⟨ha1, ha2⟩ := rebuild_reduce_cong a h
       obtain ⟨hb1, hb2⟩ := rebuild_reduce_cong b ha2
@@ -1384,6 +1387,7 @@ theorem Module.expression_eq_pair {A B : ModuleTypeRep} (O : GaudisCrypt.Module 
   | procHoles => cases ht
   | abs _ => cases ht
   | unit => cases ht
+  | varset => cases ht
 
 theorem Module.expression_eq_unit (O : GaudisCrypt.Module .unit) : O.expression = .unit := by
   have ht := O.typed
@@ -1397,40 +1401,40 @@ theorem Module.expression_eq_unit (O : GaudisCrypt.Module .unit) : O.expression 
   | procHoles => cases ht
   | abs _ => cases ht
   | pair _ _ => cases ht
+  | varset => cases ht
 
 open ModuleExpression in
-/-- **Rebuilding a literal module** from the tuple of its procedures gives it back. -/
+/-- **Rebuilding a literal module** from the tuple of its procedures gives it back, up to its
+`varset`s (the tuple has procedures only; `rebuild` puts back empty ones): related by the lax
+logical relation `Rel true`, which no context can tell from equality at a procedure type. -/
 theorem ModuleTypeRep.rebuild_extOfApp :
     ∀ (T : ModuleTypeRep), T.FirstOrder → ∀ {R : HoleSigs} (rest : R.Instantiation)
       (O : GaudisCrypt.Module T),
-      (rebuild T (T.extOfApp O rest).toModuleExpr).1.reduce = O.expression ∧
+      Rel true T (rebuild T (T.extOfApp O rest).toModuleExpr).1 O.expression ∧
         (rebuild T (T.extOfApp O rest).toModuleExpr).2.reduce = rest.toModuleExpr
   | .proc _, _, _, rest, O => by
       show (ModuleExpression.fst (HoleSigs.Instantiation.consInst (Module.Proc.procedure O)
-          rest).toModuleExpr).reduce = _ ∧ (ModuleExpression.snd
+          rest).toModuleExpr).reduce = O.expression.reduce ∧ (ModuleExpression.snd
           (HoleSigs.Instantiation.consInst (Module.Proc.procedure O) rest).toModuleExpr).reduce = _
       rw [HoleSigs.Instantiation.toModuleExpr_consInst, reduce_fst, reduce_snd, reduce_proc,
-        reduce_of_normal (HoleSigs.Instantiation.toModuleExpr_normal rest)]
+        reduce_of_normal (HoleSigs.Instantiation.toModuleExpr_normal rest),
+        Module.reduce_expression]
       exact ⟨(Module.procedure_spec O).symm, rfl⟩
-  | .unit, _, _, rest, O => by
-      show ModuleExpression.unit.reduce = _ ∧ rest.toModuleExpr.reduce = _
-      rw [reduce_of_normal Normal.unit,
-        reduce_of_normal (HoleSigs.Instantiation.toModuleExpr_normal rest)]
-      exact ⟨(Module.expression_eq_unit O).symm, rfl⟩
+  | .unit, _, _, rest, _ =>
+      ⟨trivial, reduce_of_normal (HoleSigs.Instantiation.toModuleExpr_normal rest)⟩
+  | .varset, _, _, rest, _ =>
+      ⟨Or.inl rfl, reduce_of_normal (HoleSigs.Instantiation.toModuleExpr_normal rest)⟩
   | .prod a b, hT, _, rest, O => by
       obtain ⟨ha1, ha2⟩ := ModuleTypeRep.rebuild_extOfApp a hT.1
         (b.extOfApp (Module.snd' O) rest) (Module.fst' O)
       obtain ⟨hb1, hb2⟩ := ModuleTypeRep.rebuild_extOfApp b hT.2 rest (Module.snd' O)
       obtain ⟨hc1, hc2⟩ := rebuild_reduce_cong b (ha2.trans (reduce_of_normal
         (HoleSigs.Instantiation.toModuleExpr_normal _)).symm)
-      change (rebuild (.prod a b) (a.extOfApp (Module.fst' O)
-        (b.extOfApp (Module.snd' O) rest)).toModuleExpr).1.reduce = _ ∧
-        (rebuild (.prod a b) (a.extOfApp (Module.fst' O)
-          (b.extOfApp (Module.snd' O) rest)).toModuleExpr).2.reduce = _
-      refine ⟨?_, hc2.trans hb2⟩
-      show (ModuleExpression.pair _ _).reduce = _
-      rw [reduce_pair_cong ha1 (hc1.trans hb1), Module.expression_eq_pair O]
-      exact reduce_of_normal (.pair (Module.fst' O).normal.normal (Module.snd' O).normal.normal)
+      refine ⟨⟨?_, ?_⟩, hc2.trans hb2⟩
+      · refine Rel.conv a (reduce_fst _ _).symm ?_ ha1
+        rw [Module.expression_fst', reduce_idempotent]
+      · refine Rel.conv b ((reduce_snd _ _).trans hc1).symm ?_ hb1
+        rw [Module.expression_snd', reduce_idempotent]
   | .arr _ _, hT, _, _, _ => hT.elim
 
 
@@ -1444,6 +1448,7 @@ theorem ModuleExpression.rebuild_evalMexpr_le :
       E (ModuleExpression.rebuild T x).1 ≤ E x ∧ E (ModuleExpression.rebuild T x).2 ≤ E x
   | .proc _, _ => ⟨le_rfl, le_rfl⟩
   | .unit, _ => ⟨bot_le, le_rfl⟩
+  | .varset, _ => ⟨bot_le, le_rfl⟩
   | .prod a b, x => by
       obtain ⟨ha1, ha2⟩ := ModuleExpression.rebuild_evalMexpr_le a x
       obtain ⟨hb1, hb2⟩ := ModuleExpression.rebuild_evalMexpr_le b (ModuleExpression.rebuild a x).2
@@ -1491,15 +1496,21 @@ theorem Module.exists_representation_of_firstOrder {T : ModuleTypeRep} (hT : T.F
     rw [hO']
     show (ModuleExpression.app (ModuleExpression.abs _).reduce _).reduce = _
     rw [reduce_app_left, reduce_beta]
-    have hr : (rebuild T inst.toModuleExpr).1.reduce = O.expression :=
-      (ModuleTypeRep.rebuild_extOfApp T hT (R := .empty) PUnit.unit O).1
+    -- `rebuild` gives `O` back up to its `varset`s, which `D` cannot see: the lax logical
+    -- relation, applied to `D` itself.
+    have hr : (ModuleExpression.app D.expression (rebuild T inst.toModuleExpr).1).reduce =
+        (ModuleExpression.app D.expression O.expression).reduce :=
+      Rel.refl_closed (lax := true) D.typed _ _
+        (rebuild_hasType T hT (R := .empty) (HoleSigs.Instantiation.toModuleExpr_hasType inst)).1
+        O.typed (ModuleTypeRep.rebuild_extOfApp T hT (R := .empty) PUnit.unit O).1
     have hsub := (Prod.mk.inj (rebuild_substitute
       (variableSubstitution inst.toModuleExpr) T (.var 0))).1
     show (ModuleExpression.app (D.expression.substituteSimultaneously _)
       ((rebuild T (.var 0)).1.substituteSimultaneously _)).reduce = _
     rw [HasType.substituteSimultaneously_eq_self D.typed (fun n hn => absurd hn (by simp)), hsub,
       show substituteSimultaneously (variableSubstitution inst.toModuleExpr) (.var 0) =
-        inst.toModuleExpr from rfl, ← reduce_app_right, hr]
+        inst.toModuleExpr from rfl]
+    exact hr
 
 /-- **Removing exception E2 for full oracle lists**: a functor module over a first-order module type
 `M` is representable (`Module.Representable`) with the list of all of `M`'s procedures as `ext`,

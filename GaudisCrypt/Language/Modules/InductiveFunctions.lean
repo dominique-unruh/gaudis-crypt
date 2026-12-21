@@ -45,12 +45,14 @@ def InductiveFunction.evalMexpr {t} (ind : InductiveFunction t)
   | .abs m => InductiveFunction.evalMexpr ind m
   | .pair m n => ind.join (InductiveFunction.evalMexpr ind m) (InductiveFunction.evalMexpr ind n)
   | .unit => ind.nothing
+  | .varset _ => ind.nothing
 
 lemma InductiveFunction.evalMexpr_rename {t : Type _} (ind : InductiveFunction t)
     (m : ModuleExpression) (ρ : Nat → Nat) :
     ind.evalMexpr (m.rename ρ) = ind.evalMexpr m := by
   induction m generalizing ρ with
   | unit => rfl
+  | varset _ => rfl
   | proc p => rfl
   | procHoles ne p => rfl
   | var r => rfl
@@ -97,7 +99,7 @@ lemma InductiveFunction.evalMexpr_substituteSimultaneously_le {t : Type _} (ind 
         ind.evalMexpr (m.substituteSimultaneously σ) ≤ ind.join (ind.evalMexpr m) extra := by
   intro m
   induction m with
-  | unit =>
+  | unit | varset _ =>
       intro σ extra hσ
       simpa [ModuleExpression.substituteSimultaneously, InductiveFunction.evalMexpr] using
         (Reducible.le_join_left (ind := ind) ind.nothing extra)
@@ -443,9 +445,33 @@ theorem InductiveFunction.unit (ind : InductiveFunction t) (m : Module .unit) :
       | proc => cases ht
       | procHoles => cases ht
       | abs _ => cases ht
+      | varset => cases ht
       | pair _ _ => cases ht
     change ind.evalMexpr m.expression = _
     rw [h, InductiveFunction.unit_moduleExpression]
+
+@[simp]
+theorem InductiveFunction.varset_moduleExpression (ind : InductiveFunction t)
+    (vs : Finset VariableName) : ind.evalMexpr (.varset vs) = ind.nothing := rfl
+
+/-- The variable set of a `varset` module does not count (for now): it evaluates to `nothing`. -/
+@[simp]
+theorem InductiveFunction.varset (ind : InductiveFunction t) (m : Module .varset) :
+    ind.eval m = ind.nothing := by
+  have h : ∃ vs, m.expression = .varset vs := by
+    have hn := m.normal
+    have ht := m.typed
+    generalize m.expression = e at hn ht
+    cases hn with
+    | varset => exact ⟨_, rfl⟩
+    | unit => cases ht
+    | proc => cases ht
+    | procHoles => cases ht
+    | abs _ => cases ht
+    | pair _ _ => cases ht
+  obtain ⟨vs, h⟩ := h
+  change ind.evalMexpr m.expression = _
+  rw [h]; rfl
 
 
 

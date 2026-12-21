@@ -30,6 +30,7 @@ namespace GaudisCrypt
 def ModuleTypeRep.ResultsNonempty : ModuleTypeRep → Prop
   | .proc s => Nonempty s.ret
   | .unit => True
+  | .varset => True
   | .prod a b => a.ResultsNonempty ∧ b.ResultsNonempty
   | .arr _ b => b.ResultsNonempty
 
@@ -37,6 +38,8 @@ theorem ModuleTypeRep.ResultsNonempty.proc' {s : ProcedureSignature} (h : Nonemp
     (ModuleTypeRep.proc s).ResultsNonempty := h
 
 theorem ModuleTypeRep.ResultsNonempty.unit' : ModuleTypeRep.unit.ResultsNonempty := trivial
+
+theorem ModuleTypeRep.ResultsNonempty.varset' : ModuleTypeRep.varset.ResultsNonempty := trivial
 
 theorem ModuleTypeRep.ResultsNonempty.prod' {a b : ModuleTypeRep} (ha : a.ResultsNonempty)
     (hb : b.ResultsNonempty) : (ModuleTypeRep.prod a b).ResultsNonempty := ⟨ha, hb⟩
@@ -50,6 +53,7 @@ result type by instance search.  Fails if a goal is left. -/
 macro "results_nonempty" : tactic =>
   `(tactic| focus ((repeat' (first
       | exact ModuleTypeRep.ResultsNonempty.unit'
+      | exact ModuleTypeRep.ResultsNonempty.varset'
       | exact ModuleTypeRep.ResultsNonempty.proc' inferInstance
       | refine ModuleTypeRep.ResultsNonempty.prod' ?_ ?_
       | refine ModuleTypeRep.ResultsNonempty.arr' ?_)); done))
@@ -73,6 +77,7 @@ noncomputable def ModuleTypeRep.trivialExpr :
     (T : ModuleTypeRep) → T.ResultsNonempty → ModuleExpression
   | .proc s, h => .proc (Procedure.trivial s h)
   | .unit, _ => .unit
+  | .varset, _ => .varset ∅
   | .prod a b, h => .pair (a.trivialExpr h.1) (b.trivialExpr h.2)
   | .arr _ b, h => .abs (b.trivialExpr h)
 
@@ -80,6 +85,7 @@ theorem ModuleTypeRep.trivialExpr_hasType : ∀ (T : ModuleTypeRep) (h : T.Resul
     (Δ : ModuleContext), (T.trivialExpr h).HasType Δ T
   | .proc _, _, _ => .proc _
   | .unit, _, _ => .unit
+  | .varset, _, _ => .varset ∅
   | .prod a b, h, Δ =>
     .pair (ModuleTypeRep.trivialExpr_hasType a h.1 Δ) (ModuleTypeRep.trivialExpr_hasType b h.2 Δ)
   | .arr a b, h, Δ => .abs (ModuleTypeRep.trivialExpr_hasType b h (a :: Δ))
@@ -88,6 +94,7 @@ theorem ModuleTypeRep.evalMexpr_trivialExpr_le : ∀ (T : ModuleTypeRep) (h : T.
     FVP.fvpInductiveFunctionGS.evalMexpr (T.trivialExpr h) ≤ ⊥
   | .proc s, h => Procedure.fvP_trivial_le s h ⊥
   | .unit, _ => le_rfl
+  | .varset, _ => le_rfl
   | .prod a b, h => sup_le (ModuleTypeRep.evalMexpr_trivialExpr_le a h.1)
       (ModuleTypeRep.evalMexpr_trivialExpr_le b h.2)
   | .arr _ b, h => ModuleTypeRep.evalMexpr_trivialExpr_le b h

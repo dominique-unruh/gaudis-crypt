@@ -138,6 +138,7 @@ local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
 @[simp] theorem evalMexpr_pair (a b : ModuleExpression) : E (.pair a b) = E a ⊔ E b := rfl
 @[simp] theorem evalMexpr_var (n : Nat) : E (.var n) = ⊥ := rfl
 @[simp] theorem evalMexpr_unit : E .unit = ⊥ := rfl
+@[simp] theorem evalMexpr_varset (vs : Finset VariableName) : E (.varset vs) = ⊥ := rfl
 @[simp] theorem evalMexpr_fst (e : ModuleExpression) : E (.fst e) = E e := rfl
 @[simp] theorem evalMexpr_snd (e : ModuleExpression) : E (.snd e) = E e := rfl
 @[simp] theorem evalMexpr_proc {sig} (p : Procedure sig) : E (.proc p) = FVP.fvP_proc p := rfl

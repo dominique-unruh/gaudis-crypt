@@ -262,6 +262,7 @@ theorem proc_type_is_proc {sig : ProcedureSignature}
   | procHoles => cases ht
   | abs _ => cases ht
   | pair _ _ => cases ht
+  | varset => cases ht
   | unit => cases ht
 
 /-- The procedure of a proc-typed module — the inverse of `Module.proc`.  (`Classical.choose`
@@ -276,7 +277,8 @@ noncomputable def Module.Proc.procedure
           injection (he ▸ m.typed).proc_inv with hs
           exact hs.symm
         hsig ▸ p
-    | .procHoles _ _ | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .pair _ _ | .unit =>
+    | .procHoles _ _ | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .pair _ _ | .unit
+    | .varset _ =>
         -- Impossible: `.var`/`.app`/`.fst`/`.snd` are not normal, and the remaining nodes cannot
         -- have a procedure type.
         (show False by cases he ▸ m.normal <;> cases he ▸ m.typed).elim

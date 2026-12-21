@@ -361,6 +361,7 @@ theorem tuple_isProcTuple : ∀ (holes : HoleSigs) {a : ModuleExpression},
     | «proc» => cases ht'
     | procHoles => cases ht'
     | abs _ => cases ht'
+    | varset => cases ht'
     | pair _ _ => cases ht'
   | .cons s rest, a, ht, hn => by
     have ht' : a.HasType [] (.prod (.proc s) rest.toModuleTypeRepTuple) := ht
@@ -375,6 +376,7 @@ theorem tuple_isProcTuple : ∀ (holes : HoleSigs) {a : ModuleExpression},
     | procHoles => cases ht'
     | abs _ => cases ht'
     | unit => cases ht'
+    | varset => cases ht'
 
 /-- A procedure with holes applied to a closed argument is that procedure, instantiated. -/
 theorem procHoles_app_reduce {holes : HoleSigs} {sig' : ProcedureSignature} (ne : holes.NonEmpty)
@@ -433,6 +435,7 @@ theorem M_cases (M : Module (.arr (.proc sig) (.proc sig))) :
       subst hs
       exact .inl ⟨p, fun Z => Module.ext (by rw [happ]; rfl)⟩
     | unit => exact absurd hty.unit_inv (by simp)
+    | varset => exact absurd hty.varset_inv (by simp)
     | pair _ _ =>
       obtain ⟨_, _, h, _, _⟩ := hty.pair_inv
       cases h

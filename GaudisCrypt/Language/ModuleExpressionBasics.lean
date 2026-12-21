@@ -24,6 +24,7 @@ inductive ModuleTypeRep where
   | prod : ModuleTypeRep → ModuleTypeRep → ModuleTypeRep
   | arr  : ModuleTypeRep → ModuleTypeRep → ModuleTypeRep
   | unit : ModuleTypeRep
+  | varset : ModuleTypeRep
 
 abbrev ModuleContext := List ModuleTypeRep
 
@@ -47,6 +48,7 @@ inductive ModuleExpression : Type _ where
   | abs  : ModuleExpression → ModuleExpression
   | pair : ModuleExpression → ModuleExpression → ModuleExpression
   | unit : ModuleExpression
+  | varset : Finset VariableName → ModuleExpression
 
 /-- `ModuleExpression.HasType m Δ T` holds when the untyped expression `m` is well-typed in
     module context `Δ` with type `T`.  This is the extrinsic counterpart of the indices of
@@ -63,6 +65,7 @@ inductive ModuleExpression.HasType : ModuleExpression → ModuleContext → Modu
   | abs {Δ A B m} : HasType m (A :: Δ) B → HasType (.abs m) Δ (.arr A B)
   | pair {Δ A B m n} : HasType m Δ A → HasType n Δ B → HasType (.pair m n) Δ (.prod A B)
   | unit {Δ} : HasType .unit Δ .unit
+  | varset {Δ} (vs : Finset VariableName) : HasType (.varset vs) Δ .varset
 
 
 namespace ModuleExpression.HasType
@@ -99,6 +102,9 @@ theorem pair_inv {Δ T m n} (h : HasType (.pair m n) Δ T) :
 theorem unit_inv {Δ T} (h : HasType .unit Δ T) : T = .unit := by
   cases h with | unit => rfl
 
+theorem varset_inv {Δ T vs} (h : HasType (.varset vs) Δ T) : T = .varset := by
+  cases h with | varset _ => rfl
+
 end ModuleExpression.HasType
 /-! ## De Bruijn renaming and substitution on the untyped tree
 
@@ -127,6 +133,7 @@ def rename (ρ : Nat → Nat) : ModuleExpression → ModuleExpression
   | .abs body       => .abs (body.rename (liftRen ρ))
   | .pair a b       => .pair (a.rename ρ) (b.rename ρ)
   | .unit           => .unit
+  | .varset vs      => .varset vs
 
 /-- Lift a substitution under one binder: index `0 ↦ var 0`; `n+1 ↦` the weakening of `σ n`.
     Untyped analogue of `liftSubstitution`. -/
@@ -146,6 +153,7 @@ def substituteSimultaneously (σ : Nat → ModuleExpression) : ModuleExpression 
   | .abs body       => .abs (body.substituteSimultaneously (liftSubst σ))
   | .pair a b       => .pair (a.substituteSimultaneously σ) (b.substituteSimultaneously σ)
   | .unit           => .unit
+  | .varset vs      => .varset vs
 
 /-- Single-variable substitution map: `0 ↦ arg`, `n+1 ↦ var n`.
     Untyped analogue of `variableSubstitution`. -/
@@ -178,6 +186,7 @@ theorem rename_rename (ρ ρ' : Nat → Nat) (m : ModuleExpression) :
   | abs body ih => simp only [rename, ih, liftRen_comp]
   | pair a b iha ihb => simp only [rename, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 theorem liftSubst_comp_liftRen (σ : Nat → ModuleExpression) (ρ : Nat → Nat) :
     liftSubst σ ∘ liftRen ρ = liftSubst (σ ∘ ρ) :=
@@ -197,6 +206,7 @@ theorem substituteSimultaneously_rename (ρ : Nat → Nat) (σ : Nat → ModuleE
   | abs body ih => simp only [rename, substituteSimultaneously, ih, liftSubst_comp_liftRen]
   | pair a b iha ihb => simp only [rename, substituteSimultaneously, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 theorem liftSubst_rename (σ : Nat → ModuleExpression) (ρ : Nat → Nat) :
     liftSubst (fun k => (σ k).rename ρ) = fun n => (liftSubst σ n).rename (liftRen ρ) :=
@@ -220,6 +230,7 @@ theorem rename_substituteSimultaneously (ρ : Nat → Nat) (σ : Nat → ModuleE
   | abs body ih => simp only [rename, substituteSimultaneously, ih, liftSubst_rename]
   | pair a b iha ihb => simp only [rename, substituteSimultaneously, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 theorem liftSubst_substituteSimultaneously (σ τ : Nat → ModuleExpression) :
     liftSubst (fun k => (σ k).substituteSimultaneously τ) =
@@ -246,6 +257,7 @@ theorem substituteSimultaneously_substituteSimultaneously (σ τ : Nat → Modul
   | abs body ih => simp only [substituteSimultaneously, ih, liftSubst_substituteSimultaneously]
   | pair a b iha ihb => simp only [substituteSimultaneously, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 theorem substituteSimultaneously_var (m : ModuleExpression) :
     m.substituteSimultaneously (fun n => .var n) = m := by
@@ -262,6 +274,7 @@ theorem substituteSimultaneously_var (m : ModuleExpression) :
         funext fun n => by cases n <;> rfl, ih]
   | pair a b iha ihb => simp only [substituteSimultaneously, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 /-- The identity renaming acts trivially, on any expression (no typing hypothesis needed —
     contrast `HasType.rename_eq_self`). -/
@@ -278,6 +291,7 @@ theorem rename_id (m : ModuleExpression) : m.rename id = m := by
       rw [show liftRen id = id from funext fun n => by cases n <;> rfl, ih]
   | pair a b iha ihb => simp only [rename, iha, ihb]
   | unit => rfl
+  | varset _ => rfl
 
 /-- Renaming commutes with β-substitution. -/
 theorem rename_substitute (ρ : Nat → Nat) (body arg : ModuleExpression) :
@@ -420,6 +434,7 @@ theorem rename {m Δ T} (h : HasType m Δ T) :
   | abs _ ihb => intro Γ ρ hρ; exact .abs (ihb hρ.lift)
   | pair _ _ iha ihb => intro Γ ρ hρ; exact .pair (iha hρ) (ihb hρ)
   | unit => intro Γ ρ _; exact .unit
+  | varset vs => intro Γ ρ _; exact .varset vs
 
 /-- A substitution `σ` maps `Δ` into `Γ` if it sends every `Δ`-index to a `Γ`-typed term. -/
 def IsSubst (Δ Γ : ModuleContext) (σ : Nat → ModuleExpression) : Prop :=
@@ -452,6 +467,7 @@ theorem substituteSimultaneously {m Δ T} (h : HasType m Δ T) :
   | abs _ ihb => intro Γ σ hσ; exact .abs (ihb hσ.lift)
   | pair _ _ iha ihb => intro Γ σ hσ; exact .pair (iha hσ) (ihb hσ)
   | unit => intro Γ σ _; exact .unit
+  | varset vs => intro Γ σ _; exact .varset vs
 
 /-- Single-variable substitution preserves typing (the β-substitution lemma). -/
 theorem substitute {Δ u t body arg}
@@ -482,6 +498,7 @@ theorem substituteSimultaneously_eq_self {m Δ T} (h : HasType m Δ T) :
   | snd _ ihe => intro σ hσ; simp [ModuleExpression.substituteSimultaneously, ihe hσ]
   | pair _ _ iha ihb => intro σ hσ; simp [ModuleExpression.substituteSimultaneously, iha hσ, ihb hσ]
   | unit => intro σ _; rfl
+  | varset _ => intro σ _; rfl
   | abs _ ihb =>
       intro σ hσ
       simp only [ModuleExpression.substituteSimultaneously]
@@ -506,6 +523,7 @@ theorem rename_eq_self {m Δ T} (h : HasType m Δ T) :
   | snd _ ihe => intro ρ hρ; simp [ModuleExpression.rename, ihe hρ]
   | pair _ _ iha ihb => intro ρ hρ; simp [ModuleExpression.rename, iha hρ, ihb hρ]
   | unit => intro ρ _; rfl
+  | varset _ => intro ρ _; rfl
   | abs _ ihb =>
       intro ρ hρ
       simp only [ModuleExpression.rename]
@@ -591,9 +609,10 @@ instance instDecidableIsProcTuple : (m : ModuleExpression) → Decidable (IsProc
           match instDecidableIsProcTuple rest with
           | isTrue h => isTrue h
           | isFalse h => isFalse h
-      | .unit | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .pair _ _ | .procHoles _ _ =>
+      | .unit | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .pair _ _ | .procHoles _ _
+      | .varset _ =>
           isFalse (by simp [IsProcTuple])
-  | .proc _ | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .procHoles _ _ =>
+  | .proc _ | .var _ | .app _ _ | .fst _ | .snd _ | .abs _ | .procHoles _ _ | .varset _ =>
       isFalse (by simp [IsProcTuple])
 
 
@@ -608,6 +627,7 @@ inductive Normal : ModuleExpression → Prop where
   | procHoles {holes sig} {ne : holes.NonEmpty} {p : ProcedureWithHoles holes sig} :
       Normal (.procHoles ne p)
   | unit : Normal .unit
+  | varset {vs} : Normal (.varset vs)
 
 /-- Neutral form: no outermost redex — the head is a variable, or a procedure-with-holes
     applied to a normal non-proc-tuple (so the δ-rule is stuck). -/
@@ -629,6 +649,7 @@ private def decidableNormalNeutral (m : ModuleExpression) :
   | .unit => ⟨.isTrue .unit, .isFalse fun h => nomatch h⟩
   | .var _  => ⟨.isTrue (.neutral .var), .isTrue .var⟩
   | .proc _ => ⟨.isTrue .proc, .isFalse fun h => nomatch h⟩
+  | .varset _ => ⟨.isTrue .varset, .isFalse fun h => nomatch h⟩
   | .procHoles _ _ => ⟨.isTrue .procHoles, .isFalse fun h => nomatch h⟩
   | .abs body =>
       match (decidableNormalNeutral body).1 with
@@ -668,7 +689,7 @@ private def decidableNormalNeutral (m : ModuleExpression) :
                       | app nf' _ => exact nf nf'
                       | appProcHoles _ _ hpt' => exact hpt' hpt
             | .proc _, nf | .var _, nf | .app _ _, nf | .fst _, nf | .snd _, nf
-            | .abs _, nf | .pair _ _, nf | .unit, nf =>
+            | .abs _, nf | .pair _ _, nf | .unit, nf | .varset _, nf =>
                 exact .isFalse fun h => by
                   cases h with
                   | app nf' _ => exact nf nf'
@@ -702,6 +723,7 @@ inductive NormalClosed : ModuleExpression → Prop where
   | abs {body} : Normal body → NormalClosed (.abs body)
   | pair {a b} : NormalClosed a → NormalClosed b → NormalClosed (.pair a b)
   | unit : NormalClosed .unit
+  | varset {vs} : NormalClosed (.varset vs)
 
 /-- A hole-signature's argument tuple type is always a procedure-argument type. -/
 private theorem toModuleTypeRepTuple_isProcArgType (holes : HoleSigs) :
@@ -719,6 +741,9 @@ private theorem closedProgress : ∀ {m : ModuleExpression} {T},
   intro m
   induction m with
   | unit => intro T hty; exact ⟨(fun hne => nomatch hne), fun _ _ => trivial⟩
+  | varset _ =>
+      intro T hty; obtain rfl := hty.varset_inv
+      exact ⟨(fun hne => nomatch hne), fun ht _ => absurd ht (by simp [IsProcArgType])⟩
   | proc p =>
       intro T hty; obtain rfl := hty.proc_inv
       exact ⟨(fun hne => nomatch hne), fun ht _ => absurd ht (by simp [IsProcArgType])⟩
@@ -765,6 +790,7 @@ private theorem closedProgress : ∀ {m : ModuleExpression} {T},
       | pair hpa hpb =>
           cases a with
           | unit => obtain rfl := ha.unit_inv; simp [IsProcArgType] at ht
+          | varset _ => obtain rfl := ha.varset_inv; simp [IsProcArgType] at ht
           | proc p => obtain rfl := ha.proc_inv; exact (ihb hb).2 ht hpb
           | var r => obtain ⟨i, _⟩ := ha.var_inv; exact nomatch i
           | app _ _ => cases hpa with | neutral hne => exact absurd hne (iha ha).1
@@ -786,6 +812,7 @@ theorem NormalClosed.normal {m : ModuleExpression} (h : m.NormalClosed) : m.Norm
   | abs hb => exact .abs hb
   | pair _ _ iha ihb => exact .pair iha ihb
   | unit => exact .unit
+  | varset => exact .varset
 
 /-- Typing is preserved along multi-step reduction. -/
 theorem HasType.preservation_multi {m m' : ModuleExpression} {Δ T} (hm : m.HasType Δ T)
@@ -953,6 +980,7 @@ theorem exists_toModuleExpr {holes : HoleSigs} :
       intro Δ a hty h
       cases a with
       | unit => exact ⟨⟨⟩, rfl⟩
+      | varset _ => exact absurd h (by simp [IsProcTuple])
       | pair x y => obtain ⟨A, B, heq, _, _⟩ := hty.pair_inv;
                     simp [HoleSigs.toModuleTypeRepTuple] at heq
       | proc _ => exact absurd h (by simp [IsProcTuple])
@@ -978,6 +1006,7 @@ theorem exists_toModuleExpr {holes : HoleSigs} :
               | empty    => exact ⟨p, rfl⟩
               | cons _ _ => exact ⟨(p, instTail), rfl⟩
           | unit => exact absurd h (by simp [IsProcTuple])
+          | varset _ => exact absurd h (by simp [IsProcTuple])
           | pair _ _ => exact absurd h (by simp [IsProcTuple])
           | procHoles _ _ => exact absurd h (by simp [IsProcTuple])
           | var _ => exact absurd h (by simp [IsProcTuple])
@@ -986,6 +1015,7 @@ theorem exists_toModuleExpr {holes : HoleSigs} :
           | snd _ => exact absurd h (by simp [IsProcTuple])
           | abs _ => exact absurd h (by simp [IsProcTuple])
       | unit => have hui := hty.unit_inv; simp [HoleSigs.toModuleTypeRepTuple] at hui
+      | varset _ => exact absurd h (by simp [IsProcTuple])
       | proc _ => exact absurd h (by simp [IsProcTuple])
       | procHoles _ _ => exact absurd h (by simp [IsProcTuple])
       | var _ => exact absurd h (by simp [IsProcTuple])
@@ -999,6 +1029,7 @@ theorem progress {m : ModuleExpression} :
     ∀ {Δ T}, m.HasType Δ T → ¬ m.Normal → ∃ n, m.ReductionStep n := by
   induction m with
   | unit => intro Δ T hty nn; exact absurd .unit nn
+  | varset _ => intro Δ T hty nn; exact absurd .varset nn
   | var n => intro Δ T hty nn; exact absurd (.neutral .var) nn
   | proc p => intro Δ T hty nn; exact absurd .proc nn
   | procHoles ne p => intro Δ T hty nn; exact absurd .procHoles nn
@@ -1028,6 +1059,7 @@ theorem progress {m : ModuleExpression} :
         | proc => nomatch he
         | procHoles => nomatch he
         | unit => nomatch he
+        | varset => nomatch he
       · obtain ⟨n, hn⟩ := ihe he hne; exact ⟨_, .fst hn⟩
   | snd e ihe =>
       intro Δ T hty nn
@@ -1040,6 +1072,7 @@ theorem progress {m : ModuleExpression} :
         | proc => nomatch he
         | procHoles => nomatch he
         | unit => nomatch he
+        | varset => nomatch he
       · obtain ⟨n, hn⟩ := ihe he hne; exact ⟨_, .snd hn⟩
   | app f arg ihf iharg =>
       intro Δ T hty nn
@@ -1052,6 +1085,7 @@ theorem progress {m : ModuleExpression} :
           | pair _ _ => nomatch hf
           | proc => nomatch hf
           | unit => nomatch hf
+          | varset => nomatch hf
           | @procHoles holes sig ne p =>
               by_cases hpt : arg.IsProcTuple
               · have hpinv := hf.procHoles_inv
@@ -1075,6 +1109,7 @@ theorem Normal.normalClosed {m : ModuleExpression} {T} (_h : Normal m)
   | proc p => exact .proc
   | procHoles ne p => exact .procHoles
   | unit => exact .unit
+  | varset _ => exact .varset
   | var n => exact absurd .var (closedProgress _hty).1
   | abs body ih =>
       cases _h with
@@ -1170,6 +1205,7 @@ theorem pair_type_is_pair {m : ModuleExpression} {t1 t2}
   | procHoles => cases hty
   | abs _ => cases hty
   | unit => cases hty
+  | varset => cases hty
 
 end ModuleExpression
 
@@ -1193,6 +1229,7 @@ macro "moduletyping" : tactic => do
     | apply ModuleExpression.HasType.proc
     | apply ModuleExpression.HasType.procHoles
     | apply ModuleExpression.HasType.unit
+    | apply ModuleExpression.HasType.varset
     | apply ModuleExpression.HasType.pair
     | apply ModuleExpression.HasType.abs
     | apply ModuleExpression.HasType.app
@@ -1234,6 +1271,8 @@ private def describeStuckModuleTypingGoal (g : MVarId) : MetaM MessageData := g.
         expected type {t} is not of that shape"
     else if head.isConstOf ``ModuleExpression.unit then
       return m!"`.unit` has type `.unit`, but the expected type {t} is not `.unit`"
+    else if head.isConstOf ``ModuleExpression.varset then
+      return m!"`.varset _` has type `.varset`, but the expected type {t} is not `.varset`"
     else if head.isConstOf ``ModuleExpression.abs then
       return m!"`.abs _` always has an `.arr _ _`-shaped (function) type, but the expected \
         type {t} is not of that shape"
@@ -1271,6 +1310,7 @@ private def normalmoduleStep : TacticM Unit := do
   evalTactic (← `(tactic| first
     | assumption
     | apply ModuleExpression.Normal.unit
+    | apply ModuleExpression.Normal.varset
     | apply ModuleExpression.Normal.proc
     | apply ModuleExpression.Normal.procHoles
     | apply ModuleExpression.Normal.abs
@@ -1323,6 +1363,8 @@ private def describeStuckNormalModuleGoal (g : MVarId) : MetaM MessageData := g.
     if head.isConstOf ``ModuleExpression.unit then
       return m!"`.unit` is always `Normal` (via `.unit`), never `Neutral` — it has no \
         variable/`.procHoles`-application head for a redex to get stuck on"
+    else if head.isConstOf ``ModuleExpression.varset then
+      return m!"`.varset _` is always `Normal` (via `.varset`), never `Neutral`"
     else if head.isConstOf ``ModuleExpression.proc then
       return m!"`.proc _` is always `Normal` (via `.proc`), never `Neutral`"
     else if head.isConstOf ``ModuleExpression.procHoles then

@@ -327,6 +327,8 @@ theorem ModuleTypeRep.FirstOrder.proc' (s : ProcedureSignature) :
 
 theorem ModuleTypeRep.FirstOrder.unit' : ModuleTypeRep.unit.FirstOrder := trivial
 
+theorem ModuleTypeRep.FirstOrder.varset' : ModuleTypeRep.varset.FirstOrder := trivial
+
 theorem ModuleTypeRep.FirstOrder.prod' {a b : ModuleTypeRep} (ha : a.FirstOrder)
     (hb : b.FirstOrder) : (ModuleTypeRep.prod a b).FirstOrder := ⟨ha, hb⟩
 
@@ -342,6 +344,7 @@ macro "module_first_order" : tactic =>
   `(tactic| repeat' (first
     | exact ModuleTypeRep.FirstOrder.proc' _
     | exact ModuleTypeRep.FirstOrder.unit'
+    | exact ModuleTypeRep.FirstOrder.varset'
     | refine ModuleTypeRep.FirstOrder.prod' ?_ ?_))
 
 /-- Discharge `HoleSigs.AllNonempty holes` for literal signatures: one goal per parameter and
