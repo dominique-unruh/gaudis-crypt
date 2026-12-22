@@ -10,7 +10,7 @@ namespace GaudisCrypt.PrSyntaxTest
 
 open GaudisCrypt
 
-axiom x : Lens Int VariableAssignment
+global_var x : Int
 
 moduletype Coin {
   proc flip () -> Bool;

@@ -183,15 +183,6 @@ instance ProgramState.disjoint_localL_chain :
 abbrev ProgramState.withinL : Lens (VariableAssignment × Ω) ProgramState :=
   Lens.pair ProgramState.localL (ProgramState.globalL.chain X)
 
-/-- A read that depends on the globals only through `X`. -/
-def Getter.Within {α : Type} (e : Getter α ProgramState) : Prop :=
-  ∀ g σ, X.get g = X.get σ.globals → e.get ⟨g, σ.locals⟩ = e.get σ
-
-/-- A write that changes the globals only through `X`, as a function of the locals and `X`. -/
-def Setter.Within {α : Type} (x : Setter α ProgramState) : Prop :=
-  ∀ v g σ, X.get g = X.get σ.globals →
-    x.set v ⟨g, σ.locals⟩ = ⟨X.set (X.get (x.set v σ).globals) g, (x.set v σ).locals⟩
-
 theorem reduce_globalL_withinL_le :
     Lens.reduceFootprint ProgramState.globalL (ProgramState.withinL X).footprint ≤ X.footprint := by
   rw [Footprint.lens_pair, Lens.reduceFootprint_sup]
@@ -288,18 +279,6 @@ theorem Setter.within_of_global {β : Type} {Y : Lens β VariableAssignment}
   dsimp only
   rw [← hYX v g σ.globals h, hY]
 
-/-- Every read and write of the statement, its callees' included, touches the globals only
-through `X`. -/
-def StmtWithHoles.Within (X : Lens Ω VariableAssignment) {h : HoleSigs} :
-    StmtWithHoles h → Prop
-  | .skip => True
-  | .sample x e => x.Within X ∧ e.Within X
-  | .call' x _ _ _ b r p => x.Within X ∧ b.Within X ∧ r.Within X ∧ p.Within X
-  | .hole _ x p => x.Within X ∧ p.Within X
-  | .seq s t => s.Within X ∧ t.Within X
-  | .ifThenElse c t e => c.Within X ∧ t.Within X ∧ e.Within X
-  | .while c t => c.Within X ∧ t.Within X
-
 /-- **A statement within `X` has its globals' share in `X`.** -/
 theorem StmtWithHoles.Within.reduce_le {h : HoleSigs} :
     ∀ s : StmtWithHoles h, s.Within X → rg (FVP.fvpInductiveFunctionGS.stmt s) ≤ X.footprint
@@ -360,9 +339,26 @@ theorem procedureDenotation_inFootprint_of_within {sig : ProcedureSignature} (p 
 end Within
 
 open Lean Meta in
+/-- Reduce the fields read off procedure literals (`(ProcedureWithHoles.mk …).return_val` to the
+getter): a literal carries proofs about its callees, which block rewriting the callees. -/
+def reduceProcLiteralFields (e : Lean.Expr) : MetaM Lean.Expr :=
+  Meta.transform e (post := fun e => do
+    if (e.isAppOfArity ``ProcedureWithHoles.return_val 3 ||
+        e.isAppOfArity ``ProcedureWithHoles.body 3 ||
+        e.isAppOfArity ``ProcedureWithHoles.parameterNames 3 ||
+        e.isAppOfArity ``ProcedureWithHoles.globals 3) &&
+        e.appArg!.isAppOf ``ProcedureWithHoles.mk then
+      let some e' ← unfoldDefinition? e | return .continue
+      let e' ← whnfCore e'
+      if e' == e then return .continue
+      return .visit e'
+    return .continue)
+
+open Lean Meta in
 /-- Unfold every module procedure (`Module.Proc.procedure M`) in the goal, as the inliner does. -/
 partial def unfoldModuleProcs (g : MVarId) (fuel : Nat := 64) : MetaM MVarId := do
   if fuel == 0 then return g
+  let g ← g.replaceTargetDefEq (← reduceProcLiteralFields (← instantiateMVars (← g.getType)))
   let ty ← instantiateMVars (← g.getType)
   let some p := ty.find? (·.isAppOf ``Module.Proc.procedure) | return g
   let r ← Flatten.unfoldProcedure p

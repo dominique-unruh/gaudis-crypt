@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.ExpressionSyntax
+import GaudisCrypt.Syntax.ProcedureWithin
 
 open GaudisCrypt
 
@@ -183,26 +184,6 @@ def GaudisCrypt.isModuleProc (env : Lean.Environment) (c : Lean.Name) : Bool :=
 
 namespace GaudisCrypt
 
-/-- Lift a program variable used as an l-value into a setter on the full current state
-`ProgramState`.  Dispatch is on the lens's *container* `M`: a global lens
-(`M = VariableAssignment`, the globals)
-is lifted with `Lens.intoGlobal`, a full-state lens (`M = ProgramState`, e.g. a local
-variable `localVarLens "x" T`) is kept as-is.  The content type `A` is deliberately
-*not* a class parameter — resolution then only needs `M` (always concrete from the
-argument), and the result's content unifies with the expected type as an ordinary,
-postponable constraint.  (That is what lets a `call` result l-value resolve even before
-the callee's `sig` is known.) -/
-class LiftLens (M : Type u) where
-  lift {A : Type} : Lens A M → Setter A ProgramState
-
-instance : LiftLens VariableAssignment where
-  lift x := x.intoGlobal.toSetter
-instance : LiftLens ProgramState where lift x := x.toSetter
-
-/-- User-facing l-value lift; the container `M` and the content `A` are inferred.
-The result is a `Setter` (l-values only ever `set`). -/
-def liftLens {A : Type} {M : Type u} [LiftLens M] (x : Lens A M) : Setter A ProgramState :=
-  LiftLens.lift x
 
 /-- The raw (un-lifted) lens for an l-value: a tuple `(x, y, …)` becomes a nested
 `Lens.pair`; a single term is itself.  Pairing needs the components to be disjoint
@@ -595,6 +576,150 @@ partial def ProgramSyntax.wrapSpineBinders (ss : Array (TSyntax `gaudi_stmt)) (e
     | _ => pure ()
   return e
 
+/-! ### The global variables of a procedure
+
+A `ProcedureWithHoles` carries the set `globals` of the global variables its code touches (callees
+included, holes excluded), and proofs `body_within`/`return_val_within` that it touches no others.
+`proc` takes as `globals` the global variables the elaborated code mentions — no semantic
+analysis: `y <- $x * 0` gives `{x, y}` — and the `globals` of the procedures it calls
+(`ProgramSyntax.procGlobals`), and proves the conditions by `procedure_within`
+(`ProcedureWithin.lean`). -/
+
+namespace ProgramSyntax
+
+open Lean Meta
+
+/-- The global variables (`Lean.Expr`s of type `VariableName`) and the procedures called that
+occur in `e`, added to `acc` (see `procGlobals`). -/
+partial def collectGlobals (env : Environment) (e : Lean.Expr)
+    (acc : Array Lean.Expr × Array Lean.Expr × Std.HashSet Lean.Expr) :
+    MetaM (Array Lean.Expr × Array Lean.Expr × Std.HashSet Lean.Expr) := do
+  let (vars, callees, visited) := acc
+  if visited.contains e then return acc
+  let acc := (vars, callees, visited.insert e)
+  let push (a : Array Lean.Expr) (x : Lean.Expr) := if a.contains x then a else a.push x
+  if e.isAppOf ``StmtWithHoles.call && !e.hasLooseBVars then
+    let args := e.getAppArgs
+    if args.size ≥ 3 then
+      let (vars, callees, visited) := acc
+      let acc := (vars, push callees args[args.size - 2]!, visited)
+      let acc ← collectGlobals env args[args.size - 3]! acc
+      return ← collectGlobals env args[args.size - 1]! acc
+  -- a lens into the locals (`L.intoLocal`, `localL.chain L`): its slots are not globals
+  if e.isAppOf ``Lens.intoLocal ||
+      (e.isAppOfArity ``Lens.chain 5 && (e.getArg! 3).isConstOf ``ProgramState.localL) then
+    return acc
+  if e.isAppOfArity ``varLens 1 && !e.hasLooseBVars then
+    let (vars, callees, visited) := acc
+    return (push vars e.appArg!, callees, visited)
+  if let some c := e.getAppFn.constName? then
+    if ProcedureWithin.isGlobalVar env c && !e.hasLooseBVars then
+      -- down to the slot, through aliases (a cloned variable is one: `PRPi.m := RP.m …`)
+      let rec slot (e : Lean.Expr) (fuel : Nat) : MetaM (Option Lean.Expr) := do
+        if e.isAppOfArity ``varLens 1 then return some e
+        if fuel == 0 then return none
+        let some e' ← unfoldDefinition? e | return none
+        slot e'.headBeta (fuel - 1)
+      if let some e' ← slot e 8 then
+          let (vars, callees, visited) := acc
+          -- named by its `x.var` where that fits (it is the variable name, by `abbrev`)
+          let v ← do
+            let cv := c ++ `var
+            if env.contains cv then
+              let ev := mkAppN (mkConst cv e.getAppFn.constLevels!) e.getAppArgs
+              if ← (try isDefEq ev e'.appArg! catch _ => pure false) then pure ev
+              else pure e'.appArg!
+            else pure e'.appArg!
+          return (push vars v, callees, visited)
+    -- a lens named by a definition (`PRPi.m := RP.m (ClonePath.sub …)`): what it stands for
+    else if !e.hasLooseBVars && (← ProcedureWithin.unfoldable env c) then
+      if let some e' ← unfoldDefinition? e then
+        return ← collectGlobals env e' acc
+  match e with
+  | .app f a => collectGlobals env a (← collectGlobals env f acc)
+  | .lam _ _ b _ | .forallE _ _ b _ => collectGlobals env b acc
+  | .letE _ _ v b _ => collectGlobals env b (← collectGlobals env v acc)
+  | .mdata _ b | .proj _ _ b => collectGlobals env b acc
+  | _ => return acc
+
+/-- The `globals` of a procedure with body `body` and return value `ret`, as syntax to be
+elaborated: the global variables the two mention (a `global_var`, or a slot `varLens v`) and
+the `globals` of the procedures they call, `{v₁, …, vₙ} ∪ C₁.globals ∪ …`. -/
+def procGlobals (body ret : Lean.Expr) : Elab.Term.TermElabM Term := do
+  let env ← getEnv
+  let acc ← collectGlobals env body (#[], #[], {})
+  let (vars, callees, _) ← collectGlobals env ret acc
+  let vs ← vars.mapM Elab.Term.exprToSyntax
+  let cs ← callees.mapM fun C => do
+    -- a procedure written out: its `globals` themselves
+    if C.isAppOf ``ProcedureWithHoles.mk && C.getAppNumArgs > 7 then
+      Elab.Term.exprToSyntax C.getAppArgs[7]!
+    else
+      let c ← Elab.Term.exprToSyntax C
+      `(ProcedureWithHoles.globals $c)
+  let lit : Option Term ← match vs.toList.reverse with
+    | [] => pure none
+    | v :: rest => do
+      let mut acc ← `((Singleton.singleton $v : Finset VariableName))
+      for w in rest do acc ← `(Insert.insert $w $acc)
+      pure (some acc)
+  match lit.toList ++ cs.toList with
+  | [] => `((∅ : Finset VariableName))
+  | t :: ts => ts.foldlM (fun acc t => `($acc ∪ $t)) t
+
+open Elab Term in
+/-- The procedure with these parts, its `globals` computed as `proc` computes them
+(`procGlobals`) and its conditions proven by `procedure_within`: for tactics that build a
+procedure from a body they made (`Flatten.inProcedure`). -/
+def mkProcedure (hCtx sig names hlen hnodup body ret : Lean.Expr) : MetaM Lean.Expr :=
+  TermElabM.run' do
+    let G ← procGlobals body ret
+    let n ← exprToSyntax names
+    let hl ← exprToSyntax hlen
+    let hn ← exprToSyntax hnodup
+    let b ← exprToSyntax body
+    let r ← exprToSyntax ret
+    let h ← exprToSyntax hCtx
+    let sg ← exprToSyntax sig
+    let stx ← `(({
+        parameterNames := $n, parameterNames_length := $hl, parameterNames_nodup := $hn,
+        body := $b, return_val := $r, globals := $G } : ProcedureWithHoles $h $sg))
+    let e ← elabTerm stx none
+    synthesizeSyntheticMVarsNoPostponing
+    instantiateMVars e
+
+open Elab Term in
+/-- `gaudi_proc% [names] body ret`: the procedure with these parameter names, body and return
+value, its `globals` computed from the elaborated code (`procGlobals`) and its conditions proven
+by `procedure_within`.  What `proc` expands to; the expected type is the procedure's type. -/
+syntax (name := gaudiProcStx) "gaudi_proc% " "[" term,* "]" term:max term:max : term
+
+open Elab Term in
+@[term_elab gaudiProcStx] def elabGaudiProc : TermElab := fun stx expectedType? => do
+  let `(gaudi_proc% [$names,*] $body $ret) := stx | throwUnsupportedSyntax
+  let some expected := expectedType? | throwError "gaudi_proc%: the procedure type is not known"
+  let expected ← whnfR (← instantiateMVars expected)
+  unless expected.isAppOfArity ``ProcedureWithHoles 2 do
+    throwError "gaudi_proc%: expected a procedure type, got{indentExpr expected}"
+  let holes := expected.getArg! 0
+  let sig := expected.getArg! 1
+  -- (only the problems of the body and the return value are settled here: the procedure may
+  -- be a callee written in place, whose caller's problems wait for its type)
+  let (B, R) ← withSynthesize (postpone := .no) do
+    let B ← elabTermEnsuringType body (← mkAppM ``StmtWithHoles #[holes])
+    let R ← elabTermEnsuringType ret
+      (← mkAppM ``Getter #[← mkAppM ``ProcedureSignature.ret #[sig], mkConst ``ProgramState])
+    return (B, R)
+  let B ← instantiateMVars B
+  let R ← instantiateMVars R
+  let G ← procGlobals B R
+  let bS ← exprToSyntax B
+  let rS ← exprToSyntax R
+  let proc ← `({ parameterNames := [$names,*], body := $bS, return_val := $rS, globals := $G })
+  elabTermEnsuringType proc expected
+
+end ProgramSyntax
+
 syntax ppGroup("proc" " (" proc_binder,* ")" (ppSpace "uses" " (" hole_binder,* ")")?
          (" : " term:max)? " {")
          (ppIndent(ppLine ppGroup("var " proc_binder,* ";")))*
@@ -651,8 +776,7 @@ macro_rules
     let retval ← ProgramSyntax.wrapLetI binds
       (← ProgramSyntax.wrapSpineBinders stmts'
         (← `((GaudiExpr[ $ret ] : Getter _ ProgramState))))
-    `(({ parameterNames := [$paramNames,*], body := $body, return_val := $retval }
-        : ProcedureWithHoles $hCtx $sigTerm))
+    `((gaudi_proc% [$paramNames,*] $body $retval : ProcedureWithHoles $hCtx $sigTerm))
 
 /-- `GaudiProg[ var x : T, …; <stmts> ]`: a statement sequence with local variables, each bound
 to its local slot exactly as in a `proc`.  (The form without `var` lines is the plain
@@ -1309,10 +1433,20 @@ private partial def replaceVarSlots (ts : Array Lean.Expr) (fv : Lean.Expr) (e :
     | .proj s i b => .proj s i (replaceVarSlots ts fv b)
     | e => e
 
+/-- `e` with the proofs `body_within`/`return_val_within` of the procedure literals in it erased:
+their binders and constants are not part of the code, and do not clash with variable names. -/
+private partial def eraseProcProofs (e : Lean.Expr) : Lean.Expr :=
+  e.replace fun t =>
+    if t.isAppOfArity ``ProcedureWithHoles.mk 10 then
+      let args := t.getAppArgs
+      some (Lean.mkAppN t.getAppFn ((args.extract 0 8).map eraseProcProofs ++
+        #[Lean.mkConst ``True.intro, Lean.mkConst ``True.intro]))
+    else none
+
 /-- Does a binder in `e` carry the name `n`?  Then a variable `n` printed as an identifier could
 not be told apart from it. -/
 private def binderClashes (n : String) (e : Lean.Expr) : Bool :=
-  (e.find? fun
+  ((eraseProcProofs e).find? fun
     -- (a hygienic binder, `fun _ => …`'s `x✝`, prints with its `✝`: no clash)
     | .lam nm .. | .forallE nm .. | .letE nm .. => nm == .str .anonymous n
     | _ => false).isSome
@@ -1327,7 +1461,7 @@ private def constsNamed (n : String) (e : Lean.Expr) : Array Name :=
 variable `n` printed as an identifier could not be told apart from it.  (A constant that merely
 ends in `n`, `X.n` outside `X`, prints as `X.n`: no clash.) -/
 private def constClashes (n : String) (es : Array Lean.Expr) : MetaM Bool := do
-  let cs := es.foldl (fun acc e => acc ++ constsNamed n e) #[]
+  let cs := es.foldl (fun acc e => acc ++ constsNamed n (eraseProcProofs e)) #[]
   if cs.isEmpty then return false
   let res ← resolveGlobalName (Name.mkSimple n)
   return cs.any fun c => res.any fun (c', fields) => c' == c && fields.isEmpty
@@ -1602,7 +1736,7 @@ partial def spineLetNames (ss : Array (TSyntax `gaudi_stmt)) : Array Name := Id.
 private def delabProc : Delab := do
   guardSurfaceSyntax
   let e ← getExpr
-  guard (e.getAppNumArgs == 7)
+  guard (e.getAppNumArgs == 10)
   let (paramTys, retTy) ← withNaryArg 1 delabSigParts
   let holeSigs ← withNaryArg 0 delabHoleSigs
   let some paramNames := stringListLit? (e.getArg! 2) | failure

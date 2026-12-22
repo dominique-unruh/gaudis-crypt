@@ -241,15 +241,15 @@ theorem Flatten.trafo_get_entry_escape (names : List String) (tys : List Type)
 of `names'` as that of `names`. -/
 theorem Flatten.procedureDenotation_congr_rename {sig : ProcedureSignature}
     (names names' : List String) (hlen : names.length = sig.params.length)
-    (hlen' : names'.length = sig.params.length) (hnodup : names.Nodup) (hnodup' : names'.Nodup)
+    (hlen' : names'.length = sig.params.length)
     (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : Getter sig.ret ProgramState)
     (hb : b.EquivInLens b' l)
     (hinit : ∀ (st : VariableAssignment) (args : typeListToTuple sig.params),
       l.get ⟨st, VariableAssignment.setParams names' sig.params hlen' args VariableAssignment.init⟩
         = ⟨st, VariableAssignment.setParams names sig.params hlen args VariableAssignment.init⟩)
     (hglobL : l.chain ProgramState.globalL = ProgramState.globalL) :
-    procedureDenotation (⟨names', hlen', hnodup', b', l.chainGetter r⟩ : Procedure sig)
-      = procedureDenotation (⟨names, hlen, hnodup, b, r⟩ : Procedure sig) := by
+    procedureDenotation' (sig := sig) names' hlen' b' (l.chainGetter r)
+      = procedureDenotation' names hlen b r := by
   have hglob : ∀ τ, (l.get τ).globals = τ.globals := fun τ =>
     congrArg (fun L : Lens VariableAssignment ProgramState => L.get τ) hglobL
   funext argv st
@@ -264,15 +264,146 @@ theorem Flatten.procedureDenotation_congr_rename {sig : ProcedureSignature}
   congr 1; funext p
   rw [SubProbability.pure_hbind, hglob]
 
+section SubstWithin
+
+variable {Ω : Type*} {X : Lens Ω VariableAssignment}
+
+/-- A read through a renaming of the locals stays within `X`. -/
+theorem Getter.Within.mapLocal {α : Type} {e : Getter α ProgramState} (he : e.Within X)
+    (m : Lens VariableAssignment VariableAssignment) :
+    ((ProgramState.mapLocal m).chainGetter e).Within X :=
+  fun g σ hg => he g ⟨σ.globals, m.get σ.locals⟩ hg
+
+/-- A write through a renaming of the locals stays within `X`. -/
+theorem Setter.Within.mapLocal {α : Type} {x : Setter α ProgramState} (hx : x.Within X)
+    (m : Lens VariableAssignment VariableAssignment) :
+    ((ProgramState.mapLocal m).chainSetter x).Within X := by
+  intro v g σ hg
+  have h := hx v g ⟨σ.globals, m.get σ.locals⟩ hg
+  change (⟨(x.set v ⟨g, m.get σ.locals⟩).globals,
+      m.set (x.set v ⟨g, m.get σ.locals⟩).locals σ.locals⟩ : ProgramState) =
+    ⟨X.set (X.get (x.set v ⟨σ.globals, m.get σ.locals⟩).globals) g,
+      m.set (x.set v ⟨σ.globals, m.get σ.locals⟩).locals σ.locals⟩
+  rw [h]
+
+/-- Re-targeting a statement along a renaming of the locals keeps it within `X`. -/
+theorem StmtWithHoles.Within.applyLens_mapLocal {h : HoleSigs}
+    (m : Lens VariableAssignment VariableAssignment) :
+    ∀ s : StmtWithHoles h, s.Within X → (s.applyLens (ProgramState.mapLocal m)).Within X
+  | .skip, _ => trivial
+  | .sample _ _, hs => by
+      obtain ⟨hx, he⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from ⟨hx.mapLocal m, he.mapLocal m⟩
+  | .call' _ _ _ _ _ _ _, hs => by
+      obtain ⟨hx, hb, hr, hp⟩ := (show _ ∧ _ ∧ _ ∧ _ from hs)
+      exact show _ ∧ _ ∧ _ ∧ _ from ⟨hx.mapLocal m, hb, hr, hp.mapLocal m⟩
+  | .hole _ _ _, hs => by
+      obtain ⟨hx, hp⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from ⟨hx.mapLocal m, hp.mapLocal m⟩
+  | .seq s t, hs => by
+      obtain ⟨h1, h2⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from
+        ⟨StmtWithHoles.Within.applyLens_mapLocal m s h1,
+          StmtWithHoles.Within.applyLens_mapLocal m t h2⟩
+  | .ifThenElse _ s t, hs => by
+      obtain ⟨hc, h1, h2⟩ := (show _ ∧ _ ∧ _ from hs)
+      exact show _ ∧ _ ∧ _ from
+        ⟨hc.mapLocal m, StmtWithHoles.Within.applyLens_mapLocal m s h1,
+          StmtWithHoles.Within.applyLens_mapLocal m t h2⟩
+  | .while _ s, hs => by
+      obtain ⟨hc, h1⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from ⟨hc.mapLocal m, StmtWithHoles.Within.applyLens_mapLocal m s h1⟩
+
 open Flatten in
-/-- A procedure with its holes substituted (`StmtWithHoles.substHoles`). -/
+/-- Writing the parameters into the callee frame touches the locals only. -/
+theorem Flatten.paramWriter_within (names : List String) (tys : List Type)
+    (hlen : names.length = tys.length) : (paramWriter names tys hlen).Within X := by
+  intro _ g σ hg
+  change (⟨g, _⟩ : ProgramState) = ⟨X.set (X.get σ.globals) g, _⟩
+  rw [← hg, X.get_set]
+  rfl
+
+open Flatten in
+/-- A flattened call is within `X` if the call's result write and arguments and the callee's
+body and return value are. -/
+theorem StmtWithHoles.within_flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
+    {x : Setter sig.ret ProgramState} {q : ProcedureWithHoles h sig}
+    {args : Getter sig.ParamType ProgramState} (hx : x.Within X) (hb : q.body.Within X)
+    (hr : q.return_val.Within X) (hp : args.Within X) :
+    (StmtWithHoles.flattenedCall x q args).Within X :=
+  StmtWithHoles.within_seq
+    (StmtWithHoles.within_seq
+      (StmtWithHoles.within_assign ((Setter.within_resetSetter _).mapLocal _) fun _ _ _ => rfl)
+      (StmtWithHoles.within_assign (paramWriter_within _ _ _) (hp.mapLocal _)))
+    (StmtWithHoles.within_seq (StmtWithHoles.Within.applyLens_mapLocal _ _ hb)
+      (StmtWithHoles.within_assign (hx.mapLocal _) (hr.mapLocal _)))
+
+end SubstWithin
+
+/-- The union of a family of variable sets indexed by the holes `h`. -/
+noncomputable def HoleSigs.unionOver :
+    (h : HoleSigs) → (∀ {sig : ProcedureSignature}, HoleIndex h sig → Finset VariableName) →
+      Finset VariableName
+  | .empty, _ => ∅
+  | .cons _ h, f => f .zero ∪ HoleSigs.unionOver h fun n => f n.succ
+
+theorem HoleSigs.subset_unionOver :
+    ∀ {h : HoleSigs} (f : ∀ {sig : ProcedureSignature}, HoleIndex h sig → Finset VariableName)
+      {sig : ProcedureSignature} (n : HoleIndex h sig), f n ⊆ HoleSigs.unionOver h f
+  | .cons _ _, _, _, .zero => Finset.subset_union_left
+  | .cons _ h, f, _, .succ n =>
+      (HoleSigs.subset_unionOver (h := h) (fun n => f n.succ) n).trans Finset.subset_union_right
+
+open Flatten in
+/-- Substituting procedures whose globals are among `G` keeps a statement within `G`. -/
+theorem StmtWithHoles.Within.substHoles {h h' : HoleSigs} {G : Set VariableName}
+    (q : ∀ {sig : ProcedureSignature}, HoleIndex h sig → ProcedureWithHoles h' sig)
+    (hq : ∀ {sig : ProcedureSignature} (n : HoleIndex h sig), ↑(q n).globals ⊆ G) :
+    ∀ s : StmtWithHoles h, s.Within (varsetLens G) → (s.substHoles q).Within (varsetLens G)
+  | .skip, _ => trivial
+  | .sample _ _, hs => by
+      obtain ⟨hx, he⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from ⟨hx.mapLocal _, he.mapLocal _⟩
+  | .call' _ _ _ _ _ _ _, hs => by
+      obtain ⟨hx, hb, hr, hp⟩ := (show _ ∧ _ ∧ _ ∧ _ from hs)
+      exact show _ ∧ _ ∧ _ ∧ _ from ⟨hx.mapLocal _, hb, hr, hp.mapLocal _⟩
+  | .hole n _ _, hs => by
+      obtain ⟨hx, hp⟩ := (show _ ∧ _ from hs)
+      exact StmtWithHoles.within_flattenedCall hx
+        ((q n).body_within_of_subset (hq n)) ((q n).return_val_within_of_subset (hq n)) hp
+  | .seq s t, hs => by
+      obtain ⟨h1, h2⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from
+        ⟨StmtWithHoles.Within.substHoles q hq s h1, StmtWithHoles.Within.substHoles q hq t h2⟩
+  | .ifThenElse _ s t, hs => by
+      obtain ⟨hc, h1, h2⟩ := (show _ ∧ _ ∧ _ from hs)
+      exact show _ ∧ _ ∧ _ from
+        ⟨hc.mapLocal _, StmtWithHoles.Within.substHoles q hq s h1,
+          StmtWithHoles.Within.substHoles q hq t h2⟩
+  | .while _ s, hs => by
+      obtain ⟨hc, h1⟩ := (show _ ∧ _ from hs)
+      exact show _ ∧ _ from ⟨hc.mapLocal _, StmtWithHoles.Within.substHoles q hq s h1⟩
+
+open Flatten in
+/-- A procedure with its holes substituted (`StmtWithHoles.substHoles`).  Its globals are its
+own and those of the substituted procedures. -/
 noncomputable def ProcedureWithHoles.substHoles {h h' : HoleSigs} {sig : ProcedureSignature}
     (p : ProcedureWithHoles h sig)
     (q : ∀ {sig : ProcedureSignature}, HoleIndex h sig → ProcedureWithHoles h' sig) :
-    ProcedureWithHoles h' sig :=
-  ⟨p.parameterNames.map escape, by simp [p.parameterNames_length],
-    p.parameterNames_nodup.map escape_injective, p.body.substHoles q,
-    trafo.chainGetter p.return_val⟩
+    ProcedureWithHoles h' sig where
+  parameterNames := p.parameterNames.map escape
+  parameterNames_length := by simp [p.parameterNames_length]
+  parameterNames_nodup := p.parameterNames_nodup.map escape_injective
+  body := p.body.substHoles q
+  return_val := trafo.chainGetter p.return_val
+  globals := p.globals ∪ HoleSigs.unionOver h fun n => (q n).globals
+  body_within := StmtWithHoles.Within.substHoles q
+    (fun n => Finset.coe_subset.2 ((HoleSigs.subset_unionOver (fun n => (q n).globals) n).trans
+      Finset.subset_union_right))
+    p.body (StmtWithHoles.Within.mono (Finset.coe_subset.2 Finset.subset_union_left) p.body
+      p.body_within)
+  return_val_within :=
+    (p.return_val_within.mono (Finset.coe_subset.2 Finset.subset_union_left)).mapLocal _
 
 open Flatten in
 /-- **The substitution is sound for procedures**: `p` with its holes substituted by the `q n`,
@@ -289,9 +420,11 @@ theorem ProcedureWithHoles.procedureDenotation_substHoles {h h' : HoleSigs}
       ((p.body.substHoles q).instantiate inst') trafo := fun i => by
     rw [StmtWithHoles.instantiate_empty, StmtWithHoles.instantiate_empty]
     exact StmtWithHoles.equivInLens_substHoles q inst inst' hinst p.body
-  exact procedureDenotation_congr_rename p.parameterNames _ p.parameterNames_length _
-    p.parameterNames_nodup _ trafo _ _ p.return_val hb
-    (fun st args => trafo_get_entry_escape _ _ _ _ args st) trafo_chain_globalL
+  funext args
+  rw [procedureDenotation_eq', procedureDenotation_eq']
+  exact congrFun (procedureDenotation_congr_rename p.parameterNames _ p.parameterNames_length _
+    trafo _ _ p.return_val hb
+    (fun st args => trafo_get_entry_escape _ _ _ _ args st) trafo_chain_globalL) args
 
 namespace ModuleExpression
 
@@ -1008,6 +1141,9 @@ noncomputable def ProcedureWithHoles.ofHole {H : HoleSigs} {sig : ProcedureSigna
   body := .hole n (varLens (.mk "" sig.ret)).intoLocal.toSetter
     ⟨fun σ => wGet sig.params hp 0 σ.locals⟩
   return_val := ⟨fun σ => σ.locals (.mk "" sig.ret)⟩
+  globals := ∅
+  body_within := StmtWithHoles.within_hole (Lens.within_intoLocal _).setter fun _ _ _ => rfl
+  return_val_within _ _ _ := rfl
 
 /-- The wrapper of hole `n`, filled, computes what the procedure in hole `n` computes. -/
 theorem ProcedureWithHoles.procedureDenotation_ofHole {H : HoleSigs} {sig : ProcedureSignature}
@@ -1055,18 +1191,73 @@ theorem FVP.fvP_proc_ofHole_le {H : HoleSigs} {sig : ProcedureSignature}
   · exact reduce_globalL_le_of_le_compl
       (footprint_get_locals_le ⟨fun m => m (.mk "" sig.ret)⟩) _
 
+/-- Weakening keeps a statement within `X`. -/
+theorem StmtWithHoles.Within.weaken {Ω : Type*} {X : Lens Ω VariableAssignment} {h : HoleSigs} :
+    ∀ s : Stmt, s.Within X → (StmtWithHoles.weaken (h := h) s).Within X
+  | .skip, _ => by rw [StmtWithHoles.weaken]; trivial
+  | .sample _ _, hs => by
+      obtain ⟨hx, he⟩ := (show _ ∧ _ from hs)
+      rw [StmtWithHoles.weaken]
+      exact show _ ∧ _ from ⟨hx, he⟩
+  | .call' _ _ _ _ _ _ _, hs => by
+      obtain ⟨hx, hb, hr, hp⟩ := (show _ ∧ _ ∧ _ ∧ _ from hs)
+      rw [StmtWithHoles.weaken]
+      exact show _ ∧ _ ∧ _ ∧ _ from ⟨hx, hb, hr, hp⟩
+  | .seq s t, hs => by
+      obtain ⟨h1, h2⟩ := (show _ ∧ _ from hs)
+      rw [StmtWithHoles.weaken]
+      exact show _ ∧ _ from ⟨StmtWithHoles.Within.weaken s h1, StmtWithHoles.Within.weaken t h2⟩
+  | .ifThenElse _ s t, hs => by
+      obtain ⟨hc, h1, h2⟩ := (show _ ∧ _ ∧ _ from hs)
+      rw [StmtWithHoles.weaken]
+      exact show _ ∧ _ ∧ _ from
+        ⟨hc, StmtWithHoles.Within.weaken s h1, StmtWithHoles.Within.weaken t h2⟩
+  | .while _ s, hs => by
+      obtain ⟨hc, h1⟩ := (show _ ∧ _ from hs)
+      rw [StmtWithHoles.weaken]
+      exact show _ ∧ _ from ⟨hc, StmtWithHoles.Within.weaken s h1⟩
+  termination_by s => s.depth
+  decreasing_by all_goals simp only [StmtWithHoles.depth]; omega
+
 /-- A procedure without holes, in a context of holes it does not use. -/
 noncomputable def ProcedureWithHoles.ofProc {H : HoleSigs} {sig : ProcedureSignature}
-    (q : Procedure sig) : ProcedureWithHoles H sig :=
-  ⟨q.parameterNames, q.parameterNames_length, q.parameterNames_nodup,
-    StmtWithHoles.weaken q.body, q.return_val⟩
+    (q : Procedure sig) : ProcedureWithHoles H sig where
+  parameterNames := q.parameterNames
+  parameterNames_length := q.parameterNames_length
+  parameterNames_nodup := q.parameterNames_nodup
+  body := StmtWithHoles.weaken q.body
+  return_val := q.return_val
+  globals := q.globals
+  body_within := StmtWithHoles.Within.weaken q.body q.body_within
+  return_val_within := q.return_val_within
+
+/-- A weakened statement uses no holes. -/
+theorem StmtWithHoles.holeGlobals_weaken {H : HoleSigs} (inst : H.Instantiation) :
+    ∀ s : Stmt, (StmtWithHoles.weaken (h := H) s).holeGlobals inst = ∅
+  | .skip => by rw [StmtWithHoles.weaken]; rfl
+  | .sample _ _ => by rw [StmtWithHoles.weaken]; rfl
+  | .call' _ _ _ _ _ _ _ => by rw [StmtWithHoles.weaken]; rfl
+  | .seq s t => by
+      rw [StmtWithHoles.weaken, StmtWithHoles.holeGlobals, holeGlobals_weaken inst s,
+        holeGlobals_weaken inst t, Finset.union_empty]
+  | .ifThenElse _ s t => by
+      rw [StmtWithHoles.weaken, StmtWithHoles.holeGlobals, holeGlobals_weaken inst s,
+        holeGlobals_weaken inst t, Finset.union_empty]
+  | .while _ s => by
+      rw [StmtWithHoles.weaken, StmtWithHoles.holeGlobals, holeGlobals_weaken inst s]
+  termination_by s => s.depth
+  decreasing_by all_goals simp only [StmtWithHoles.depth]; omega
 
 @[simp] theorem ProcedureWithHoles.ofProc_instantiate {H : HoleSigs} {sig : ProcedureSignature}
     (q : Procedure sig) (inst : H.Instantiation) :
     (ProcedureWithHoles.ofProc q).instantiate inst = q := by
-  simp only [ProcedureWithHoles.ofProc, ProcedureWithHoles.instantiate,
-    StmtWithHoles.weaken_instantiate]
-  rfl
+  refine ProcedureWithHoles.ext_of rfl ?_ rfl ?_
+  · exact StmtWithHoles.weaken_instantiate inst q.body
+  · cases H with
+    | empty => rfl
+    | cons _ _ =>
+      change q.globals ∪ (StmtWithHoles.weaken q.body).holeGlobals inst = q.globals
+      rw [StmtWithHoles.holeGlobals_weaken, Finset.union_empty]
 
 theorem fvpGS_stmt_weaken {H : HoleSigs} : ∀ s : Stmt,
     FVP.fvpInductiveFunctionGS.stmt (StmtWithHoles.weaken (h := H) s) =

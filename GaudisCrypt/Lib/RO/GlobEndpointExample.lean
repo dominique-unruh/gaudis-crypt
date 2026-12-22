@@ -12,7 +12,7 @@ endpoint `GaudisCrypt.Lib.RO.Instantiate.prhl_instantiate_of_glob`
 We build a concrete adversary procedure `A_ex` that genuinely uses **all three** kinds of
 memory the framework distinguishes:
 
-* a **global** program variable `advG : Variable Nat` (read and written),
+* a **global** program variable `advG : Nat` (a `global_var`, read and written),
 * a **local** variable (of type `Nat`, read and written), and
 * the **oracle holes** — `A_ex` queries the oracle at each of its two inputs `a`, `b` and stores
   the two answers in two `output` locals `r_a`, `r_b`, which it then returns.
@@ -183,9 +183,11 @@ noncomputable def retExG : Getter (output × output) ProgramState :=
 
 section
 
--- The example's global adversary variable (a `Nat` in the program state), assumed disjoint from
--- the random oracle — the *only* structural assumption on the adversary.
-variable (advG : Variable Nat) [instDisj : Lens.Disjoint advG random_oracle_state]
+-- The example's global adversary variable (a `Nat` in the program state).  As a `global_var` it
+-- is disjoint from the random oracle by instance search — the *only* structural fact about the
+-- adversary.  (It is a concrete variable, not a section parameter: a procedure declares the finite
+-- set of globals it touches, which an arbitrary lens is not.)
+global_var advG : Nat
 
 /-- The global variable `advG` viewed inside the program state. -/
 noncomputable def advGL : Lens Nat ProgramState :=
@@ -197,18 +199,19 @@ noncomputable def advGL : Lens Nat ProgramState :=
     then read the global into the `Nat` scratch local (touches both a local and `advG`). -/
 noncomputable def bodyEx : StmtWithHoles roHoles :=
   StmtWithHoles.seq
-    (StmtWithHoles.assign (advGL advG).toSetter (advGL advG).toGetter)
+    (StmtWithHoles.assign advGL.toSetter advGL.toGetter)
     (StmtWithHoles.seq
       (StmtWithHoles.hole HoleIndex.zero raLocalL.toSetter aParamL.toGetter)
       (StmtWithHoles.seq
         (StmtWithHoles.hole HoleIndex.zero rbLocalL.toSetter bParamL.toGetter)
-        (StmtWithHoles.assign natLocalL.toSetter (advGL advG).toGetter)))
+        (StmtWithHoles.assign natLocalL.toSetter advGL.toGetter)))
 
 /-- The example adversary procedure: `bodyEx` returning the observed answer pair `(r_a, r_b)`. -/
 noncomputable def A_ex : ProcedureWithHoles roHoles sigEx :=
   { parameterNames := ["a", "b"]
-    body := bodyEx advG
-    return_val := retExG }
+    body := bodyEx
+    return_val := retExG
+    globals := {advG.var} }
 
 /-- **The genuine lazy ≈ eager invariant.**  `P_ex g₁ g₂` relates the **eager** state `g₁` (whose
     oracle table is the full pre-sampled random function) to the **lazy** state `g₂` (whose oracle
@@ -237,17 +240,16 @@ def P_ex : state → state → Prop :=
 /-! ### Discharging `FVP.fvP_proc A_ex ≤ (random_oracle_state.footprint)ᶜ`
 
 Everything `A_ex` touches — the global `advG`, the locals, and the input parameters — is a lens
-disjoint from `roLift = globalL.chain random_oracle_state` (`advG` by hypothesis `instDisj`, the
+disjoint from `roLift = globalL.chain random_oracle_state` (`advG` as a `global_var`, the
 locals/params through the `localL`/`globalL` split).  So the whole syntactic footprint lands in
 `(roLift.footprint)ᶜ`; reducing through `globalL` (`reduce_le_compl_of_chain`) then lands it in
 `(random_oracle_state.footprint)ᶜ`. -/
 
 -- Each lens the body touches is disjoint from the oracle-table lens `roLift`.
-include instDisj in
 /-- The global adversary lens `advGL` is disjoint from the oracle-table lens `roLift`. -/
-theorem advGL_disj_roLift : Lens.Disjoint (advGL advG) roLift := by
+theorem advGL_disj_roLift : Lens.Disjoint advGL roLift := by
   unfold advGL roLift
-  exact disjoint_chain_common (inA := advG) (inB := random_oracle_state) (hd := instDisj)
+  exact disjoint_chain_common (inA := advG) (inB := random_oracle_state) (hd := inferInstance)
     ProgramState.globalL
 
 theorem natLocalL_disj_roLift : Lens.Disjoint natLocalL roLift := by
@@ -292,22 +294,22 @@ theorem set_le_roLift_compl {γ : Type} (l : Lens γ ProgramState)
 
 /-- The body's syntactic footprint is disjoint from the oracle table.  Two oracle holes just add one
     more `set/get` `sup` summand of the same shape as the single-hole case. -/
-theorem fvP_stmt_bodyEx_le : FVP.fvP_stmt (bodyEx advG) ≤ (roLift.footprint)ᶜ := by
-  rw [show FVP.fvP_stmt (bodyEx advG) =
-      (ProgramDenotation.footprint' (ProgramDenotation.set (advGL advG).toSetter) ⊔
-        (ProgramDenotation.get (⟨fun st => pure ((advGL advG).toGetter.get st)⟩ :
+theorem fvP_stmt_bodyEx_le : FVP.fvP_stmt bodyEx ≤ (roLift.footprint)ᶜ := by
+  rw [show FVP.fvP_stmt bodyEx =
+      (ProgramDenotation.footprint' (ProgramDenotation.set advGL.toSetter) ⊔
+        (ProgramDenotation.get (⟨fun st => pure (advGL.toGetter.get st)⟩ :
           Getter (SubProbability Nat) ProgramState)).footprint) ⊔
       ((ProgramDenotation.footprint' (ProgramDenotation.set raLocalL.toSetter) ⊔
           (ProgramDenotation.get aParamL.toGetter).footprint) ⊔
         ((ProgramDenotation.footprint' (ProgramDenotation.set rbLocalL.toSetter) ⊔
             (ProgramDenotation.get bParamL.toGetter).footprint) ⊔
           (ProgramDenotation.footprint' (ProgramDenotation.set natLocalL.toSetter) ⊔
-            (ProgramDenotation.get (⟨fun st => pure ((advGL advG).toGetter.get st)⟩ :
+            (ProgramDenotation.get (⟨fun st => pure (advGL.toGetter.get st)⟩ :
               Getter (SubProbability Nat) ProgramState)).footprint)))
       from rfl]
   refine sup_le
-    (sup_le (set_le_roLift_compl _ (advGL_disj_roLift advG))
-      (get_lens_le_roLift_compl _ (advGL_disj_roLift advG) _))
+    (sup_le (set_le_roLift_compl _ (advGL_disj_roLift))
+      (get_lens_le_roLift_compl _ (advGL_disj_roLift) _))
     (sup_le
       (sup_le (set_le_roLift_compl _ raLocalL_disj_roLift)
         (get_le_roLift_compl _ aParamL_disj_roLift))
@@ -315,7 +317,7 @@ theorem fvP_stmt_bodyEx_le : FVP.fvP_stmt (bodyEx advG) ≤ (roLift.footprint)�
         (sup_le (set_le_roLift_compl _ rbLocalL_disj_roLift)
           (get_le_roLift_compl _ bParamL_disj_roLift))
         (sup_le (set_le_roLift_compl _ natLocalL_disj_roLift)
-          (get_lens_le_roLift_compl _ (advGL_disj_roLift advG) _))))
+          (get_lens_le_roLift_compl _ (advGL_disj_roLift) _))))
 
 /-- The return getter `retExG` (reading the two answer locals `r_a`, `r_b`) has footprint in
     `(roLift.footprint)ᶜ`.  It factors as `get raLocalL >>= get rbLocalL >>= pure ∘ pair`,
@@ -346,15 +348,15 @@ theorem retExG_le_roLift_compl :
       exact ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_pure _ _)
 
 /-- **The example's footprint disjointness from the random oracle — fully discharged.** -/
-theorem hdisj_ex : FVP.fvP_proc (A_ex advG) ≤ (random_oracle_state.footprint)ᶜ := by
-  rw [show FVP.fvP_proc (A_ex advG) =
-      Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt (bodyEx advG)) ⊔
+theorem hdisj_ex : FVP.fvP_proc A_ex ≤ (random_oracle_state.footprint)ᶜ := by
+  rw [show FVP.fvP_proc A_ex =
+      Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt bodyEx) ⊔
         Lens.reduceFootprint ProgramState.globalL
           ((ProgramDenotation.get retExG).footprint)
       from rfl]
   refine sup_le ?_ ?_
   · exact reduce_le_compl_of_chain ProgramState.globalL random_oracle_state
-      (fvP_stmt_bodyEx_le advG)
+      (fvP_stmt_bodyEx_le)
   · exact reduce_le_compl_of_chain ProgramState.globalL random_oracle_state
       retExG_le_roLift_compl
 
@@ -388,10 +390,10 @@ theorem glob_example_instantiation (args : (sigEx).ParamType)
     (h : ∀ inp : input,
       ProgramDenotation.prhl2 P_ex (random_oracle_query inp) (lazy_query inp) (liftPost P_ex)) :
     ProgramDenotation.prhl2 P_ex
-      (procedureDenotation ((A_ex advG).instantiate RO_eager) args)
-      (procedureDenotation ((A_ex advG).instantiate RO_lazy) args)
+      (procedureDenotation (A_ex.instantiate RO_eager) args)
+      (procedureDenotation (A_ex.instantiate RO_lazy) args)
       (liftPost P_ex) :=
-  prhl_instantiate_of_glob (P := P_ex) (A_ex advG) args (hdisj_ex advG) hrefine_ex hstable_ex h
+  prhl_instantiate_of_glob (P := P_ex) A_ex args hdisj_ex hrefine_ex hstable_ex h
 
 /-- **Collision transfer, read off the coupling's result-equality.**  Running `A_ex` on inputs
     `(a, b)` returns the pair of oracle answers `A_ex` observed for `a` and `b`.  `liftPost P_ex`
@@ -407,11 +409,11 @@ theorem glob_example_collision_transfer (a b : input)
     (h : ∀ inp : input,
       ProgramDenotation.prhl2 P_ex (random_oracle_query inp) (lazy_query inp) (liftPost P_ex)) :
     ProgramDenotation.prhl2 P_ex
-      (procedureDenotation ((A_ex advG).instantiate RO_eager) (a, b))
-      (procedureDenotation ((A_ex advG).instantiate RO_lazy) (a, b))
+      (procedureDenotation (A_ex.instantiate RO_eager) (a, b))
+      (procedureDenotation (A_ex.instantiate RO_lazy) (a, b))
       (fun u v => (a ≠ b ∧ u.1.1 = u.1.2) ↔ (a ≠ b ∧ v.1.1 = v.1.2)) :=
-  output_win_transfer (P := P_ex) (A_ex advG) (a, b) (fun r => a ≠ b ∧ r.1 = r.2)
-    (hdisj_ex advG) hrefine_ex hstable_ex h
+  output_win_transfer (P := P_ex) A_ex (a, b) (fun r => a ≠ b ∧ r.1 = r.2)
+    hdisj_ex hrefine_ex hstable_ex h
 
 /-- **End-to-end collision transfer for the worked adversary — no coupling hypothesis.**
     The per-query `h` of `glob_example_collision_transfer` is pointwise unsatisfiable for the
@@ -423,10 +425,10 @@ theorem glob_example_collision_transfer (a b : input)
     on `A_ex`'s output transfers between the lazy and eager (real) games unconditionally. -/
 theorem glob_example_collision_transfer_games (a b : input) :
     ProgramDenotation.prhl2 (fun σ₁ σ₂ : state => σ₁ = σ₂)
-      (do lazy_init; procedureDenotation ((A_ex advG).instantiate RO_lazy) (a, b))
-      (do random_oracle_init; procedureDenotation ((A_ex advG).instantiate RO_eager) (a, b))
+      (do lazy_init; procedureDenotation (A_ex.instantiate RO_lazy) (a, b))
+      (do random_oracle_init; procedureDenotation (A_ex.instantiate RO_eager) (a, b))
       (fun u v => (a ≠ b ∧ u.1.1 = u.1.2) ↔ (a ≠ b ∧ v.1.1 = v.1.2)) :=
-  output_win_transfer_games (A_ex advG) (a, b) (fun r => a ≠ b ∧ r.1 = r.2) (hdisj_ex advG)
+  output_win_transfer_games A_ex (a, b) (fun r => a ≠ b ∧ r.1 = r.2) hdisj_ex
 
 end
 
@@ -442,7 +444,9 @@ the region is bounded by `bVar`'s lens region (standard upper-bound assembly) an
 
 section QSyn
 
-variable (bVar : Variable Bool)
+-- A concrete global (not a section parameter): a procedure declares the finite set of globals
+-- it touches, which an arbitrary lens is not.
+global_var bVar : Bool
 
 /-- The (trivial) signature of the syntactic `q` program: no parameters, `Unit` result. -/
 def sigQ : ProcedureSignature := ⟨[], Unit⟩
@@ -461,9 +465,9 @@ noncomputable def flipG : Getter (SubProbability Bool) ProgramState :=
 
 /-- The body of the syntactic `q`: `if b then b ←$ ¾-bias else b ←$ fair`. -/
 noncomputable def bodyQ : Stmt :=
-  .ifThenElse (bPS bVar).toGetter
-    (.sample (bPS bVar).toSetter biasG)
-    (.sample (bPS bVar).toSetter flipG)
+  .ifThenElse bPS.toGetter
+    (.sample bPS.toSetter biasG)
+    (.sample bPS.toSetter flipG)
 
 /-- The (trivial) return value of `q_syn`. -/
 def retQ : Getter Unit ProgramState := ⟨fun _ => ()⟩
@@ -472,8 +476,9 @@ def retQ : Getter Unit ProgramState := ⟨fun _ => ()⟩
     abelian-footprint kernel `qKer` on the `bVar` component. -/
 noncomputable def q_syn : ProcedureWithHoles .empty sigQ where
   parameterNames := []
-  body := bodyQ bVar
+  body := bodyQ
   return_val := retQ
+  globals := {bVar.var}
 
 /-- Reading a constant getter is `pure` (the leaf footprint of a constant is trivial). -/
 private lemma get_const_eq_pure {γ : Type} (v : γ) :
@@ -483,34 +488,34 @@ private lemma get_const_eq_pure {γ : Type} (v : γ) :
 /-- **(ii) of the sandwich**: the syntactic region of `q_syn` is bounded by `bVar`'s lens region —
     every leaf reads/writes `bVar` (through `globalL`) or a constant, and the `globalL`-reduction
     of the chained region lands in `bVar.footprint`. -/
-theorem fvP_qsyn_le : FVP.fvP_proc (q_syn bVar) ≤ bVar.footprint := by
-  have hget : (ProgramDenotation.get (bPS bVar).toGetter).footprint ≤ (bPS bVar).footprint :=
-    ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_get (bPS bVar))
-  have hset : ProgramDenotation.footprint' (ProgramDenotation.set (bPS bVar).toSetter)
-      ≤ (bPS bVar).footprint := by
+theorem fvP_qsyn_le : FVP.fvP_proc q_syn ≤ bVar.footprint := by
+  have hget : (ProgramDenotation.get bPS.toGetter).footprint ≤ bPS.footprint :=
+    ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_get bPS)
+  have hset : ProgramDenotation.footprint' (ProgramDenotation.set bPS.toSetter)
+      ≤ bPS.footprint := by
     rw [ProgramDenotation.footprint']
     exact iSup_le fun ret =>
       ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_set _ ret)
-  have hbias : (ProgramDenotation.get biasG).footprint ≤ (bPS bVar).footprint := by
+  have hbias : (ProgramDenotation.get biasG).footprint ≤ bPS.footprint := by
     rw [show biasG = (⟨fun _ => toSubProbability GaudisCrypt.CounterExamples.biasPMF⟩ :
         Getter (SubProbability Bool) ProgramState) from rfl,
       get_const_eq_pure]
     exact ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_pure _ _)
-  have hflip : (ProgramDenotation.get flipG).footprint ≤ (bPS bVar).footprint := by
+  have hflip : (ProgramDenotation.get flipG).footprint ≤ bPS.footprint := by
     rw [show flipG = (⟨fun _ => toSubProbability GaudisCrypt.CounterExamples.flipPMF⟩ :
         Getter (SubProbability Bool) ProgramState) from rfl,
       get_const_eq_pure]
     exact ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_pure _ _)
-  rw [show FVP.fvP_proc (q_syn bVar) =
-      Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt (bodyQ bVar)) ⊔
+  rw [show FVP.fvP_proc q_syn =
+      Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt bodyQ) ⊔
         Lens.reduceFootprint ProgramState.globalL ((ProgramDenotation.get retQ).footprint) from rfl]
   refine sup_le ?_ ?_
   · refine le_trans (Lens.reduceFootprint_mono _ ?_) (reduce_chain_footprint_le _ bVar)
-    rw [show FVP.fvP_stmt (bodyQ bVar) =
-        (ProgramDenotation.get (bPS bVar).toGetter).footprint ⊔
-          ((ProgramDenotation.footprint' (ProgramDenotation.set (bPS bVar).toSetter) ⊔
+    rw [show FVP.fvP_stmt bodyQ =
+        (ProgramDenotation.get bPS.toGetter).footprint ⊔
+          ((ProgramDenotation.footprint' (ProgramDenotation.set bPS.toSetter) ⊔
               (ProgramDenotation.get biasG).footprint) ⊔
-            (ProgramDenotation.footprint' (ProgramDenotation.set (bPS bVar).toSetter) ⊔
+            (ProgramDenotation.footprint' (ProgramDenotation.set bPS.toSetter) ⊔
               (ProgramDenotation.get flipG).footprint)) from rfl]
     exact sup_le hget (sup_le (sup_le hset hbias) (sup_le hset hflip))
   · refine le_trans (Lens.reduceFootprint_mono _ ?_) (reduce_chain_footprint_le _ bVar)
@@ -519,36 +524,36 @@ theorem fvP_qsyn_le : FVP.fvP_proc (q_syn bVar) ≤ bVar.footprint := by
     exact ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_pure _ _)
 
 /-- **(i) of the sandwich**: `bVar`'s conditional-abort tests live in `q_syn`'s syntactic region.
-    The `x₀`-slice of the `if`-condition read is the *chained* test `(bPS bVar).testKer x₀`;
+    The `x₀`-slice of the `if`-condition read is the *chained* test `bPS.testKer x₀`;
     feeding the `globalL`-reduction a point input on the (trivial) locals and a constant-accept
     weight reduces it to the state-level test `bVar.testKer x₀`, which is therefore a *generator*
     of `Lens.reduceFootprint globalL (fvP_stmt bodyQ) ≤ FVP.fvP_proc q_syn`. -/
 theorem testKer_mem_fvP_qsyn (x₀ : Bool) :
-    bVar.testKer x₀ ∈ (FVP.fvP_proc (q_syn bVar)).updates := by
+    bVar.testKer x₀ ∈ (FVP.fvP_proc q_syn).updates := by
   classical
-  have hgetst : ∀ st, ProgramDenotation.get (bPS bVar).toGetter st
-      = (pure ((bPS bVar).get st, st) :
+  have hgetst : ∀ st, ProgramDenotation.get bPS.toGetter st
+      = (pure (bPS.get st, st) :
           SubProbability (Bool × ProgramState)) := fun _ => rfl
   -- the chained test is a generator (an `x₀`-slice) of the condition-read leaf
-  have h1 : (bPS bVar).testKer x₀ ∈
-      ((ProgramDenotation.get (bPS bVar).toGetter).footprint).updates := by
+  have h1 : bPS.testKer x₀ ∈
+      ((ProgramDenotation.get bPS.toGetter).footprint).updates := by
     refine (Footprint.from_le_iff _ _).mp le_rfl ⟨x₀, ?_⟩
     funext st
     simp only [hgetst, SubProbability.pure_bind]
-    by_cases h : (bPS bVar).get st = x₀
+    by_cases h : bPS.get st = x₀
     · rw [if_pos h]
-      exact (show (bPS bVar).testKer x₀ st = pure st from if_pos h).symm
+      exact (show bPS.testKer x₀ st = pure st from if_pos h).symm
     · rw [if_neg h]
-      exact (show (bPS bVar).testKer x₀ st = ⊥ from if_neg h).symm
+      exact (show bPS.testKer x₀ st = ⊥ from if_neg h).symm
   -- transport into the body region
-  have h2 : (bPS bVar).testKer x₀ ∈ (FVP.fvP_stmt (bodyQ bVar)).updates := by
-    have hle : (ProgramDenotation.get (bPS bVar).toGetter).footprint
-        ≤ FVP.fvP_stmt (bodyQ bVar) := by
-      rw [show FVP.fvP_stmt (bodyQ bVar) =
-          (ProgramDenotation.get (bPS bVar).toGetter).footprint ⊔
-            ((ProgramDenotation.footprint' (ProgramDenotation.set (bPS bVar).toSetter) ⊔
+  have h2 : bPS.testKer x₀ ∈ (FVP.fvP_stmt bodyQ).updates := by
+    have hle : (ProgramDenotation.get bPS.toGetter).footprint
+        ≤ FVP.fvP_stmt bodyQ := by
+      rw [show FVP.fvP_stmt bodyQ =
+          (ProgramDenotation.get bPS.toGetter).footprint ⊔
+            ((ProgramDenotation.footprint' (ProgramDenotation.set bPS.toSetter) ⊔
                 (ProgramDenotation.get biasG).footprint) ⊔
-              (ProgramDenotation.footprint' (ProgramDenotation.set (bPS bVar).toSetter) ⊔
+              (ProgramDenotation.footprint' (ProgramDenotation.set bPS.toSetter) ⊔
                 (ProgramDenotation.get flipG).footprint)) from rfl]
       exact le_sup_left
     exact hle h1
@@ -565,40 +570,40 @@ theorem testKer_mem_fvP_qsyn (x₀ : Bool) :
     rw [dif_pos hne]
     exact ProgramState.globalL.set_get _ _
   have h3 : Lens.reduceSubProbability ProgramState.globalL
-      ((bPS bVar).testKer x₀, fun _ => (pure β₀ : SubProbability _),
+      (bPS.testKer x₀, fun _ => (pure β₀ : SubProbability _),
         fun _ => (pure () : SubProbability Unit))
       = bVar.testKer x₀ := by
     funext m
     change ((pure β₀ : SubProbability _).hbind fun m' =>
-        ((bPS bVar).testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, m'))).hbind fun m'' =>
+        (bPS.testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, m'))).hbind fun m'' =>
           (pure () : SubProbability Unit).hbind fun _ =>
             (pure (ProgramState.globalL.get m'') : SubProbability state))
       = bVar.testKer x₀ m
     simp only [SubProbability.pure_hbind]
     rw [SubProbability.hbind_eq_bind]
-    have hcond : (bPS bVar).get (ProgramState.globalL.splitSpace.invFun (m, β₀)) = bVar.get m := by
+    have hcond : bPS.get (ProgramState.globalL.splitSpace.invFun (m, β₀)) = bVar.get m := by
       change bVar.get (ProgramState.globalL.get
           (ProgramState.globalL.splitSpace.invFun (m, β₀))) = bVar.get m
       rw [hinv m]
     by_cases h : bVar.get m = x₀
-    · rw [show (bPS bVar).testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, β₀))
+    · rw [show bPS.testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, β₀))
             = pure (ProgramState.globalL.splitSpace.invFun (m, β₀))
           from if_pos (hcond.trans h), SubProbability.pure_bind, hinv m]
       exact (show bVar.testKer x₀ m = pure m from if_pos h).symm
-    · rw [show (bPS bVar).testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, β₀))
+    · rw [show bPS.testKer x₀ (ProgramState.globalL.splitSpace.invFun (m, β₀))
             = ⊥ from if_neg (fun hc => h (hcond.symm.trans hc)), SubProbability.bot_bind]
       exact (show bVar.testKer x₀ m = ⊥ from if_neg h).symm
   -- generator membership in the reduction, then into `fvP_proc`
   have h4 : bVar.testKer x₀
-      ∈ (Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt (bodyQ bVar))).updates := by
+      ∈ (Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt bodyQ)).updates := by
     refine (Footprint.from_le_iff _ _).mp le_rfl ?_
-    exact ⟨((bPS bVar).testKer x₀, fun _ => (pure β₀ : SubProbability _),
+    exact ⟨(bPS.testKer x₀, fun _ => (pure β₀ : SubProbability _),
         fun _ => (pure () : SubProbability Unit)),
       ⟨h2, Set.mem_univ _, Set.mem_univ _⟩, h3⟩
-  have h5 : Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt (bodyQ bVar))
-      ≤ FVP.fvP_proc (q_syn bVar) := by
-    rw [show FVP.fvP_proc (q_syn bVar) =
-        Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt (bodyQ bVar)) ⊔
+  have h5 : Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt bodyQ)
+      ≤ FVP.fvP_proc q_syn := by
+    rw [show FVP.fvP_proc q_syn =
+        Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt bodyQ) ⊔
           Lens.reduceFootprint ProgramState.globalL ((ProgramDenotation.get retQ).footprint) from rfl]
     exact le_sup_left
   exact h5 h4
@@ -609,18 +614,18 @@ theorem testKer_mem_fvP_qsyn (x₀ : Bool) :
     same program, where the two notions provably differ
     (`CounterExamples.exists_indistinguishable_touched_getter_ne`). -/
 theorem qsyn_indistinguishable_iff_touched_getter_eq (σ σ' : state) :
-    (FVP.fvP_proc (q_syn bVar)).indistinguishable σ σ' ↔
-      (FVP.fvP_proc (q_syn bVar)).touched_getter.get σ
-        = (FVP.fvP_proc (q_syn bVar)).touched_getter.get σ' :=
+    (FVP.fvP_proc q_syn).indistinguishable σ σ' ↔
+      (FVP.fvP_proc q_syn).touched_getter.get σ
+        = (FVP.fvP_proc q_syn).touched_getter.get σ' :=
   Footprint.indistinguishable_iff_touched_getter_eq_of_sandwich
-    (testKer_mem_fvP_qsyn bVar) (fvP_qsyn_le bVar) σ σ'
+    (testKer_mem_fvP_qsyn) (fvP_qsyn_le) σ σ'
 
 /-- The concrete form: `q_syn`'s tests see exactly the variable `bVar`. -/
 theorem qsyn_indistinguishable_iff_get_eq (σ σ' : state) :
-    (FVP.fvP_proc (q_syn bVar)).indistinguishable σ σ' ↔ bVar.get σ = bVar.get σ' :=
-  ⟨fun h => Footprint.get_eq_of_indistinguishable_of_testKer_mem (testKer_mem_fvP_qsyn bVar) h,
-    fun h => (qsyn_indistinguishable_iff_touched_getter_eq bVar σ σ').mpr
-      (Footprint.touched_getter_eq_of_le (fvP_qsyn_le bVar)
+    (FVP.fvP_proc q_syn).indistinguishable σ σ' ↔ bVar.get σ = bVar.get σ' :=
+  ⟨fun h => Footprint.get_eq_of_indistinguishable_of_testKer_mem (testKer_mem_fvP_qsyn) h,
+    fun h => (qsyn_indistinguishable_iff_touched_getter_eq σ σ').mpr
+      (Footprint.touched_getter_eq_of_le (fvP_qsyn_le)
         ((bVar.footprint_touched_getter_eq_iff σ σ').mpr h))⟩
 
 /-- **`glob q_syn = b`** (EasyCrypt's `glob Q = {b}`), stated with the touched getter: the
@@ -630,11 +635,11 @@ theorem qsyn_indistinguishable_iff_get_eq (σ σ' : state) :
     literal equality is ill-typed).  Proved *observationally*: both sides are the
     indistinguishability relation of the region. -/
 theorem qsyn_touched_getter_eq_iff_get_eq (σ σ' : state) :
-    (FVP.fvP_proc (q_syn bVar)).touched_getter.get σ
-        = (FVP.fvP_proc (q_syn bVar)).touched_getter.get σ'
+    (FVP.fvP_proc q_syn).touched_getter.get σ
+        = (FVP.fvP_proc q_syn).touched_getter.get σ'
       ↔ bVar.get σ = bVar.get σ' :=
-  (qsyn_indistinguishable_iff_touched_getter_eq bVar σ σ').symm.trans
-    (qsyn_indistinguishable_iff_get_eq bVar σ σ')
+  (qsyn_indistinguishable_iff_touched_getter_eq σ σ').symm.trans
+    (qsyn_indistinguishable_iff_get_eq σ σ')
 
 end QSyn
 

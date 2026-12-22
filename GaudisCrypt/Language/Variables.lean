@@ -271,6 +271,43 @@ instance varLens.instDisjoint (n₁ n₂ : String) (T₁ T₂ : Type) (i₁ : No
       (varLens (@VariableName.mk n₂ T₂ i₂ k₂ h₂)) :=
   varLens_disjoint VariableName.ne_of_nameNe
 
+/-- Equality of variable names, classically: a name carries a type, and equality of types is not
+decidable.  What `Finset VariableName` needs for `∪`, `insert` and the literals `{x, y}`; whether
+two literal names differ is found by `VariableName.NameNe`, not by this instance. -/
+noncomputable instance VariableName.instDecidableEq : DecidableEq VariableName :=
+  Classical.decEq _
+
+open Classical in
+/-- The slots of the variables in `G`, as one lens: its content assigns a value to each variable
+in `G`.  `varsetLens ↑p.globals` is what a procedure's code may touch of the globals
+(`ProcedureWithHoles.body_within`). -/
+noncomputable def varsetLens (G : Set VariableName) :
+    Lens ((v : G) → v.1.type) VariableAssignment where
+  get m v := m v.1
+  set f m w := if h : w ∈ G then f ⟨w, h⟩ else m w
+  set_get m f := by funext v; simp [v.2]
+  set_set m f f' := by funext w; by_cases h : w ∈ G <;> simp [h]
+  get_set m := by funext w; by_cases h : w ∈ G <;> simp [h]
+
+/-- Two assignments look the same through `varsetLens G` iff they agree on every variable in
+`G`. -/
+theorem varsetLens_get_eq_iff {G : Set VariableName} {m m' : VariableAssignment} :
+    (varsetLens G).get m = (varsetLens G).get m' ↔ ∀ v ∈ G, m v = m' v := by
+  constructor
+  · intro h v hv
+    exact congrFun h ⟨v, hv⟩
+  · intro h
+    funext v
+    exact h v.1 v.2
+
+@[simp] theorem varsetLens_get_apply (G : Set VariableName) (m : VariableAssignment) (v : G) :
+    (varsetLens G).get m v = m v.1 := rfl
+
+open Classical in
+theorem varsetLens_set_apply (G : Set VariableName) (f : (v : G) → v.1.type)
+    (m : VariableAssignment) (w : VariableName) :
+    (varsetLens G).set f m w = if h : w ∈ G then f ⟨w, h⟩ else m w := rfl
+
 /-! ## Writing arguments into parameter slots -/
 
 /-- Write an argument tuple `typeListToTuple tys` into the slots `names.zip tys`, first
@@ -525,6 +562,9 @@ its `Lens.IsGlobalVar` instance, so that globals are found disjoint by instance 
 mention implicit section variables (`variable {D : Type}`, then `global_var m : FMap D D`): they
 are inferred from `T`.
 
+Also declared: `x.var : VariableName`, the variable name itself (an `abbrev`), which is how the
+`globals` of a procedure name `x`.
+
 The name's key proof is the theorem `x.key_eq : k = VariableName.encode "N.x"`, proven once here.
 With the proof `rfl` (as `VariableName.mk` makes it), every use of the `Lens.IsGlobalVar` instance
 would evaluate `encode "N.x"` again — in instance search, to match the proof against the pattern
@@ -540,8 +580,11 @@ macro_rules
     let k := Lean.Syntax.mkNumLit (toString (VariableName.encode full.toString))
     let kx := Lean.mkIdentFrom x (x.getId ++ `key_eq)
     let thm ← `(command| variable_name_key_theorem $kx $n)
+    let xv := Lean.mkIdentFrom x (x.getId ++ `var)
     let rest ← `($[$doc?]? noncomputable def $x : Lens $T VariableAssignment :=
         varLens (@VariableName.mk $n $T _ $k $kx)
+      /-- The variable name of the global variable (what a procedure's `globals` list). -/
+      noncomputable abbrev $xv : VariableName := @VariableName.mk $n $T _ $k $kx
       instance : Lens.IsGlobalVar ($x : Lens $T VariableAssignment)
           (@VariableName.mk $n $T _ $k $kx) :=
         ⟨rfl, HEq.rfl⟩)

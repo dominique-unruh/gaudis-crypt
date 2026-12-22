@@ -1742,7 +1742,8 @@ def elabProcedure (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   elabGenerated (← `(command| theorem $instThmId:ident $bs* :
     ($argsId : GaudisCrypt.HoleSigs.Instantiation $hCtx) →
       $instLhs = $instTerm :=
-    fun $argsId => rfl))
+    fun $argsId => GaudisCrypt.ProcedureWithHoles.ext_of rfl rfl rfl
+      (by procedure_globals_eq)))
   return some { fn, declId, declRef, usedPos, calleeExprs, callees := callees.map (⟨·⟩),
                 instThmId, paramNames := procParamIds }
 

@@ -58,11 +58,23 @@ theorem hoareStmt_of_writesKeep {β : Type*} (G : VariableAssignment → β) (c 
   | .sample x _, hs => hoare_pre (hoare_sample_wp x _) fun σ hσ a _ => (hs a σ).trans hσ
   | .call' x ns hl hn body r p, hs => by
       obtain ⟨hx, hb⟩ := (show _ ∧ _ from hs)
-      have hp : hoareProc (fun _ g => G g = c) ⟨ns, hl, hn, body, r⟩ (fun _ g => G g = c) :=
-        hoareProc_of_body fun a => hoare_pre (hoareStmt_of_writesKeep G c body hb)
-          fun σ hσ => hσ.1
-      exact hoare_pre (hoare_call_wp x ⟨ns, hl, hn, body, r⟩ p hp _)
-        fun σ hσ => ⟨hσ, fun v g hg => (hx v _).trans hg⟩
+      have hbody := hoareStmt_iff_wp.mp (hoareStmt_of_writesKeep G c body hb)
+      refine hoareStmt_of_wp fun σ hσ => ?_
+      simp only [programDenotation, wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG,
+        AsSetter.toS, id_eq]
+      have h0 := hbody ⟨σ.globals, VariableAssignment.setParams ns _ hl (p.get σ)
+        VariableAssignment.init⟩ hσ
+      simp only [ProgramDenotation.wp, SubProbability.expected_hbind, expected_pure] at h0 ⊢
+      convert h0 using 2
+      · rfl
+      funext u
+      have hu : G (x.set (r.get u.2) (ProgramState.globalL.set u.2.globals σ)).globals =
+          G u.2.globals := hx _ _
+      by_cases hm : G u.2.globals = c
+      · rw [Set.indicator_of_notMem (by simpa [hu] using hm),
+          Set.indicator_of_notMem (by simpa using hm)]
+      · rw [Set.indicator_of_mem (by simpa [hu] using hm),
+          Set.indicator_of_mem (by simpa using hm)]
   | .seq s t, hst =>
       have hs := (show _ ∧ _ from hst).1
       have ht := (show _ ∧ _ from hst).2

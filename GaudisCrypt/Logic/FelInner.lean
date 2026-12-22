@@ -235,14 +235,7 @@ partial def expDecrSplit' (g : MVarId) (fuel : Nat := 256) : TacticM (List MVarI
     try
       let [g'] ← g.apply (mkConst ``Or.inl []) | throwError "Or.inl"
       let ty ← instantiateMVars (← g'.getType)
-      let ty' := ty.replace fun e =>
-        if e.isAppOfArity ``ProcedureWithHoles.mk 7 then
-          match e.getArg! 5 with
-          | .app (.app (.app (.const ``ProcedureWithHoles.body _) _) _) p => some p
-          | .proj _ 3 p => some p
-          | _ => none
-        else none
-      let g' ← g'.replaceTargetDefEq ty'
+      let g' ← g'.replaceTargetDefEq (foldCalleeEwp ty)
       try withReducible g'.assumption catch _ => g'.assumption
       return []
     catch _ =>

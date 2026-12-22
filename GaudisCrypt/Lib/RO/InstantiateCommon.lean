@@ -1,4 +1,5 @@
 import GaudisCrypt.Language.Programs
+import GaudisCrypt.Syntax.ProcedureWithin
 import GaudisCrypt.Lib.RO.TransferConvert
 import GaudisCrypt.Logic.PRHL.Prhl
 import GaudisCrypt.Logic.PRHL2
@@ -84,6 +85,7 @@ noncomputable def RO_lazy_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_lazy_body
   return_val := outL.toGetter
+  globals := {random_oracle_state.var}
 
 
 /-- The eager oracle as a closed procedure. -/
@@ -91,6 +93,7 @@ noncomputable def RO_eager_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_eager_body
   return_val := outL.toGetter
+  globals := {random_oracle_state.var}
 
 
 /-- The lazy instantiation of the single oracle hole. -/
@@ -596,14 +599,14 @@ theorem procDenot_core {sig : ProcedureSignature}
     lifts to `globalL.liftSubProbability f ∈ Yᶜ` (Fubini), so the body and return getter commute
     with it, and `procDenot_core` then commutes the whole procedure with `f`. -/
 theorem procedureDenotation_inFootprint_reduce {sig : ProcedureSignature}
-    (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup)
+    (ns : List String) (hl : ns.length = sig.params.length)
     (b : Stmt)
     (r : Getter sig.ret ProgramState)
     (av : sig.ParamType)
     (Y : Footprint ProgramState)
     (hb : (programDenotation b).footprint ≤ Y)
     (hr : (ProgramDenotation.get r).footprint ≤ Y) :
-    (procedureDenotation ⟨ns, hl, hn, b, r⟩ av).inFootprint
+    (procedureDenotation' ns hl b r av).inFootprint
       (Lens.reduceFootprint ProgramState.globalL Y) := by
   rw [inFootprint_iff_clean]
   intro f hf
@@ -626,11 +629,11 @@ theorem procedureDenotation_inFootprint_reduce {sig : ProcedureSignature}
   have hbc := (inFootprint_iff_clean.mp (ProgramDenotation.inFootprint_of_footprint_le hb)) _ hF
   have hrc := (inFootprint_iff_clean.mp (ProgramDenotation.inFootprint_of_footprint_le hr)) _ hF
   funext σ
-  let P : Procedure sig := ⟨ns, hl, hn, b, r⟩
-  rw [show procedureDenotation P av
-      = (fun st => programDenotation b ⟨st, P.initLocals av⟩
+  let init := VariableAssignment.setParams ns sig.params hl av VariableAssignment.init
+  rw [show procedureDenotation' ns hl b r av
+      = (fun st => programDenotation b ⟨st, init⟩
           >>= fun w => pure (r.get w.2, w.2.globals)) from rfl]
-  exact procDenot_core r σ f (programDenotation b) (P.initLocals av) hbc hrc
+  exact procDenot_core r σ f (programDenotation b) init hbc hrc
 
 /-- **The `call'` leaf's footprint is bounded by FV's syntactic footprint.**  The nested call
     denotation is `get p; zoom globalL (procedureDenotation …); set x`; each piece is bounded — the
@@ -660,13 +663,13 @@ theorem fvP_stmt_call_le {holes : HoleSigs} {sig : ProcedureSignature}
   · exact le_trans le_sup_right (le_trans le_sup_right le_sup_right)
   · refine iSup_le fun av => ?_
     refine le_trans (ProgramDenotation.footprint_bind_le _ _) (sup_le ?_ ?_)
-    · show (ProgramState.globalL.lift (procedureDenotation ⟨ns, hl, hn, b, r⟩ av)).footprint ≤ _
+    · show (ProgramState.globalL.lift (procedureDenotation' ns hl b r av)).footprint ≤ _
       refine le_trans (lift_footprint_le _ _) ?_
       set Y := (programDenotation b).footprint ⊔ (ProgramDenotation.get r).footprint with hY
-      have hpr : (procedureDenotation ⟨ns, hl, hn, b, r⟩ av).footprint
+      have hpr : (procedureDenotation' ns hl b r av).footprint
           ≤ Lens.reduceFootprint ProgramState.globalL Y :=
         ProgramDenotation.footprint_le_of_inFootprint
-          (procedureDenotation_inFootprint_reduce ns hl hn b r av Y le_sup_left le_sup_right)
+          (procedureDenotation_inFootprint_reduce ns hl b r av Y le_sup_left le_sup_right)
       refine le_trans (Lens.liftFootprint_mono _ hpr) ?_
       have hYle : Y ≤ FVP.fvP_stmt b ⊔ (ProgramDenotation.get r).footprint := by
         refine sup_le ?_ le_sup_right
@@ -792,10 +795,10 @@ only by the fact that the whole generic block lives here, downstream of `FV.lean
 theorem procedureDenotation_inFootprint_fvP_proc {sig : ProcedureSignature}
     (P : Procedure sig) (args : sig.ParamType) :
     (procedureDenotation P args).inFootprint (FVP.fvP_proc P) := by
-  obtain ⟨ns, hl, hn, b, r⟩ := P
+  obtain ⟨ns, hl, hn, b, r, _, _, _⟩ := P
   have hbody : (programDenotation b).footprint ≤ FVP.fvP_stmt b :=
     le_trans (programDenotation_footprint_le_fvP_stmt b) (fvP_stmt_le_FVP b)
-  have h := procedureDenotation_inFootprint_reduce ns hl hn b r args
+  have h := procedureDenotation_inFootprint_reduce ns hl b r args
     (FVP.fvP_stmt b ⊔ (ProgramDenotation.get r).footprint)
     (le_trans hbody le_sup_left) le_sup_right
   rw [Lens.reduceFootprint_sup] at h

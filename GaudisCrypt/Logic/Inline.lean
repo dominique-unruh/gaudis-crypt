@@ -1068,12 +1068,12 @@ theorem FixesEntry.chain {names : List String} {tys : List Type}
 /-- **The procedure-level statement**: flattening the body of a procedure does not change what it
 computes, given that the renaming leaves the entry state and the globals alone. -/
 theorem procedureDenotation_congr {sig : ProcedureSignature} (names : List String)
-    (hlen : names.length = sig.params.length) (hnodup : names.Nodup)
+    (hlen : names.length = sig.params.length)
     (l : Lens ProgramState ProgramState) (b b' : Stmt) (r : Getter sig.ret ProgramState)
     (hb : b.EquivInLens b' l) (hinit : FixesEntry names sig.params hlen l)
     (hglobL : l.chain ProgramState.globalL = ProgramState.globalL) :
-    procedureDenotation (⟨names, hlen, hnodup, b', l.chainGetter r⟩ : Procedure sig)
-      = procedureDenotation (⟨names, hlen, hnodup, b, r⟩ : Procedure sig) := by
+    procedureDenotation' names hlen b' (l.chainGetter r)
+      = procedureDenotation' names hlen b r := by
   have hglob : ∀ τ, (l.get τ).globals = τ.globals := fun τ =>
     congrArg (fun L : Lens VariableAssignment ProgramState => L.get τ) hglobL
   funext argv st
@@ -1759,7 +1759,7 @@ def callData? (e : Expr) : MetaM (Option CallData) := do
       unless args.size == 5 do return none
       let p ← whnf args[3]!
       let pa := p.getAppArgs
-      unless p.isAppOfArity ``ProcedureWithHoles.mk 7 do return none
+      unless p.isAppOfArity ``ProcedureWithHoles.mk 10 do return none
       return some { sig := args[1]!, lvalue := args[2]!, names := pa[2]!, hlen := pa[3]!,
                     hnodup := pa[4]!, body := pa[5]!, retVal := pa[6]!, args := args[4]! }
   | _ => return none
@@ -2294,7 +2294,7 @@ def inProcedure {α : Type} (p : Expr) (pass : Expr → Array String → MetaM (
       {indentExpr hCtx}"
   let sig := ty.getAppArgs[1]!
   let pW ← whnf p
-  unless pW.isAppOfArity ``ProcedureWithHoles.mk 7 do
+  unless pW.isAppOfArity ``ProcedureWithHoles.mk 10 do
     throwError "the procedure is not spelled out:{indentExpr p}"
   let pa := pW.getAppArgs
   let (names, hlen, hnodup, body, retVal) := (pa[2]!, pa[3]!, pa[4]!, pa[5]!, pa[6]!)
@@ -2304,19 +2304,20 @@ def inProcedure {α : Type} (p : Expr) (pass : Expr → Array String → MetaM (
   let tys ← mkAppM ``ProcedureSignature.params #[sig]
   let hinit ← fixesEntryProof names tys hlen res.trafo
   let proof ← mkAppOptM ``procedureDenotation_congr
-    #[some sig, some names, some hlen, some hnodup, some res.trafo, some body,
+    #[some sig, some names, some hlen, some res.trafo, some body,
       some res.stmt, some retVal, some res.proof, some hinit,
       some (← keepsGlobalsProof res.trafo)]
-  -- `procedureDenotation ⟨…, ret'⟩ = procedureDenotation ⟨…, ret⟩`, along the cleaning of `ret'`
-  let mkProc (s rv : Expr) : MetaM Expr := mkAppOptM ``ProcedureWithHoles.mk
-    #[some hCtx, some sig, some names, some hlen, some hnodup, some s, some rv]
-  let proc' ← mkProc res.stmt r.expr
+  -- `procedureDenotation' … ret' = procedureDenotation' … ret`, along the cleaning of `ret'`
+  let mkDen (s rv : Expr) : MetaM Expr := mkAppOptM ``procedureDenotation'
+    #[some sig, some names, some hlen, some s, some rv]
+  -- the new procedure, with the `globals` its code mentions (as `proc` would make it)
+  let _ := hnodup
+  let proc' ← ProgramSyntax.mkProcedure hCtx sig names hlen hnodup res.stmt r.expr
   let proof ← match r.proof? with
     | none => pure proof
     | some h => do
         let motive ← withLocalDeclD `g (← inferType r.expr) fun g => do
-          mkLambdaFVars #[g] (← mkEq (← mkAppM ``procedureDenotation #[← mkProc res.stmt g])
-            (← mkAppM ``procedureDenotation #[← mkProc body retVal]))
+          mkLambdaFVars #[g] (← mkEq (← mkDen res.stmt g) (← mkDen body retVal))
         mkEqNDRec motive proof h
   let proof ← mkExpectedTypeHint proof
     (← mkEq (← mkAppM ``procedureDenotation #[proc']) (← mkAppM ``procedureDenotation #[p]))
@@ -2428,7 +2429,7 @@ partial def procCore (e : Expr) : MetaM Expr := do
 /-- Is this a procedure written out — a `ProcedureWithHoles.mk`, possibly under the `let`
 telescope that binds its holes? -/
 def isProcLiteral (e : Expr) : MetaM Bool :=
-  return (← procCore e).isAppOfArity ``ProcedureWithHoles.mk 7
+  return (← procCore e).isAppOfArity ``ProcedureWithHoles.mk 10
 
 /-- `‹literal tuple›.lookup ‹literal index›`, computed.  This is what the three
 `HoleSigs.Instantiation.lookup_*` lemmas say, and each of them is `rfl`, so the result is

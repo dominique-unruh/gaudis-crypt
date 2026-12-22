@@ -19,6 +19,40 @@ applies.
 
 namespace GaudisCrypt
 
+/-- `Procedure.ewp` of the procedure with the given parts (a call carries the parts of its
+callee, not the procedure). -/
+noncomputable def Procedure.ewp' {sig : ProcedureSignature} (names : List String)
+    (hlen : names.length = sig.params.length) (body : Stmt) (ret : Getter sig.ret ProgramState)
+    (args : sig.ParamType) (G : sig.ret → VariableAssignment → ENNReal) :
+    VariableAssignment → ENNReal :=
+  (procedureDenotation' names hlen body ret args).wp fun r => G r.1 r.2
+
+theorem Procedure.ewp_eq_ewp' {sig} (p : Procedure sig) :
+    p.ewp = Procedure.ewp' p.parameterNames p.parameterNames_length p.body p.return_val := rfl
+
+/-- The expectation after a call, from the parts of the callee. -/
+theorem Stmt.ewp_call' {sig : ProcedureSignature} (x : Setter sig.ret ProgramState)
+    (ns : List String) (hl : ns.length = sig.params.length) (hn : ns.Nodup) (body : Stmt)
+    (r : Getter sig.ret ProgramState) (args : Getter sig.ParamType ProgramState)
+    (g : ProgramState → ENNReal) :
+    Stmt.ewp (StmtWithHoles.call' (h := .empty) x ns hl hn body r args) g
+      = fun σ => Procedure.ewp' ns hl body r (args.get σ)
+          (fun v gl => g (x.set v (ProgramState.globalL.set gl σ))) σ.globals := by
+  funext σ
+  simp only [Stmt.ewp, programDenotation, wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG,
+    AsSetter.toS, id_eq, Procedure.ewp']
+  rfl
+
+/-- A callee's expectation, as its body's from the initial locals. -/
+theorem Procedure.ewp'_eq_body {sig : ProcedureSignature} (names : List String)
+    (hlen : names.length = sig.params.length) (body : Stmt) (ret : Getter sig.ret ProgramState)
+    (a : sig.ParamType) (F : VariableAssignment → ENNReal) (g : VariableAssignment) :
+    Procedure.ewp' names hlen body ret a (fun _ g' => F g') g =
+      Stmt.ewp body (fun τ => F τ.globals)
+        ⟨g, VariableAssignment.setParams names sig.params hlen a VariableAssignment.init⟩ := by
+  simp only [Procedure.ewp', Stmt.ewp, ProgramDenotation.wp, procedureDenotation',
+    SubProbability.expected_hbind, expected_pure]
+
 /-- Each write of the statement keeps `G` of the globals, and each call either is to a procedure
 that does not increase `φ ∘ G` in expectation or satisfies `ExpDecr` itself. -/
 def StmtWithHoles.ExpDecr {β : Type*} (G : VariableAssignment → β) (φ : β → ENNReal)
@@ -26,7 +60,7 @@ def StmtWithHoles.ExpDecr {β : Type*} (G : VariableAssignment → β) (φ : β 
   | .skip => True
   | .sample x _ => ∀ v σ, G (x.set v σ).globals = G σ.globals
   | .call' (sig := sig) x ns hl hn body r _ => (∀ v σ, G (x.set v σ).globals = G σ.globals) ∧
-      ((∀ a g, Procedure.ewp (⟨ns, hl, hn, body, r⟩ : Procedure sig) a
+      ((∀ a g, Procedure.ewp' (sig := sig) ns hl body r a
           (fun _ g' => φ (G g')) g ≤ φ (G g)) ∨ body.ExpDecr G φ)
   | .hole _ _ _ => False
   | .seq s t => s.ExpDecr G φ ∧ t.ExpDecr G φ
@@ -59,8 +93,7 @@ theorem Stmt.ewp_le_of_expDecr {β : Type*} (G : VariableAssignment → β) (φ 
       exact Stmt.ewp_const_le _ _ _
   | .call' (sig := sig) x ns hl hn body r p, hs, σ => by
       obtain ⟨hx, hc⟩ := (show _ ∧ _ from hs)
-      show Stmt.ewp (Stmt.call x (⟨ns, hl, hn, body, r⟩ : Procedure sig) p) _ σ ≤ _
-      rw [Stmt.ewp_call]
+      rw [Stmt.ewp_call']
       have hfun : (fun (v : sig.ret) (gl : VariableAssignment) =>
           φ (G (x.set v (ProgramState.globalL.set gl σ)).globals)) = fun _ gl => φ (G gl) := by
         funext v gl
@@ -69,7 +102,7 @@ theorem Stmt.ewp_le_of_expDecr {β : Type*} (G : VariableAssignment → β) (φ 
       simp only [hfun]
       rcases hc with hq | hb
       · exact hq _ _
-      · rw [Procedure.ewp_eq_body]
+      · rw [Procedure.ewp'_eq_body]
         exact Stmt.ewp_le_of_expDecr G φ body hb _
   | .hole n _ _, hs, _ => nomatch n
   | .seq s t, hst, σ => by
@@ -99,6 +132,19 @@ theorem Procedure.ewp_le_of_expDecr {sig} {β : Type*} (G : VariableAssignment �
   rw [Procedure.ewp_eq_body]
   exact Stmt.ewp_le_of_expDecr G φ p.body hp _
 
+open Lean in
+/-- Replace `Procedure.ewp' p.parameterNames … p.body p.return_val` (the callee of a call, by its
+parts) by `Procedure.ewp p`, which it unfolds to. -/
+def foldCalleeEwp (ty : Lean.Expr) : Lean.Expr :=
+  ty.replace fun e =>
+    if e.isAppOfArity ``Procedure.ewp' 5 then
+      match e.getArg! 3 with
+      | .app (.app (.app (.const ``ProcedureWithHoles.body _) _) _) p =>
+        some (mkApp2 (.const ``Procedure.ewp []) (e.getArg! 0) p)
+      | .proj _ 3 p => some (mkApp2 (.const ``Procedure.ewp []) (e.getArg! 0) p)
+      | _ => none
+    else none
+
 open Lean Meta Elab Tactic in
 /-- Split a goal `StmtWithHoles.ExpDecr G φ s` down to its single writes, as `stmtPredSplit` does
 for `WritesKeep`; at a call, first try to close the step-lemma alternative by a hypothesis. -/
@@ -112,18 +158,11 @@ partial def expDecrSplit (g : MVarId) (fuel : Nat := 256) : TacticM (List MVarId
     let s ← saveState
     try
       let [g'] ← g.apply (mkConst ``Or.inl []) | throwError "Or.inl"
-      -- the callee is spelled out field by field (`⟨p.parameterNames, …, p.body, p.return_val⟩`):
-      -- fold it back to `p` (eta), then look for a step lemma about `p` at reducible transparency
+      -- the callee is spelled out by its parts (`ewp' p.parameterNames … p.body p.return_val`):
+      -- fold it back to `p.ewp`, then look for a step lemma about `p` at reducible transparency
       -- (comparing different module procedures by unfolding them is expensive)
       let ty ← instantiateMVars (← g'.getType)
-      let ty' := ty.replace fun e =>
-        if e.isAppOfArity ``ProcedureWithHoles.mk 7 then
-          match e.getArg! 5 with
-          | .app (.app (.app (.const ``ProcedureWithHoles.body _) _) _) p => some p
-          | .proj _ 3 p => some p
-          | _ => none
-        else none
-      let g' ← g'.replaceTargetDefEq ty'
+      let g' ← g'.replaceTargetDefEq (foldCalleeEwp ty)
       withReducible g'.assumption
       return []
     catch _ =>

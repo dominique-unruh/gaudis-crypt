@@ -38,14 +38,14 @@ def r0 : Getter sig.ret ProgramState := ⟨fun _ => ()⟩
 
 /-- Two oracle procedures with different bodies. -/
 def skipP : Procedure sig :=
-  ({ parameterNames := [], body := .skip, return_val := r0 } : ProcedureWithHoles .empty sig)
+  ({ parameterNames := [], body := .skip, return_val := r0, globals := ∅ } : ProcedureWithHoles .empty sig)
 def seqP : Procedure sig :=
-  ({ parameterNames := [], body := .seq .skip .skip, return_val := r0 } :
+  ({ parameterNames := [], body := .seq .skip .skip, return_val := r0, globals := ∅ } :
     ProcedureWithHoles .empty sig)
 
 /-- A procedure with one hole: it calls the hole. -/
 def q : ProcedureWithHoles holes sig :=
-  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0 }
+  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0, globals := ∅ }
 
 /-- The callee body of a call. -/
 def cb : {h : HoleSigs} → StmtWithHoles h → Option (StmtWithHoles .empty)
@@ -67,7 +67,7 @@ theorem core2 (p : ProcedureWithHoles holes sig) :
   intro h
   have h1 := congrArg (fun P : Procedure sig => isSkip P.body) (h skipP)
   have h2 := congrArg (fun P : Procedure sig => isSkip P.body) (h seqP)
-  obtain ⟨ns, hl, hn, body, rv⟩ := p
+  obtain ⟨ns, hl, hn, body, rv, _, _, _⟩ := p
   cases body <;>
     simp [ProcedureWithHoles.instantiate, StmtWithHoles.instantiate, StmtWithHoles.call, isSkip,
       skipP, seqP] at h1 h2
@@ -82,7 +82,7 @@ theorem core1 (p : ProcedureWithHoles holes sig) :
       cb] using this
   have h1 := key skipP
   have h2 := key seqP
-  obtain ⟨ns, hl, hn, body, rv⟩ := p
+  obtain ⟨ns, hl, hn, body, rv, _, _, _⟩ := p
   cases body with
   | hole n x a =>
     cases n with

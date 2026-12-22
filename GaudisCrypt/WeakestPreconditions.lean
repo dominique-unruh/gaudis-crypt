@@ -567,8 +567,8 @@ theorem wp_procWrap {sig : ProcedureSignature}
     decompose a procedure into its fields; this resurfaces the named procedure. -/
 @[simp] theorem procedureWithHoles_eta {holes : HoleSigs}
     {sig : ProcedureSignature} (p : ProcedureWithHoles holes sig) :
-    (⟨p.parameterNames, p.parameterNames_length, p.parameterNames_nodup, p.body, p.return_val⟩
-      : ProcedureWithHoles holes sig) = p := rfl
+    (⟨p.parameterNames, p.parameterNames_length, p.parameterNames_nodup, p.body, p.return_val,
+      p.globals, p.body_within, p.return_val_within⟩ : ProcedureWithHoles holes sig) = p := rfl
 
 
 /-! ## Generic program/wp toolkit (re-homed from `ProgramRange.lean`)

@@ -133,4 +133,25 @@ def unexpandEval : Unexpander
   | `($_ $x) => `(§$x)
   | _ => throw ()
 
+/-- Lift a program variable used as an l-value into a setter on the full current state
+`ProgramState`.  Dispatch is on the lens's *container* `M`: a global lens
+(`M = VariableAssignment`, the globals)
+is lifted with `Lens.intoGlobal`, a full-state lens (`M = ProgramState`, e.g. a local
+variable `localVarLens "x" T`) is kept as-is.  The content type `A` is deliberately
+*not* a class parameter — resolution then only needs `M` (always concrete from the
+argument), and the result's content unifies with the expected type as an ordinary,
+postponable constraint.  (That is what lets a `call` result l-value resolve even before
+the callee's `sig` is known.) -/
+class LiftLens (M : Type u) where
+  lift {A : Type} : Lens A M → Setter A ProgramState
+
+instance : LiftLens VariableAssignment where
+  lift x := x.intoGlobal.toSetter
+instance : LiftLens ProgramState where lift x := x.toSetter
+
+/-- User-facing l-value lift; the container `M` and the content `A` are inferred.
+The result is a `Setter` (l-values only ever `set`). -/
+def liftLens {A : Type} {M : Type u} [LiftLens M] (x : Lens A M) : Setter A ProgramState :=
+  LiftLens.lift x
+
 end GaudisCrypt

@@ -4,6 +4,8 @@ import GaudisCrypt.Language.Programs
 import Metatheory.STLCext.Normalization
 import Metatheory.STLCext.Confluence
 
+noncomputable section
+
 namespace GaudisCrypt.TypedModules
 
 open GaudisCrypt
@@ -1166,11 +1168,11 @@ private lemma instantiate_congr {Δ : ModuleContext} {holes : HoleSigs} (args : 
     proc.instantiate (basicTermHoleLookup holes
       (Metatheory.STLCext.Term.toBasicTerm _ _ (isBasicType_toModuleTuple (Δ := Δ) args)))
     = proc.instantiate args := by
-  obtain ⟨_, _, _, body, _⟩ := proc
-  simp only [ProcedureWithHoles.instantiate]
-  congr 1
-  exact StmtWithHoles.instantiate_congr_of_agree body
-    (fun n => basicTermHoleLookup_toModuleTuple (Δ := Δ) args n)
+  refine ProcedureWithHoles.ext_of rfl ?_ rfl ?_
+  · exact StmtWithHoles.instantiate_congr_of_agree proc.body
+      (fun n => basicTermHoleLookup_toModuleTuple (Δ := Δ) args n)
+  · exact HoleSigs.Instantiation.unionGlobals_congr _ _
+      (fun n => basicTermHoleLookup_toModuleTuple (Δ := Δ) args n) _ _
 
 /-- `toModuleTuple inst` always satisfies `IsProcTuple`. -/
 lemma toModuleTuple_isProcTuple {Δ : ModuleContext} {holes : HoleSigs}
@@ -2004,3 +2006,5 @@ theorem test : myMod.main = testMain := by
 end Demo
 
 end GaudisCrypt.TypedModules
+
+end

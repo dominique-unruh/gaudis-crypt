@@ -65,7 +65,8 @@ noncomputable def Procedure.trivial (s : ProcedureSignature) (h : Nonempty s.ret
      parameterNames_length := wNames_length _ _
      parameterNames_nodup := wNames_nodup _ _
      body := .skip
-     return_val := ⟨fun _ => Classical.choice h⟩ } : ProcedureWithHoles .empty s)
+     return_val := ⟨fun _ => Classical.choice h⟩
+     globals := ∅ } : ProcedureWithHoles .empty s)
 
 theorem Procedure.fvP_trivial_le (s : ProcedureSignature) (h : Nonempty s.ret)
     (R : Footprint VariableAssignment) : FVP.fvP_proc (Procedure.trivial s h) ≤ R :=

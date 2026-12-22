@@ -34,14 +34,14 @@ def a0 : Getter sig.ParamType ProgramState := ⟨fun _ => ()⟩
 def r0 : Getter sig.ret ProgramState := ⟨fun _ => ()⟩
 
 def skipP : Procedure sig :=
-  ({ parameterNames := [], body := .skip, return_val := r0 } : ProcedureWithHoles .empty sig)
+  ({ parameterNames := [], body := .skip, return_val := r0, globals := ∅ } : ProcedureWithHoles .empty sig)
 def seqP : Procedure sig :=
-  ({ parameterNames := [], body := .seq .skip .skip, return_val := r0 } :
+  ({ parameterNames := [], body := .seq .skip .skip, return_val := r0, globals := ∅ } :
     ProcedureWithHoles .empty sig)
 
 /-- A procedure with one hole: it calls the hole. -/
 def q : ProcedureWithHoles holes sig :=
-  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0 }
+  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0, globals := ∅ }
 
 abbrev Qe : ModuleExpression := .procHoles (holes := holes) trivial q
 
@@ -237,7 +237,7 @@ abbrev holes2 : HoleSigs := .cons sig (.cons sig .empty)
 
 /-- A procedure with two holes that calls the first only. -/
 def q2 : ProcedureWithHoles holes2 sig :=
-  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0 }
+  { parameterNames := [], body := .hole .zero x0 a0, return_val := r0, globals := ∅ }
 
 /-- `fun Y => q2[Y, junk]`: `junk` is handed over and never called. -/
 noncomputable def Mjunk (junk : Procedure sig) : Module (.arr (.proc sig) (.proc sig)) :=
@@ -323,21 +323,25 @@ theorem isSkip_instantiate {h : HoleSigs} (s : StmtWithHoles h) (i : h.Instantia
     isSkip (s.instantiate i) = isSkip s := by
   cases s <;> rfl
 
-/-- The callee of a call. -/
-def calleeOf : {h : HoleSigs} → StmtWithHoles h → Option (Σ s : ProcedureSignature, Procedure s)
-  | _, .call' (sig := s) _ ns hl hn b r _ =>
-    some ⟨s, (ProcedureWithHoles.mk ns hl hn b r : ProcedureWithHoles .empty s)⟩
+/-- The callee of a call: its signature, parameter names, body and return value. -/
+def calleeOf : {h : HoleSigs} → StmtWithHoles h →
+    Option (Σ s : ProcedureSignature, List String × Stmt × Getter s.ret ProgramState)
+  | _, .call' (sig := s) _ ns _ _ b r _ => some ⟨s, ns, b, r⟩
   | _, _ => none
 
 /-- `q[P]` has `P` in it: the wrapping is injective. -/
 theorem q_instantiate_inj (P P' : Procedure sig) (h : q.instantiate P = q.instantiate P') :
     P = P' := by
   have h1 := congrArg (fun R : Procedure sig => calleeOf R.body) h
-  obtain ⟨n, l, d, b, r⟩ := P
-  obtain ⟨n', l', d', b', r'⟩ := P'
+  have h2 := congrArg ProcedureWithHoles.globals h
+  obtain ⟨n, l, d, b, r, G, hb, hr⟩ := P
+  obtain ⟨n', l', d', b', r', G', hb', hr'⟩ := P'
   simp [ProcedureWithHoles.instantiate, q, StmtWithHoles.instantiate, StmtWithHoles.call,
     calleeOf] at h1
+  simp [ProcedureWithHoles.instantiate, q, HoleSigs.Instantiation.unionGlobals,
+    StmtWithHoles.holeGlobals] at h2
   obtain ⟨rfl, rfl, rfl⟩ := h1
+  subst h2
   rfl
 
 /-- The identity depends only on the wrapped oracle `q[X]` (which determines `X`). -/

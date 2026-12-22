@@ -113,7 +113,7 @@ deriving Inhabited
 def side (sig p : Lean.Expr) : MetaM Side := do
   let rp ← Flatten.unfoldProcedure p
   let p' ← instantiateMVars rp.expr
-  unless p'.isAppOfArity ``ProcedureWithHoles.mk 7 do
+  unless p'.isAppOfArity ``ProcedureWithHoles.mk 10 do
     throwError "proc: no literal procedure for{indentExpr p}"
   let some tys ← ModuleDecl.listLit? (← whnf (mkApp (mkConst ``ProcedureSignature.params) sig))
     | throwError "proc: the parameter list of{indentExpr sig}\nis not a list literal"

@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.ExpressionSyntax
+import GaudisCrypt.Syntax.ProcedureWithin
 import GaudisCrypt.Syntax.ProgramSyntax
 import GaudisCrypt.Syntax.ModuleSyntax
 import GaudisCrypt.Syntax.HoareSyntax

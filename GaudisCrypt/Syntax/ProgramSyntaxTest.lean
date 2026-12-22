@@ -8,18 +8,14 @@ namespace GaudisCrypt.ProgTest
 
 open GaudisCrypt
 
-axiom a : Lens Nat VariableAssignment
-axiom b : Lens Nat VariableAssignment
-axiom c : Lens Bool VariableAssignment
-axiom d : Lens Nat VariableAssignment
-
--- `Lens.pair` needs disjointness of the paired lenses (resolved at the concrete lenses).
--- For nested tuples `(a, b), d` the `disjoint3'` instance derives
--- `Lens.Disjoint (a.pair b) d` from the pairwise ones.
-axiom a_b_disjoint : Lens.Disjoint a b
-axiom a_d_disjoint : Lens.Disjoint a d
-axiom b_d_disjoint : Lens.Disjoint b d
-attribute [instance] a_b_disjoint a_d_disjoint b_d_disjoint
+-- Global variables (a procedure's `globals` are read off them, so they have to be declared
+-- variables, not opaque lenses).  `Lens.pair` needs disjointness of the paired lenses, found by
+-- instance search for declared globals; for nested tuples `(a, b), d` the `disjoint3'` instance
+-- derives `Lens.Disjoint (a.pair b) d` from the pairwise ones.
+global_var a : Nat
+global_var b : Nat
+global_var c : Bool
+global_var d : Nat
 
 noncomputable def prog_assign : Stmt := GaudiProg[
   a <- $a + 1;
@@ -566,7 +562,8 @@ info: { parameterNames := ["x"], parameterNames_length := ⋯, parameterNames_no
   body :=
     StmtWithHoles.assign (liftLens (localVarLens "u" ℕ VariableName.encode._key.u))
       { get := fun st ↦ §(localVarLens "x" ℕ VariableName.encode._key.x) },
-  return_val := { get := fun st ↦ §(localVarLens "u" ℕ VariableName.encode._key.u) } } : proctype (ℕ) -> ℕ
+  return_val := { get := fun st ↦ §(localVarLens "u" ℕ VariableName.encode._key.u) }, globals := ∅, body_within := ⋯,
+  return_val_within := ⋯ } : proctype (ℕ) -> ℕ
 -/
 #guard_msgs in
 set_option pp.gaudisCrypt false in
@@ -580,7 +577,7 @@ slots back into names where it can. -/
 -- the variable is the slot: no binder is left in the term
 example : (proc (x : Nat) : Nat { return $x })
     = { parameterNames := ["x"], body := .skip,
-        return_val := ⟨fun st => (localVarLens "x" Nat).get st⟩ } := rfl
+        return_val := ⟨fun st => (localVarLens "x" Nat).get st⟩, globals := ∅ } := rfl
 
 -- a statement sequence with local variables
 /--
