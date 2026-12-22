@@ -17,6 +17,7 @@ import GaudisCrypt.Language.ModuleExpressionConfluence
 import GaudisCrypt.Language.ModuleExpressionNormalization
 import GaudisCrypt.Language.ModuleExpressionsTest
 import GaudisCrypt.Language.Modules
+import GaudisCrypt.Language.ModuleGlobals
 import GaudisCrypt.Language.ModulesTest
 import GaudisCrypt.Language.Modules.InductiveFunctions
 import GaudisCrypt.Language.Programs
@@ -28,6 +29,7 @@ import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.ExpressionSyntaxTest
 import GaudisCrypt.Syntax.ProgramSyntaxTest
 import GaudisCrypt.Syntax.ModuleSyntaxTest
+import GaudisCrypt.Syntax.ModuleGlobSyntaxTest
 import GaudisCrypt.Syntax.HoareSyntaxTest
 import GaudisCrypt.Syntax.PHoareSyntaxTest
 import GaudisCrypt.Syntax.ModuleApplicationSyntaxTest

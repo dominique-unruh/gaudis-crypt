@@ -6,6 +6,7 @@ import GaudisCrypt.Syntax.HoareSyntax
 import GaudisCrypt.Syntax.PHoareSyntax
 import GaudisCrypt.Syntax.ModuleApplicationSyntax
 import GaudisCrypt.Syntax.PrSyntax
+import GaudisCrypt.Syntax.ModuleGlobSyntax
 
 /-! # Concrete syntax
 
