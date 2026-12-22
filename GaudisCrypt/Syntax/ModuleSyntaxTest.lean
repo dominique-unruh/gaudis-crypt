@@ -509,7 +509,7 @@ module MkPoly {α : Type} [Inhabited α] : (Poly (α := α)) {
   proc use(_x : α) : Bool { return true };
 }
 example {α : Type} [Inhabited α] : Poly.use (MkPoly (α := α)) = MkPoly.use (α := α) := by
-  simp only [MkPoly, Poly.use, Poly.mk, Module.snd_pair']
+  simp only [MkPoly, Poly.use, Poly.mk, Module.snd_pair', Module.fst_pair']
 
 -- and with module parameters as well, so that `apply_simp`'s right-hand side is the record too
 module WrapSized (n : Nat) using (S : Sized n) : (Sized n) {
@@ -565,6 +565,8 @@ warning, since it is much more likely to be a module parameter written without `
 warning: module: the Lean parameter `A` has a module type (TestModule).  If it is meant to be a module parameter, write it after `using`.
 
 Disable this warning with `set_option linter.gaudisCrypt.using false`.
+---
+warning: `module Warned` declares no module type. Modules without a module type are deprecated: declare one (`moduletype T { … }`) and use it (`module Warned : T { … }`).
 -/
 #guard_msgs(warning, drop info) in
 module Warned (A : TestModule) {
@@ -660,7 +662,11 @@ structure PartlyNamed.Structure — the record of its fields
 def PartlyNamed.f — the field f
 def PartlyNamed.f.utilities — that field as a module, and the lemmas about it
 @[simp] lemma PartlyNamed.f.mk_simp — that field of a module built by mk
+def PartlyNamed.vars — the field vars
+def PartlyNamed.vars.utilities — that field as a module, and the lemmas about it
+@[simp] lemma PartlyNamed.vars.mk_simp — that field of a module built by mk
 def PartlyNamed.mk — the module built from a record
+@[simp] lemma PartlyNamed.mk_globals — the globals of a module built by mk
 def PartlyNamed.structure — the record of a module's fields
 @[simp] lemma PartlyNamed.mk_destruct — round-trip: destructing a built module
 @[simp] lemma PartlyNamed.destruct_mk — round-trip: rebuilding a destructed module
@@ -789,15 +795,15 @@ error: module: could not prove that the alias `ThroughDef.only`, applied, is its
 Tactic `apply` failed: could not unify the conclusion of `@ModuleExpression.reduce_snd_congr`
   (ModuleExpression.snd ?a).reduce = (ModuleExpression.snd ?c).reduce
 with the goal
-  (Outer.expression.app (Inner.only.expression.app S.expression)).reduce =
-    (Outer.expression.app (Rewrapped S).expression).reduce
+  (Outer.expression.app ((Inner.only.expression.app S.expression).pair (ModuleExpression.varset ∅))).fst.reduce =
+    (Outer.expression.app (Rewrapped S).expression).fst.reduce
 
 Note: The full type of `@ModuleExpression.reduce_snd_congr` is
   ∀ {a c : ModuleExpression}, a.reduce = c.reduce → a.snd.reduce = c.snd.reduce
 
 S : OneField
-⊢ (Outer.expression.app (Inner.only.expression.app S.expression)).reduce =
-    (Outer.expression.app (Rewrapped S).expression).reduce
+⊢ (Outer.expression.app ((Inner.only.expression.app S.expression).pair (ModuleExpression.varset ∅))).fst.reduce =
+    (Outer.expression.app (Rewrapped S).expression).fst.reduce
 -/
 #guard_msgs(error, drop info) in
 module ThroughDef using (S : OneField) {
@@ -817,3 +823,67 @@ module NotAProc using (S : TestModule) {
 }
 
 end Experiment
+
+/-! ### Module variables (`var x : T;`)
+
+`module X { var x : T; … }` declares the global variable `X.x` (named as `global_var` would name
+it), and its varset is the last component of `X`'s record (the field `vars` of a `moduletype`).
+`X.globals_eq` lists the globals of `X`: its own variables, and those its procedures use (callees'
+included). -/
+
+namespace ModuleVarTest
+
+moduletype Counter {
+  proc incr () -> Unit;
+  proc get () -> Nat;
+}
+
+global_var other : Nat
+
+module C : Counter {
+  var x : Nat;
+  var unused : Bool;
+  proc incr () : Unit { C.x <- $C.x + $other; return () };
+  proc get () : Nat { return $x };
+}
+
+-- `$x` inside `C` is `C.x`; the variable name of `C.x` is `C.x.var`
+example : C.x = varLens C.x.var := rfl
+example : Counter.vars C = Module.varset {C.x.var, C.unused.var} := by
+  simp only [C, Counter.vars.mk_simp]
+-- a declared variable counts even if no procedure uses it
+example : globalsOfModule C = {C.x.var, C.unused.var, other.var} := C.globals_eq
+
+-- a module without variables: `vars` keeps its default
+module D : Counter {
+  proc incr () : Unit { _ <- call C.incr (); return () };
+  proc get = C.get;
+}
+example : globalsOfModule D = {C.x.var, other.var} := D.globals_eq
+-- (`D.vars` exists all the same)
+example : D.vars = Module.varset ∅ := rfl
+
+-- a functor: the parameters contribute nothing, the callees that are not parameters do
+module G using (O : Counter) : Counter {
+  var w : Nat;
+  proc incr () : Unit { _ <- call O.incr (); G.w <- 3; return () };
+  proc get () : Nat { _ <- call C.incr (); return $G.w };
+}
+example : globalsOfModule G = {G.w.var, C.x.var, other.var} := G.globals_eq
+
+module H using (O : Counter, P : Counter) : Counter {
+  proc incr () : Unit { _ <- call O.incr (); _ <- call P.incr (); return () };
+  proc get = P.get;
+}
+example : globalsOfModule H = ∅ := H.globals_eq
+
+-- anonymous modules (deprecated): the varset only if they declare variables, so that a single
+-- procedure without variables stays that procedure
+module Anon1 { proc f () : Nat { return 1 }; }
+example : (Anon1 : procmod () → Nat) = Anon1 := rfl
+module Anon2 { var q : Nat; proc f () : Nat { return $Anon2.q }; }
+example : (Anon2 : (procmod () → Nat) ×ₘ Module.Varset) = Anon2 := rfl
+example : Anon2.vars = Module.varset {Anon2.q.var} := rfl
+example : globalsOfModule Anon2 = {Anon2.q.var} := Anon2.globals_eq
+
+end ModuleVarTest

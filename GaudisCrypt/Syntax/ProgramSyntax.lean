@@ -606,9 +606,13 @@ partial def collectGlobals (env : Environment) (e : Lean.Expr)
       let acc ← collectGlobals env args[args.size - 3]! acc
       return ← collectGlobals env args[args.size - 1]! acc
   -- a lens into the locals (`L.intoLocal`, `localL.chain L`): its slots are not globals
-  if e.isAppOf ``Lens.intoLocal ||
+  if e.isAppOf ``Lens.intoLocal || e.isAppOf ``localVarLens ||
       (e.isAppOfArity ``Lens.chain 5 && (e.getArg! 3).isConstOf ``ProgramState.localL) then
     return acc
+  -- a tuple l-value: its two lenses (not its disjointness instance, whose proof mentions the
+  -- slots of the locals outside of `intoLocal`)
+  if e.isAppOfArity ``Lens.pair 6 then
+    return ← collectGlobals env (e.getArg! 4) (← collectGlobals env (e.getArg! 3) acc)
   if e.isAppOfArity ``varLens 1 && !e.hasLooseBVars then
     let (vars, callees, visited) := acc
     return (push vars e.appArg!, callees, visited)

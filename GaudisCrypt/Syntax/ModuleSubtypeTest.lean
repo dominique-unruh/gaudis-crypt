@@ -41,7 +41,7 @@ module UseFlip using (F : Flip) {
 
 -- a `Coin` where a `Flip` is expected; the coercion is the record of `Coin`'s `flip`
 example : UseFlip(FairCoin).main =
-    Module.app UseFlip (Flip.mk { flip := Coin.flip FairCoin }) := rfl
+    Module.app UseFlip (Flip.mk { flip := Coin.flip FairCoin, vars := Coin.vars FairCoin }) := rfl
 #roundtrip UseFlip(FairCoin).main
 
 -- in a module body

@@ -193,6 +193,8 @@ warning: declaration uses `sorry`
 example (R : ℤ → ℤ → Prop) :
     equiv[ Twice(Inc).main ~ Twice(Inc2).main : ={arg, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
+  -- (`Twice` calls `Orc.get Inc`, `Inc_Inc2` is about `Inc.get`: the record's field, by `mk_simp`)
+  simp only [Inc, Inc2, Orc.get.mk_simp]
   equiv_call Inc_Inc2
   trace_state
   all_goals sorry
@@ -210,12 +212,12 @@ module FwT using (O : Orc) : Orc {
 }
 
 theorem Fw_Inc_Inc2 : equiv[ Fw(Inc).get ~ Fw(Inc2).get : ={arg, cCount} ==> ={res, cCount} ] := by
-  simp only [Fw.apply_simp, Fw.get.apply_simp]
+  simp only [Fw.apply_simp, Fw.get.apply_simp, Inc, Inc2, Orc.get.mk_simp]
   exact Inc_Inc2
 
 theorem FwT_Inc_Inc2 :
     equiv[ FwT(Inc).get ~ FwT(Inc2).get : ={arg, cCount} ==> ={res, cCount} ] := by
-  simp only [FwT.apply_simp, Orc.get.mk_simp, FwT.get.apply_simp]
+  simp only [FwT.apply_simp, Orc.get.mk_simp, FwT.get.apply_simp, Inc, Inc2]
   exact Inc_Inc2
 
 /--
@@ -623,7 +625,8 @@ example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
 -- restriction `{-R}` is shown for `Inc` (`fp_finite`, `fp_disjoint`), not given by hand
 -- (`@A_ll Inc ⟨by fp_finite, by fp_disjoint⟩ h`)
 include A_ll in
-example (h : islossless Inc.get) : islossless A(Inc).run := A_ll(Inc) h
+example (h : islossless Inc.get) : islossless A(Inc).run :=
+  A_ll(Inc) (by simpa only [Inc, Orc.get.mk_simp] using h)
 
 -- `call (_ : I)`, `I` without a `={…}` part: `glob A` is kept without being named
 /--

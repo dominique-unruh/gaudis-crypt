@@ -125,6 +125,18 @@ theorem Module.pair_fst_snd' : (Module.fst' m).pair' (Module.snd' m) = m := by
 abbrev Module.Unit := Module .unit
 noncomputable def Module.unit : Module .unit := ModuleExpression.unit.toModule .unit
 
+/-- The module type of a set of global variables: the last component of every `moduletype`,
+holding the variables a module declares (`var x : T;` in `module`). -/
+abbrev Module.Varset := Module .varset
+
+/-- The set of global variables `vs` as a module. -/
+noncomputable def Module.varset (vs : Finset VariableName) : Module.Varset :=
+  (ModuleExpression.varset vs).toModule (.varset vs)
+
+@[simp] theorem Module.varset_expression (vs : Finset VariableName) :
+    (Module.varset vs).expression = .varset vs :=
+  ModuleExpression.reduce_of_normal .varset
+
 class IsModule (T : Type _) where
   moduleTypeRep : ModuleTypeRep
   isModule : T = Module moduleTypeRep := by rfl
@@ -179,6 +191,10 @@ A goal about a field of an *abstract* module — `S : CommitmentScheme` a parame
 record — can only make progress by unfolding the accessor, and a tactic cannot know the accessor's
 name.  This set is how `procApply` reaches them. -/
 register_simp_attr module_accessor
+
+/-- Simp set computing `globalsOfModule` of a module built from procedures and variable sets
+(`Language/ModuleGlobals.lean`, and the `N.mk_globals` lemma of every `moduletype N`). -/
+register_simp_attr module_globals
 
 /-- What is derivable about a field accessor `acc : M → T` of a module type, bundled into one
 declaration.
@@ -362,6 +378,17 @@ noncomputable def Module.procWithHoles {holes : HoleSigs} {sig : ProcedureSignat
   | .cons y x =>
     show Module (.arr (HoleSigs.cons y x).toModuleTypeRepTuple (.proc sig))
     from (ModuleExpression.procHoles (by trivial) p).toModule
+
+/-- A procedure module's expression is the procedure. -/
+theorem Module.proc_expression {sig} (p : Procedure sig) :
+    (Module.proc p).expression = .proc p :=
+  ModuleExpression.reduce_of_normal .proc
+
+/-- A procedure with (at least one) hole as a module: its expression is the procedure. -/
+theorem Module.procWithHoles_expression_cons {y x sig} (p : ProcedureWithHoles (.cons y x) sig) :
+    (Module.procWithHoles p).expression = .procHoles (by trivial) p := by
+  unfold Module.procWithHoles
+  exact ModuleExpression.reduce_of_normal .procHoles
 
 /-! ## Applying a procedure-with-holes to its callees
 

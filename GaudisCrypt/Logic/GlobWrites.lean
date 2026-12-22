@@ -335,7 +335,7 @@ partial def goModule (g : MVarId) (fuel : Nat := 64) : MetaM Unit := g.withConte
   throwError "fp_writes: a module of type{indentExpr rep}"
 
 /-- The procedures of a module (`Module.Proc` leaves of its module type, by `Module.fst'` and
-`Module.snd'`). -/
+`Module.snd'`; a varset leaf has none). -/
 partial def procsOf (M : Lean.Expr) (fuel : Nat := 32) : MetaM (Array Lean.Expr) := do
   if fuel == 0 then throwError "fp_writes: gave up"
   let T ← whnf (← inferType M)
@@ -347,6 +347,8 @@ partial def procsOf (M : Lean.Expr) (fuel : Nat := 32) : MetaM (Array Lean.Expr)
     let (A, B) := (rep.getArg! 0, rep.getArg! 1)
     return (← procsOf (mkApp3 (mkConst ``Module.fst') A B M) (fuel - 1)) ++
       (← procsOf (mkApp3 (mkConst ``Module.snd') A B M) (fuel - 1))
+  -- (a module's varset, or the unit: no procedures)
+  if rep.isConstOf ``ModuleTypeRep.varset || rep.isConstOf ``ModuleTypeRep.unit then return #[]
   throwError "fp_writes: a module of type{indentExpr rep}"
 
 /-- The globals the statement `s` assigns (`liftLens X`, `X` a lens into the globals), callees'

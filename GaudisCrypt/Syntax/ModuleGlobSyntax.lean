@@ -14,8 +14,8 @@ EasyCrypt itself), and `glob_vars` does the same, with a warning:
 
 * the pieces are the `glob A` of the abstract modules `A` that `X` is made of, and the variables
   that `X`'s code touches;
-* a concrete module contributes its variables: here, the `globals` of its procedures (which
-  include those of the concrete procedures they call);
+* a concrete module contributes its variables: here, those it declares (`var x : T;`) and the
+  `globals` of its procedures (which include those of the concrete procedures they call);
 * an application `F(B)` contributes `F`'s pieces and those of the procedures of `B` that `F`
   calls: all of `B`'s procedures for an abstract `F`, the ones its holes are filled with for a
   concrete `F` (`F.apply_simp`).  So `glob F(B)` is `(glob B, glob F)` for abstract `F`, `B`, and
@@ -157,6 +157,10 @@ partial def modUses (e : Lean.Expr) (procsOnly : Bool := false) : UsesM Unit := 
   if let some as := (lastArgs? e ``Module.cast 1) <|> (lastArgs? e ``Module.cast' 1) then
     return ← modUses as[0]! procsOnly
   if let some as := lastArgs? e ``Module.proc 1 then return ← procUses as[0]!
+  -- the variables a module declares (`var x : T;`): EC's all of a concrete module's variables
+  if let some as := lastArgs? e ``Module.varset 1 then
+    unless procsOnly do globalsUses as[0]!
+    return
   -- a part of a module: (EC has no such thing; the pieces of) the whole module
   for c in [``Module.fst, ``Module.snd, ``Module.fst', ``Module.snd'] do
     if let some as := lastArgs? e c 1 then return ← modUses as[0]! procsOnly

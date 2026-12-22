@@ -2,6 +2,8 @@ import GaudisCrypt.Syntax.ProgramSyntax
 import GaudisCrypt.Language.Modules
 import GaudisCrypt.Syntax.CloneRegistry
 import GaudisCrypt.Syntax.TheoryRegistry
+import GaudisCrypt.Syntax.ModuleVar
+import GaudisCrypt.Language.ModuleGlobals
 
 open GaudisCrypt
 
@@ -630,7 +632,7 @@ def reduceStripComposite : Array Lean.Name :=
 def moduleCombinators : Array Lean.Name :=
   #[``Module.app, ``Module.app', ``Module.pair, ``Module.pair',
     ``Module.fst, ``Module.fst', ``Module.snd, ``Module.snd',
-    ``Module.moduleTypeRep, ``ModuleExpression.toModule]
+    ``Module.moduleTypeRep, ``ModuleExpression.toModule, ``Module.varset]
 
 /-- A module's expression is normal. -/
 theorem Module.normal_expression {T} (m : Module T) : m.expression.Normal := m.normal.normal
@@ -651,7 +653,7 @@ normal form: with these, `simp` drops that `.reduce` (the tuple's components are
 expressions, normal), so that a substitution around it reaches the components and passes. -/
 def closedRecord : Array Lean.Name :=
   #[``ModuleExpression.reduce_of_normal, ``ModuleExpression.normal_pair_iff,
-    ``Module.normal_expression, ``and_self, ``and_true]
+    ``Module.normal_expression, ``ModuleExpression.Normal.varset, ``and_self, ``and_true]
 
 /-- The opening step `moduleApply` and `procApply` share: unfold the declaration `x`, then the
 `Module` combinators, then strip the `.reduce`s that exposes. -/
@@ -720,15 +722,20 @@ syntax "proc " ident " (" proc_arg,* ")" (" → " <|> " -> ") term ";" : modulet
 /-- `moduletype Name { module f₁ : T₁; … ; module fₙ : Tₙ }` declares a record-like module
 type, where each `Tᵢ` is a `ModuleTypeRep`.  A field may also be written
 `proc fᵢ (A₁, …) -> R;`, shorthand for `module fᵢ : ModuleTypeRep.proc (procsig (A₁, …) -> R);`.
-It expands to: `Name := Module (ModuleTypeRep.prod T₁ (… Tₙ))` (right-nested product of the
-field types), a record `Name.Structure` with fields `fᵢ : Module Tᵢ` — written `Module.Proc sig`
+It expands to: `Name := Module (ModuleTypeRep.prod T₁ (… (ModuleTypeRep.prod Tₙ .varset)))`
+(right-nested product of the field types, and last the set of variables the module declares:
+every module type has this synthetic last field `vars : Module.Varset`, so that `module X : Name
+{ var x : T; … }` fits, and the variables of an abstract module are part of it), a record
+`Name.Structure` with fields `fᵢ : Module Tᵢ` (and `vars`, by default `Module.varset ∅`) — written
+`Module.Proc sig`
 for a `proc` field, so that the record and the procedures a `module` declaration puts into it are
 stated in the same terms, which is what lets `simp` chain `X.apply_simp` into `X.f.apply_simp` —
 accessors `Name.fᵢ`
 (via `Module.fst'`/`Module.snd'`), a constructor `Name.mk`, a destructor `Name.structure`, and
 three kinds of `@[simp]` lemma: `Name.fᵢ.mk_simp` (`Name.fᵢ (Name.mk r) = r.fᵢ` — the one that
 carries an `X.apply_simp`'s right-hand side on to the field the caller asked for) and the two
-round-trips `Name.mk_destruct` / `Name.destruct_mk`.
+round-trips `Name.mk_destruct` / `Name.destruct_mk`; also `Name.mk_globals` (`globalsOfModule
+(Name.mk r)` is the union of those of the fields, in the `module_globals` simp set).
 
 What is derivable about an accessor goes into a single `Name.fᵢ.utilities :
 ModuleTypeUtilities …` per field — the accessor as a *module* (a projection is a module morphism),
@@ -758,8 +765,6 @@ syntax "moduletype " ident (atomic(ppSpace gaudi_param))* "{" moduletypeField* "
 open Lean Elab Command GaudisCrypt.ModuleDecl in
 elab_rules : command
   | `(moduletype $nm:ident $params:gaudi_param* { $fields:moduletypeField* }) => do
-      let n := fields.size
-      if n == 0 then throwError "moduletype needs at least one field"
       let ownBs ← paramBinders "moduletype" params
       let P ← nameParams ((← sectionBinders (← getRef) ownBs) ++ ownBs)
       let bs := P.binders
@@ -781,7 +786,7 @@ elab_rules : command
       -- the names to record in `@[gaudiProcParamNames]`: all of a field's slots or none of them.
       -- An empty list is still a record — "this procedure is known to take no parameters".
       let mut fieldParamNames : Array (Option (Array Ident)) := #[]
-      for i in [0:n] do
+      for i in [0:fields.size] do
         match procArgs[i]! with
         | none => fieldParamNames := fieldParamNames.push none
         | some (ns, _) =>
@@ -809,6 +814,15 @@ elab_rules : command
             let some (_, tys) := procArgs[i]! | throwUnsupportedSyntax
             `(_root_.GaudisCrypt.Module.Proc (ProcedureSignature.mk [$tys,*] $ret))
         | _ => throwUnsupportedSyntax
+      -- the last component of every module type: the set of variables the module declares
+      -- (`var x : T;` in `module`), the synthetic field `vars`
+      let varsId := mkIdent `vars
+      let varsT ← `(_root_.GaudisCrypt.Module.Varset)
+      let fns := fns.push varsId
+      let Ts := Ts.push (← `(_root_.GaudisCrypt.ModuleTypeRep.varset))
+      let fts := fts.push varsT
+      fieldParamNames := fieldParamNames.push none
+      let n := fns.size
       -- right-nested product of the underlying types
       let prodT ← Ts.pop.foldrM
         (fun T acc => `(_root_.GaudisCrypt.ModuleTypeRep.prod $T $acc)) Ts.back!
@@ -844,7 +858,12 @@ elab_rules : command
       let instId := mkIdent (← mkInstanceName (bs.map (·.raw)) instTy)
       elabCommand (← `(instance $instId:ident $bs* : $instTy where moduleTypeRep := $typeRepR))
       -- (2) the record structure
-      elabCommand (← `(structure $structId $bs* where $[$fns:ident : $fts:term]*))
+      -- (the declared fields, and `vars`, empty unless given)
+      let ownFns := fns.pop
+      let ownFts := fts.pop
+      elabCommand (← `(structure $structId $bs* where
+        $[$ownFns:ident : $ownFts:term]*
+        $varsId:ident : $varsT := _root_.GaudisCrypt.Module.varset ∅))
       -- (3) accessors: field `i` is `fst (snd^i m)`, or `snd^(n-1) m` for the last.  Beside the
       -- accessor `X.fᵢ` itself, what is derivable about it goes into one `X.fᵢ.utilities :
       -- ModuleTypeUtilities …` — the accessor as a *module* (a projection is a module morphism),
@@ -890,6 +909,18 @@ elab_rules : command
         mkBody ← `(_root_.GaudisCrypt.Module.pair' ($pj $sId) $mkBody)
       elabCommand (← `(@[reducible] noncomputable def $mkId $bs* ($sId : $structR) : $nmR :=
         $mkBody))
+      -- (4') the globals of a built module: those of its fields (`vars` included)
+      let mkGlobalsId := mkIdent (nb.str "mk_globals")
+      let fieldGlobals ← (Array.range n).mapM fun i => do
+        `(_root_.GaudisCrypt.globalsOfModule ($(projRs[i]!) $sId))
+      let globalsRhs ← fieldGlobals.pop.foldrM (fun g acc => `($g ∪ $acc)) fieldGlobals.back!
+      elabCommand (← `(@[simp, module_globals] theorem $mkGlobalsId $bs* ($sId : $structR) :
+          _root_.GaudisCrypt.globalsOfModule ($mkR $sId) = $globalsRhs := by
+        change _root_.GaudisCrypt.ModuleExpression.globals
+          (_root_.GaudisCrypt.Module.expression ($mkR $sId)) = _
+        simp only [$mkId:ident, _root_.GaudisCrypt.Module.expression_pair',
+          _root_.GaudisCrypt.ModuleExpression.globals]
+        try rfl))
       -- (5) destructor
       let args ← (Array.range n).mapM fun i => do
         let accR : Term := accRs[i]!
@@ -984,6 +1015,9 @@ elab_rules : command
               a right-nested `Module.pair'`.  `@[reducible]`.\n\nInverse of `{nb}.structure` \
               (`{nb}.mk_destruct`, `{nb}.destruct_mk`); a single field of a module built this way \
               is read back by the `@[simp]` lemmas {mkSimpList}."⟩,
+          ⟨nb.str "mk_globals", "the globals of a module built by mk",
+            s!"`@[simp]`: the globals of `{nb}.mk r` (`globalsOfModule`) are those of its \
+              fields, `vars` (the variables the module declares) included."⟩,
           ⟨structFn.getId, "the record of a module's fields",
             s!"The record of a module's fields: `{nb}.structure m` is `{nb}.Structure.mk` applied \
               to {accList} of `m`.\n\nInverse of `{nb}.mk` (`{nb}.mk_destruct`, \
@@ -1083,6 +1117,15 @@ a `@[simp]` lemma it turns every goal that so much as mentions an instantiated p
 body; inlining a procedure is a step to ask for by name.  The `@[simp]` lemmas above it stop exactly
 at `Module.proc (X.<f>.procedure.instantiate …)`.
 
+## Module variables — `var x : T;`
+
+EasyCrypt's `var x : T` in a module: `var x : T;` (also `var x y : T, z : U;`) among the
+procedures declares the global variable `X.x` with `module_var` (its slot named after its full
+name, as `global_var` names it, which is what a clone renames), usable in the procedures as `X.x`
+or plainly `x`.  The set of the module's variables, `{X.x.var, …}`, is the record's last component
+`vars` (`Module.varset`), empty when the module declares none.  A module with no parameter list
+also gets `X.globals_eq : globalsOfModule X = {…}`: its variables and those its procedures use.
+
 ## Procedure aliases — `proc f = c;`
 
 EasyCrypt's `proc f = M.g` makes `f` the procedure `M.g` itself.  Inside `module` that is
@@ -1119,6 +1162,10 @@ syntax "proc " ident "(" proc_binder,* ")" (" : " term:max)? "{"
 procedure-valued module term over the module parameters), not a procedure calling it.  The `;` is
 required: without it the callee term would run on into the next `proc`. -/
 syntax (name := gaudiModuleProcAlias) "proc " ident " = " term ";" : gaudi_module_proc
+
+/-- A variable of the module, EasyCrypt's `var x : T`: declares the global variable `X.x` (with
+`module_var`), and puts it into the module's set of variables (the `vars` component). -/
+syntax (name := gaudiModuleVar) "var " proc_binder,* ";" : gaudi_module_proc
 
 -- `atomic` on the Lean parameters, because an implicit one (`{α : Type}`) and the `{ … }` body
 -- start with the same token: without it the parser commits to reading the body as one more
@@ -1967,7 +2014,8 @@ def moduletypeMk? (mt? : Option Term) (fns : Array Name) : CommandElabM (Option 
   -- `mk` the clone's alias of the theory's)
   let structName := (cloneBase env n).str "Structure"
   unless env.contains (n.str "mk") && isStructure env structName do return none
-  let fields := getStructureFields env structName
+  -- (the record's `vars`, the module's variables, is not a procedure)
+  let fields := (getStructureFields env structName).filter (· != `vars)
   unless fields.size == fns.size && fns.all fields.contains do return none
   let mkId := mkIdent (n.str "mk")
   if args.isEmpty then return some mkId else return some (← `($mkId $args*))
@@ -1991,7 +2039,7 @@ def moduletypeFields? (mt? : Option Term) : CommandElabM (Option (Array Name)) :
   let n := cloneBase env n
   let structName := n.str "Structure"
   unless env.contains (n.str "mk") && isStructure env structName do return none
-  return some (getStructureFields env structName)
+  return some ((getStructureFields env structName).filter (· != `vars))
 
 /-- EasyCrypt's `module M : T = { … }` may declare more procedures than `T` lists
 (`ElGamal : Scheme` with its `dec`): the module `M` is then the record of `T`'s procedures, in
@@ -2004,17 +2052,31 @@ def procsOfType (mt? : Option Term) (procs : Array ProcResult) :
       fields.all (fun f => procs.any (·.fn.getId == f)) do return procs
   return fields.filterMap fun f => procs.find? (·.fn.getId == f)
 
+/-- The set of the variables `vars` (their `x.var` names), as a `Finset` literal. -/
+def varsetLit (vars : Array Ident) : CommandElabM Term := do
+  let some last := vars.back? | `((∅ : Finset GaudisCrypt.VariableName))
+  vars.pop.foldrM (fun v acc => `(Insert.insert $v $acc))
+    (← `((Singleton.singleton $last : Finset GaudisCrypt.VariableName)))
+
 /-- The record whose field `i` is `fields[i]`: `N.mk { f₁ := …, fₙ := … }` when `mk?` is the
 constructor of a `moduletype` with exactly these fields (see `moduletypeMk?`), and the right-nested
 `Module.pair` of them — which is the same record, only anonymous — otherwise. -/
-def mkRecord (mk? : Option Term) (procs : Array ProcResult) (fields : Array Term) :
-    CommandElabM Term := do
+def mkRecord (mk? : Option Term) (procs : Array ProcResult) (fields : Array Term)
+    (vars : Array Ident) (withVarset : Bool := true) : CommandElabM Term := do
   match mk? with
   | some mk =>
-      let fs ← procs.mapIdxM fun i r =>
+      let mut fs ← procs.mapIdxM fun i r =>
         `(Lean.Parser.Term.structInstField| $(r.fn):ident := $(fields[i]!))
+      -- (`vars` is empty by default)
+      unless vars.isEmpty do
+        let vs ← varsetLit vars
+        fs := fs.push (← `(Lean.Parser.Term.structInstField|
+          $(mkIdent `vars):ident := GaudisCrypt.Module.varset $vs))
       `($mk { $fs:structInstField,* })
-  | none => rightNest (fun a b => `(GaudisCrypt.Module.pair $a $b)) fields
+  | none =>
+      let vs ← `(GaudisCrypt.Module.varset $(← varsetLit vars))
+      rightNest (fun a b => `(GaudisCrypt.Module.pair $a $b))
+        (if withVarset then fields.push vs else fields)
 
 /-- Declare `X.apply_simp`, the `@[simp]` lemma that applies `X` to its parameters:
 ```
@@ -2027,7 +2089,8 @@ list the tuple is the only argument `X` can take, a variable of `Module.Unit`.
 
 Proved by `moduleApply`, which normalises both sides. -/
 def elabApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term))
-    (mkId? : Option Term) (procs : Array ProcResult) : CommandElabM Ident := do
+    (mkId? : Option Term) (procs : Array ProcResult) (vars : Array Ident)
+    (withVarset : Bool := true) : CommandElabM Ident := do
   let bs := P.binders
   let n := paramBs.size
   let tId ← internalIdent `paramTuple
@@ -2036,7 +2099,7 @@ def elabApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
   let rhs ← mkRecord mkId? procs (← procs.mapM fun r => do
     let mut e : Term ← P.ref (procModId nm r)
     for i in r.usedPos do e ← `(GaudisCrypt.Module.app $e $(paramTerms[i]!))
-    pure e)
+    pure e) vars withVarset
   let argTuple : Term ←
     if n == 0 then pure (tId : Term)
     else rightNest pairR paramTerms
@@ -2055,6 +2118,209 @@ def elabApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
     run_tac _root_.GaudisCrypt.moduleApply $(quote nm.getId)))
   return thmId
 
+/-- What `X.globals_eq` reads off the procedures of `X`: the variable names their `globals`
+literals list, the other sets those `globals` are made of, and the constants unfolded to get there
+(which the proof unfolds too). -/
+structure GlobalsPieces where
+  vars : Array Lean.Expr := #[]
+  others : Array Lean.Expr := #[]
+  unfolded : Array Name := #[]
+
+/-- Unfold the definition at the head of `e` (recording it in `unfolded`), if it is a constant. -/
+private def unfoldRecording (e : Lean.Expr) (acc : GlobalsPieces) :
+    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
+  let some c := e.getAppFn.constName? | return none
+  let some e' ← Meta.unfoldDefinition? e | return none
+  return some (← Meta.whnfCore e', { acc with unfolded := acc.unfolded.push c })
+
+mutual
+
+/-- The procedure literal (`ProcedureWithHoles.mk …`) that `p` (`X.f.procedure`,
+`Module.Proc.procedure X.f`) unfolds to, if any. -/
+partial def procLiteral? (p : Lean.Expr) (acc : GlobalsPieces) (fuel : Nat := 16) :
+    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
+  if fuel == 0 then return none
+  let p ← Meta.whnfCore (← instantiateMVars p)
+  if p.isAppOf ``ProcedureWithHoles.mk && p.getAppNumArgs ≥ 8 then return some (p, acc)
+  if p.isAppOf ``Module.Proc.procedure then
+    let some (q, acc) ← procOfModule? p.appArg! acc | return none
+    return ← procLiteral? q acc (fuel - 1)
+  let some (p', acc) ← unfoldRecording p acc | return none
+  procLiteral? p' acc (fuel - 1)
+
+/-- The procedure `p` of a closed procedure module that unfolds to `Module.proc p`, if any. -/
+partial def procOfModule? (m : Lean.Expr) (acc : GlobalsPieces) (fuel : Nat := 16) :
+    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
+  if fuel == 0 then return none
+  let m ← Meta.whnfCore (← instantiateMVars m)
+  if m.isAppOf ``Module.proc then return some (m.appArg!, acc)
+  let some (m', acc) ← unfoldRecording m acc | return none
+  procOfModule? m' acc (fuel - 1)
+
+/-- The pieces of a `globals` set as the `proc` parser writes it (`Union`s of `insert`/`singleton`
+literals and of other sets), following the `globals` of a callee to its literal where it can. -/
+partial def globalsPieces (g : Lean.Expr) (acc : GlobalsPieces) : MetaM GlobalsPieces := do
+  let g ← instantiateMVars g
+  let args := g.getAppArgs
+  if g.isAppOfArity ``Union.union 4 then
+    return ← globalsPieces args[3]! (← globalsPieces args[2]! acc)
+  if g.isAppOfArity ``Insert.insert 5 then
+    return ← globalsPieces args[4]! { acc with vars := acc.vars.push args[3]! }
+  if g.isAppOfArity ``Singleton.singleton 4 then return { acc with vars := acc.vars.push args[3]! }
+  if g.isAppOf ``EmptyCollection.emptyCollection then return acc
+  -- the `globals` of a callee, or of an alias's callee: its literal's, if it has one
+  let lit? ← if g.isAppOf ``ProcedureWithHoles.globals then procLiteral? g.appArg! acc
+    else if g.isAppOf ``globalsOfModule then do
+      match ← procOfModule? g.appArg! acc with
+      | some (p, acc) => procLiteral? p acc
+      | none => pure none
+    else pure none
+  if let some (lit, acc) := lit? then return ← globalsPieces lit.getAppArgs[7]! acc
+  return { acc with others := acc.others.push g }
+
+end
+
+/-- A variable name as syntax that elaborates back to it: `x.var` for a global variable, and a
+slot written out (`⟨"n", T⟩`) with its key and key proof given (delaborating would drop them). -/
+def varNameSyntax (v : Lean.Expr) : TermElabM Term := do
+  if let .const n _ := v then return mkCIdent n
+  if v.isAppOfArity ``VariableName.mk 5 then
+    let args := v.getAppArgs
+    if let (.lit (.strVal n), .lit (.natVal k), .const kc _) := (args[0]!, args[3]!, args[4]!) then
+      return ← `(@VariableName.mk $(quote n) $(← PrettyPrinter.delab args[1]!) _
+        $(quote k) $(mkCIdent kc))
+  -- (full names: a key proof is an auxiliary lemma of the procedure the variable came from, which
+  -- a short name would resolve to the one of the same name here)
+  withOptions (fun o => ((o.setBool `pp.proofs true).setBool `pp.explicit true).setBool
+      `pp.fullNames true) do
+    PrettyPrinter.delab v
+
+/-- Does the module expression in the definition of `X.<f>` (a procedure abstracted over the
+parameters it uses) mention a closed module — a callee like `A(myMod)` passing one to a parameter?
+Its globals are then part of `X`'s, which `elabGlobalsEq` does not read off. -/
+def mentionsClosedModule (e : Lean.Expr) : Bool :=
+  (e.find? fun t => t.isAppOfArity ``Module.expression 2 && !t.hasLooseBVars &&
+    !(t.appArg!.isAppOf ``Module.procWithHoles)).isSome
+
+/-- Declare `X.globals_eq : globalsOfModule X = {…}`: the variables `X` declares, then those its
+procedures' `globals` list (each once, those of the closed procedures they call included), and
+whatever else those `globals` are made of (the `globals` of a callee that is not a literal).
+Proved by unfolding `X` and its procedures (the `module_globals` simp set) and comparing the two
+sets elementwise.
+
+For a module with a parameter list (`paramProd?`, the type of its parameter tuple), `X` is the
+normal form of `.abs` of the record, and the proof first takes the normal form apart (under the
+binder, the components of the record terminating, being well-typed, `moduletyping`).  The
+parameters contribute nothing: they are variables.  Declares nothing (`none`) when a callee passes
+a closed module to a parameter (`A(myMod)`), whose globals this does not read off. -/
+def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
+    (vars : Array Ident) (paramProd? : Option Term := none) (withVarset : Bool := true) :
+    CommandElabM (Option Ident) := do
+  let bs := P.binders
+  let procRefs ← procs.mapM fun r => P.ref (procModId nm r)
+  -- the pieces of the procedures' `globals`, read off their definitions
+  let some (otherVars, others, unfolded) ← runTermElabM fun _ => P.withBinders do
+    let mut acc : GlobalsPieces := {}
+    for r in procs, pr in procRefs do
+      if paramProd?.isSome && !r.usedPos.isEmpty then
+        let m ← Term.elabTerm pr none
+        let some m' ← Meta.unfoldDefinition? m | return none
+        if mentionsClosedModule (← instantiateMVars m') then return none
+        -- an alias of a callee made of parameters only: nothing of its own
+        if r.aliasSig?.isSome then continue
+      let e ← Term.elabTerm r.declRef none
+      acc ← globalsPieces (← if r.aliasSig?.isSome then Meta.mkAppM ``globalsOfModule #[e]
+        else Meta.mkAppM ``ProcedureWithHoles.globals #[e]) acc
+    let mut vs : Array Term := #[]
+    let mut seen : Array Lean.Expr := #[]
+    for v in acc.vars do
+      let v ← instantiateMVars v
+      if seen.contains v then continue
+      seen := seen.push v
+      vs := vs.push (← varNameSyntax v)
+    let os ← acc.others.mapM fun o => PrettyPrinter.delab o
+    return some (vs, os, acc.unfolded)
+    | return none
+  -- each variable once: the declared ones first
+  let mut lits : Array Term := #[]
+  for v in vars ++ otherVars do
+    unless lits.any (fun w => if w.raw.isIdent && v.raw.isIdent then w.raw.getId == v.raw.getId
+        else w.raw.structEq v.raw) do
+      lits := lits.push v
+  let lit : Option Term ← match lits.back? with
+    | none => pure none
+    | some last => do
+      let single ← `((Singleton.singleton $last : Finset GaudisCrypt.VariableName))
+      pure (some (← lits.pop.foldrM (fun v acc => `(Insert.insert $v $acc)) single))
+  let pieces := lit.toArray ++ others
+  let rhs ← match pieces.back? with
+    | none => `((∅ : Finset GaudisCrypt.VariableName))
+    | some last => pieces.pop.foldrM (fun p acc => `($p ∪ $acc)) last
+  -- the right-hand side has to elaborate back to what was read off (a variable that is no
+  -- `x.var`, written out as its slot, may not: a cloned variable's key proof); else no lemma
+  let rhsOk ← runTermElabM fun _ => P.withBinders do
+    let log ← Core.getMessageLog
+    Core.resetMessageLog
+    try
+      let e ← Term.withoutErrToSorry do
+        let e ← Term.elabTerm rhs (← Meta.mkAppM ``Finset #[mkConst ``VariableName])
+        Term.synthesizeSyntheticMVarsNoPostponing
+        instantiateMVars e
+      return !e.hasSyntheticSorry && !(← Core.getMessageLog).hasErrors
+    catch _ => return false
+    finally Core.setMessageLog log
+  unless rhsOk do return none
+  let thmId := mkIdent (nm.getId ++ `globals_eq)
+  -- what to unfold: `X`, its procedures as modules, their literals, and the callees' on the way
+  let mut unfoldNames : Array Name := #[]
+  for n in unfolded do
+    unless unfoldNames.contains n do unfoldNames := unfoldNames.push n
+  let procMods : Array Ident := procs.map (procModId nm)
+  let unfolds : Array Ident := #[nm] ++ procMods ++ unfoldNames.map mkCIdent
+  let compare ← `(tactic| try (ext; simp only [Finset.mem_union, Finset.mem_insert,
+    Finset.mem_singleton, Finset.notMem_empty, or_false, false_or]; try tauto))
+  let some paramProd := paramProd? | do
+    elabGenerated (← `(command| theorem $thmId:ident $bs* :
+        GaudisCrypt.globalsOfModule $(← P.ref nm) = $rhs := by
+      simp only [$[$unfolds:ident],*, GaudisCrypt.Module.procedure_proc', module_globals];
+      $compare:tactic))
+    return some thmId
+  -- a functor: the normal form of `.abs` of the record `(f₁, (…, vars))`, taken apart
+  let splits : Array Ident := #[mkCIdent ``ModuleExpression.reduce_abs_of_terminating] ++
+    (Array.replicate (procs.size + (if withVarset then 1 else 0) - 1)
+      (mkCIdent ``ModuleExpression.reduce_pair_terminating))
+  let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
+    (Δ := [GaudisCrypt.Module.moduleTypeRep $paramProd]) ⟨_, by moduletyping⟩)
+  elabGenerated (← `(command| theorem $thmId:ident $bs* :
+      GaudisCrypt.globalsOfModule $(← P.ref nm) = $rhs := by
+    change GaudisCrypt.ModuleExpression.globals (GaudisCrypt.Module.expression $(← P.ref nm)) = _
+    simp only [$nm:ident, GaudisCrypt.Module.toModule_expression]
+    rw [$[$splits:ident],*]
+    all_goals try ($term:tactic)
+    repeat (first | reduce_simp | simp only [GaudisCrypt.ModuleExpression.globals,
+      $[$procMods:ident],*, GaudisCrypt.Module.toModule_expression,
+      GaudisCrypt.ModuleExpression.reduce_app_left, GaudisCrypt.Module.varset_expression,
+      GaudisCrypt.Module.proc_expression, GaudisCrypt.Module.procWithHoles_expression_cons,
+      GaudisCrypt.ModuleExpression.substituteSimultaneously_rename,
+      GaudisCrypt.ModuleExpression.rename, GaudisCrypt.ModuleExpression.substituteSimultaneously,
+      Function.comp_def, GaudisCrypt.ModuleExpression.variableSubstitution])
+    try simp only [GaudisCrypt.Module.reduce_expression, GaudisCrypt.ModuleExpression.reduce_proc,
+      GaudisCrypt.Module.substituteSimultaneously_expression,
+      GaudisCrypt.Module.rename_expression, GaudisCrypt.ModuleExpression.globals,
+      GaudisCrypt.Module.varset_expression, GaudisCrypt.Module.proc_expression,
+      $[$unfolds:ident],*, GaudisCrypt.Module.procedure_proc', module_globals];
+    $compare:tactic))
+  return some thmId
+
+/-- The `DeclInfo` of `X.globals_eq`, if it was declared. -/
+def globalsDecl (globalsId? : Option Ident) (nm : Ident) : Array DeclInfo :=
+  match globalsId? with
+  | none => #[]
+  | some g => #[⟨g.getId, "its global variables",
+      s!"`globalsOfModule {nm.getId}`, the global variables of the module: those it declares \
+        (`var`), and those its procedures use (`globals`, those of the callees that are not \
+        parameters included)."⟩]
+
 /-- Declare the module `X` itself: the record of its procedures (a right-nested `.pair`, as
 `moduletype` nests its fields) — each of them the constant `X.<f>` declared by `elabProcModule`,
 applied to the parameters that `f` uses — abstracted over *all* the parameters at once, used or
@@ -2062,9 +2328,11 @@ not, which it takes as one right-nested tuple.  So `X : Module.Arr (Module.Prod 
 `M` the declared module type, degenerating to `Module.Arr Module.Unit M` for an empty parameter list
 and to plain `M` when the declaration has no parameter list at all.
 
-A declaration without a module type gets the record of the procedures' own types for `M`, i.e.
-`Module.Prod (Module.Proc sig₁) (… (Module.Proc sigₙ))` — which is what a `moduletype` of these
-procedures unfolds to anyway, only anonymous.
+A declaration without a module type (deprecated, with a warning) gets the record of the
+procedures' own types for `M`, i.e. `Module.Prod (Module.Proc sig₁) (… (Module.Proc sigₙ))`, a
+single procedure being just `Module.Proc sig₁`; if it declares variables (`var x : T;`), the record
+ends in `Module.Varset` as a `moduletype`'s does, but without, it does not (as before there were
+module variables).
 
 With no parameter list there is no `.abs`, and no procedure can call a parameter either, so the
 whole thing stays at the `Module` level: `X` is then `Module.pair X.f₁ (… X.fₙ)`, with no detour
@@ -2077,20 +2345,41 @@ With a parameter list `X` also gets the `@[simp]` lemma `X.apply_simp` for apply
 Declares nothing (and returns `#[]`) if the declaration has no procedures.  The result lists what
 was declared, for `logDeclared`. -/
 def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × Term)))
-    (mt? : Option Term) (procs : Array ProcResult) : CommandElabM (Array DeclInfo) := do
-  if procs.isEmpty then return #[]
+    (mt? : Option Term) (procs : Array ProcResult) (vars : Array Ident) :
+    CommandElabM (Array DeclInfo) := do
+  if procs.isEmpty && vars.isEmpty then return #[]
   let bs := P.binders
+  -- `X.vars`, the varset of the variables `X` declares, `∅` if none (what a view of `X` at a
+  -- module type with fewer procedures, `structuralView?`, takes for its `vars`)
+  let varsDecl : Array DeclInfo ← do
+    let varsId := mkIdent (nm.getId ++ `vars)
+    elabCommand (← `(command| noncomputable abbrev $varsId:ident $bs* :
+        GaudisCrypt.Module.Varset := GaudisCrypt.Module.varset $(← varsetLit vars)))
+    pure #[⟨varsId.getId, "its variables",
+      s!"`Module.varset` of the variables `module {nm.getId}` declares (`var`), the last \
+        component of its record."⟩]
   let paramBs := params?.getD #[]
   let n := paramBs.size
   let prod := fun (a b : Term) => `(GaudisCrypt.Module.Prod $a $b)
   let mkId? ← moduletypeMk? mt? (procs.map (·.fn.getId))
+  -- a declared module type ends in the varset of the module's variables; an anonymous one only
+  -- when the module declares some (without, it stays the plain record of its procedures, a single
+  -- procedure being that procedure itself, as before there were module variables)
+  let withVarset := mt?.isSome || !vars.isEmpty
+  if mt?.isNone then
+    logWarningAt nm m!"`module {nm.getId}` declares no module type. Modules without a module \
+      type are deprecated: declare one (`moduletype T \{ … }`) and use it \
+      (`module {nm.getId} : T \{ … }`)."
   let mt ← match mt? with
     | some mt => pure mt
-    | none => rightNest prod (← procs.mapM fun r => do
+    | none =>
+      let fts ← procs.mapM fun r => do
         let sig ← match r.aliasSig? with
           | some sig => pure sig
           | none => runTermElabM fun _ => procSig P r.declRef
-        `(GaudisCrypt.Module.Proc $sig))
+        `(GaudisCrypt.Module.Proc $sig)
+      let vsT ← `(GaudisCrypt.Module.Varset)
+      rightNest prod (if withVarset then fts.push vsT else fts)
   let paramProd ←
     if n == 0 then `(GaudisCrypt.Module.Unit) else rightNest prod (paramBs.map (·.2))
   let ty ← match params? with
@@ -2112,9 +2401,11 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
     else "with `M` the anonymous product of the procedures' own types, the declaration naming no \
       module type"
   if params?.isNone then
-    let body ← mkRecord mkId? procs (← procs.mapM fun r => P.ref (procModId nm r))
+    let body ← mkRecord mkId? procs (← procs.mapM fun r => P.ref (procModId nm r)) vars
+      withVarset
     elabCommand (← `(command| noncomputable def $nm:ident $bs* : $ty := $body))
-    return #[⟨nm.getId, "the module itself",
+    let globalsId? ← elabGlobalsEq nm P procs vars none withVarset
+    return varsDecl ++ (globalsDecl globalsId? nm) ++ #[⟨nm.getId, "the module itself",
       s!"The module declared by `module {nm.getId}`: the record of its procedures {procList}.\n\n\
         The declaration has no parameter list, so no procedure of it can call one either and the \
         module is not a function — it is the plain record itself, and there is no \
@@ -2131,11 +2422,14 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
     let mut e ← `(GaudisCrypt.Module.expression $(← P.ref (procModId nm r)))
     for i in r.usedPos do e ← `(GaudisCrypt.ModuleExpression.app $e $(subst[i]!))
     pure e
-  let mut body ← rightNest (fun a b => `(GaudisCrypt.ModuleExpression.pair $a $b)) fields
+  let vsE ← `(GaudisCrypt.ModuleExpression.varset $(← varsetLit vars))
+  let mut body ← rightNest (fun a b => `(GaudisCrypt.ModuleExpression.pair $a $b))
+    (if withVarset then fields.push vsE else fields)
   if params?.isSome then body ← `(GaudisCrypt.ModuleExpression.abs $body)
   elabCommand (← `(command| noncomputable def $nm:ident $bs* : $ty :=
     GaudisCrypt.ModuleExpression.toModule (m := $body)))
-  let thmId ← elabApplySimp nm P paramBs mkId? procs
+  let thmId ← elabApplySimp nm P paramBs mkId? procs vars withVarset
+  let globalsId? ← elabGlobalsEq nm P procs vars (some paramProd) withVarset
   let abstraction :=
     if n == 0 then
       s!"abstracted over {paramList}: `Module.Arr Module.Unit M`, {resultType}, so that the only \
@@ -2146,7 +2440,7 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   let applied :=
     if n == 0 then s!"applying `{nm.getId}` to the empty tuple"
     else s!"applying `{nm.getId}` to a tuple of {paramList}"
-  return #[⟨nm.getId, "the module itself",
+  return varsDecl ++ (globalsDecl globalsId? nm) ++ #[⟨nm.getId, "the module itself",
       s!"The module declared by `module {nm.getId}`, {abstraction}.\n\nApplied to such a tuple it \
         is the record of its procedures {procList}, each applied to the parameters that procedure \
         itself uses — which is what the `@[simp]` lemma `{thmId.getId}` says."⟩,
@@ -2177,7 +2471,30 @@ elab_rules : command
     if params.isNone then warnModuleTypedParam P
     let mut declared : Array DeclInfo := #[]
     let mut results : Array ProcResult := #[]
+    -- the module's variables first (a procedure may use one declared after it): `var x : T;` is
+    -- the global variable `X.x`, declared with `module_var`
+    let mut vars : Array Ident := #[]
     for p in procs do
+      if let `(gaudi_module_proc| var $bs:proc_binder,* ;) := p then
+        for b in bs.getElems do
+          let (ids, ty) ← match b with
+            | `(proc_binder| $id:ident : $ty:term) => pure (#[id], ty)
+            | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure (#[id] ++ ids, ty)
+            | _ => throwUnsupportedSyntax
+          for x in ids do
+            let xId := mkIdentFrom x (nm.getId ++ x.getId)
+            elabCommand (← `(module_var $xId : $ty))
+            -- (the full name, as `module_var` gives it, so that it compares with the others)
+            let xv := mkCIdentFrom x ((← getCurrNamespace) ++ nm.getId ++ x.getId ++ `var)
+            if vars.any (·.getId == xv.getId) then
+              throwErrorAt x "variable `{x.getId}` declared twice"
+            vars := vars.push xv
+            declared := declared.push ⟨nm.getId ++ x.getId, s!"var {x.getId}",
+              s!"The variable `{x.getId}` of `module {nm.getId}` (EasyCrypt's `var {x.getId}`): \
+                a global variable, declared with `module_var`, and one of the module's variables \
+                (its `vars`)."⟩
+    for p in procs do
+      if let `(gaudi_module_proc| var $_:proc_binder,* ;) := p then continue
       if let `(gaudi_module_proc| proc $fn:ident = $c:term ;) := p then
         let some r ← elabAlias nm P paramBs fn c | continue
         results := results.push r
@@ -2254,8 +2571,10 @@ elab_rules : command
             arguments in place of the module parameters) and turned into a `Procedure` by \
             `Module.Proc.procedure`."⟩
     -- `X` itself — only when every procedure made it (a missing field would not type-check)
-    if results.size == procs.size then
-      declared := declared ++ (← elabModule nm P paramBs? mt (← procsOfType mt results))
+    let nProcs := (procs.filter fun (p : TSyntax `gaudi_module_proc) =>
+      p.raw.getKind != ``gaudiModuleVar).size
+    if results.size == nProcs then
+      declared := declared ++ (← elabModule nm P paramBs? mt (← procsOfType mt results) vars)
     docDeclared declared
     logDeclared (← getRef) declared
 

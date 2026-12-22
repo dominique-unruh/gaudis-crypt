@@ -531,8 +531,8 @@ partial def go (close : TSyntax `tactic) (g : MVarId) (fuel : Nat := 64) (atRoot
   -- a module expression the simp set did not take apart
   let_expr Module.expression _ c := e
     | next (atRoot' := false) (← `(tactic| simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair,
-        evalMexpr_fst, evalMexpr_snd, evalMexpr_var, evalMexpr_unit, evalMexpr_proc,
-        evalMexpr_procHoles, sup_bot_eq, bot_sup_eq]))
+        evalMexpr_fst, evalMexpr_snd, evalMexpr_var, evalMexpr_unit, evalMexpr_varset,
+        evalMexpr_proc, evalMexpr_procHoles, sup_bot_eq, bot_sup_eq]))
   let c ← whnfR c
   if c.isAppOf ``Module.procWithHoles then
     return ← next (atRoot' := false)
@@ -541,8 +541,8 @@ partial def go (close : TSyntax `tactic) (g : MVarId) (fuel : Nat := 64) (atRoot
     return ← next (atRoot' := false) (← `(tactic| (
       refine (evalMexpr_toModule_le _ _).trans ?_
       try simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst,
-        evalMexpr_snd, evalMexpr_var, evalMexpr_unit, evalMexpr_proc, evalMexpr_procHoles,
-        sup_bot_eq, bot_sup_eq])))
+        evalMexpr_snd, evalMexpr_var, evalMexpr_unit, evalMexpr_varset, evalMexpr_proc,
+        evalMexpr_procHoles, sup_bot_eq, bot_sup_eq])))
   -- a closed sub-module with a bound of its own
   if !atRoot then
     if ← subBound g c then return

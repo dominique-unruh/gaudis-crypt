@@ -140,6 +140,12 @@ theorem reduce_pair_terminating {m1 m2 : ModuleExpression}
   exact multiStepReduction_confluence
     (multiStepReduction_reduce hterm) hred (reduce_stuck hterm) hst
 
+/-- A well-typed term terminates (`HasType.terminating`), with the type left to be found
+(by `moduletyping`, say, which then needs no type to aim at). -/
+theorem terminating_of_exists_hasType {m : ModuleExpression} {Δ} (h : ∃ T, m.HasType Δ T) :
+    Terminating m :=
+  h.choose_spec.terminating
+
 /-! #### Remaining `reduce` specification lemmas -/
 
 @[simp] theorem reduce_fst (m m' : ModuleExpression) :
@@ -257,6 +263,12 @@ theorem reduce_abs_cong {a a' : ModuleExpression} (ha : reduce a = a') :
     | trans x y z _ _ ih1 ih2 => exact Relation.EqvGen.trans _ _ _ ih1 ih2
   rw [← reduce_convertible_iff]
   exact cong (ha ▸ convertible_reduce)
+
+/-- Reducing under a binder: a `.abs` is never a redex itself. -/
+theorem reduce_abs_of_terminating {a : ModuleExpression} (h : Terminating a) :
+    reduce (.abs a) = .abs (reduce a) := by
+  rw [reduce_abs_cong (a := a) rfl]
+  exact reduce_of_stuck (stuck_abs (reduce_stuck h))
 
 /-! #### Stripping an inner `reduce`
 

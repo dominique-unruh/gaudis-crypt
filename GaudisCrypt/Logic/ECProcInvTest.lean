@@ -180,6 +180,8 @@ example : equiv[ A(Inc).run ~ A(Inc2).run :
     ={glob A} ∧ §pCount{2} = 2 * §pCount{1} ==> ={res} ∧ §pCount{2} = 2 * §pCount{1} ] := by
   equiv_proc (§pCount{2} = 2 * §pCount{1})
   trace_state
+  -- (the oracle is `Orc.get Inc`, the record's field: `Inc.get` by `mk_simp`)
+  simp only [Inc, Inc2, Orc.get.mk_simp]
   exact Inc_Inc2
 
 end
@@ -241,6 +243,8 @@ example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :
     ={res, glob S} ∧ §pCount{2} = 2 * §pCount{1} ] := by
   equiv_proc (§pCount{2} = 2 * §pCount{1})
   trace_state
+  -- (the oracle is `Orc.get Inc`, the record's field: `Inc.get` by `mk_simp`)
+  simp only [Inc, Inc2, Orc.get.mk_simp]
   exact Inc_Inc2
 
 variable (S_rep : SIM.Rep S)
@@ -262,6 +266,8 @@ example : equiv[ S(Inc).p (x) ~ S(Inc2).p (x) :
     ={res, glob S} ∧ §pCount{2} = 2 * §pCount{1} ] := by
   equiv_proc (§pCount{2} = 2 * §pCount{1})
   trace_state
+  -- (the oracle is `Orc.get Inc`, the record's field: `Inc.get` by `mk_simp`)
+  simp only [Inc, Inc2, Orc.get.mk_simp]
   exact Inc_Inc2
 
 -- EC's `call (_ : ={glob S} ∧ I)` on the procedure as the last statement: the same rule; the

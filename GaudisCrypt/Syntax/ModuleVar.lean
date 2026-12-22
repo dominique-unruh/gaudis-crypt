@@ -57,5 +57,10 @@ elab_rules : command
       noncomputable def $x : Lens $T VariableAssignment := $body))
     elabCommand (← `(instance : Lens.IsGlobalVar ($x : Lens $T VariableAssignment)
         (@VariableName.mk $n $T _ $k $kx) := ⟨rfl, HEq.rfl⟩))
+    -- the variable name itself, as `global_var` declares it (what a procedure's `globals` list)
+    let xv := mkIdentFrom x (x.getId ++ `var)
+    elabCommand (← `(
+      /-- The variable name of the module variable (what a procedure's `globals` list). -/
+      noncomputable abbrev $xv : VariableName := @VariableName.mk $n $T _ $k $kx))
 
 end GaudisCrypt

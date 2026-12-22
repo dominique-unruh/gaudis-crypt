@@ -1195,6 +1195,11 @@ theorem stuck_pair {a b : ModuleExpression} (ha : Stuck a) (hb : Stuck b) :
   | pairL h => exact ha ⟨_, h⟩
   | pairR h => exact hb ⟨_, h⟩
 
+theorem stuck_abs {a : ModuleExpression} (ha : Stuck a) : Stuck (.abs a) := by
+  rintro ⟨n, hstep⟩
+  cases hstep with
+  | lam h => exact ha ⟨_, h⟩
+
 /-- A well-typed closed normal term of product type is a pair. -/
 theorem pair_type_is_pair {m : ModuleExpression} {t1 t2}
     (hty : m.HasType [] (.prod t1 t2)) (h : NormalClosed m) :

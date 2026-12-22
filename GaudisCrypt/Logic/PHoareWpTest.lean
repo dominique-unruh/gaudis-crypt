@@ -41,6 +41,8 @@ example : phoare[ (Module.app Relay FairCoin) : True ==> §res = true ] = (1 / 2
   phoare_proc_to_stmt
   phoare_inline 0
   phoare_wp 1
+  -- (the call is to `Coin.flip FairCoin`, the record's field: `FairCoin.flip` by `mk_simp`)
+  simp only [FairCoin, Coin.flip.mk_simp]
   phoare_call flip_half
   phoare_wp 1
   phoare_skip

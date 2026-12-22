@@ -25,11 +25,8 @@ module C : Counter {
   };
 }
 
-/-- `C`'s globals are the variable of its code. -/
-example : globalsOfModule C = {cnt.var} := by
-  change globalsOfModule (Module.pair' C.incr C.get) = _
-  simp only [globalsOfModule_pair', C.incr, C.get, globalsOfModule_proc', C.incr.procedure,
-    C.get.procedure, Finset.union_self]
+/-- `C`'s globals are the variable of its code (the lemma `module` declares). -/
+example : globalsOfModule C = {cnt.var} := C.globals_eq
 
 /-- `D` calls `C` and has a variable of its own. -/
 global_var D.z : Nat

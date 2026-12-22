@@ -72,21 +72,39 @@ def Getter.unit {m : Type _} : Getter Unit m := ⟨fun _ => ()⟩
 @[simp] theorem globalsOfModule_module {T : ModuleTypeRep} (A : Module T) :
     globalsOfModule A = A.expression.globals := rfl
 
-@[simp] theorem globalsOfModule_proc {sig} (p : Procedure sig) :
+@[simp, module_globals] theorem globalsOfModule_proc {sig} (p : Procedure sig) :
     globalsOfModule (Module.proc p) = p.globals := by
   change (ModuleExpression.proc p).reduce.globals = _
   rw [ModuleExpression.reduce_of_normal (ModuleExpression.NormalClosed.proc).normal]
   rfl
 
 /-- `globalsOfModule_proc` with `Module.proc p` seen as a `Module (.proc sig)` (as in a pair). -/
-@[simp] theorem globalsOfModule_proc' {sig} (p : Procedure sig) :
+@[simp, module_globals] theorem globalsOfModule_proc' {sig} (p : Procedure sig) :
     globalsOfModule (M := Module (.proc sig)) (Module.proc p) = p.globals :=
   globalsOfModule_proc p
 
-@[simp] theorem globalsOfModule_pair' {T U : ModuleTypeRep} (a : Module T) (b : Module U) :
+@[simp, module_globals] theorem globalsOfModule_pair' {T U : ModuleTypeRep} (a : Module T)
+    (b : Module U) :
     globalsOfModule (Module.pair' a b) = globalsOfModule a ∪ globalsOfModule b := by
   simp [Module.pair',
     ModuleExpression.reduce_of_normal (ModuleExpression.NormalClosed.pair a.normal b.normal).normal]
+
+@[simp, module_globals] theorem globalsOfModule_varset (vs : Finset VariableName) :
+    globalsOfModule (Module.varset vs) = vs := by
+  change (Module.varset vs).expression.globals = _
+  rw [Module.varset_expression]; rfl
+
+/-- The globals of a pair of modules (of any module types) are those of its components. -/
+@[simp, module_globals] theorem globalsOfModule_pair {M N : Type 1} [IsModule M] [IsModule N]
+    (a : M) (b : N) :
+    globalsOfModule (Module.pair a b) = globalsOfModule a ∪ globalsOfModule b := by
+  have hc : Module.cast _ (Module.pair a b) = Module.pair' (Module.cast M a) (Module.cast N b) := by
+    unfold Module.cast Module.pair
+    simp only [eqRec_eq_cast]
+  change (Module.cast _ (Module.pair a b)).expression.globals =
+    (Module.cast M a).expression.globals ∪ (Module.cast N b).expression.globals
+  rw [hc]
+  exact globalsOfModule_pair' (Module.cast M a) (Module.cast N b)
 
 /-- Two global states give `glob A` the same value iff they agree on `A`'s variables. -/
 theorem Module.glob_get_eq_iff {M : Type _} [IsModule M] (A : M) {g g' : VariableAssignment} :

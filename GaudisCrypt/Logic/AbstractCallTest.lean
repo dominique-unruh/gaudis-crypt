@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.AbstractCall
 import GaudisCrypt.Logic.PRHLWp
+import GaudisCrypt.Logic.ConcreteFootprint
 
 /-! Smoke test for the abstract call rule: an abstract adversary with one oracle, run against a
 counter that adds 1 and one that adds 2, keeps `count₂ = 2 · count₁`. -/
@@ -98,14 +99,8 @@ module Zero : Oracle {
   };
 }
 
-theorem fvP_Zero : FVP.fvP Zero = ⊥ := by
-  change FVP.fvP (Module.proc Zero.query.procedure) = ⊥
-  rw [FVP.fvP_module_proc]
-  refine le_bot_iff.mp (sup_le ?_ ?_)
-  · change Lens.reduceFootprint ProgramState.globalL ⊥ ≤ ⊥
-    rw [Lens.reduceFootprint_bot]
-  · refine le_trans (Lens.reduceFootprint_mono _ ?_) (Lens.reduceFootprint_bot _).le
-    exact ProgramDenotation.footprint_le_of_inFootprint (ProgramDenotation.inFootprint_pure _ _)
+theorem fvP_Zero : FVP.fvP Zero = ⊥ :=
+  le_bot_iff.mp (by fp_module)
 
 theorem guess_representable :
     Module.Representable (holes := oracleHoles) Guess fun O => (Oracle.query O).procedure :=

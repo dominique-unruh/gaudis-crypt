@@ -123,9 +123,11 @@ def structuralView? (a : Term) (t : Lean.Expr) : Elab.TermElabM (Option Term) :=
   let some fields := ModuleSubtype.getStructureFields? env (C ++ `Structure) | return none
   let some (.ctorInfo ctor) := env.find? (C ++ `Structure ++ `mk) | return none
   let some mkInfo := env.find? (C ++ `mk) | return none
-  -- every procedure of the module type is one of the module's
+  -- every procedure of the module type is one of the module's (and the record's `vars` are the
+  -- module's own, `x.vars`, which `module` declares; `∅` for a module built otherwise)
+  let hasVars := (← resolveGlobalName (x ++ `vars)).any (·.2.isEmpty)
   for f in fields do
-    unless (← resolveGlobalName (x ++ f)).any (·.2.isEmpty) do return none
+    unless f == `vars || (← resolveGlobalName (x ++ f)).any (·.2.isEmpty) do return none
   -- as it stands, or by a declared coercion: nothing to do
   let tStx ← Elab.Term.exprToSyntax t
   let s ← saveState
@@ -138,7 +140,9 @@ def structuralView? (a : Term) (t : Lean.Expr) : Elab.TermElabM (Option Term) :=
   if ok then return none
   let mkArity ← Meta.forallTelescope mkInfo.type fun xs _ => pure xs.size
   let hole ← `(_)
-  let vals : Array Term := fields.map fun f => (mkIdentFrom a (x ++ f) : Term)
+  let vals : Array Term ← fields.mapM fun f =>
+    if f == `vars && !hasVars then `(GaudisCrypt.Module.varset ∅)
+    else pure (mkIdentFrom a (x ++ f) : Term)
   let record ← `(@$(mkCIdent (C ++ `Structure ++ `mk))
     $(Array.replicate ctor.numParams hole)* $vals*)
   let body ← `(@$(mkCIdent (C ++ `mk)) $(Array.replicate (mkArity - 1) hole)* $record)
@@ -445,9 +449,12 @@ def subRecordField? (e : Lean.Expr) : MetaM (Option Nat) := do
   let some (.ctorInfo ci) := env.find? ctor | return none
   let args := s.getAppArgs
   unless args.size == ci.numParams + ci.numFields && ci.numFields ≥ 1 do return none
+  let names := getStructureFields env ci.induct
   let fields := args.extract ci.numParams args.size
   let some X := (fields[0]!).getAppArgs.back? | return none
-  for f in fields do
+  for f in fields, n in names do
+    -- (the `vars` a coercion leaves at their default, `Module.varset ∅`)
+    if n == `vars && f.isAppOf ``Module.varset then continue
     let some c := f.getAppFn.constName? | return none
     unless isAccessor env c && f.getAppArgs.back? == some X do return none
   return some ci.numParams
@@ -475,6 +482,8 @@ def ownRecord? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let some mInfo := env.find? M | return none
   unless mInfo.levelParams.length == us.length do return none
   for f in fields, n in names do
+    -- (`vars`: the module's own, `M.vars`, or `Module.varset ∅` for a module without `M.vars`)
+    if n == `vars && f.isAppOf ``Module.varset && !env.contains (M ++ `vars) then continue
     unless f.getAppFn.isConstOf (M ++ n) && f.getAppArgs == as do return none
   let m := mkAppN (.const M us) as
   -- (a module, not a namespace's constant of another kind)

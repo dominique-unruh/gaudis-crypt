@@ -74,13 +74,13 @@ partial def components (T O : Lean.Expr) (literal := true) :
   return #[(T', O)]
 
 /-- The procedures of a module `X` of a module type `C` declared by `moduletype` (its fields, in
-order), as `(C.f X).procedure`. -/
+order, without the varset `vars`), as `(C.f X).procedure`. -/
 def procsOf (C X : Lean.Expr) : MetaM (Array Lean.Expr) := do
   let some c := C.getAppFn.constName?
     | throwError "equiv_call: the oracles' type is not a module type:{indentExpr C}"
   let some fs := getStructureFields? (← getEnv) (c ++ `Structure)
     | throwError "equiv_call: `{c}` is not a module type declared by `moduletype`"
-  fs.mapM fun f => do
+  (fs.filter (· != `vars)).mapM fun f => do
     let acc ← mkConstWithFreshMVarLevels (c ++ f)
     mkAppM ``GaudisCrypt.Module.Proc.procedure #[mkAppN acc (C.getAppArgs.push X)]
 
