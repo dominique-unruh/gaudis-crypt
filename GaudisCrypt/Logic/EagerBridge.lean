@@ -166,13 +166,13 @@ variable {sig : ProcedureSignature} (R : Procedure ⟨[], Unit⟩) (p q : Proced
 
 /-- `_ <- R(); y <- p(a)`: the eager side's composite, as a statement. -/
 def eagerLeftStmt : Stmt :=
-  StmtWithHoles.seq (StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) R (unsafe_make_rvalue ⟨fun _ => ()⟩))
-    (StmtWithHoles.call (unsafe_make_lvalue y.toSetter) p (unsafe_make_rvalue ⟨fun _ => a⟩))
+  StmtWithHoles.seq (StmtWithHoles.call (unsafe_lvalue% Setter.throwaway) R (unsafe_rvalue% ⟨fun _ => ()⟩))
+    (StmtWithHoles.call (unsafe_lvalue% y.toSetter) p (unsafe_rvalue% ⟨fun _ => a⟩))
 
 /-- `y <- q(a); _ <- R()`: the lazy side's composite, as a statement. -/
 def eagerRightStmt : Stmt :=
-  StmtWithHoles.seq (StmtWithHoles.call (unsafe_make_lvalue y.toSetter) q (unsafe_make_rvalue ⟨fun _ => a⟩))
-    (StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) R (unsafe_make_rvalue ⟨fun _ => ()⟩))
+  StmtWithHoles.seq (StmtWithHoles.call (unsafe_lvalue% y.toSetter) q (unsafe_rvalue% ⟨fun _ => a⟩))
+    (StmtWithHoles.call (unsafe_lvalue% Setter.throwaway) R (unsafe_rvalue% ⟨fun _ => ()⟩))
 
 variable {y} (hy : ∀ v σ, (y.set v σ).globals = σ.globals)
 include hy
@@ -184,7 +184,7 @@ theorem eagerLeftStmt_denotation (g loc : VariableAssignment) :
   refine SubProbability.ext_of_expected fun F => ?_
   simp only [eagerLeftStmt, ProgramDenotation.bind_apply, programDenotation_seq,
     programDenotation_hcall_apply, SubProbability.expected_bind, SubProbability.expected_hbind,
-    expected_pure, unsafe_make_lvalue_set, unsafe_make_rvalue_get]
+    expected_pure, LValue.mk_set, RValue.mk_get]
   congr 1; funext r
   congr 1; funext r'
   simp only [Setter.throwaway, y.set_get, hy]
@@ -198,7 +198,7 @@ theorem eagerRightStmt_denotation
   refine SubProbability.ext_of_expected fun F => ?_
   simp only [eagerRightStmt, ProgramDenotation.bind_apply, programDenotation_seq,
     programDenotation_hcall_apply, SubProbability.expected_bind, SubProbability.expected_hbind,
-    expected_pure, ProgramDenotation.pure_apply, unsafe_make_lvalue_set, unsafe_make_rvalue_get]
+    expected_pure, ProgramDenotation.pure_apply, LValue.mk_set, RValue.mk_get]
   congr 1; funext r
   rw [hy]
   congr 1; funext r'

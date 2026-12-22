@@ -120,7 +120,7 @@ variable that the code left does not mention, a parameter of the procedure say).
 def elabStmtCond (s : Lean.Expr) (stx : Term) (more : Array Lean.Expr := #[]) :
     TacticM Lean.Expr := do
   let vars := (← ProgramSyntax.frameVars (#[s] ++ more) #[]).filter (·.nameable)
-  let mut t ← `(unsafe_make_rvalue (GaudiExpr[ decide ($stx) ] : Getter Bool ProgramState))
+  let mut t ← `(unsafe_rvalue% (GaudiExpr[ decide ($stx) ] : Getter Bool ProgramState))
   for v in vars.reverse do
     let some slot := v.slots[0]? | continue
     t ← `(letI $(mkIdent (.mkSimple v.name)) := $(← Term.exprToSyntax slot); $t)
@@ -130,19 +130,19 @@ def elabStmtCond (s : Lean.Expr) (stx : Term) (more : Array Lean.Expr := #[]) :
   instantiateMVars e
 
 /-- The guard `c /\ e` of the first loop of a split: for two conditions
-`unsafe_make_rvalue (Getter.mk f)`, `unsafe_make_rvalue (Getter.mk g)` (what `GaudiExpr[ ]` gives)
+`unsafe_rvalue% (Getter.mk f)`, `unsafe_rvalue% (Getter.mk g)` (what `GaudiExpr[ ]` gives)
 the condition of `f st && g st`, whose reads the tactics see (and which prints as a condition);
 `RValue.andB c e` otherwise. -/
 def andGetter (c e : Lean.Expr) : MetaM Lean.Expr := do
   let c ← instantiateMVars c
   let e ← instantiateMVars e
-  let (c', e') := (c.unwrapUnsafeValue, e.unwrapUnsafeValue)
-  unless c.isAppOfArity ``unsafe_make_rvalue 2 && e.isAppOfArity ``unsafe_make_rvalue 2 &&
+  let (c', e') := (c.unwrapValueLiteral, e.unwrapValueLiteral)
+  unless c.valueLiteralInner?.isSome && e.valueLiteralInner?.isSome &&
       c'.isAppOfArity ``Getter.mk 3 && e'.isAppOfArity ``Getter.mk 3 do
     return ← mkAppM ``RValue.andB #[c, e]
   withLocalDeclD `st (mkConst ``ProgramState) fun st => do
     let b ← mkAppM ``Bool.and #[(mkApp c'.appArg! st).headBeta, (mkApp e'.appArg! st).headBeta]
-    mkAppM ``unsafe_make_rvalue #[← mkAppM ``Getter.mk #[← mkLambdaFVars #[st] b]]
+    mkUnsafeRValue (← mkAppM ``Getter.mk #[← mkLambdaFVars #[st] b])
 
 /-- The proof that the guard `G` (from `andGetter c e`) reads as `c && e`: by definition. -/
 def andGetterProof (c e G : Lean.Expr) : MetaM Lean.Expr := do

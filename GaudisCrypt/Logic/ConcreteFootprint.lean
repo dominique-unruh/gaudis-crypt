@@ -387,7 +387,7 @@ partial def unfoldReturnVals (g : MVarId) (fuel : Nat := 16) : MetaM MVarId := d
       | none => false
   let some e := ty.find? isTarget | return g
   -- the procedure spelled out, its return value taken from it (not `whnf e`, which would go on
-  -- unfolding the return value itself, an `unsafe_make_rvalue` into its structure)
+  -- unfolding the return value itself, an r-value into its structure)
   let pW ← whnf e.getAppArgs.back!
   unless pW.isAppOfArity ``ProcedureWithHoles.mk 7 do return g
   let e' := pW.getArg! 6

@@ -70,10 +70,10 @@ write the arguments, run `q`'s body in the frame `emb`, store the return value. 
 noncomputable def StmtWithHoles.flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
     (x : LValue sig.ret) (q : ProcedureWithHoles h sig)
     (args : RValue sig.ParamType) : StmtWithHoles h :=
-  ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
-      (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
+  ((StmtWithHoles.assign (unsafe_lvalue% (emb.chainSetter (resetSetter Set.univ)))
+      (unsafe_rvalue% ⟨fun _st => ()⟩)).seq
     (StmtWithHoles.assign (a := typeListToTuple sig.params)
-      (unsafe_make_lvalue (paramWriter q.parameterNames sig.params q.parameterNames_length))
+      (unsafe_lvalue% (paramWriter q.parameterNames sig.params q.parameterNames_length))
       (trafo.chainRValue args))).seq
     ((q.body.applyLens emb).seq
       (StmtWithHoles.assign (trafo.chainLValue x) (emb.chainRValue q.return_val)))
@@ -100,9 +100,9 @@ theorem equivInLens_flattenedCall {h : HoleSigs} {sig : ProcedureSignature}
   have hpre := StmtWithHoles.equivInLens_flattenCall (hCtx := .empty) trafo emb
     trafo_chain_globalL emb_chain_globalL trafo_get_emb_set x q.parameterNames
     q.parameterNames_length q.parameterNames_nodup args (q.body.instantiate inst) q.return_val
-    ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
-        (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
-      (StmtWithHoles.assign (unsafe_make_lvalue P) (trafo.chainRValue args))) f
+    ((StmtWithHoles.assign (unsafe_lvalue% (emb.chainSetter (resetSetter Set.univ)))
+        (unsafe_rvalue% ⟨fun _st => ()⟩)).seq
+      (StmtWithHoles.assign (unsafe_lvalue% P) (trafo.chainRValue args))) f
     (fun _ τ => programDenotation_seq_apply_det (programDenotation_assign_apply _ _)
       (programDenotation_assign_apply _ _) τ)
     (fun τ => by
@@ -727,7 +727,7 @@ theorem reduce_globalL_stmt_substHoles_le {h h' : HoleSigs}
       simp only [StmtWithHoles.substHoles, StmtWithHoles.flattenedCall, StmtWithHoles.assign,
         InductiveFunctionGettersSetters.stmt, fvpGS_join, fvpGS_getter, fvpGS_setter,
         Lens.reduceFootprint_sup, RValue.pure, Lens.chainRValue_getter, Lens.chainLValue_setter,
-        unsafe_make_lvalue_setter, unsafe_make_rvalue_getter]
+        LValue.mk_setter, RValue.mk_getter]
       refine sup_le (sup_le (sup_le ?_ ?_) (sup_le ?_ ?_)) (sup_le ?_ (sup_le ?_ ?_))
       · exact reduce_globalL_le_of_le_compl (footprint'_set_le_of_locals _
           (fun _ loc => (VariableAssignment.embed tag tag_injective).set VariableAssignment.init loc)
@@ -1009,9 +1009,9 @@ noncomputable def ProcedureWithHoles.ofHole {H : HoleSigs} {sig : ProcedureSigna
   parameterNames := wNames sig.params 0
   parameterNames_length := wNames_length _ _
   parameterNames_nodup := wNames_nodup _ _
-  body := .hole n (unsafe_make_lvalue (varLens (.mk "" sig.ret)).intoLocal.toSetter)
-    (unsafe_make_rvalue ⟨fun σ => wGet sig.params hp 0 σ.locals⟩)
-  return_val := unsafe_make_rvalue ⟨fun σ => σ.locals (.mk "" sig.ret)⟩
+  body := .hole n (unsafe_lvalue% (varLens (.mk "" sig.ret)).intoLocal.toSetter)
+    (unsafe_rvalue% ⟨fun σ => wGet sig.params hp 0 σ.locals⟩)
+  return_val := unsafe_rvalue% ⟨fun σ => σ.locals (.mk "" sig.ret)⟩
 
 /-- The wrapper of hole `n`, filled, computes what the procedure in hole `n` computes. -/
 theorem ProcedureWithHoles.procedureDenotation_ofHole {H : HoleSigs} {sig : ProcedureSignature}
@@ -1028,7 +1028,7 @@ theorem ProcedureWithHoles.procedureDenotation_ofHole {H : HoleSigs} {sig : Proc
         (Wrapper.wNames sig.params 0) sig.params (Wrapper.wNames_length _ _) a
         VariableAssignment.init⟩).hbind _ = _
   rw [programDenotation_call'_apply]
-  simp only [unsafe_make_rvalue_get, unsafe_make_lvalue_set, hargs, SubProbability.bind_hbind,
+  simp only [RValue.mk_get, LValue.mk_set, hargs, SubProbability.bind_hbind,
     SubProbability.pure_hbind]
   change _ = (programDenotation (inst.lookup n).body ⟨g, (inst.lookup n).initLocals a⟩).hbind
     fun p => pure ((inst.lookup n).return_val.get p.2, p.2.globals)

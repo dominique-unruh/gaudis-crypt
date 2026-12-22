@@ -197,22 +197,22 @@ noncomputable def advGL : Lens Nat ProgramState :=
     then read the global into the `Nat` scratch local (touches both a local and `advG`). -/
 noncomputable def bodyEx : StmtWithHoles roHoles :=
   StmtWithHoles.seq
-    (StmtWithHoles.assign (unsafe_make_lvalue (advGL advG).toSetter)
-      (unsafe_make_rvalue (advGL advG).toGetter))
+    (StmtWithHoles.assign (unsafe_lvalue% (advGL advG).toSetter)
+      (unsafe_rvalue% (advGL advG).toGetter))
     (StmtWithHoles.seq
-      (StmtWithHoles.hole HoleIndex.zero (unsafe_make_lvalue raLocalL.toSetter)
-        (unsafe_make_rvalue aParamL.toGetter))
+      (StmtWithHoles.hole HoleIndex.zero (unsafe_lvalue% raLocalL.toSetter)
+        (unsafe_rvalue% aParamL.toGetter))
       (StmtWithHoles.seq
-        (StmtWithHoles.hole HoleIndex.zero (unsafe_make_lvalue rbLocalL.toSetter)
-          (unsafe_make_rvalue bParamL.toGetter))
-        (StmtWithHoles.assign (unsafe_make_lvalue natLocalL.toSetter)
-          (unsafe_make_rvalue (advGL advG).toGetter))))
+        (StmtWithHoles.hole HoleIndex.zero (unsafe_lvalue% rbLocalL.toSetter)
+          (unsafe_rvalue% bParamL.toGetter))
+        (StmtWithHoles.assign (unsafe_lvalue% natLocalL.toSetter)
+          (unsafe_rvalue% (advGL advG).toGetter))))
 
 /-- The example adversary procedure: `bodyEx` returning the observed answer pair `(r_a, r_b)`. -/
 noncomputable def A_ex : ProcedureWithHoles roHoles sigEx :=
   { parameterNames := ["a", "b"]
     body := bodyEx advG
-    return_val := unsafe_make_rvalue retExG }
+    return_val := unsafe_rvalue% retExG }
 
 /-- **The genuine lazy ≈ eager invariant.**  `P_ex g₁ g₂` relates the **eager** state `g₁` (whose
     oracle table is the full pre-sampled random function) to the **lazy** state `g₂` (whose oracle
@@ -465,9 +465,9 @@ noncomputable def flipG : Getter (SubProbability Bool) ProgramState :=
 
 /-- The body of the syntactic `q`: `if b then b ←$ ¾-bias else b ←$ fair`. -/
 noncomputable def bodyQ : Stmt :=
-  .ifThenElse (unsafe_make_rvalue (bPS bVar).toGetter)
-    (.sample (unsafe_make_lvalue (bPS bVar).toSetter) (unsafe_make_rvalue biasG))
-    (.sample (unsafe_make_lvalue (bPS bVar).toSetter) (unsafe_make_rvalue flipG))
+  .ifThenElse (unsafe_rvalue% (bPS bVar).toGetter)
+    (.sample (unsafe_lvalue% (bPS bVar).toSetter) (unsafe_rvalue% biasG))
+    (.sample (unsafe_lvalue% (bPS bVar).toSetter) (unsafe_rvalue% flipG))
 
 /-- The (trivial) return value of `q_syn`. -/
 def retQ : Getter Unit ProgramState := ⟨fun _ => ()⟩
@@ -477,7 +477,7 @@ def retQ : Getter Unit ProgramState := ⟨fun _ => ()⟩
 noncomputable def q_syn : ProcedureWithHoles .empty sigQ where
   parameterNames := []
   body := bodyQ bVar
-  return_val := unsafe_make_rvalue retQ
+  return_val := unsafe_rvalue% retQ
 
 /-- Reading a constant getter is `pure` (the leaf footprint of a constant is trivial). -/
 private lemma get_const_eq_pure {γ : Type} (v : γ) :

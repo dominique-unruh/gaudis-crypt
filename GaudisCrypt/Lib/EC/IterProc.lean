@@ -63,7 +63,7 @@ theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : RValue Bool)
     (he : ∀ σ, e.get σ = EC.drop 1 (get σ.locals)) :
     ∀ (xs : List t) (τ : ProgramState), get τ.locals = xs →
       programDenotation (StmtWithHoles.while c
-          (StmtWithHoles.seq (Stmt.call (unsafe_make_lvalue Setter.throwaway) f args) (StmtWithHoles.assign y e))) τ =
+          (StmtWithHoles.seq (Stmt.call (unsafe_lvalue% Setter.throwaway) f args) (StmtWithHoles.assign y e))) τ =
         (iterDen (fun x => procedureDenotation f x) xs τ.globals).hbind fun r =>
           pure ((), ⟨r.2, set [] τ.locals⟩)
   | [], τ, hl => by
@@ -78,7 +78,7 @@ theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : RValue Bool)
       have hx : args.get τ = x := by rw [ha, hl]; rfl
       have key : ∀ z : Unit × ProgramState,
           programDenotation (StmtWithHoles.while c
-            (StmtWithHoles.seq (Stmt.call (unsafe_make_lvalue Setter.throwaway) f args) (StmtWithHoles.assign y e)))
+            (StmtWithHoles.seq (Stmt.call (unsafe_lvalue% Setter.throwaway) f args) (StmtWithHoles.assign y e)))
             (y.set (e.get (Setter.throwaway.set (f.return_val.get z.2)
                 (ProgramState.globalL.set z.2.globals τ)))
               (Setter.throwaway.set (f.return_val.get z.2)

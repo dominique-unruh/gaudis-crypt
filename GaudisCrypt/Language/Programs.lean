@@ -100,28 +100,33 @@ structure LValue a where
   footprint_reads : ∀ x s s', s.AgreeOn globals locals s' →
     (setter.set x s).AgreeOn globals locals (setter.set x s')
 
-/-- **Unsound, temporary.**  Any getter as an `RValue` with empty variable sets; its footprint is
-admitted (`sorry`), and false for any getter that reads a variable.  Used by the parser until it
-computes real footprints. -/
-def unsafe_make_rvalue {a : Type _} (g : Getter a ProgramState) : RValue a where
-  globals := ∅
-  locals := ∅
-  getter := g
-  footprint := sorry
+/-- **Unsound, temporary.**  Admits the footprint of any getter, for any variable sets: false
+whenever the getter reads a variable outside them.  Used (through `unsafe_rvalue%`) by the parser
+until it computes real footprints. -/
+axiom RValue.unsafe_footprint {a : Type _} (globals locals : Finset VariableName)
+    (getter : Getter a ProgramState) :
+    ∀ s s', s.AgreeOn globals locals s' → getter.get s = getter.get s'
 
-/-- **Unsound, temporary.**  Any setter as an `LValue` with empty variable sets; its footprint is
-admitted (`sorry`), and false for any setter that writes a variable.  Used by the parser until it
-computes real footprints. -/
-def unsafe_make_lvalue {a : Type _} (x : Setter a ProgramState) : LValue a where
-  globals := ∅
-  locals := ∅
-  setter := x
-  footprint_writes := sorry
-  footprint_reads := sorry
+/-- **Unsound, temporary.**  Admits the write footprint of any setter, for any variable sets. -/
+axiom LValue.unsafe_footprint_writes {a : Type _} (globals locals : Finset VariableName)
+    (setter : Setter a ProgramState) :
+    ∀ x s, (setter.set x s).AgreeOn (↑globals)ᶜ (↑locals)ᶜ s
 
-@[simp] theorem unsafe_make_lvalue_setter {a : Type _} (x : Setter a ProgramState) :
-    (unsafe_make_lvalue x).setter = x := rfl
+/-- **Unsound, temporary.**  Admits the read footprint of any setter, for any variable sets. -/
+axiom LValue.unsafe_footprint_reads {a : Type _} (globals locals : Finset VariableName)
+    (setter : Setter a ProgramState) :
+    ∀ x s s', s.AgreeOn globals locals s' →
+      (setter.set x s).AgreeOn globals locals (setter.set x s')
 
+/-- **Unsound, temporary.**  `unsafe_rvalue% g`: the getter `g` as the r-value literal
+`⟨∅, ∅, g, RValue.unsafe_footprint …⟩`, its footprint admitted. -/
+macro "unsafe_rvalue% " g:term:max : term =>
+  `(RValue.mk ∅ ∅ $g (RValue.unsafe_footprint _ _ _))
+
+/-- **Unsound, temporary.**  `unsafe_lvalue% x`: the setter `x` as the l-value literal
+`⟨∅, ∅, x, …⟩`, its footprint admitted. -/
+macro "unsafe_lvalue% " x:term:max : term =>
+  `(LValue.mk ∅ ∅ $x (LValue.unsafe_footprint_writes _ _ _) (LValue.unsafe_footprint_reads _ _ _))
 
 /-- The value of an `RValue` in a state. -/
 abbrev RValue.get {a : Type _} (e : RValue a) : ProgramState → a := e.getter.get
@@ -129,31 +134,193 @@ abbrev RValue.get {a : Type _} (e : RValue a) : ProgramState → a := e.getter.g
 /-- Writing through an `LValue`. -/
 abbrev LValue.set {a : Type _} (x : LValue a) : a → ProgramState → ProgramState := x.setter.set
 
-@[simp] theorem unsafe_make_rvalue_getter {a : Type _} (g : Getter a ProgramState) :
-    (unsafe_make_rvalue g).getter = g := rfl
+@[simp] theorem RValue.mk_get {a : Type _} (G L : Finset VariableName) (g : Getter a ProgramState)
+    (fp) : (RValue.mk G L g fp).get = g.get := rfl
 
-@[simp] theorem unsafe_make_rvalue_get {a : Type _} (g : Getter a ProgramState) :
-    (unsafe_make_rvalue g).get = g.get := rfl
+@[simp] theorem LValue.mk_set {a : Type _} (G L : Finset VariableName) (x : Setter a ProgramState)
+    (fw fr) : (LValue.mk G L x fw fr).set = x.set := rfl
 
-@[simp] theorem unsafe_make_lvalue_set {a : Type _} (x : Setter a ProgramState) :
-    (unsafe_make_lvalue x).set = x.set := rfl
+@[simp] theorem RValue.mk_getter {a : Type _} (G L : Finset VariableName)
+    (g : Getter a ProgramState) (fp) : (RValue.mk G L g fp).getter = g := rfl
 
+@[simp] theorem LValue.mk_setter {a : Type _} (G L : Finset VariableName)
+    (x : Setter a ProgramState) (fw fr) : (LValue.mk G L x fw fr).setter = x := rfl
 
 instance {a : Type _} : AsGetter (RValue a) a ProgramState := ⟨RValue.getter⟩
 instance {a : Type _} : AsSetter (LValue a) a ProgramState := ⟨LValue.setter⟩
 
-/-- For meta code: the getter or setter inside `unsafe_make_rvalue g` / `unsafe_make_lvalue x`,
-and any other expression unchanged. -/
-def _root_.Lean.Expr.unwrapUnsafeValue (e : Lean.Expr) : Lean.Expr :=
-  if e.isAppOfArity ``unsafe_make_rvalue 2 || e.isAppOfArity ``unsafe_make_lvalue 2 then
-    e.appArg!
-  else e
+/-- For meta code: the getter of an r-value literal `RValue.mk G L g _` or the setter of an
+l-value literal `LValue.mk G L x _ _`, and any other expression unchanged. -/
+def _root_.Lean.Expr.unwrapValueLiteral (e : Lean.Expr) : Lean.Expr :=
+  if e.isAppOfArity ``RValue.mk 5 || e.isAppOfArity ``LValue.mk 6 then e.getArg! 3 else e
+
+/-- For meta code: the getter of an r-value literal `RValue.mk G L g _` or the setter of an
+l-value literal `LValue.mk G L x _ _`, if `e` is one.  (Whether the footprint is admitted cannot
+be told: in a definition, the proof is abstracted into an auxiliary `_proof_n`.) -/
+def _root_.Lean.Expr.valueLiteralInner? (e : Lean.Expr) : Option Lean.Expr :=
+  if e.isAppOfArity ``RValue.mk 5 || e.isAppOfArity ``LValue.mk 6 then some (e.getArg! 3)
+  else none
+
+/-- For meta code that scans a term (for variable names, binders, …): `e` with the footprint
+proofs of its r- and l-value literals replaced by `True.intro`.  The proofs are not part of what
+a statement says, and `simp` does not rewrite them (it casts them), so they may still mention
+names from before a renaming.  Not type correct: only for scanning. -/
+partial def _root_.Lean.Expr.eraseValueProofs (e : Lean.Expr) : Lean.Expr :=
+  if (e.find? fun t => t.isConstOf ``RValue.mk || t.isConstOf ``LValue.mk).isNone then e else
+  -- (`Expr.replace` visits shared subterms once)
+  e.replace fun t =>
+    if t.isAppOfArity ``RValue.mk 5 || t.isAppOfArity ``LValue.mk 6 then
+      let args := t.getAppArgs
+      some (Lean.mkAppN t.getAppFn ((args.extract 0 4).map (·.eraseValueProofs) ++
+        (args.extract 4 args.size).map fun _ => Lean.mkConst ``True.intro))
+    else none
+
+/-- Diagnostics (temporary): how `compactValueProofs` compacts: `off`, `per-literal` (one aux
+theorem per proof), `bundled` (one aux theorem, projections), `axiom` (the proofs made anew from
+the unsound footprint axioms). -/
+register_option gaudi.compactValueProofs : String :=
+  { defValue := "per-literal", descr := "how to compact footprint proofs of r-/l-value literals" }
+
+/-- A footprint proof that `compactValueProofs` leaves alone: a constant applied to free
+variables (an axiom, an aux theorem), or `And.left`/`And.right` projections of one. -/
+private partial def isCompactValueProof (p : Lean.Expr) : Bool :=
+  if p.isAppOfArity ``And.left 3 || p.isAppOfArity ``And.right 3 then isCompactValueProof p.appArg!
+  else p.getAppFn.isConst && p.getAppArgs.all (·.isFVar)
+
+private abbrev CollectM :=
+  StateT (Std.HashSet Lean.Expr × Std.HashSet Lean.Expr × Array (Lean.Expr × Lean.Expr))
+    Lean.Meta.MetaM
+
+open Lean Meta in
+/-- The footprint proofs of the r- and l-value literals in `e` that are not compact, with their
+types, each once.  Literals under binders (with loose bound variables) are skipped. -/
+private partial def collectValueProofs (e : Lean.Expr) : CollectM Unit := do
+  if (← get).1.contains e then return
+  modify fun (v, ps, out) => (v.insert e, ps, out)
+  -- the proof `p` of the field whose type is the domain of `head`'s type
+  let add (head p : Lean.Expr) : CollectM Unit := do
+    if isCompactValueProof p || p.hasMVar || (← get).2.1.contains p then return
+    let .forallE _ ty _ _ ← whnf (← inferType head) | return
+    modify fun (v, ps, out) => (v, ps.insert p, out.push (p, ty))
+  let lit := e.isAppOfArity ``RValue.mk 5 || e.isAppOfArity ``LValue.mk 6
+  if lit then
+    let args := e.getAppArgs
+    for a in args.extract 0 4 do collectValueProofs a
+    unless e.hasLooseBVars do
+      let head := mkAppN e.getAppFn (args.extract 0 4)
+      add head args[4]!
+      if args.size == 6 then add (mkApp head args[4]!) args[5]!
+    return
+  match e with
+  | .app f a => collectValueProofs f; collectValueProofs a
+  | .lam _ t b _ | .forallE _ t b _ => collectValueProofs t; collectValueProofs b
+  | .letE _ t v b _ => collectValueProofs t; collectValueProofs v; collectValueProofs b
+  | .mdata _ b | .proj _ _ b => collectValueProofs b
+  | _ => pure ()
+
+open Lean in
+/-- The balanced conjunction of `ps[lo:hi]` (proofs with their types): its type and proof. -/
+private partial def conjOfProofs (ps : Array (Lean.Expr × Lean.Expr)) (lo hi : Nat) :
+    Lean.Expr × Lean.Expr :=
+  if hi - lo ≤ 1 then (ps[lo]!.2, ps[lo]!.1) else
+  let mid := (lo + hi) / 2
+  let (t₁, p₁) := conjOfProofs ps lo mid
+  let (t₂, p₂) := conjOfProofs ps mid hi
+  (mkApp2 (mkConst ``And) t₁ t₂, mkApp4 (mkConst ``And.intro) t₁ t₂ p₁ p₂)
+
+open Lean in
+/-- Each of `ps[lo:hi]`'s proofs, mapped to its projection out of `base`, a proof of their
+balanced conjunction (`conjOfProofs`). -/
+private partial def conjProjections (ps : Array (Lean.Expr × Lean.Expr)) (lo hi : Nat)
+    (base : Lean.Expr) (acc : Std.HashMap Lean.Expr Lean.Expr) : Std.HashMap Lean.Expr Lean.Expr :=
+  if hi - lo ≤ 1 then acc.insert ps[lo]!.1 base else
+  let mid := (lo + hi) / 2
+  let t₁ := (conjOfProofs ps lo mid).1
+  let t₂ := (conjOfProofs ps mid hi).1
+  let acc := conjProjections ps lo mid (mkApp3 (mkConst ``And.left) t₁ t₂ base) acc
+  conjProjections ps mid hi (mkApp3 (mkConst ``And.right) t₁ t₂ base) acc
+
+open Lean in
+/-- `e` with the footprint proofs of its literals replaced as `m` says. -/
+private partial def replaceValueProofs (m : Std.HashMap Lean.Expr Lean.Expr) (e : Lean.Expr) :
+    Lean.Expr :=
+  e.replace fun t =>
+    if t.isAppOfArity ``RValue.mk 5 || t.isAppOfArity ``LValue.mk 6 then
+      let args := t.getAppArgs
+      some (mkAppN t.getAppFn ((args.extract 0 4).map (replaceValueProofs m) ++
+        (args.extract 4 args.size).map fun p => m.getD p p))
+    else none
+
+open Lean in
+/-- (Diagnostics, mode `axiom`.)  `e` with the footprint proofs of its literals made anew from
+the unsound axioms `RValue.unsafe_footprint`, `LValue.unsafe_footprint_writes`/`_reads`. -/
+private partial def reaxiomValueProofs (e : Lean.Expr) : Lean.Expr :=
+  e.replace fun t =>
+    if t.isAppOfArity ``RValue.mk 5 || t.isAppOfArity ``LValue.mk 6 then
+      let args := t.getAppArgs
+      let us := t.getAppFn.constLevels!
+      let a4 := (args.extract 0 4).map reaxiomValueProofs
+      if args.size == 5 then
+        some (mkAppN t.getAppFn (a4.push (mkAppN (mkConst ``RValue.unsafe_footprint us) a4)))
+      else
+        some (mkAppN t.getAppFn (a4 ++ #[mkAppN (mkConst ``LValue.unsafe_footprint_writes us) a4,
+          mkAppN (mkConst ``LValue.unsafe_footprint_reads us) a4]))
+    else none
+
+open Lean Meta in
+/-- For meta code: `e` with the footprint proofs of its r- and l-value literals moved into one
+auxiliary theorem (`Lean.Meta.mkAuxTheorem`) stating their conjunction, each proof replaced by
+its projection; proofs already compact (`isCompactValueProof`) stay.  Rewriting the getter or
+setter of a literal (`simp`) casts its proofs, and the cast holds the old and new getter and the
+rewrite proof: without this, a statement grows with every rewrite.  One theorem for all of them,
+so that the kernel checks what the casts share once.  Equal to `e` by proof irrelevance. -/
+def compactValueProofs (e : Lean.Expr) : MetaM Lean.Expr := do
+  profileitM Exception "compactValueProofs" (← getOptions) do
+  let e ← instantiateMVars e
+  let mode := gaudi.compactValueProofs.get (← getOptions)
+  if mode == "off" then return e
+  if (e.find? fun t => t.isConstOf ``RValue.mk || t.isConstOf ``LValue.mk).isNone then return e
+  if mode == "axiom" then return reaxiomValueProofs e
+  let ((), (_, _, ps)) ← (collectValueProofs e).run ({}, {}, #[])
+  if ps.isEmpty then return e
+  if mode == "per-literal" then
+    let mut m : Std.HashMap Lean.Expr Lean.Expr := {}
+    for (p, ty) in ps do
+      m := m.insert p (← profileitM Exception "compactValueProofs.mkAuxTheorem" (← getOptions)
+        (mkAuxTheorem ty p))
+    return replaceValueProofs m e
+  let (ty, pf) := conjOfProofs ps 0 ps.size
+  let aux ← profileitM Exception "compactValueProofs.mkAuxTheorem" (← getOptions)
+    (mkAuxTheorem ty pf)
+  return replaceValueProofs (conjProjections ps 0 ps.size aux {}) e
+
+open Lean Meta in
+private def emptyVarSet : MetaM Lean.Expr := do
+  mkAppOptM ``EmptyCollection.emptyCollection
+    #[some (← mkAppM ``Finset #[mkConst ``VariableName]), none]
+
+open Lean Meta in
+/-- For meta code: `unsafe_rvalue% g` as an expression (an `RValue a`, given `a`; by default `a`
+is read off the type of `g`). -/
+def mkUnsafeRValue (g : Lean.Expr) (a : Option Lean.Expr := none) : MetaM Lean.Expr := do
+  let empty ← emptyVarSet
+  let fp ← mkAppOptM ``RValue.unsafe_footprint #[a, some empty, some empty, some g]
+  mkAppOptM ``RValue.mk #[a, some empty, some empty, some g, some fp]
+
+open Lean Meta in
+/-- For meta code: `unsafe_lvalue% x` as an expression (an `LValue a`, given `a`; by default `a`
+is read off the type of `x`). -/
+def mkUnsafeLValue (x : Lean.Expr) (a : Option Lean.Expr := none) : MetaM Lean.Expr := do
+  let empty ← emptyVarSet
+  let fw ← mkAppOptM ``LValue.unsafe_footprint_writes #[a, some empty, some empty, some x]
+  let fr ← mkAppOptM ``LValue.unsafe_footprint_reads #[a, some empty, some empty, some x]
+  mkAppOptM ``LValue.mk #[a, some empty, some empty, some x, some fw, some fr]
 
 open Lean Meta in
 /-- For meta code: the read `e.get` of an r-value `e` (applied to `args`), as `g.get` when `e` is
-`unsafe_make_rvalue g`; `e.get` also for a getter `e`. -/
+a literal with getter `g`; `e.get` also for a getter `e`. -/
 def mkRValueGet (e : Lean.Expr) (args : Array Lean.Expr := #[]) : MetaM Lean.Expr := do
-  if e.isAppOfArity ``unsafe_make_rvalue 2 then return ← mkAppM ``Getter.get (#[e.appArg!] ++ args)
+  if e.isAppOfArity ``RValue.mk 5 then return ← mkAppM ``Getter.get (#[e.getArg! 3] ++ args)
   if (← whnfR (← inferType e)).isAppOf ``Getter then return ← mkAppM ``Getter.get (#[e] ++ args)
   mkAppM ``RValue.get (#[e] ++ args)
 
@@ -221,34 +388,34 @@ private def chainRValueName : Lean.Name := `GaudisCrypt.Lens.chainRValue
 private def chainLValueName : Lean.Name := `GaudisCrypt.Lens.chainLValue
 
 open Lean Meta in
-/-- For meta code: rewrite, by definitional unfolding, the reads and writes through the
-`unsafe_make_*` wrappers to the getter and setter inside (`(unsafe_make_rvalue g).get` to
-`g.get`, `(unsafe_make_lvalue x).set` to `x.set`, and `.getter`/`.setter` of a wrapper to its
-argument; `Lens.chainRValue`/`chainLValue` are unfolded to their wrappers first). -/
-def stripUnsafeValues (e : Lean.Expr) : MetaM Lean.Expr := do
-  if (e.find? fun t => t.isConstOf ``unsafe_make_rvalue || t.isConstOf ``unsafe_make_lvalue ||
+/-- For meta code: rewrite, by definitional unfolding, the reads and writes through r- or l-value
+literals to the getter and setter inside (`(RValue.mk G L g _).get` to `g.get`,
+`(LValue.mk G L x _ _).set` to `x.set`, and `.getter`/`.setter` of a literal to its field;
+`RValue.pure` and `Lens.chainRValue`/`chainLValue` are unfolded to literals first). -/
+def reduceValueLiterals (e : Lean.Expr) : MetaM Lean.Expr := do
+  if (e.find? fun t => t.isConstOf ``RValue.mk || t.isConstOf ``LValue.mk ||
       t.isConstOf ``RValue.pure || t.isConstOf chainRValueName ||
       t.isConstOf chainLValueName).isNone
   then return e
   Meta.transform e (post := fun t => do
     let args := t.getAppArgs
-    -- `Lens.chainRValue`/`chainLValue` (`Logic/StmtEquiv.lean`): unfolded to their wrappers
+    -- `Lens.chainRValue`/`chainLValue` (`Logic/StmtEquiv.lean`): unfolded to literals
     if t.isAppOfArity chainRValueName 3 || t.isAppOfArity chainLValueName 3 then
       if let some u ← unfoldDefinition? t then return .visit u
     let rebuild (head : Name) : MetaM TransformStep := do
-      let inner := args[1]!.appArg!
+      let inner := args[1]!.getArg! 3
       return .done (mkAppN (← mkAppM head #[inner]) (args.extract 2 args.size))
-    if (t.isAppOf ``RValue.get && args.size ≥ 2 && args[1]!.isAppOfArity ``unsafe_make_rvalue 2)
+    if (t.isAppOf ``RValue.get && args.size ≥ 2 && args[1]!.isAppOfArity ``RValue.mk 5)
     then return ← rebuild ``Getter.get
-    if (t.isAppOf ``LValue.set && args.size ≥ 2 && args[1]!.isAppOfArity ``unsafe_make_lvalue 2)
+    if (t.isAppOf ``LValue.set && args.size ≥ 2 && args[1]!.isAppOfArity ``LValue.mk 6)
     then return ← rebuild ``Setter.set
     -- the getter of `e.pure`: unfolded, `⟨fun st => pure (e.get st)⟩`
     if t.isAppOfArity ``RValue.getter 2 && args[1]!.isAppOfArity ``RValue.pure 2 then
       if let some u ← unfoldDefinition? args[1]! then
         return .visit (← whnfR (mkAppN t.getAppFn #[args[0]!, u]))
-    if (t.isAppOfArity ``RValue.getter 2 && args[1]!.isAppOfArity ``unsafe_make_rvalue 2) ||
-        (t.isAppOfArity ``LValue.setter 2 && args[1]!.isAppOfArity ``unsafe_make_lvalue 2) then
-      return .done args[1]!.appArg!
+    if (t.isAppOfArity ``RValue.getter 2 && args[1]!.isAppOfArity ``RValue.mk 5) ||
+        (t.isAppOfArity ``LValue.setter 2 && args[1]!.isAppOfArity ``LValue.mk 6) then
+      return .done (args[1]!.getArg! 3)
     return .continue)
 
 

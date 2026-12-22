@@ -177,9 +177,9 @@ partial def stmtPredSplit (head : Name) (g : MVarId) (fuel : Nat := 256)
         g.replaceTargetEq res.eNew res.eqProof
     stmtPredSplit head g (fuel - 1) onStuck?
   else
-    -- a leaf: its reads and writes through the `unsafe_make_*` wrappers as the getters and
+    -- a leaf: its reads and writes through r- or l-value literals as the getters and
     -- setters inside, which the leaf rules look for
-    return [← g.replaceTargetDefEq (← stripUnsafeValues ty)]
+    return [← g.replaceTargetDefEq (← reduceValueLiterals ty)]
 
 open Lean Meta in
 /-- `stmtPredSplit` for `StmtWithHoles.WritesKeep`. -/

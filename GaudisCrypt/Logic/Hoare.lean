@@ -225,20 +225,20 @@ theorem hoareProc_as_hoareStmt {sig : ProcedureSignature}
     hoareProc A p B ↔
       hoareStmt
         (fun σ => A (argsL.get σ.locals) σ.globals)
-        (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))
+        (Stmt.call (unsafe_lvalue% resL.intoLocal) p (unsafe_rvalue% argsL.intoLocal))
         (fun σ => B (resL.get σ.locals) σ.globals) := by
   rw [hoareProc_iff_wp, hoareStmt_iff_wp]
   -- The statement's `wp` is the procedure's own: reading `args` and writing `res` are both
   -- deterministic, and neither touches the global state the postcondition looks at.
   have key : ∀ σ : ProgramState,
-      (programDenotation (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))).wp
+      (programDenotation (Stmt.call (unsafe_lvalue% resL.intoLocal) p (unsafe_rvalue% argsL.intoLocal))).wp
           (Set.indicator {r | ¬ B (resL.get r.2.locals) r.2.globals} fun _ => 1) σ
         = (procedureDenotation p (argsL.get σ.locals)).wp
             (Set.indicator {r | ¬ B r.1 r.2} fun _ => 1) σ.globals := by
     intro σ
     simp only [Stmt.call, StmtWithHoles.call, programDenotation, procedureWithHoles_eta,
       wp_bind, wp_get_g, wp_zoom, wp_set_g, AsGetter.toG, RValue.get, LValue.set,
-      AsSetter.toS, id_eq, unsafe_make_lvalue_setter, unsafe_make_rvalue_getter]
+      AsSetter.toS, id_eq, LValue.mk_setter, RValue.mk_getter]
     congr 1
     funext as'
     -- the failure events correspond: `res` reads back `as'.1`, and writing it leaves the global

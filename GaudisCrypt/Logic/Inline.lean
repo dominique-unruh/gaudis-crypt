@@ -879,7 +879,7 @@ theorem flattenedCall_apply {sig : ProcedureSignature} (trafo emb : Lens Program
   congr 1; funext w
   rw [SubProbability.pure_bind, ProgramDenotation.bind_apply, ProgramDenotation.get_apply_rvalue,
     SubProbability.pure_bind, ProgramDenotation.set_apply_lvalue]
-  simp only [Lens.chainRValue, Lens.chainLValue, unsafe_make_rvalue_get, unsafe_make_lvalue_set,
+  simp only [Lens.chainRValue, Lens.chainLValue, RValue.mk_get, LValue.mk_set,
     RValue.get, LValue.set, Lens.chainGetter, Lens.chainSetter, emb.set_get]
 
 /-- **Flattening a call is sound.**  A `call` is denotationally equivalent, along `trafo`, to
@@ -1006,9 +1006,9 @@ theorem equivInLens_call {hCtx : HoleSigs} {sig : ProcedureSignature}
     (hP : IsParamWriter emb names sig.params hlen P) :
     (StmtWithHoles.call' (h := hCtx) x names hlen hnodup b r args).EquivInLens
       -- the binder is named: an anonymous one is `x✝`, which the printer takes for an `x`
-      ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
-          (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
-        ((StmtWithHoles.assign (a := typeListToTuple sig.params) (unsafe_make_lvalue P)
+      ((StmtWithHoles.assign (unsafe_lvalue% (emb.chainSetter (resetSetter Set.univ)))
+          (unsafe_rvalue% ⟨fun _st => ()⟩)).seq
+        ((StmtWithHoles.assign (a := typeListToTuple sig.params) (unsafe_lvalue% P)
             (trafo.chainRValue args)).seq
           ((StmtWithHoles.weaken (b.applyLens emb)).seq
             (StmtWithHoles.assign (trafo.chainLValue x) (emb.chainRValue r)))))
@@ -1024,9 +1024,9 @@ theorem equivInLens_call {hCtx : HoleSigs} {sig : ProcedureSignature}
     simp only [σ₁, emb_chainSetter_resetSetter_univ_set, emb.set_get]
   have hpre := StmtWithHoles.equivInLens_flattenCall (hCtx := hCtx) trafo emb
     trafo_chain_globalL emb_chain_globalL trafo_get_emb_set x names hlen hnodup
-    args b r ((StmtWithHoles.assign (unsafe_make_lvalue (emb.chainSetter (resetSetter Set.univ)))
-        (unsafe_make_rvalue ⟨fun _st => ()⟩)).seq
-      (StmtWithHoles.assign (unsafe_make_lvalue P) (trafo.chainRValue args))) f
+    args b r ((StmtWithHoles.assign (unsafe_lvalue% (emb.chainSetter (resetSetter Set.univ)))
+        (unsafe_rvalue% ⟨fun _st => ()⟩)).seq
+      (StmtWithHoles.assign (unsafe_lvalue% P) (trafo.chainRValue args))) f
     (fun _ τ => programDenotation_seq_apply_det (programDenotation_assign_apply _ _)
       (programDenotation_assign_apply _ _) τ)
   have h := StmtWithHoles.EquivInLens.trans (hpre (fun τ => ?_) (fun τ => ?_))
@@ -1667,23 +1667,25 @@ simproc_decl reduceChainPair (Lens.chain _ (Lens.pair _ _)) := fun e => do
   let pair ← mkAppOptM ``Lens.pair #[none, none, none, some rx.expr, some ry.expr, none]
   return .done { expr := pair, proof? := some proof }
 
-/-- `l.chainRValue (unsafe_make_rvalue g)` ↦ `unsafe_make_rvalue (l.chainGetter g)`, and the same
-for `chainLValue`/`unsafe_make_lvalue`/`chainSetter` (by definition).  Not the plain lemmas
+/-- `l.chainRValue ⟨G, L, g, _⟩` ↦ `unsafe_rvalue% (l.chainGetter g)`, and the same for
+`chainLValue`/`unsafe_lvalue%`/`chainSetter` (by definition).  Not the plain lemmas
 `Lens.chainRValue_unsafe`/`_unsafe`: the value type of the outer term may be spelled differently
 from the inner one (`typeListToTuple [t]` against `t`), which `simp` does not unify. -/
 def reduceChainValueCore (e : Expr) : SimpM Simp.Step := do
-  let (wrap, chain) ←
-    if e.isAppOfArity ``Lens.chainRValue 3 then pure (``unsafe_make_rvalue, ``Lens.chainGetter)
-    else if e.isAppOfArity ``Lens.chainLValue 3 then pure (``unsafe_make_lvalue, ``Lens.chainSetter)
+  let rv ←
+    if e.isAppOfArity ``Lens.chainRValue 3 then pure true
+    else if e.isAppOfArity ``Lens.chainLValue 3 then pure false
     else return .continue
   let A := e.getArg! 0
   let l := e.getArg! 1
   let v := e.getArg! 2
-  unless v.isAppOfArity wrap 2 do return .continue
+  unless v.isAppOfArity (if rv then ``RValue.mk else ``LValue.mk) (if rv then 5 else 6) do
+    return .continue
   -- (at default transparency: the two spellings of the value type are equal only by unfolding)
   let (r, proof) ← withTransparency .default do
-    let inner ← mkAppOptM chain #[some A, none, none, some l, some v.appArg!]
-    let r ← mkAppOptM wrap #[some A, some inner]
+    let chain := if rv then ``Lens.chainGetter else ``Lens.chainSetter
+    let inner ← mkAppOptM chain #[some A, none, none, some l, some (v.getArg! 3)]
+    let r ← if rv then mkUnsafeRValue inner A else mkUnsafeLValue inner A
     return (r, ← mkExpectedTypeHint (← mkEqRefl e) (← mkEq e r))
   return .visit { expr := r, proof? := some proof }
 
@@ -1828,6 +1830,10 @@ partial def namesIn (e : Expr) (acc : Array String := #[]) : Array String :=
     match e.getArg! 0 with | .lit (.strVal n) => push acc n | _ => acc
   else if e.isAppOfArity ``localVarLens 5 then
     match e.getArg! 0 with | .lit (.strVal n) => push acc n | _ => acc
+  -- an r- or l-value literal: not its footprint proofs (which `simp` does not rewrite, so they
+  -- may still mention the names from before a renaming)
+  else if e.isAppOfArity ``RValue.mk 5 || e.isAppOfArity ``LValue.mk 6 then
+    (e.getAppArgs.extract 0 4).foldl (fun acc a => namesIn a acc) acc
   -- a call: only its result l-value and its arguments are in this frame
   else if e.isAppOfArity ``StmtWithHoles.call' 9 then
     namesIn (e.getArg! 8) (namesIn (e.getArg! 2) acc)
@@ -2880,7 +2886,7 @@ def judgmentInline (n : Nat) (g : MVarId) (side? : Option Nat := none) : MetaM M
     let step ← inlineProcedure n (args[d.stmtArg]!) avoid
     Judgment.applyTransport d d.transportLemma g ty step.proof fun lhs => do
       -- (the parser's wrappers seen through: the cleaning lemmas are about the getters inside)
-      let lhs' ← stripUnsafeValues lhs
+      let lhs' ← reduceValueLiterals lhs
       let r ← cleanStmt lhs'
       let r ← if lhs' == lhs then pure r else do
         pure { r with proof? := some (← mkExpectedTypeHint (← r.getProof) (← mkEq lhs r.expr)) }

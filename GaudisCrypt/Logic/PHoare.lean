@@ -643,17 +643,17 @@ theorem phoareProc_as_phoareStmt {sig : ProcedureSignature}
     phoareProc A p G ρ r ↔
       phoareStmt
         (fun σ => A (argsL.get σ.locals) σ.globals)
-        (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal))
+        (Stmt.call (unsafe_lvalue% resL.intoLocal) p (unsafe_rvalue% argsL.intoLocal))
         (fun σ => G (resL.get σ.locals) σ.globals) ρ
         (fun σ => r (argsL.get σ.locals) σ.globals) := by
   -- the statement's expectation is the procedure's: the result slot reads back the result
   have key : ∀ σ : ProgramState,
-      (Stmt.call (unsafe_make_lvalue resL.intoLocal) p (unsafe_make_rvalue argsL.intoLocal)).ewp
+      (Stmt.call (unsafe_lvalue% resL.intoLocal) p (unsafe_rvalue% argsL.intoLocal)).ewp
           (fun σ => G (resL.get σ.locals) σ.globals) σ
         = p.ewp (argsL.get σ.locals) G σ.globals := by
     intro σ
     rw [Stmt.ewp_call]
-    simp only [unsafe_make_lvalue_set, unsafe_make_rvalue_get, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL,
+    simp only [LValue.mk_set, RValue.mk_get, Lens.intoLocal, Lens.chain, ProgramState.localL, ProgramState.globalL,
       Lens.set_get]
   constructor
   · intro h σ hA

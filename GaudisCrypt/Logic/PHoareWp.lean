@@ -146,8 +146,8 @@ theorem hoare_seq_if {A B : ProgramState → Prop} {s t e : Stmt} {c : RValue Bo
 /-- What `postSimp` adds for Hoare triples, to compute a branch's expectation (`hoare_seq_if`): the
 `Stmt.ewp` lemmas, and back from an expectation `= 0` to a condition. -/
 def hoareIfDecls : List Lean.Name :=
-  [``unsafe_make_rvalue_get, ``unsafe_make_lvalue_set, ``unsafe_make_rvalue_getter,
-   ``unsafe_make_lvalue_setter,
+  [``RValue.mk_get, ``LValue.mk_set, ``RValue.mk_getter,
+   ``LValue.mk_setter,
    ``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
    ``Stmt.ewp_ifThenElse, ``indicatorE_true, ``indicatorE_false,
    ``SubProbability.expected_eq_zero_iff, ``indicatorE_eq_zero_iff, ``ite_eq_zero_iff', ``not_not]
@@ -199,8 +199,8 @@ elab "phoare_split " k:num : tactic =>
 /-- The simp set computing an expectation: the exact expectations of the statements, the reads of
 `simpReads`, and the uniform distribution's average. -/
 def ewpDecls : List Name :=
-  [``unsafe_make_rvalue_get, ``unsafe_make_lvalue_set, ``unsafe_make_rvalue_getter,
-   ``unsafe_make_lvalue_setter,
+  [``RValue.mk_get, ``LValue.mk_set, ``RValue.mk_getter,
+   ``LValue.mk_setter,
    ``Stmt.ewp_seq, ``Stmt.ewp_skip, ``Stmt.ewp_assign, ``Stmt.ewp_sample,
    ``Stmt.ewp_ifThenElse, ``StmtWithHoles.ewp_call, ``Stmt.ewp_call,
    ``uniform_expected, ``Fintype.sum_bool, ``Fintype.card_bool, ``Nat.cast_ofNat,

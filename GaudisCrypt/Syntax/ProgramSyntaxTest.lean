@@ -580,7 +580,7 @@ slots back into names where it can. -/
 -- the variable is the slot: no binder is left in the term
 example : (proc (x : Nat) : Nat { return $x })
     = { parameterNames := ["x"], body := .skip,
-        return_val := unsafe_make_rvalue ⟨fun st => (localVarLens "x" Nat).get st⟩ } := rfl
+        return_val := unsafe_rvalue% ⟨fun st => (localVarLens "x" Nat).get st⟩ } := rfl
 
 -- a statement sequence with local variables
 /--
@@ -684,8 +684,8 @@ info: GaudiProg[
 ]
 -/
 #guard_msgs in
-#roundtrip (StmtWithHoles.assign (unsafe_make_lvalue a.intoGlobal.toSetter)
-  (unsafe_make_rvalue ⟨fun st => a.get st.globals + 1⟩) : Stmt)
+#roundtrip (StmtWithHoles.assign (unsafe_lvalue% a.intoGlobal.toSetter)
+  (unsafe_rvalue% ⟨fun st => a.get st.globals + 1⟩) : Stmt)
 
 -- a getter that is not a `Getter.mk`, and a lens used as a getter
 /--
@@ -696,7 +696,7 @@ info: fun g ↦
 -/
 #guard_msgs in
 #roundtrip fun g : Getter Nat ProgramState =>
-  (StmtWithHoles.assign (unsafe_make_lvalue (liftLens a)) (unsafe_make_rvalue g) : Stmt)
+  (StmtWithHoles.assign (unsafe_lvalue% (liftLens a)) (unsafe_rvalue% g) : Stmt)
 
 /--
 info: GaudiProg[
@@ -705,8 +705,8 @@ info: GaudiProg[
 ]
 -/
 #guard_msgs in
-#roundtrip (StmtWithHoles.assign (unsafe_make_lvalue (liftLens a))
-  (unsafe_make_rvalue (localVarLens "u" Nat).toGetter) : Stmt)
+#roundtrip (StmtWithHoles.assign (unsafe_lvalue% (liftLens a))
+  (unsafe_rvalue% (localVarLens "u" Nat).toGetter) : Stmt)
 
 -- a condition of the same kind
 /--
@@ -717,7 +717,7 @@ info: GaudiProg[
 ]
 -/
 #guard_msgs in
-#roundtrip (StmtWithHoles.while (unsafe_make_rvalue ⟨fun st => decide (a.get st.globals = 0)⟩)
+#roundtrip (StmtWithHoles.while (unsafe_rvalue% ⟨fun st => decide (a.get st.globals = 0)⟩)
   GaudiProg[ a <- 1; ] : Stmt)
 
 -- `Stmt.call`, with local slots written as the `varLens` they unfold to
@@ -730,8 +730,8 @@ info: fun p ↦
 -/
 #guard_msgs in
 #roundtrip fun p : Procedure (procsig (Nat) -> Bool) =>
-  Stmt.call (unsafe_make_lvalue (varLens (.mk "r" Bool)).intoLocal.toSetter) p
-    (unsafe_make_rvalue (varLens (.mk "n" Nat)).intoLocal.toGetter)
+  Stmt.call (unsafe_lvalue% (varLens (.mk "r" Bool)).intoLocal.toSetter) p
+    (unsafe_rvalue% (varLens (.mk "n" Nat)).intoLocal.toGetter)
 
 -- such a slot that cannot print under its name (`a` is a constant) prints as `localVarLens`
 /--

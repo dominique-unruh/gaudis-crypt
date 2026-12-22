@@ -222,7 +222,7 @@ open Lean Meta Elab Tactic PRHLWp
 
 /-- The lens an assignment's setter writes through (`Lens.toSetter X`, `liftLens X`), if any. -/
 def lensOfSetter? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let x := (← instantiateMVars x).unwrapUnsafeValue
+  let x := (← instantiateMVars x).unwrapValueLiteral
   if x.isAppOfArity ``Lens.toSetter 3 then return some x.appArg!
   if x.isAppOfArity `GaudisCrypt.liftLens 4 then
     let X := x.appArg!

@@ -327,8 +327,8 @@ macro_rules
   | `([gstmt| $r:gaudi_stmt]) => do
       unless r.raw.isOfKind ``resetStmt do Lean.Macro.throwUnsupported
       let s : Lean.Term := ⟨r.raw[1]⟩
-      `(StmtWithHoles.assign (unsafe_make_lvalue (resetSetter $s))
-        (unsafe_make_rvalue ⟨fun _st => ()⟩))
+      `(StmtWithHoles.assign (unsafe_lvalue% (resetSetter $s))
+        (unsafe_rvalue% ⟨fun _st => ()⟩))
 
 -- `stmt w;`, by node kind (see `embedStmt`)
 macro_rules
@@ -340,18 +340,18 @@ macro_rules
 macro_rules
   | `([gstmt| skip;]) => `(StmtWithHoles.skip)
   | `([gstmt| $xs:term,* <- $e:term;]) =>
-      `(StmtWithHoles.assign (unsafe_make_lvalue [lval| $xs,*])
-        (unsafe_make_rvalue (GaudiExpr[ $e ])))
+      `(StmtWithHoles.assign (unsafe_lvalue% [lval| $xs,*])
+        (unsafe_rvalue% (GaudiExpr[ $e ])))
   | `([gstmt| $xs:term,* <$ $e:term;]) =>
-      `(StmtWithHoles.sample (unsafe_make_lvalue [lval| $xs,*])
-        (unsafe_make_rvalue (GaudiExpr[ $e ])))
+      `(StmtWithHoles.sample (unsafe_lvalue% [lval| $xs,*])
+        (unsafe_rvalue% (GaudiExpr[ $e ])))
   | `([gstmt| if ($c:term) { $t:gaudi_stmt* } else { $e:gaudi_stmt* }]) =>
-      `(StmtWithHoles.ifThenElse (unsafe_make_rvalue (GaudiExpr[ $c ])) [gseq| $t*] [gseq| $e*])
+      `(StmtWithHoles.ifThenElse (unsafe_rvalue% (GaudiExpr[ $c ])) [gseq| $t*] [gseq| $e*])
   | `([gstmt| if ($c:term) { $t:gaudi_stmt* }]) =>
-      `(StmtWithHoles.ifThenElse (unsafe_make_rvalue (GaudiExpr[ $c ])) [gseq| $t*]
+      `(StmtWithHoles.ifThenElse (unsafe_rvalue% (GaudiExpr[ $c ])) [gseq| $t*]
         StmtWithHoles.skip)
   | `([gstmt| while ($c:term) { $body:gaudi_stmt* }]) =>
-      `(StmtWithHoles.while (unsafe_make_rvalue (GaudiExpr[ $c ])) [gseq| $body*])
+      `(StmtWithHoles.while (unsafe_rvalue% (GaudiExpr[ $c ])) [gseq| $body*])
   | `([gstmt| { $ss:gaudi_stmt* }]) => `([gseq| $ss*])
   -- a Lean binder around the translation of the statements it carries
   | `([gstmt| let $d:letDecl; $ss:gaudi_stmt*]) => `(let $d:letDecl; [gseq| $ss*])
@@ -391,17 +391,17 @@ open Lean Elab Term Meta in
 open Lean in
 macro_rules
   | `([gstmt| $xs:term,* <- call $p:term ( $args:term,* );]) => do
-      `(StmtWithHoles.call (unsafe_make_lvalue [lval| $xs,*]) (gaudi_callee% $p)
-        (unsafe_make_rvalue (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
+      `(StmtWithHoles.call (unsafe_lvalue% [lval| $xs,*]) (gaudi_callee% $p)
+        (unsafe_rvalue% (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
   | `([gstmt| call $p:term ( $args:term,* );]) => do
-      `(StmtWithHoles.call (unsafe_make_lvalue Setter.throwaway) (gaudi_callee% $p)
-        (unsafe_make_rvalue (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
+      `(StmtWithHoles.call (unsafe_lvalue% Setter.throwaway) (gaudi_callee% $p)
+        (unsafe_rvalue% (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
   | `([gstmt| $xs:term,* <- holecall $n:term ( $args:term,* );]) => do
-      `(StmtWithHoles.hole $n (unsafe_make_lvalue [lval| $xs,*])
-        (unsafe_make_rvalue (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
+      `(StmtWithHoles.hole $n (unsafe_lvalue% [lval| $xs,*])
+        (unsafe_rvalue% (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
   | `([gstmt| holecall $n:term ( $args:term,* );]) => do
-      `(StmtWithHoles.hole $n (unsafe_make_lvalue Setter.throwaway)
-        (unsafe_make_rvalue (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
+      `(StmtWithHoles.hole $n (unsafe_lvalue% Setter.throwaway)
+        (unsafe_rvalue% (GaudiExpr[ $(← mkArgTuple args.getElems.toList) ])))
 
 macro_rules
   | `(GaudiProg[ $ss:gaudi_stmt* ]) => `([gseq| $ss*])
@@ -656,7 +656,7 @@ macro_rules
     -- the return value repeats the variable bindings and the body's spine binders
     let retval ← ProgramSyntax.wrapLetI binds
       (← ProgramSyntax.wrapSpineBinders stmts'
-        (← `(unsafe_make_rvalue (GaudiExpr[ $ret ] : Getter _ ProgramState))))
+        (← `(unsafe_rvalue% (GaudiExpr[ $ret ] : Getter _ ProgramState))))
     `(({ parameterNames := [$paramNames,*], body := $body, return_val := $retval }
         : ProcedureWithHoles $hCtx $sigTerm))
 
@@ -1007,7 +1007,7 @@ prints well:
 Each rewrite is checked with `isDefEq` (the second holds by unfolding `Lens.intoLocal`). -/
 private def simplifyReads (e : Lean.Expr) : MetaM Lean.Expr := do
   -- the parser's (temporary) wrappers: the getters and setters inside
-  let e ← stripUnsafeValues e
+  let e ← reduceValueLiterals e
   Meta.transform e (post := fun e => do
     -- `GaudiExpr[ e ].get s` is `e` read at `s`: the projection of the constructor
     if e.isAppOfArity ``Getter.get 4 && (e.getArg! 2).isAppOfArity ``Getter.mk 3 then
@@ -1120,8 +1120,8 @@ read `§g` — `§L` for a lens `L` used as a getter.  Each re-elaborates to the
 ζ, η and structure η. -/
 partial def delabStmtExpr : DelabM Term := do
   let e ← getExpr
-  -- the parser's (temporary, footprint-free) wrapper: print what it wraps
-  if e.isAppOfArity ``unsafe_make_rvalue 2 then return ← withNaryArg 1 delabStmtExpr
+  -- an r- or l-value literal (for now, what the parser builds): print its getter
+  if e.valueLiteralInner?.isSome then return ← withNaryArg 3 delabStmtExpr
   delabGaudiExpr <|>
   (do guard (e.isAppOfArity ``Getter.mk 3)
       let g ← ProgramSyntax.getterViaState (e.getArg! 2)
@@ -1130,21 +1130,22 @@ partial def delabStmtExpr : DelabM Term := do
    -- a `Getter.mk` would print as `{ get := … }`, which `§` cannot elaborate
    else do guard !(e.isAppOf ``Getter.mk); `(§$(← delab)))
 
-/-- The parser's (temporary, footprint-free) wrappers `unsafe_make_rvalue g` and
-`unsafe_make_lvalue x` print as what they wrap, under every printing option: they are to stay
-invisible until the parser builds real r- and l-values. -/
-@[delab app.GaudisCrypt.unsafe_make_rvalue, delab app.GaudisCrypt.unsafe_make_lvalue]
+/-- R- and l-value literals (for now: what the parser builds, `unsafe_rvalue% g` and
+`unsafe_lvalue% x`) print as their getter and setter, under every printing option: they are to
+stay invisible until the parser builds real r- and l-values. -/
+@[delab app.GaudisCrypt.RValue.mk, delab app.GaudisCrypt.LValue.mk]
 private def delabUnsafeValue : Delab := do
-  guard ((← getExpr).getAppNumArgs == 2)
-  withNaryArg 1 delab
+  guard (← getExpr).valueLiteralInner?.isSome
+  withNaryArg 3 delab
 
-/-- A read `(unsafe_make_rvalue g).get s` through the parser's (temporary, footprint-free)
-wrapper prints as the read `g.get s` of what it wraps. -/
+/-- A read `(unsafe_rvalue% g).get s` through the parser's (temporary) literal prints as the
+read `g.get s` of its getter. -/
 @[delab app.GaudisCrypt.RValue.get]
 private def delabUnsafeRValueGet : Delab := do
   let e ← getExpr
-  guard (e.getAppNumArgs ≥ 2 && (e.getArg! 1).isAppOfArity ``unsafe_make_rvalue 2)
-  let g ← Meta.mkAppM ``Getter.get #[(e.getArg! 1).appArg!]
+  guard (e.getAppNumArgs ≥ 2)
+  let some inner := (e.getArg! 1).valueLiteralInner? | failure
+  let g ← Meta.mkAppM ``Getter.get #[inner]
   withTheReader SubExpr (fun s => { s with expr := mkAppN g (e.getAppArgs.extract 2) }) delab
 
 /-- A `Getter` standing on its own — not as the expression slot of a statement, where
@@ -1187,10 +1188,10 @@ the `ProgramState`).  Any other setter is an l-value as it is (`lval%`) and prin
 except a structure literal `{ set := …, … }`, whose proof field does not print. -/
 private partial def delabLValue : DelabM (Array Term) := do
   match (← getExpr).getAppFnArgs with
-  -- the parser's (temporary, footprint-free) wrapper: print what it wraps
-  | (``unsafe_make_lvalue, args) => do
-      guard (args.size == 2)
-      withNaryArg 1 delabLValue
+  -- an r- or l-value literal (for now, what the parser builds): print its setter
+  | (``LValue.mk, _) => do
+      guard (← getExpr).valueLiteralInner?.isSome
+      withNaryArg 3 delabLValue
   | (``Setter.throwaway, _) => return #[← `(_)]
   | (``liftLens, args) => do
       guard (args.size == 4)
@@ -1207,7 +1208,7 @@ private partial def delabLValue : DelabM (Array Term) := do
 private def isThrowaway : DelabM Bool := do
   let e ← getExpr
   return e.isAppOf ``Setter.throwaway ||
-    (e.isAppOfArity ``unsafe_make_lvalue 2 && (e.getArg! 1).isAppOf ``Setter.throwaway)
+    (e.valueLiteralInner?.any (·.isAppOf ``Setter.throwaway))
 
 /-- The elements of the comma list inside a printed tuple.  The tuple parser keeps the tail
 of the list in a further `null` node (`(a, b, c)` is `a , ‹b , ‹c››`), so flatten those. -/
@@ -1385,6 +1386,8 @@ structure FrameVar where
 order), then every other variable whose slot occurs in `es`, in order of first occurrence. -/
 def frameVars (es : Array Lean.Expr) (params : Array (String × Lean.Expr)) :
     MetaM (Array FrameVar) := do
+  -- (not the footprint proofs of r- and l-values: they are not part of what is printed)
+  let es := es.map (·.eraseValueProofs)
   let mut vars : Array FrameVar := params.map fun (n, ty) =>
     { name := n, type := ty, slots := #[], printable := true }
   for (n, ty, t) in es.foldl (fun acc e => collectVarSlots e acc) #[] do
@@ -1408,6 +1411,7 @@ side, from that side's terms `es₁`, `es₂` (its program, and what the conditi
 side).  The two carry the same name; a read says which is meant by its side (`§x{1}`). -/
 def frameVarsSided (es es₁ es₂ : Array Lean.Expr) :
     MetaM (Array FrameVar × Array (Nat × FrameVar)) := do
+  let es := es.map (·.eraseValueProofs)
   let all ← frameVars es #[]
   let clash := all.filter (·.typeClash)
   if clash.isEmpty then return (all, #[])
@@ -1545,9 +1549,8 @@ private partial def delabGaudiStmt (holeNames : Array Name) :
   | (``StmtWithHoles.assign, args) => do
       guard (args.size == 4)
       -- `reset_vars S;`: the value written is `()` whatever it is spelled as (`Unit` has eta)
-      if args[2]!.isAppOfArity ``unsafe_make_lvalue 2 &&
-          (args[2]!.getArg! 1).isAppOfArity ``resetSetter 1 then
-        let s ← withNaryArg 2 (withNaryArg 1 (withNaryArg 0 delab))
+      if args[2]!.valueLiteralInner?.any (·.isAppOfArity ``resetSetter 1) then
+        let s ← withNaryArg 2 (withNaryArg 3 (withNaryArg 0 delab))
         return ⟨mkNode ``resetStmt #[mkAtom "reset_vars", s, mkAtom ";"]⟩
       let lv ← withNaryArg 2 delabLValue
       let e ← withNaryArg 3 delabStmtExpr
@@ -1656,9 +1659,9 @@ private def delabProc : Delab := do
     let spineNames := spineLetNames stmts
     let (retSpine, ret) ← withExpr es[1]! <|
       withPeeledLets spineNames.size (fun _ => true) #[] (anon := true) fun bs => do
-        -- the parser's (temporary, footprint-free) wrapper: print what it wraps
-        guard ((← getExpr).isAppOfArity ``unsafe_make_rvalue 2)
-        return (bs, ← withNaryArg 1 delabGaudiExpr)
+        -- an r- or l-value literal (for now, what the parser builds): print its getter
+        guard (← getExpr).valueLiteralInner?.isSome
+        return (bs, ← withNaryArg 3 delabGaudiExpr)
     guard (retSpine == spineNames)
     let params ← (paramNames.zip paramTys).mapM fun (n, t) =>
       `(proc_binder| $(mkIdent (.mkSimple n)):ident : $t)

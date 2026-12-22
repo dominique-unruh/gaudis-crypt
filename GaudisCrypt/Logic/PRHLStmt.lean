@@ -784,10 +784,10 @@ theorem prhlProc_of_prhlStmt (resL₁ : Lens sig₁.ret VariableAssignment)
     (argsL₂ : Lens sig₂.ParamType VariableAssignment)
     (h : prhlStmt
       (fun σ₁ σ₂ => A (argsL₁.get σ₁.locals) σ₁.globals (argsL₂.get σ₂.locals) σ₂.globals)
-      (Stmt.call (unsafe_make_lvalue resL₁.intoLocal) p₁
-        (unsafe_make_rvalue argsL₁.intoLocal))
-      (Stmt.call (unsafe_make_lvalue resL₂.intoLocal) p₂
-        (unsafe_make_rvalue argsL₂.intoLocal))
+      (Stmt.call (unsafe_lvalue% resL₁.intoLocal) p₁
+        (unsafe_rvalue% argsL₁.intoLocal))
+      (Stmt.call (unsafe_lvalue% resL₂.intoLocal) p₂
+        (unsafe_rvalue% argsL₂.intoLocal))
       (fun σ₁ σ₂ => B (resL₁.get σ₁.locals) σ₁.globals (resL₂.get σ₂.locals) σ₂.globals)) :
     prhlProc A p₁ p₂ B := by
   intro a₁ a₂ g₁ g₂ hA

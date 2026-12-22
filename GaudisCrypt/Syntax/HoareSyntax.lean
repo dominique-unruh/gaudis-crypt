@@ -603,8 +603,8 @@ def hoareProcToStmt (e : Lean.Expr) : MetaM Simp.Result := do
         mkAppM ``Getter.mk #[← mkLambdaFVars #[st] (← mkTupleRead st argSlots)]
   -- `sig` explicitly: `ProcedureSignature.ret ?sig =?= R` does not determine it
   let body ← mkAppOptM ``Stmt.call #[some sig,
-    some (← mkAppM ``unsafe_make_lvalue #[← mkAppM ``Lens.toSetter #[resPS]]),
-    some p, some (← mkAppM ``unsafe_make_rvalue #[argsGetter])]
+    some (← mkUnsafeLValue (← mkAppM ``Lens.toSetter #[resPS])),
+    some p, some (← mkUnsafeRValue argsGetter)]
   let rhs ← mkAppM ``hoareStmt #[pre, body, post]
   -- the proof: the lemma at the same slots in the locals, which is the statement up to unfolding
   -- `Lens.intoLocal`, `Lens.pair` (against the tuple of reads) and the `let`s and projections

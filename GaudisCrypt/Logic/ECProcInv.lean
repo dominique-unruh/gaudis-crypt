@@ -256,7 +256,7 @@ def oracleGoal (o : MVarId) (F : Lean.Expr) : TacticM MVarId := do
     tidy o' (← `(tactic| dsimp only [Lens.pair]))
   catch _ =>
     s.restore
-    tidy o (← `(tactic| dsimp only [globInvF, Lens.pair, unsafe_make_rvalue_get, unsafe_make_lvalue_set]))
+    tidy o (← `(tactic| dsimp only [globInvF, Lens.pair, RValue.mk_get, LValue.mk_set]))
 
 end ECProcInv
 
@@ -369,7 +369,7 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
         let gPre := ms2[← argIdx "equiv_proc" names2 `hpre]!.mvarId!
         gPre.setKind .syntheticOpaque
         let gPre ← (do
-          let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair, unsafe_make_rvalue_get, unsafe_make_lvalue_set])) gPre | pure gPre
+          let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair, RValue.mk_get, LValue.mk_set])) gPre | pure gPre
           pure p') <|> pure gPre
         gPre.setTag `pre
         let oracleGs ← oracles.mapM (oracleGoal · F)

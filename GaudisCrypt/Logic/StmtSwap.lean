@@ -349,14 +349,14 @@ component does not read `x`. -/
 theorem Stmt.split_pair {α β : Type} {x : Lens α ProgramState} {y : Lens β ProgramState}
     [hxy : Lens.Disjoint x y] {e : RValue (α × β)}
     (h2 : ∀ v σ, (e.get (x.set v σ)).2 = (e.get σ).2) :
-    StmtWithHoles.Equiv (StmtWithHoles.assign (unsafe_make_lvalue (Lens.pair x y).toSetter) e : Stmt)
-      (.seq (StmtWithHoles.assign (unsafe_make_lvalue x.toSetter)
-          (unsafe_make_rvalue ⟨fun σ => (e.get σ).1⟩))
-        (StmtWithHoles.assign (unsafe_make_lvalue y.toSetter)
-          (unsafe_make_rvalue ⟨fun σ => (e.get σ).2⟩))) :=
+    StmtWithHoles.Equiv (StmtWithHoles.assign (unsafe_lvalue% (Lens.pair x y).toSetter) e : Stmt)
+      (.seq (StmtWithHoles.assign (unsafe_lvalue% x.toSetter)
+          (unsafe_rvalue% ⟨fun σ => (e.get σ).1⟩))
+        (StmtWithHoles.assign (unsafe_lvalue% y.toSetter)
+          (unsafe_rvalue% ⟨fun σ => (e.get σ).2⟩))) :=
   Stmt.equiv_of_ewp fun g σ => by
     rw [Stmt.ewp_seq, Stmt.ewp_assign, Stmt.ewp_assign, Stmt.ewp_assign]
-    simp only [unsafe_make_rvalue_get, unsafe_make_lvalue_set, h2]
+    simp only [RValue.mk_get, LValue.mk_set, h2]
     change g (x.set _ (y.set _ σ)) = _
     rw [hxy.commute]
 
@@ -448,7 +448,7 @@ open Lean Meta Elab Tactic TacticMisc
 /-- The lens (into the program state) behind a setter: `Lens.toSetter X`, or an l-value
 `liftLens X` (`X` itself for a lens into the program state, `X.intoGlobal` for a global). -/
 def lensOfSetter? (x : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let x := (← instantiateMVars x).unwrapUnsafeValue
+  let x := (← instantiateMVars x).unwrapValueLiteral
   if x.isAppOfArity ``Lens.toSetter 3 then return some x.appArg!
   if x.isAppOfArity `GaudisCrypt.liftLens 4 then
     let X := x.appArg!
@@ -944,8 +944,8 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
         match X? with
         | some X =>
           if X.isAppOf ``Lens.intoGlobal then
-            return some (← mkAppM ``unsafe_make_rvalue #[← mkAppM ``Getter.mk
-              #[Lean.Expr.lam `σ (mkConst ``ProgramState) av .default]])
+            return some (← mkUnsafeRValue (← mkAppM ``Getter.mk
+              #[Lean.Expr.lam `σ (mkConst ``ProgramState) av .default]))
           else return none
         | none => return none : MetaM (Option Lean.Expr))
       mkLambdaFVars #[av] (← commutesOf s (← mkAppM ``LValue.set #[x, av]) X? e?)
@@ -956,7 +956,7 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
         let a ← mkAppM ``RValue.get #[e, σ]
         let b ← mkAppM ``RValue.get #[e, τ]
         let st ← saveState
-        if ← withReducible (isDefEq (← stripUnsafeValues a) (← stripUnsafeValues b)) then
+        if ← withReducible (isDefEq (← reduceValueLiterals a) (← reduceValueLiterals b)) then
           return some (← mkLambdaFVars #[σ, τ]
             (← mkExpectedTypeHint (← mkEqRefl a) (← mkEq a b)))
         st.restore; return none
@@ -964,7 +964,7 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
       return some (← mkAppM ``Stmt.swap_sample #[he, hs])
     let st ← saveState
     try
-      let he ← mkExpectedTypeHint (← discharge (← stripUnsafeValues heTy) none) heTy
+      let he ← mkExpectedTypeHint (← discharge (← reduceValueLiterals heTy) none) heTy
       return some (← mkAppM ``Stmt.swap_sample #[he, hs])
     catch _ =>
       st.restore
@@ -982,7 +982,7 @@ def swapPairBasic (a b : Lean.Expr) : MetaM Lean.Expr := do
             let st' ← mkAppM ``LValue.set #[y, v, ← mkAppM ``Setter.set #[gset, gl, σ]]
             mkForallFVars #[v, gl, σ]
               (← mkEq (← mkAppM ``RValue.get #[e, st']) (← mkAppM ``RValue.get #[e, σ]))
-      let he ← try mkExpectedTypeHint (← discharge (← stripUnsafeValues heTy) none) heTy
+      let he ← try mkExpectedTypeHint (← discharge (← reduceValueLiterals heTy) none) heTy
         catch _ => throwError "stmt_swap: the distribution of{indentExpr smp}\ndepends on what \
           the call{indentExpr s}\nwrites"
       let xTy ← whnf (← inferType x)
@@ -1224,7 +1224,7 @@ where
     let pf ← instantiateMVars (mkAppN c ms)
     let rhs := (← instantiateMVars concl).getArg! 2
     -- the components' getters, reduced (`(⟨fun σ => (f σ, g σ)⟩.get σ).1` is `f σ`)
-    let rhs ← Meta.transform (← stripUnsafeValues rhs) (post := fun e => do
+    let rhs ← Meta.transform (← reduceValueLiterals rhs) (post := fun e => do
       if e.isAppOfArity ``Prod.fst 3 || e.isAppOfArity ``Prod.snd 3 then
         let e' ← whnfR e
         if e' != e then return .visit e'

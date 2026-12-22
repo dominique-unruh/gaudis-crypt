@@ -155,13 +155,13 @@ theorem Stmt.ewp_while_one_of_variant {c : RValue Bool} {body : Stmt}
 `J σ`, fail otherwise.  (The stand-in for EC's abstract statement in the loop rule below.) -/
 noncomputable def Stmt.jumpWith (J : ProgramState → ENNReal) (hJ : ∀ σ, J σ ≤ 1)
     (τ₁ : ProgramState) : Stmt :=
-  StmtWithHoles.sample (unsafe_make_lvalue (⟨fun _ _ => τ₁, fun _ _ _ => rfl⟩ : Setter Unit ProgramState))
-    (unsafe_make_rvalue <| Getter.mk fun σ => SubProbability.scale (J σ) (pure ()) (by
+  StmtWithHoles.sample (unsafe_lvalue% (⟨fun _ _ => τ₁, fun _ _ _ => rfl⟩ : Setter Unit ProgramState))
+    (unsafe_rvalue% (Getter.mk fun σ => SubProbability.scale (J σ) (pure ()) (by
       have h1 : (pure () : SubProbability Unit).1 Set.univ ≤ 1 := by
         simpa using (pure () : SubProbability Unit).2.1
       calc J σ * (pure () : SubProbability Unit).1 Set.univ ≤ 1 * 1 :=
             mul_le_mul' (hJ σ) h1
-        _ = 1 := one_mul 1))
+        _ = 1 := one_mul 1)))
 
 theorem Stmt.ewp_jumpWith (J : ProgramState → ENNReal) (hJ : ∀ σ, J σ ≤ 1) (τ₁ : ProgramState)
     (g : ProgramState → ENNReal) (σ : ProgramState) :

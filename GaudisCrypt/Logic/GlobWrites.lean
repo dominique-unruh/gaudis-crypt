@@ -283,7 +283,7 @@ partial def goStmt (g : MVarId) (fuel : Nat := 256) : MetaM Unit := g.withContex
   -- an assignment of `Y`: `liftLens X` (the assignment syntax's), `X` the variable (reducibly:
   -- comparing other variables' lenses unfolds them deeply)
   let leaf (lem : Name) (x : Lean.Expr) : MetaM Unit := do
-    let x := x.unwrapUnsafeValue
+    let x := x.unwrapValueLiteral
     unless x.isAppOf ``liftLens do throwError "fp_writes: not a variable's assignment"
     let_expr Lens.intoGlobal _ X := Y | throwError "fp_writes: not a global"
     unless ← withReducible (isDefEq x.appArg! X) do throwError "fp_writes: another variable"
@@ -357,7 +357,7 @@ partial def writesOfStmt (s : Lean.Expr) (acc : IO.Ref (Array Lean.Expr)) (fuel 
   if fuel == 0 then throwError "fp_writes: gave up"
   let s' ← whnf s
   let add (x : Lean.Expr) : MetaM Unit := do
-    let x := x.unwrapUnsafeValue
+    let x := x.unwrapValueLiteral
     unless x.isAppOf ``liftLens && (x.getArg! 1).isConstOf ``VariableAssignment do return
     let X := x.appArg!
     if X.hasLooseBVars then return

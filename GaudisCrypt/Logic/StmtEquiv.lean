@@ -28,25 +28,25 @@ def Lens.chainSetter {a : Type u} {s : Type v} {t : Type w} (l : Lens s t) (x : 
   set_set σ u v := by simp [l.set_get, x.set_set, l.set_set]
 
 /-- `Lens.chainGetter` on an `RValue`.  UNSOUND for now: the variable sets are left empty
-    (via `unsafe_make_rvalue`). -/
+    (via `unsafe_rvalue%`). -/
 def Lens.chainRValue {a : Type} (l : Lens ProgramState ProgramState) (c : RValue a) : RValue a :=
-  unsafe_make_rvalue (l.chainGetter c.getter)
+  unsafe_rvalue% (l.chainGetter c.getter)
 
 /-- `Lens.chainSetter` on an `LValue`.  UNSOUND for now: the variable sets are left empty
-    (via `unsafe_make_lvalue`). -/
+    (via `unsafe_lvalue%`). -/
 def Lens.chainLValue {a : Type} (l : Lens ProgramState ProgramState) (x : LValue a) : LValue a :=
-  unsafe_make_lvalue (l.chainSetter x.setter)
+  unsafe_lvalue% (l.chainSetter x.setter)
 
 @[simp] theorem Lens.chainRValue_getter {a : Type} (l : Lens ProgramState ProgramState)
     (c : RValue a) : (l.chainRValue c).getter = l.chainGetter c.getter := rfl
 
 @[simp] theorem Lens.chainRValue_unsafe {a : Type} (l : Lens ProgramState ProgramState)
-    (g : Getter a ProgramState) :
-    l.chainRValue (unsafe_make_rvalue g) = unsafe_make_rvalue (l.chainGetter g) := rfl
+    (G L : Finset VariableName) (g : Getter a ProgramState) (fp) :
+    l.chainRValue (RValue.mk G L g fp) = unsafe_rvalue% (l.chainGetter g) := rfl
 
 @[simp] theorem Lens.chainLValue_unsafe {a : Type} (l : Lens ProgramState ProgramState)
-    (x : Setter a ProgramState) :
-    l.chainLValue (unsafe_make_lvalue x) = unsafe_make_lvalue (l.chainSetter x) := rfl
+    (G L : Finset VariableName) (x : Setter a ProgramState) (fw fr) :
+    l.chainLValue (LValue.mk G L x fw fr) = unsafe_lvalue% (l.chainSetter x) := rfl
 
 @[simp] theorem Lens.chainLValue_setter {a : Type} (l : Lens ProgramState ProgramState)
     (x : LValue a) : (l.chainLValue x).setter = l.chainSetter x.setter := rfl
@@ -409,7 +409,7 @@ theorem StmtWithHoles.Equiv.seq_skip {hCtx : HoleSigs} (a : StmtWithHoles hCtx) 
 
 /-- An assignment to `_` does nothing. -/
 theorem programDenotation_assign_throwaway {a : Type} (e : RValue a) :
-    programDenotation (StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e)
+    programDenotation (StmtWithHoles.assign (h := .empty) (unsafe_lvalue% Setter.throwaway) e)
       = ProgramDenotation.skip := by
   funext τ
   rw [programDenotation_assign_apply]
@@ -419,9 +419,9 @@ theorem programDenotation_assign_throwaway {a : Type} (e : RValue a) :
 `()` to `_`). -/
 theorem StmtWithHoles.Equiv.throwaway_seq {hCtx : HoleSigs} {α : Type} (e : RValue α)
     (a : StmtWithHoles hCtx) :
-    ((StmtWithHoles.assign (unsafe_make_lvalue Setter.throwaway) e).seq a).Equiv a := by
+    ((StmtWithHoles.assign (unsafe_lvalue% Setter.throwaway) e).seq a).Equiv a := by
   intro inst
-  change (programDenotation ((StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e).seq
+  change (programDenotation ((StmtWithHoles.assign (h := .empty) (unsafe_lvalue% Setter.throwaway) e).seq
     (a.instantiate inst))).EquivInLens _ _
   rw [programDenotation_seq, programDenotation_assign_throwaway, ProgramDenotation.skip,
     ProgramDenotation.pure_bind]
@@ -431,10 +431,10 @@ theorem StmtWithHoles.Equiv.throwaway_seq {hCtx : HoleSigs} {α : Type} (e : RVa
 `_`). -/
 theorem StmtWithHoles.Equiv.seq_throwaway {hCtx : HoleSigs} {α : Type}
     (a : StmtWithHoles hCtx) (e : RValue α) :
-    (a.seq (StmtWithHoles.assign (unsafe_make_lvalue Setter.throwaway) e)).Equiv a := by
+    (a.seq (StmtWithHoles.assign (unsafe_lvalue% Setter.throwaway) e)).Equiv a := by
   intro inst
   change (programDenotation ((a.instantiate inst).seq
-    (StmtWithHoles.assign (h := .empty) (unsafe_make_lvalue Setter.throwaway) e))).EquivInLens _ _
+    (StmtWithHoles.assign (h := .empty) (unsafe_lvalue% Setter.throwaway) e))).EquivInLens _ _
   rw [programDenotation_seq, programDenotation_assign_throwaway, ProgramDenotation.skip,
     ProgramDenotation.bind_pure]
   exact ProgramDenotation.EquivInLens.refl _

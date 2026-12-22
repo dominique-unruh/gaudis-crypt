@@ -64,34 +64,34 @@ noncomputable def roG : Lens (input → Option output) ProgramState :=
     the table entry. Two clean-lens statements; denotes to `lazy_query`. -/
 noncomputable def RO_lazy_body : Stmt :=
   StmtWithHoles.seq
-    (StmtWithHoles.sample (unsafe_make_lvalue outL)
-      (unsafe_make_rvalue ⟨fun ps => match (roG.get ps) (inpL.get ps) with
+    (StmtWithHoles.sample (unsafe_lvalue% outL)
+      (unsafe_rvalue% ⟨fun ps => match (roG.get ps) (inpL.get ps) with
                  | some y => pure y
                  | none   => SubProbability.uniform⟩))
-    (StmtWithHoles.assign (unsafe_make_lvalue roG)
-      (unsafe_make_rvalue
+    (StmtWithHoles.assign (unsafe_lvalue% roG)
+      (unsafe_rvalue%
         ⟨fun ps => fun j => if j = inpL.get ps then some (outL.get ps) else (roG.get ps) j⟩))
 
 
 /-- Eager body: read the (pre-sampled) table entry into the result. Denotes to
     `random_oracle_query`. -/
 noncomputable def RO_eager_body : Stmt :=
-  StmtWithHoles.assign (unsafe_make_lvalue outL)
-    (unsafe_make_rvalue ⟨fun ps => ((roG.get ps) (inpL.get ps)).getD default⟩)
+  StmtWithHoles.assign (unsafe_lvalue% outL)
+    (unsafe_rvalue% ⟨fun ps => ((roG.get ps) (inpL.get ps)).getD default⟩)
 
 
 /-- The lazy oracle as a closed procedure. -/
 noncomputable def RO_lazy_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_lazy_body
-  return_val := unsafe_make_rvalue outL.toGetter
+  return_val := unsafe_rvalue% outL.toGetter
 
 
 /-- The eager oracle as a closed procedure. -/
 noncomputable def RO_eager_proc : Procedure roSig where
   parameterNames := ["inp"]
   body := RO_eager_body
-  return_val := unsafe_make_rvalue outL.toGetter
+  return_val := unsafe_rvalue% outL.toGetter
 
 
 /-- The lazy instantiation of the single oracle hole. -/
@@ -153,8 +153,8 @@ theorem procDenotation_RO_eager (args : roSig.ParamType) :
     SubProbability.toProgramDenotation, SubProbability.hbind,
     MeasureTheory.Measure.dirac_bind measurable_from_top]
   refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq, unsafe_make_lvalue_setter,
-    unsafe_make_rvalue_getter, unsafe_make_rvalue_get, unsafe_make_lvalue_set,
+  simp only [AsGetter.toG, AsSetter.toS, id_eq, LValue.mk_setter,
+    RValue.mk_getter, RValue.mk_get, LValue.mk_set,
     MeasureTheory.Measure.dirac_bind measurable_from_top, outL_get_outL_set, hinp]
   rfl
 
@@ -172,8 +172,8 @@ theorem procDenotation_RO_lazy (args : roSig.ParamType) :
     SubProbability.toProgramDenotation, SubProbability.hbind,
     MeasureTheory.Measure.dirac_bind measurable_from_top]
   refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq, unsafe_make_lvalue_setter,
-    unsafe_make_rvalue_getter, unsafe_make_rvalue_get, unsafe_make_lvalue_set, hinp, roG_get]
+  simp only [AsGetter.toG, AsSetter.toS, id_eq, LValue.mk_setter,
+    RValue.mk_getter, RValue.mk_get, LValue.mk_set, hinp, roG_get]
   cases hc : random_oracle_state.get st args with
   | some y =>
       simp only [MeasureTheory.Measure.dirac_bind measurable_from_top, inpL_get_outL_set,
@@ -185,6 +185,8 @@ theorem procDenotation_RO_lazy (args : roSig.ParamType) :
         · rw [if_neg hj]
       rw [hfun, random_oracle_state.get_set]
   | none =>
+      dsimp only
+      generalize_proofs
       generalize (SubProbability.uniform : SubProbability output) = U
       obtain ⟨mu, hmu⟩ := U
       simp only [MeasureTheory.Measure.bind_bind measurable_from_top.aemeasurable

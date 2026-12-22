@@ -283,8 +283,8 @@ info: fun q ↦
 -/
 #guard_msgs in
 #roundtrip fun q : Procedure (procsig (Int) -> Int) => hoareStmt (fun _ => True)
-  (Stmt.call (unsafe_make_lvalue (varLens (.mk "res" Int)).intoLocal.toSetter) q
-    (unsafe_make_rvalue (varLens (.mk "args" Int)).intoLocal.toGetter))
+  (Stmt.call (unsafe_lvalue% (varLens (.mk "res" Int)).intoLocal.toSetter) q
+    (unsafe_rvalue% (varLens (.mk "args" Int)).intoLocal.toGetter))
   (fun σ => (varLens (.mk "res" Int)).get σ.locals = 2)
 
 /- ### Procedure triples — `hoare[ M (x, m) : P ==> Q ]` -/

@@ -749,7 +749,7 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
               p.setTag `pre
               pure p
             else
-            let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair, unsafe_make_rvalue_get, unsafe_make_lvalue_set])) g' | pure g'
+            let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair, RValue.mk_get, LValue.mk_set])) g' | pure g'
             p'.setTag `pre
             pure p'
           else pure g'

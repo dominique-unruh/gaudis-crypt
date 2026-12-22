@@ -46,7 +46,7 @@ locals): not one of EC's statements, which inlines without them. -/
 def isReset (s : Lean.Expr) : MetaM Bool := do
   let s ← openStmt s
   return s.isAppOf ``StmtWithHoles.assign &&
-    s.getAppArgs.any (·.unwrapUnsafeValue.isAppOf ``resetSetter)
+    s.getAppArgs.any (·.unwrapValueLiteral.isAppOf ``resetSetter)
 
 /-- Whether each statement along the right spine of `s` is a reset (`isReset`), through the
 `let`s of the locals. -/
@@ -89,7 +89,7 @@ def isSkip (e : Lean.Expr) : Bool := e.isAppOf ``StmtWithHoles.skip
 /-- Is this `_ <- e`, an assignment with no effect? -/
 def isThrowawayAssign (e : Lean.Expr) : Bool :=
   e.isAppOfArity ``StmtWithHoles.assign 4 &&
-    (e.getArg! 2).unwrapUnsafeValue.isAppOf ``Setter.throwaway
+    (e.getArg! 2).unwrapValueLiteral.isAppOf ``Setter.throwaway
 
 /-- `a.Equiv a`. -/
 def mkEquivRefl (s : Lean.Expr) : MetaM Lean.Expr := mkAppM ``StmtWithHoles.Equiv.refl #[s]
@@ -365,7 +365,7 @@ an expression built around them (`unfoldReadStep`), until none is left: what rem
 `x.get σ` (or `x.get σ.globals`) of the lenses and getters themselves.  A definitional rewrite. -/
 def unfoldReads (σ : FVarId) (e : Lean.Expr) (foldRenames : Bool := true) : MetaM Lean.Expr :=
   StepProfile.step "reads: unfold" do
-  let e ← stripUnsafeValues e
+  let e ← reduceValueLiterals e
   -- every rule of `unfoldReadStep`, and the folding of the renamed globals, is about a term
   -- that names one of these constants: without them there is nothing to unfold (and the walk
   -- below opens every binder of `e`)

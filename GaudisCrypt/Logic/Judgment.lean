@@ -293,7 +293,10 @@ def applyTransport (d : JudgmentDesc) (lem : Name) (g : MVarId) (ty p : Lean.Exp
     unless ← isDefEq rhs r.expr do
       throwError "`{lem}`: cannot set the condition{indentExpr rhs}"
     m.mvarId!.assign (← r.getProof)
-  let g' ← mkFreshExprSyntheticOpaqueMVar (← instantiateMVars (← inferType hJ)) (← g.getTag)
+  -- (the footprint proofs of the new statement's r- and l-values moved out of the term: the
+  -- rewriting casts them, and they would grow with every step, `compactValueProofs`)
+  let g' ← mkFreshExprSyntheticOpaqueMVar
+    (← compactValueProofs (← instantiateMVars (← inferType hJ))) (← g.getTag)
   unless ← isDefEq hJ g' do throwError "`{lem}`: cannot set the new judgment"
   g.assign (← instantiateMVars (mkAppN c ms))
   return g'.mvarId!

@@ -23,10 +23,10 @@ namespace GaudisCrypt
 theorem Stmt.ewp_alias {α : Type} (x : Lens α ProgramState) (e : RValue α)
     {s₁ s₂ : Stmt} (h₁ : ∀ v, s₁.CommutesWith (x.set v)) (h₂ : ∀ v, s₂.CommutesWith (x.set v))
     (g : ProgramState → ENNReal) (σ : ProgramState) :
-    Stmt.ewp (.seq s₁ (.seq (.assign (unsafe_make_lvalue (x : Setter α ProgramState)) e) s₂))
+    Stmt.ewp (.seq s₁ (.seq (.assign (unsafe_lvalue% (x : Setter α ProgramState)) e) s₂))
         (fun τ => g (x.set (x.get σ) τ)) σ =
       Stmt.ewp (.seq s₁ s₂) g σ := by
-  simp only [Stmt.ewp_seq, Stmt.ewp_assign, unsafe_make_lvalue_set]
+  simp only [Stmt.ewp_seq, Stmt.ewp_assign, LValue.mk_set]
   have hin : ∀ τ, s₂.ewp (fun ρ => g (x.set (x.get σ) ρ))
       ((x : Setter α ProgramState).set (e.get τ) τ) = s₂.ewp g (x.set (x.get σ) τ) := by
     intro τ
@@ -41,7 +41,7 @@ theorem Stmt.ewp_alias {α : Type} (x : Lens α ProgramState) (e : RValue α)
 theorem programDenotation_alias {α : Type} (x : Lens α ProgramState) (e : RValue α)
     {s₁ s₂ : Stmt} (h₁ : ∀ v, s₁.CommutesWith (x.set v)) (h₂ : ∀ v, s₂.CommutesWith (x.set v))
     (σ : ProgramState) (F : Unit × ProgramState → ENNReal) :
-    (programDenotation (.seq s₁ (.seq (.assign (unsafe_make_lvalue (x : Setter α ProgramState)) e) s₂)) σ).expected
+    (programDenotation (.seq s₁ (.seq (.assign (unsafe_lvalue% (x : Setter α ProgramState)) e) s₂)) σ).expected
         (fun r => F (r.1, x.set (x.get σ) r.2)) =
       (programDenotation (.seq s₁ s₂) σ).expected F := by
   have := Stmt.ewp_alias x e h₁ h₂ (fun τ => F ((), τ)) σ
@@ -55,7 +55,7 @@ neither part touches `x` and the postcondition does not read `x` on the left. -/
 theorem prhlStmt_alias_left {α : Type} (x : Lens α ProgramState) (e : RValue α)
     {s₁ s₂ c : Stmt} (h₁ : ∀ v, s₁.CommutesWith (x.set v)) (h₂ : ∀ v, s₂.CommutesWith (x.set v))
     (hB : ∀ v τ₁ τ₂, B τ₁ τ₂ → B (x.set v τ₁) τ₂)
-    (h : prhlStmt A (.seq s₁ (.seq (.assign (unsafe_make_lvalue (x : Setter α ProgramState)) e) s₂)) c B) :
+    (h : prhlStmt A (.seq s₁ (.seq (.assign (unsafe_lvalue% (x : Setter α ProgramState)) e) s₂)) c B) :
     prhlStmt A (.seq s₁ s₂) c B := by
   intro σ₁ σ₂ hA
   obtain ⟨μ, m1, m2, sat⟩ := h σ₁ σ₂ hA
@@ -76,7 +76,7 @@ theorem prhlStmt_alias_left {α : Type} (x : Lens α ProgramState) (e : RValue �
 theorem prhlStmt_alias_right {α : Type} (x : Lens α ProgramState) (e : RValue α)
     {s₁ s₂ c : Stmt} (h₁ : ∀ v, s₁.CommutesWith (x.set v)) (h₂ : ∀ v, s₂.CommutesWith (x.set v))
     (hB : ∀ v τ₁ τ₂, B τ₁ τ₂ → B τ₁ (x.set v τ₂))
-    (h : prhlStmt A c (.seq s₁ (.seq (.assign (unsafe_make_lvalue (x : Setter α ProgramState)) e) s₂)) B) :
+    (h : prhlStmt A c (.seq s₁ (.seq (.assign (unsafe_lvalue% (x : Setter α ProgramState)) e) s₂)) B) :
     prhlStmt A c (.seq s₁ s₂) B :=
   prhlStmt_of_symm (prhlStmt_alias_left (B := fun σ₂ σ₁ => B σ₁ σ₂) x e h₁ h₂
     (fun v τ₂ τ₁ hb => hB v τ₁ τ₂ hb) h.symm)
@@ -101,7 +101,7 @@ elab_rules (kind := stmtAlias) : tactic
     let p := (gs.extract 0 (n - 1)).foldl (· + ·) 0
     -- `e` over side `side`'s variables, and the fresh local `x` of its type
     let vars := (← ProgramSyntax.frameVars #[st] #[]).filter (·.nameable)
-    let mut t ← `(unsafe_make_rvalue (GaudiExpr[ $e ] : Getter _ ProgramState))
+    let mut t ← `(unsafe_rvalue% (GaudiExpr[ $e ] : Getter _ ProgramState))
     for v in vars.reverse do
       let some slot := v.slots[0]? | continue
       t ← `(letI $(mkIdent (.mkSimple v.name)) := $(← Term.exprToSyntax slot); $t)
