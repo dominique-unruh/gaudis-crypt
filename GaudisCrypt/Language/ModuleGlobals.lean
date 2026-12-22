@@ -6,8 +6,9 @@ import GaudisCrypt.Language.Modules
 Every procedure declares the finite set of global variables it touches
 (`ProcedureWithHoles.globals`), and a `varset vs` module expression is the set `vs` itself.  The
 globals of a module are those of all the procedures and variable sets in its expression
-(`globalsOfModule`), and `globOfModule A` is the getter of their values: the part of the global
-state that `A` may touch, EC's `glob A`.
+(`globalsOfModule`), and `Module.glob A` is the getter of their values, of type `Module.Glob A`:
+the part of the global state that `A` may touch.  (For a single abstract module that is EC's
+`glob A`; for anything else EC's `glob` means something else, see `Syntax/ModuleGlobSyntax.lean`.)
 
 For a functor, the procedures with holes count with their own globals; what fills the holes is
 the argument's business.
@@ -32,11 +33,26 @@ noncomputable def ModuleExpression.globals : ModuleExpression → Finset Variabl
 noncomputable def globalsOfModule {M : Type _} [IsModule M] (A : M) : Finset VariableName :=
   (Module.cast M A).expression.globals
 
-/-- The values of the global variables of the module `A` (`globalsOfModule A`), EC's `glob A`:
-a getter of the global state, with content type `(x : globalsOfModule A) → x.type`. -/
-noncomputable def globOfModule {M : Type _} [IsModule M] (A : M) :
-    Getter ((x : ↑(↑(globalsOfModule A) : Set VariableName)) → x.1.type) VariableAssignment :=
+/-- The content of `Module.glob A`: a value for each global variable of `A`
+(`(x : globalsOfModule A) → x.type`).  EC calls this type `glob A`, too. -/
+abbrev Module.Glob {M : Type _} [IsModule M] (A : M) : Type 1 :=
+  (x : ↑(↑(globalsOfModule A) : Set VariableName)) → x.1.type
+
+/-- The values of the global variables of the module `A` (`globalsOfModule A`): a getter of the
+global state with content `Module.Glob A`.  For a single abstract module this is EC's `glob A`. -/
+noncomputable def Module.glob {M : Type _} [IsModule M] (A : M) :
+    Getter (Module.Glob A) VariableAssignment :=
   (varsetLens ↑(globalsOfModule A)).toGetter
+
+/-- Two getters side by side: the pair of their values. -/
+def Getter.pair {α β m : Type _} (g : Getter α m) (h : Getter β m) : Getter (α × β) m :=
+  ⟨fun s => (g.get s, h.get s)⟩
+
+/-- The getter of nothing. -/
+def Getter.unit {m : Type _} : Getter Unit m := ⟨fun _ => ()⟩
+
+@[simp] theorem Getter.pair_get {α β m : Type _} (g : Getter α m) (h : Getter β m) (s : m) :
+    (g.pair h).get s = (g.get s, h.get s) := rfl
 
 @[simp] theorem ModuleExpression.globals_proc {sig} (p : Procedure sig) :
     (ModuleExpression.proc p).globals = p.globals := rfl
@@ -73,8 +89,8 @@ noncomputable def globOfModule {M : Type _} [IsModule M] (A : M) :
     ModuleExpression.reduce_of_normal (ModuleExpression.NormalClosed.pair a.normal b.normal).normal]
 
 /-- Two global states give `glob A` the same value iff they agree on `A`'s variables. -/
-theorem globOfModule_get_eq_iff {M : Type _} [IsModule M] (A : M) {g g' : VariableAssignment} :
-    (globOfModule A).get g = (globOfModule A).get g' ↔ ∀ v ∈ globalsOfModule A, g v = g' v := by
-  simp only [globOfModule, varsetLens_get_eq_iff, Finset.mem_coe]
+theorem Module.glob_get_eq_iff {M : Type _} [IsModule M] (A : M) {g g' : VariableAssignment} :
+    (Module.glob A).get g = (Module.glob A).get g' ↔ ∀ v ∈ globalsOfModule A, g v = g' v := by
+  simp only [Module.glob, varsetLens_get_eq_iff, Finset.mem_coe]
 
 end GaudisCrypt
