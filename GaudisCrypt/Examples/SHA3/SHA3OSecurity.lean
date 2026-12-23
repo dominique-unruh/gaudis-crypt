@@ -2161,7 +2161,7 @@ theorem leq_ideal (m : VariableAssignment) :
   --     (EC checks `SORO_P1(A)` against the restriction of `RO_is_preimage_resistant`)
   have hP : Module.Declared (SORO_P1 A) (SORO.RO.RO.m.footprint ⊔
       SORO.Bounder.bounder.footprint ⊔ SORO.Preimage.Preimage2.hash.footprint) :=
-    ⟨by fp_finite, by fp_disjoint⟩
+    ⟨by fp_disjoint⟩
   refine (SORO.RO_is_preimage_resistant (SORO_P1 A) m).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
@@ -2261,7 +2261,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_P1Adv(A)) &m _.
   have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P1Adv A)
-    ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
+    ⟨by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
@@ -3430,7 +3430,7 @@ theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
   have hP : Module.Declared (SORO_P2 A) (SORO.Bounder.bounder.footprint ⊔
       SORO.RO.RO.m.footprint ⊔
       SORO.RO.FRO.m.footprint ⊔ SORO.SecondPreimage.SecondPreimage2.m2.footprint ⊔
-      SORO.SecondPreimage.D1.m1.footprint) := ⟨by fp_finite, by fp_disjoint⟩
+      SORO.SecondPreimage.D1.m1.footprint) := ⟨by fp_disjoint⟩
   refine (SORO.RO_is_second_preimage_resistant (SORO_P2 A) m mess).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
@@ -4577,7 +4577,7 @@ theorem leq_ideal (m : VariableAssignment) :
   --       (RO_is_collision_resistant (SORO_Coll(A)) &m)).
   --     (EC checks `SORO_Coll(A)` against the restriction of `RO_is_collision_resistant`)
   have hP : Module.Declared (SORO_Coll A) (SORO.RO.RO.m.footprint ⊔ SORO.RO.FRO.m.footprint ⊔
-      SORO.Bounder.bounder.footprint) := ⟨by fp_finite, by fp_disjoint⟩
+      SORO.Bounder.bounder.footprint) := ⟨by fp_disjoint⟩
   refine (SORO.RO_is_collision_resistant (SORO_Coll A) m).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv _ ((2 : ℝ) ^ size_out), ← doutE1 default]
@@ -4699,7 +4699,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_CollAdv(A)) &m _.
   have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_CollAdv A)
-    ⟨by fp_finite, by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
+    ⟨by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first

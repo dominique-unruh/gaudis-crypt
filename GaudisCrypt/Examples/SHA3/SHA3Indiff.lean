@@ -559,8 +559,8 @@ theorem security (m : VariableAssignment) :
   --     (the bound as `Gconcl_list.Real_Ideal` states it: the first port's `bound_eq`)
   refine le_of_le_of_eq ?_ GaudisCrypt.SHA3.SHA3Indiff.bound_eq
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
-  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_finite, by fp_disjoint⟩ _
-    instECGlobSimLast ⟨by fp_finite, by fp_disjoint⟩ (DRestr Dist) ⟨by fp_finite, by fp_disjoint⟩
+  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_disjoint⟩ _
+    instECGlobSimLast ⟨by fp_disjoint⟩ (DRestr Dist) ⟨by fp_disjoint⟩
     GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
   have h := Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m

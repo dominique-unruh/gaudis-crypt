@@ -81,8 +81,8 @@ variable (A_a2_ll : ∀ (X <: POr {-A}), islossless X.o → islossless A(X).a2)
 /--
 trace: case oracle
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ prhlProc
     (fun a₁ g₁ a₂ g₂ ↦
       a₁ = a₂ ∧ (FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A).touched_getter.get g₂ ∧ O.v.get g₁ = O.v.get g₂)
@@ -91,8 +91,8 @@ A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLo
 
 case pre
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ equiv[ ={glob A, O.v, G.z} ==>
       (§x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob A, O.v}) ∧
         ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
@@ -141,14 +141,15 @@ example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==> ={res, G.z} ] :
 /--
 trace: case ll
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
-⊢ ∀ (O0 : POr) [inst : Module.Declared O0 (FVP.fvP A).glob], O0.o.procedure.IsLossless → A(O0).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+⊢ ∀ (O0 : POr) [inst : Module.Declared O0 (globalsOfModule A)],
+    O0.o.procedure.IsLossless → A(O0).a2.procedure.IsLossless
 
 case oracle
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ prhlProc
     (fun a₁ g₁ a₂ g₂ ↦
       ¬5 < O.v.get g₂ ∧
@@ -159,28 +160,28 @@ A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLo
 
 case left
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ O.o.procedure.IsLossless
 
 case right
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ω₁✝ : ℕ
 ⊢ phoareProc (fun x g ↦ 5 < O.v.get g ∧ True) O.o.procedure (fun x g ↦ indicatorE (5 < O.v.get g ∧ True)) Eq fun x x_1 ↦
     1
 
 case right_ll
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ O.o.procedure.IsLossless
 
 case pre
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ equiv[ ={glob A, O.v, G.z} ==>
       (5 < §O.v{2} ∨ §x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob A} ∧ ={O.v} ∧ ¬5 < §O.v{2}) ∧
         ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
@@ -228,8 +229,8 @@ example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==>
 -- EC's `swap`: a sampling into a global the adversary is restricted against, past its call
 /--
 trace: A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ equiv[ ={glob A, O.v, G.z} ==> ={b, G.z} ] {
       var x : ℕ, b : Bool;
       G.z <$ do
@@ -265,8 +266,8 @@ example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==> ={res, G.z} ] :
 -- result
 /--
 trace: A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ phoare[ True ==>
       if ∀ (v : Bool), indicatorE (v = true ∨ ¬v = true) = 1 then 1
       else
@@ -284,8 +285,8 @@ A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLo
 
 case call_3
 A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ O.o.procedure.IsLossless
 ---
 warning: declaration uses `sorry`
@@ -308,8 +309,8 @@ example : phoare[ G(A).main : True ==> §res ∨ ¬ §res ] = 1 := by
 -- (`={glob A, glob A}` would be read as one, on the regions joined)
 /--
 trace: A : Adv
-inst✝ : Module.Declared A (O.v.footprint ⊔ G.z.footprint ⊔ G.w.footprint)
-A_a2_ll : ∀ (X : POr) [Module.Declared X (FVP.fvP A).glob], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
+inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
+A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
 ⊢ equiv[ ={glob A, O.v} ∧ ={glob A} ==> ={glob A, O.v} ] {
       skip;
 } ~

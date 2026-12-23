@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.ProofMemo
+import GaudisCrypt.Logic.Restriction
 
 /-!
 # Footprint disjointness from module restrictions
@@ -7,23 +8,19 @@ import GaudisCrypt.Logic.ProofMemo
 EasyCrypt checks `{-M}`-style side conditions itself: a variable lies outside a module's globals
 when the module is built from modules whose restrictions exclude it.  Here such a side condition
 is a goal `A ≤ (FVP.fvP M)ᶜ` (equivalently `FVP.fvP M ≤ Aᶜ`), and `fp_disjoint` proves it the same
-way: it bounds `FVP.fvP M` through the module combinators (`fvP_app`, `fvP_pair`, `fvP_fst`, …,
-unfolding definitions such as a module type's accessors and constructors) down to modules with a
-restriction hypothesis `FVP.fvP N ≤ Sᶜ` (or a declared module `Module.Declared N S`,
-`Logic/DeclareModule.lean`) in the context, and finds `A` among the joinands of `S`
-(a joinand `glob X`, EasyCrypt's restriction against an abstract module, covers `A ≤ X`).
+way.  A restriction is on globals (`Module.Declared A S`: `Disjoint (globalsOfModule A) S`,
+`Logic/Restriction.lean`), so the goal is first taken to sets of variables: both sides bounded
+by the slots of finite sets of variables, which `RestrictionSolver.disjoint` shows disjoint
+(`RestrictionSolver.footprint`).  The goals `Disjoint G H` and `Module.Declared A S` are answered
+by it directly.
 
-A concrete module has no restriction hypothesis: its globals are read off its code.  A lemma
-`FVP.fvP M ≤ B` tagged `@[fp_bound]` (proven by `fp_module`) bounds it; `B` is then a join of
-variables.  A variable `v` is outside `glob D` when it is outside `D` and `D` is finitely supported
-(EasyCrypt's `glob D` is a set of variables): `Footprint.varLens_le_compl_glob`, with the finite
-support from a hypothesis `Module.ECModule D _` (or `(FVP.fvP D).FinitelySupported`).  A
-restriction between abstract modules is symmetric (`Footprint.le_compl_glob_symm`): `M` is outside
-`glob D` when `D` is outside `glob M`.
-
-A **region** `R` given for a module in place of its `glob` (`Footprint.Restricted R S`: `R` stays
-outside `S`; `Logic/DeclareModule.lean`, `declare module … with glob R`) is read like a restriction
-hypothesis `R ≤ Sᶜ`: a variable or an abstract module among the joinands of `S` is outside `R`.
+What it cannot answer is left to the solver on footprints below, which reads restriction
+hypotheses on footprints `F ≤ Sᶜ` (the program logic's lemmas state their side conditions so): it
+bounds `FVP.fvP M` through the module combinators (`fvP_app`, `fvP_pair`, `fvP_fst`, …, unfolding
+definitions such as a module type's accessors and constructors) down to modules with such a
+hypothesis, finds `A` among the joinands of `S`, and asks the restriction solver for each module
+or variable it reaches.  A lemma `FVP.fvP M ≤ B` tagged `@[fp_bound]` (proven by `fp_module`)
+bounds a concrete module there.
 -/
 
 /-- `@[fp_bound]`: a bound `FVP.fvP M ≤ B` on a concrete module that `fp_disjoint` uses. -/
@@ -78,27 +75,13 @@ theorem Footprint.exists_fresh_glob (T : Type) [Nonempty T] {F G : Footprint Var
     ((Footprint.le_compl_comm _ _).mp (hw.trans (Footprint.compl_antimono le_sup_left))), hw,
     Footprint.FinitelySupported.varLens w⟩
 
-/-- **A region restricted against `S`**: `R`, finitely supported, stays outside `S`.  The region
-given for a module in place of its `glob` (`declare module D <: T {-…} with glob R`,
-`Logic/DeclareModule.lean`): where a lemma about a declared module `D` restricts other modules
-against `glob D` (EC's `forall (F <: T {-D})`) and is applied to a module built from a declared
-one, `glob D` of the application is known only from above; the lemma is stated against a region
-`R` above `D`'s footprint instead, which the application gives explicitly (EC's `glob F(A)`:
-`glob F` and `glob A`).  `fp_disjoint` reads it as the hypothesis `R ≤ Sᶜ`. -/
-class Footprint.Restricted (R S : Footprint VariableAssignment) : Prop where
-  finite : R.FinitelySupported
-  restr : R ≤ Sᶜ
-
 /-- **`simp` leaves a restriction alone.**  The restriction of a declared module is a hypothesis
-of every proof about it, and `S` is a join of dozens of footprints.  `simp_all` (and `simp at *`)
-simplifies every hypothesis, at every round, and at every `⊔` of such a join it tries the lattice
-lemmas with a side condition (`sup_of_le_right : a ≤ b → a ⊔ b = b`), whose side condition it
-tries to prove by simplifying it: a fifth of a second for one `⊔`, half a minute for a
-`simp_all` under the adversary of `SHA3OSecurity`, and nothing comes of it.  The statement of a
-restriction is for the footprint tactics (`fp_disjoint`, `fp_finite`), which read it as it is;
-so `simp` does not go into it.  (The closers clear these hypotheses for the same reason,
-`clear_decl_hyps`; this covers a `simp_all` written in a proof as well.) -/
-simproc ↓ Footprint.restrictedStatement (Footprint.Restricted _ _) := fun e =>
+of every proof about it, and `S` is a union of dozens of sets.  `simp_all` (and `simp at *`)
+simplifies every hypothesis, at every round, and nothing comes of it: the statement of a
+restriction is for the footprint tactics (`fp_disjoint`), which read it as it is; so `simp` does
+not go into it.  (The closers clear these hypotheses for the same reason, `clear_decl_hyps`; this
+covers a `simp_all` written in a proof as well.) -/
+simproc ↓ RestrictedRegion.restrictedStatement (RestrictedRegion _ _) := fun e =>
   return .done { expr := e }
 
 /-! The lattice lemmas the solver writes its proofs with, at `Footprint VariableAssignment`: their
@@ -201,20 +184,11 @@ def solveLeSup (g : MVarId) (fuel : Nat := 8) : MetaM Unit := do
     throwError "fp_disjoint: cannot show{indentExpr ty}"
   g.assign pf
 
-/-- A restriction hypothesis as `(F, S, proof of F ≤ Sᶜ)`: `h : F ≤ Sᶜ` itself, a declared
-module `h : Module.Declared A S` (`Logic/DeclareModule.lean`), with `F = FVP.fvP A`, or a
-restricted region `h : Footprint.Restricted R S`, with `F = R`. -/
+/-- A restriction hypothesis on footprints as `(F, S, proof of F ≤ Sᶜ)`: `h : F ≤ Sᶜ` itself.
+(Restrictions on globals, `Module.Declared`, are the restriction solver's.) -/
 def restriction? (h : LocalDecl) : MetaM (Option (Lean.Expr × Lean.Expr × Lean.Expr)) := do
   if h.isImplementationDetail then return none
   let hty ← instantiateMVars h.type
-  if hty.isAppOfArity ``Footprint.Restricted 2 then
-    return some (hty.getArg! 0, hty.getArg! 1, ← mkAppOptM ``Footprint.Restricted.restr
-      #[hty.getArg! 0, hty.getArg! 1, h.toExpr])
-  if hty.isAppOfArity `GaudisCrypt.Module.Declared 4 then
-    let F ← mkAppOptM ``FVP.fvP #[hty.getArg! 0, hty.getArg! 1, hty.getArg! 2]
-    let pf ← mkAppOptM `GaudisCrypt.Module.Declared.restr
-      #[hty.getArg! 0, hty.getArg! 1, hty.getArg! 2, hty.getArg! 3, h.toExpr]
-    return some (F, hty.getArg! 3, pf)
   let_expr LE.le _ _ F' S' := hty | return none
   let some S := compl? S' | return none
   return some (F', S, h.toExpr)
@@ -245,22 +219,23 @@ def tryHyp (g : MVarId) (h : LocalDecl) : MetaM Bool := do
       #[some A, some S, some F, some hpf, some hA])
     StepProfile.step "fp: among the joinands" (solveLeSup hA.mvarId!)
 
-/-- A proof of `F.FinitelySupported`, from a hypothesis `Module.ECModule D _` (`F = FVP.fvP D`)
-or `F.FinitelySupported`. -/
+/-- A proof of `F.FinitelySupported`: bounded by the slots of finitely many variables
+(`RestrictionSolver.bound`; every module is), or from a hypothesis `Module.ECModule D _`
+(`F = FVP.fvP D`) or `F.FinitelySupported`. -/
 def finitelySupported (F : Lean.Expr) : MetaM Lean.Expr := do
   let goal ← mkAppM ``Footprint.FinitelySupported #[F]
+  let st ← saveState
+  try
+    let (G, pf) ← RestrictionSolver.bound F
+    return ← mkAppM ``Footprint.FinitelySupported.mono
+      #[pf, ← mkAppM ``varsFootprint_finitelySupported #[G]]
+  catch _ => st.restore
   for h in ← getLCtx do
     if h.isImplementationDetail then continue
     let hty ← instantiateMVars h.type
     let cand? : Option Lean.Expr ←
       if hty.isAppOf ``Module.ECModule then
         pure (some (← mkAppM ``Module.ECModule.finitelySupported #[h.toExpr]))
-      else if hty.isAppOfArity `GaudisCrypt.Module.Declared 4 then
-        pure (some (← mkAppOptM `GaudisCrypt.Module.Declared.finite
-          #[hty.getArg! 0, hty.getArg! 1, hty.getArg! 2, hty.getArg! 3, h.toExpr]))
-      else if hty.isAppOfArity ``Footprint.Restricted 2 then
-        pure (some (← mkAppOptM ``Footprint.Restricted.finite
-          #[hty.getArg! 0, hty.getArg! 1, h.toExpr]))
       else if hty.isAppOf ``Footprint.FinitelySupported then pure (some h.toExpr)
       else pure none
     if let some cand := cand? then
@@ -293,6 +268,9 @@ partial def solveFvP (hook : BoundHook) (g : MVarId) (fuel : Nat := 64) : MetaM 
     return
   for h in ← getLCtx do
     if ← tryHyp g h then return
+  -- on globals: both sides bounded by variables, the restrictions in context
+  if let some T := compl? (ty.getArg! 3) then
+    if ← attempt (do g.assign (← RestrictionSolver.footprint X T)) then return
   -- a pair of variables (no hypothesis about the pair): the join of its components
   -- (`Footprint.lens_pair`); if that fails, the rules below
   if X.isAppOf ``Lens.footprint && (X.find? (·.isAppOf ``Lens.pair)).isSome then
@@ -432,12 +410,36 @@ partial def solveFvP (hook : BoundHook) (g : MVarId) (fuel : Nat := 64) : MetaM 
   solveFvP hook g' (fuel - 1)
 
 /-- Prove `A ≤ (FVP.fvP M)ᶜ` (or `A ≤ Fᶜ` for a join `F` of module footprints), or
-`FVP.fvP M ≤ Aᶜ`, from the restriction hypotheses in context. -/
+`FVP.fvP M ≤ Aᶜ`, from the restrictions in context: on globals first
+(`RestrictionSolver.footprint`), then on footprints.  Also `Disjoint G H` (sets of variable
+names), `G ⊆ H`, `Module.Declared A S`, `Module.ECGlob A R` and `RestrictedRegion R S`, on
+globals. -/
 def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
     StepProfile.step "fp_disjoint: solve" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
+  if ty.isAppOfArity ``Disjoint 5 then
+    g.assign (← RestrictionSolver.disjoint (ty.getArg! 3) (ty.getArg! 4))
+    return
+  if ty.isAppOfArity ``Module.Declared 4 then
+    let G ← mkAppOptM ``globalsOfModule #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2]
+    g.assign (← mkAppOptM ``Module.Declared.mk #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2,
+      ty.getArg! 3, ← RestrictionSolver.disjoint G (ty.getArg! 3)])
+    return
+  if ty.isAppOfArity ``HasSubset.Subset 4 then
+    g.assign (← RestrictionSolver.subset (ty.getArg! 2) (ty.getArg! 3))
+    return
+  if ty.isAppOfArity ``Module.ECGlob 4 then
+    let G ← mkAppOptM ``globalsOfModule #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2]
+    g.assign (← mkAppOptM ``Module.ECGlob.mk #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2,
+      ty.getArg! 3, ← RestrictionSolver.subset G (ty.getArg! 3)])
+    return
+  if ty.isAppOfArity ``RestrictedRegion 2 then
+    g.assign (← mkAppM ``RestrictedRegion.mk
+      #[← RestrictionSolver.disjoint (ty.getArg! 0) (ty.getArg! 1)])
+    return
   let_expr LE.le _ _ L R := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"
   let some F := compl? R | throwError "fp_disjoint: not of the form `A ≤ Fᶜ`:{indentExpr ty}"
+  if ← attempt (do g.assign (← RestrictionSolver.footprint L F)) then return
   -- `A ≤ Fᶜ` with `F` the modules' side: turn it around
   let modulesSide (e : Lean.Expr) : Bool := e.find? (·.isAppOf ``FVP.fvP) |>.isSome
   if modulesSide F && !modulesSide L then
@@ -452,7 +454,8 @@ region) and finite supports.  What a failure of the solver can depend on, beside
 instances (`ProofMemo.memo`). -/
 def restrictionLike (d : LocalDecl) : Bool :=
   let t := d.type
-  t.isAppOf ``Footprint.Restricted || t.isAppOf `GaudisCrypt.Module.Declared ||
+  t.isAppOf ``RestrictedRegion || t.isAppOf ``Module.Declared || t.isAppOf ``Module.ECGlob ||
+    t.isAppOf ``Disjoint ||
     t.isAppOf ``Module.ECModule || t.isAppOf ``Footprint.FinitelySupported ||
     (t.isAppOfArity ``LE.le 4 && (t.getArg! 3).isAppOf ``Compl.compl)
 

@@ -4409,7 +4409,7 @@ theorem concl (m : VariableAssignment) :
   --     (EC's `glob A(D)` written out, `glob D` and `C.c`, exception E14: the instance above;
   --     here EC's two restriction checks, `A(D)` against `Real_Ideal`'s modules and the region
   --     against them)
-  have := @Gconcl.Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _
+  have := @Gconcl.Real_Ideal _ (A D) ⟨by fp_disjoint⟩ _ _
     ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩
     (A_lossless D D_lossless) m
   -- EC: pose x:=witness;elim:x=>a b.
@@ -4700,7 +4700,7 @@ theorem neg_D_concl (m : VariableAssignment) :
     (Real_lossless D D_lossless)
   -- EC: have/#:=concl (Neg_D(D)) _ &m;progress.
   --     by proc;call(D_lossless F0 P0 H H0 H1);auto.
-  have hc := @concl _ _ _ (Neg_D D) ⟨by fp_finite, by fp_disjoint⟩ _ _ _
+  have hc := @concl _ _ _ (Neg_D D) ⟨by fp_disjoint⟩ _ _ _
     (Neg_D_lossless D D_lossless) m
   rw [h2, h1]
   linarith

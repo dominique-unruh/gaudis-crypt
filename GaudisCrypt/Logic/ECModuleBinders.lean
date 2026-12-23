@@ -10,10 +10,10 @@ import GaudisCrypt.Logic.PHoare
     ∀ (F <: FUNCTIONALITY), P                 -- EC's `forall (F <: FUNCTIONALITY), P`
     islossless S(F).init                      -- EC's `islossless S(F).init`
 
-A module bound in a formula is a declared module (`declare module`): with EC's restriction, and
-finitely many globals.  So `∃ (S <: T {-X}), P` is `∃ (S : T) (_ : Module.Declared S R), P` and
-`∀ (F <: T {-X}), P` is `∀ (F : T) [Module.Declared F R], P`, `R` the restriction's footprint
-computed as `declare module` computes it (`⊥` for an `∃` without one).  Introduced
+A module bound in a formula is a declared module (`declare module`): with EC's restriction.  So
+`∃ (S <: T {-X}), P` is `∃ (S : T) (_ : Module.Declared S R), P` and
+`∀ (F <: T {-X}), P` is `∀ (F : T) [Module.Declared F R], P`, `R` the restriction's set of
+variables computed as `declare module` computes it (`∅` for an `∃` without one).  Introduced
 (`rintro ⟨S, _, …⟩`, `intro F _`), the declaration is an instance in context, which
 `fp_disjoint` reads.  `∀ (F <: T), P` without a restriction is `∀ F : T, P`: EC's `forall` then
 asks nothing of `F`, and the formula applies to a concrete module as it stands (EC's
@@ -50,11 +50,10 @@ elab_rules : term
 `L (M₁) … (Mₙ)`): `L` a theorem or a hypothesis `∀ (F <: T {-X}) …, P`.  The modules are its
 first explicit arguments, each taken at its binder's module type as EC's subtyping takes it
 (`L(OPC(P))` for a binder `P <: DPRIMITIVE`); each `Module.Declared Mᵢ R` it asks for is found
-among the instances (a declared module) or shown (`fp_finite`, `fp_disjoint`: a concrete one,
-EC's check of the restriction), so no `@L … M ⟨by fp_finite, by fp_disjoint⟩`.  Further
-arguments follow as usual,
+among the instances (a declared module) or shown (`fp_disjoint`: a concrete one, EC's check of
+the restriction), so no `@L … M (by fp_disjoint)`.  Further arguments follow as usual,
 `L(M₁, M₂) h &m`.  A lemma of a section with `declare module D … with glob R` takes the region
-next, in the list too: `L(M, (R ⊔ X.footprint)) &m`, its `ECGlob` and `Restricted` found or
+next, in the list too: `L(M, (R ∪ {x.var})) &m`, its `ECGlob` and `RestrictedRegion` found or
 shown likewise. -/
 @[term_elab ecModPath] def elabLemmaOfModules : TermElab := fun stx ty? => do
   match stx with
@@ -82,8 +81,13 @@ shown likewise. -/
       | .forallE _ d b bi =>
         let dty := d.instantiateRev vars
         let v ← mkFreshExprMVar dty
-        if bi.isInstImplicit then
-          try v.mvarId!.assign (← synthInstance dty) catch _ => pure ()
+        -- (the restrictions are shown below, once the modules are known: searched for here, with
+        -- a module still a metavariable, an instance search runs out of heartbeats, which
+        -- `catch` does not catch)
+        let restr := [``Module.Declared, ``Module.ECGlob, ``RestrictedRegion].any
+          (dty.getAppFn.isConstOf ·)
+        if bi.isInstImplicit && !restr then
+          tryCatchRuntimeEx (v.mvarId!.assign (← synthInstance dty)) fun _ => pure ()
         if bi.isExplicit then
           match rest with
           | a :: as =>
@@ -109,9 +113,9 @@ shown likewise. -/
           -- a declared module's restriction is an instance; a concrete module's is shown (no
           -- instance search first: over a large restriction it runs long before it fails)
           out := out.push (← if lastLocal then
-              `((by first | infer_instance | exact ⟨by fp_finite, by fp_disjoint⟩))
-            else `((by first | exact ⟨by fp_finite, by fp_disjoint⟩ | infer_instance)))
-        else if !bi.isInstImplicit && d.getAppFn.isConstOf ``Footprint && !rest.isEmpty then
+              `((by first | infer_instance | fp_disjoint))
+            else `((by first | fp_disjoint | infer_instance)))
+        else if !bi.isInstImplicit && d.getAppFn.isConstOf ``Finset && !rest.isEmpty then
           -- the region of `declare module D … with glob R`, an implicit argument of the
           -- section's lemmas: named in the list as well
           match rest with
@@ -121,13 +125,10 @@ shown likewise. -/
           | [] => pure ()
         else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.ECGlob then
           -- (`declare module D … with glob R`: the region's instances, for a region given in
-          -- the list, `L(M, (R ⊔ X.footprint))`)
-          out := out.push (← `((inferInstance)))
-        else if bi.isInstImplicit && d.getAppFn.isConstOf ``Footprint.Restricted then
-          out := out.push (← `((by first
-            | infer_instance
-            | exact ⟨(‹Footprint.Restricted _ _›).finite.sup (by fp_finite), by fp_disjoint⟩
-            | exact ⟨by fp_finite, by fp_disjoint⟩)))
+          -- the list, `L(M, (R ∪ {x.var}))`)
+          out := out.push (← `((by first | infer_instance | fp_disjoint)))
+        else if bi.isInstImplicit && d.getAppFn.isConstOf ``RestrictedRegion then
+          out := out.push (← `((by first | infer_instance | fp_disjoint)))
         else out := out.push (← `(_))
         if go then
           T := b

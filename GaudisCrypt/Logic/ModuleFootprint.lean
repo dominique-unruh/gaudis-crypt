@@ -12,8 +12,8 @@ EasyCrypt reads a concrete module's globals off its code: no lemma states what `
   (`DeclareModule.globalVarsOf`, through the modules and definitions it uses) and the abstract
   modules among its Lean arguments, `FVP.fvP M ≤ FVP.fvP A ⊔ (Lens.pair x₁ (… xₙ)).footprint`,
   proven by `fp_module`;
-* `fp_finite`: `F.FinitelySupported` for a join of module footprints and variables, the modules
-  declared (`Module.Declared`, `Module.ECModule`) or concrete (bounded as above);
+* `fp_finite`: `F.FinitelySupported` for a join of module footprints and variables (every
+  module's footprint is, `FVP.fvP_finitelySupported`);
 * `ec_module`: `Module.ECModule D ext` for a concrete `D` over a first-order module type, its
   representability `Module.representable_of_firstOrder`, its finite support `fp_finite`.
 -/
@@ -226,12 +226,18 @@ def cachedBound : FootprintSolver.BoundHook := fun M => do
 initialize FootprintSolver.defaultBoundHook.set cachedBound
 
 /-- A proof of `F.FinitelySupported`: a join of variables (`global_var`s, `module_var`s, pairs of
-them) and module footprints, each module declared (`Module.Declared`, `Module.ECModule` in
-context), built by the module combinators, or concrete (`hook`). -/
+them) and module footprints (every module's is: `FVP.fvP_finitelySupported`), else from a
+hypothesis (`Module.ECModule`), built by the module combinators, or concrete (`hook`). -/
 partial def finite (hook : FootprintSolver.BoundHook) (F : Lean.Expr) (fuel : Nat := 64) :
     MetaM Lean.Expr := do
   if fuel == 0 then throwError "fp_finite: gave up on{indentExpr F}"
   let F ← instantiateMVars F
+  -- within the slots of finitely many variables (every module is, `FVP.fvP_le_globals`)
+  if let some pf ← observing? (do
+      let (G, pf) ← RestrictionSolver.bound F
+      mkAppM ``Footprint.FinitelySupported.mono
+        #[pf, ← mkAppM ``varsFootprint_finitelySupported #[G]]) then
+    return pf
   let viaBound (pf : Lean.Expr) : MetaM Lean.Expr := do
     let_expr LE.le _ _ _ B := ← inferType pf | throwError "fp_finite: not a bound"
     mkAppM ``Footprint.FinitelySupported.mono #[pf, ← finite hook B (fuel - 1)]

@@ -385,7 +385,7 @@ elab "phoare_call " h:term : tactic => withMainContext do
   for m in holes do
     unless ← m.isAssigned do m.setKind .syntheticOpaque
   -- a restriction left open (`Module.Declared A S`) is checked, as EC checks it: by instance
-  -- search, else from the code (`fp_finite`, `fp_disjoint`)
+  -- search, else from the code (`fp_disjoint`)
   let mut rest : List MVarId := []
   for m in holes do
     if ← m.isAssigned then continue
@@ -393,7 +393,7 @@ elab "phoare_call " h:term : tactic => withMainContext do
     -- (`Logic/DeclareModule.lean`'s class and the footprint tactics, read when available)
     if ty.isAppOf `GaudisCrypt.Module.Declared then
       if let .ok stx := Parser.runParserCategory (← getEnv) `tactic
-          "first | exact inferInstance | exact ⟨by fp_finite, by fp_disjoint⟩" then
+          "first | exact inferInstance | exact ⟨by fp_disjoint⟩" then
         let s ← saveState
         try
           let gs ← evalTacticAt stx m

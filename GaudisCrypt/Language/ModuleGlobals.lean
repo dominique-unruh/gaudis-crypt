@@ -1,4 +1,5 @@
 import GaudisCrypt.Language.Modules
+import GaudisCrypt.Language.Modules.InductiveFunctions
 
 /-!
 # The global variables of a module
@@ -132,5 +133,112 @@ theorem ModuleExpression.globals_expression {T : ModuleTypeRep} (A : Module T) :
 theorem Module.glob_get_eq_iff {M : Type _} [IsModule M] (A : M) {g g' : VariableAssignment} :
     (Module.glob A).get g = (Module.glob A).get g' ↔ ∀ v ∈ globalsOfModule A, g v = g' v := by
   simp only [Module.glob, varsetLens_get_eq_iff, Finset.mem_coe]
+
+/-! ### `globals` as an `InductiveFunction`
+
+`ModuleExpression.globals` is the `InductiveFunction` of the procedures' `globals` and the
+variable sets themselves, joined by `∪`.  So the general bounds apply: the globals of an
+application, a projection, are within those of its parts (`globalsOfModule_app_subset`, …). -/
+
+/-- The globals of the procedure filling a hole lie in the union of the globals of all the
+procedures of the instantiation. -/
+theorem HoleSigs.Instantiation.globals_lookup_subset :
+    {holes : HoleSigs} → {sig : ProcedureSignature} → (inst : holes.Instantiation) →
+      (n : HoleIndex holes sig) →
+      (inst.lookup n).globals ⊆ inst.toList.foldr (fun p acc => p.2.globals ∪ acc) ∅
+  | .cons _ .empty, _, _, .zero => by
+      simp [HoleSigs.Instantiation.lookup, HoleSigs.Instantiation.toList]
+  | .cons _ .empty, _, _, .succ j => nomatch j
+  | .cons _ (.cons ..), _, _, .zero => by
+      simp only [HoleSigs.Instantiation.lookup, HoleSigs.Instantiation.toList, List.foldr_cons]
+      exact Finset.subset_union_left
+  | .cons _ (.cons ..), _, inst, .succ j => by
+      simp only [HoleSigs.Instantiation.lookup, HoleSigs.Instantiation.toList, List.foldr_cons]
+      exact (globals_lookup_subset inst.2 j).trans Finset.subset_union_right
+
+/-- The globals of the procedures filling the holes a statement uses lie in the union of the
+globals of all the procedures of the instantiation. -/
+theorem StmtWithHoles.holeGlobals_subset {holes : HoleSigs} (inst : holes.Instantiation) :
+    ∀ s : StmtWithHoles holes,
+      s.holeGlobals inst ⊆ inst.toList.foldr (fun p acc => p.2.globals ∪ acc) ∅
+  | .skip => Finset.empty_subset _
+  | .sample _ _ => Finset.empty_subset _
+  | .call' .. => Finset.empty_subset _
+  | .hole n _ _ => HoleSigs.Instantiation.globals_lookup_subset inst n
+  | .seq s t => Finset.union_subset (holeGlobals_subset inst s) (holeGlobals_subset inst t)
+  | .ifThenElse _ s t =>
+      Finset.union_subset (holeGlobals_subset inst s) (holeGlobals_subset inst t)
+  | .while _ s => holeGlobals_subset inst s
+
+private theorem foldr_union_globals (l : List (Σ sig, Procedure sig)) (G : Finset VariableName) :
+    l.foldr (fun p acc => p.2.globals ∪ acc) G =
+      l.foldr (fun p acc => p.2.globals ∪ acc) ∅ ∪ G := by
+  induction l with
+  | nil => simp
+  | cons p l ih => simp only [List.foldr_cons, ih, Finset.union_assoc]
+
+/-- The globals of a module expression, as an `InductiveFunction`. -/
+noncomputable def globalsInductiveFunction : InductiveFunction (Finset VariableName) where
+  nothing := ∅
+  join := (· ∪ ·)
+  proc p := p.globals
+  varset vs := vs
+
+noncomputable instance : Reducible globalsInductiveFunction where
+  toPreorder := inferInstance
+  comm := Finset.union_comm
+  assoc := Finset.union_assoc
+  join_mono_left h := Finset.union_subset_union h subset_rfl
+  join_mono_right h := Finset.union_subset_union subset_rfl h
+  le_join_left _ _ := Finset.subset_union_left
+  le_join_right _ _ := Finset.subset_union_right
+  join_idem x := by simp [globalsInductiveFunction]
+  delta_bound := by
+    intro holes _ proc args
+    change (proc.instantiate args).globals ⊆
+      args.toList.foldr (fun p acc => p.2.globals ∪ acc) proc.globals
+    rw [ProcedureWithHoles.globals_instantiate, foldr_union_globals]
+    cases holes with
+    | empty => simp [HoleSigs.Instantiation.unionGlobals]
+    | cons _ _ =>
+        simp only [HoleSigs.Instantiation.unionGlobals]
+        exact Finset.union_subset Finset.subset_union_right
+          ((StmtWithHoles.holeGlobals_subset args proc.body).trans Finset.subset_union_left)
+
+theorem ModuleExpression.globals_eq_evalMexpr (e : ModuleExpression) :
+    e.globals = globalsInductiveFunction.evalMexpr e := by
+  induction e <;>
+    simp_all [ModuleExpression.globals, InductiveFunction.evalMexpr, globalsInductiveFunction]
+
+theorem globalsOfModule_eq_eval {M : Type _} [IsModule M] (A : M) :
+    globalsOfModule A = globalsInductiveFunction.eval A :=
+  ModuleExpression.globals_eq_evalMexpr _
+
+/-- The globals of an application are within those of the functor and of the argument (those of
+the argument the functor does not call drop out). -/
+theorem globalsOfModule_app_subset {A B : Type 1} [IsModule A] [IsModule B] (F : Module.Arr A B)
+    (X : A) : globalsOfModule (Module.app F X) ⊆ globalsOfModule F ∪ globalsOfModule X := by
+  simp only [globalsOfModule_eq_eval]
+  exact InductiveFunction.app globalsInductiveFunction F X
+
+theorem globalsOfModule_fst_subset {A B : Type 1} [IsModule A] [IsModule B]
+    (m : Module.Prod A B) : globalsOfModule (Module.fst m) ⊆ globalsOfModule m := by
+  simp only [globalsOfModule_eq_eval]
+  exact InductiveFunction.fst globalsInductiveFunction m
+
+theorem globalsOfModule_snd_subset {A B : Type 1} [IsModule A] [IsModule B]
+    (m : Module.Prod A B) : globalsOfModule (Module.snd m) ⊆ globalsOfModule m := by
+  simp only [globalsOfModule_eq_eval]
+  exact InductiveFunction.snd globalsInductiveFunction m
+
+theorem globalsOfModule_fst'_subset {T U : ModuleTypeRep} (m : Module (.prod T U)) :
+    globalsOfModule (Module.fst' m) ⊆ globalsOfModule m := by
+  simp only [globalsOfModule_eq_eval]
+  exact InductiveFunction.fst' globalsInductiveFunction m
+
+theorem globalsOfModule_snd'_subset {T U : ModuleTypeRep} (m : Module (.prod T U)) :
+    globalsOfModule (Module.snd' m) ⊆ globalsOfModule m := by
+  simp only [globalsOfModule_eq_eval]
+  exact InductiveFunction.snd' globalsInductiveFunction m
 
 end GaudisCrypt

@@ -99,8 +99,8 @@ Gap list (what keeps the file from reading as EC's):
   procedure alias `proc a1 = A(H).a1` in `A_CPA` is a procedure with one call (one more
   `inline` in the first bridge).
 * GAP 13 (instance): `apply/(Reduction (A_CPA(A)) _ _ &m)` states EC's restriction checks of
-  `A_CPA(A)` by hand (`⟨by fp_finite, by fp_disjoint⟩`, `Footprint.Restricted.glob_declared
-  A`), with the instance `Module.ECGlob (A_CPA A) R` from `fvP_A_CPA`.
+  `A_CPA(A)` by hand (`⟨by fp_disjoint⟩`, `RestrictedRegion.glob_declared A`), with the
+  instance `Module.ECGlob (A_CPA A) R` (`A_CPA`'s globals are `A`'s).
 * GAP 14 (instance): the first bridge's last goals need the invariant `H.Lazy.LRO.m{1} =
   LRO.m{2}` rewritten by hand (EC's `auto=> />` substitutes it; `auto_progress` leaves an
   equation between two reads alone).
@@ -533,7 +533,7 @@ theorem pr_Game2_OW (m : VariableAssignment) :
       Pr[ OW(I(A)).main () @ &m : §res ] := by
   -- EC: rewrite (OW_OWr &m (I(A))). (* Note: we proved it forall (abstract) I *)
   --     (EC checks `I(A)` against `{-OWr}` itself)
-  haveI : Module.Declared (Module.app I A) OWr.x.footprint := ⟨by fp_finite, by fp_disjoint⟩
+  haveI : Module.Declared (Module.app I A) {Lens.globalVarName OWr.x} := ⟨by fp_disjoint⟩
   rw [OW_OWr m (Module.app I A)]
   -- EC: byequiv => //=; proc; inline *; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp
@@ -808,8 +808,8 @@ theorem fvP_A_CPA (A : Adv) : FVP.fvP (A_CPA A) ≤ FVP.fvP A := by
 set_option synthInstance.checkSynthOrder false in
 /-- EC's `glob A_CPA(A)`: `glob A` (`A_CPA` has no variables). -/
 instance instECGlobA_CPA (A : Adv)
-    {R : Footprint VariableAssignment} [h : Module.ECGlob A R] : Module.ECGlob (A_CPA A) R :=
-  ⟨h.finite.mono (fvP_A_CPA A), (fvP_A_CPA A).trans h.le, h.base⟩
+    {R : Finset VariableName} [h : Module.ECGlob A R] : Module.ECGlob (A_CPA A) R :=
+  ⟨(show globalsOfModule (A_CPA A) ⊆ globalsOfModule A by fp_disjoint).trans h.le⟩
 
 section
 
@@ -877,8 +877,8 @@ theorem Reduction (m : VariableAssignment) :
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
   --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as
   --     `glob A`: GAP 13)
-  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_finite, by fp_disjoint⟩ _ _
-    (Footprint.Restricted.glob_declared A) ?_ ?_ m
+  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_disjoint⟩ _ _
+    (RestrictedRegion.glob_declared A) ?_ ?_ m
   -- EC: + by move=> O O_o_ll; exact/(A_a1_ll O O_o_ll).
   · intro O _ O_o_ll
     islossless; exact A_a1_ll O O_o_ll

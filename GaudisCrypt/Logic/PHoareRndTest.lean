@@ -53,7 +53,7 @@ variable (A_ll : islossless A.guess)
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ phoare[ () = () ∧ CurrentState.state.globals = m ==>
@@ -78,14 +78,14 @@ example (m : VariableAssignment) : Pr[ Game(A).main () @ &m : §res ] = 1 / 2 :=
 /--
 trace: case post
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ ∀ (b' : Bool), mu dbool (pred1 b') = 1 / 2 ∧ ∀ v ∈ dbool.support, pred1 b' v ↔ decide (b' = v) = true
 
 case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ phoare[ () = () ∧ CurrentState.state.globals = m ==> 1 ] = 1 {
@@ -115,7 +115,7 @@ example (m : VariableAssignment) : Pr[ Game(A).main () @ &m : §res ] = 1 / 2 :=
 /--
 trace: case lossless
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ A.guess.procedure.IsLossless
@@ -135,7 +135,7 @@ example (m : VariableAssignment) : Pr[ Game(A).main () @ &m : §res ] = 1 / 2 :=
 /--
 trace: case lossless
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 ⊢ A.guess.procedure.IsLossless
 -/
@@ -170,7 +170,7 @@ example (m : VariableAssignment) : Pr[ Game(A).main () @ &m : §res ] ≤ 1 / 2 
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ phoare[ () = () ∧ CurrentState.state.globals = m ==>
@@ -193,7 +193,7 @@ example (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] = 1 / 2 :
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ phoare[ () = () ∧ CurrentState.state.globals = m ==>
@@ -217,7 +217,7 @@ example (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] = 1 / 2 :
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 m : VariableAssignment
 ⊢ ∀ (σ : ProgramState),
@@ -239,7 +239,7 @@ example (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] = 1 / 2 :
 /--
 trace: case hoare
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 ⊢ hoare[ True ==> decide (§b' = §b) = true ∨ ¬decide (§b' = §b) = true ] {
       var x : Bool, y : Bool, b' : Bool, b : Bool;
@@ -251,7 +251,7 @@ A_ll : A.guess.procedure.IsLossless
 
 case lossless
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 A_ll : A.guess.procedure.IsLossless
 ⊢ phoare[ True ==> 1 ] = 1 {
       var x : Bool, y : Bool, b' : Bool, b : Bool;

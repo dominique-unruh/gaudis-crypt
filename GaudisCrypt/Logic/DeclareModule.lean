@@ -9,38 +9,37 @@ import GaudisCrypt.Syntax.CloneRegistry
     declare module A <: AdvPreimage «from» «to» {-RO, -Preimage}
 
 declares an abstract module `A` of a module type for the rest of the section, with EasyCrypt's
-restriction: `A` touches none of the globals of `RO` and `Preimage`.  It is
+restriction: `A`'s globals and those of `RO` and `Preimage` are disjoint.  It is
 
     variable (A : AdvPreimage «from» «to») [Module.Declared A S]
 
-with `S` the join of those globals' footprints.  `Module.Declared A S` bundles the two facts EC
-takes for granted about a declared module: finitely many globals, and none of them in `S`.  As
-an instance-implicit section variable it is part of exactly the lemmas that mention `A` — EC's
-generalization over `A` when the section is closed — and `fp_disjoint` reads it like the
-restriction hypothesis `FVP.fvP A ≤ Sᶜ` it states.
+with `S` the union of those globals (`Module.Declared A S`: `Disjoint (globalsOfModule A) S`,
+`Logic/Restriction.lean`).  As an instance-implicit section variable it is part of exactly the
+lemmas that mention `A` — EC's generalization over `A` when the section is closed — and
+`fp_disjoint` reads it.
 
-**The restriction.**  Each `-X` names a module or a global variable:
-* a concrete module (a definition): its globals are the `global_var`s its code mentions, through
-  the modules it uses (EC's `glob X` of a concrete module is read off its code the same way);
-* a global variable: itself;
-* a declared module (a section variable): `glob X`, EC's restriction against an abstract module.
+**The restriction.**  Each `-X` names a module, a global variable or a region:
+* a module (a definition or a section variable): its globals, `globalsOfModule X`;
+* a global variable `x`: `{x.var}`;
+* a region (a section variable, of `declare module … with glob R`): itself.
+
+`{-A(D')}` is not `{-A, -D'}`: the globals of an application are those of the functor and of the
+argument it calls, `globalsOfModule (A D') ⊆ globalsOfModule A ∪ globalsOfModule D'`, so
+`{-A, -D'}` gives `{-A(D')}`, not the other way round.
 
 **A region for `glob A`** (exception E14 of the SHA-3 port).
 
     declare module D <: DISTINGUISHER {-C, -Perm} with glob R
 
-also declares a region `R` above `D`'s footprint, restricted like `D`
-(`Module.ECGlob D R`, `Footprint.Restricted R S`), and `{-R}` in a restriction names it:
+also declares a region `R`, a set of variables containing `D`'s globals, restricted like `D`
+(`Module.ECGlob D R`, `RestrictedRegion R S`), and `{-R}` in a restriction names it:
 
     variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}), … → islossless D(F, P).distinguish)
 
-This is for a lemma that restricts other modules against `glob D` (EC's `{-D}` on a module bound in
-a hypothesis) and is applied to a module built from a declared one, `A(D')`.  EC's `glob A(D')` is
-`glob D'` and the variables of `A`, by definition; here the footprint of an application is bounded
-from above only, so `{-A(D')}` does not give `{-D'}`.  Stated against `R`, the lemma is applied
-with the region written out, `glob D' ⊔ C.c.footprint` (an instance `Module.ECGlob (A D') _`, and
-`Footprint.Restricted _ _` by `⟨by fp_finite, by fp_disjoint⟩`).  Applied to a declared module it
-is applied with `R` its `glob` (`Module.ECGlob.declared`, `Footprint.Restricted.glob_declared`).
+A lemma stated against `R` is applied to a module built from a declared one, `A(D')`, with the
+region written out (`globalsOfModule A ∪ globalsOfModule D'`, an instance
+`Module.ECGlob (A D') _`, and `RestrictedRegion _ _` by `⟨by fp_disjoint⟩`); to a declared module
+with `R` its globals (`Module.ECGlob.self`, `RestrictedRegion.glob_declared`).
 
 **Representability** (exception E2 of the SHA-3 port) is not a hypothesis: over a first-order
 module type it is a theorem (`Module.representable_of_firstOrder`), and
@@ -52,178 +51,108 @@ namespace GaudisCrypt
 
 open Lean
 
-/-- `A` is an EasyCrypt declared module restricted against `S`: finitely many globals (EC's
-`glob A` is a set of variables), none of them in `S`. -/
-class Module.Declared {M : Type 1} [IsModule M] (A : M)
-    (S : Footprint VariableAssignment) :
-    Prop where
-  finite : (FVP.fvP A).FinitelySupported
-  restr : FVP.fvP A ≤ Sᶜ
-
-/-- `S` is a sub-join of `S₀`: every joinand of `S` is one of `S₀` (or `⊥`), found by instance
-search on the two joins.  What lets a module declared against `S₀` be used where a lemma
+/-- `S` is a sub-union of `S₀`: every part of `S` is one of `S₀` (or `∅`), found by instance
+search on the two unions.  What lets a module declared against `S₀` be used where a lemma
 declares it against less (`Module.Declared.weaken`): a lemma of a theory, used in a clone whose
 declaration restricts more (EC's `exact (RO_is_collision_resistant A &m)`). -/
-class Footprint.JoinLe (S S₀ : Footprint VariableAssignment) : Prop where
-  le : S ≤ S₀
+class RestrictionLe (S S₀ : Finset VariableName) : Prop where
+  le : S ⊆ S₀
 
-instance (priority := high) Footprint.JoinLe.refl (S : Footprint VariableAssignment) :
-    Footprint.JoinLe S S := ⟨le_rfl⟩
+instance (priority := high) RestrictionLe.refl (S : Finset VariableName) : RestrictionLe S S :=
+  ⟨subset_rfl⟩
 
-instance Footprint.JoinLe.bot (S : Footprint VariableAssignment) : Footprint.JoinLe ⊥ S :=
-  ⟨bot_le⟩
+instance RestrictionLe.empty (S : Finset VariableName) : RestrictionLe ∅ S :=
+  ⟨Finset.empty_subset S⟩
 
-instance Footprint.JoinLe.sup {a b S : Footprint VariableAssignment} [ha : Footprint.JoinLe a S]
-    [hb : Footprint.JoinLe b S] : Footprint.JoinLe (a ⊔ b) S := ⟨sup_le ha.le hb.le⟩
+instance RestrictionLe.bot (S : Finset VariableName) : RestrictionLe ⊥ S :=
+  ⟨Finset.empty_subset S⟩
 
-instance (priority := low) Footprint.JoinLe.left {x l r : Footprint VariableAssignment}
-    [h : Footprint.JoinLe x l] : Footprint.JoinLe x (l ⊔ r) := ⟨h.le.trans le_sup_left⟩
+instance RestrictionLe.union {a b S : Finset VariableName} [ha : RestrictionLe a S]
+    [hb : RestrictionLe b S] : RestrictionLe (a ∪ b) S := ⟨Finset.union_subset ha.le hb.le⟩
 
-instance (priority := low) Footprint.JoinLe.right {x l r : Footprint VariableAssignment}
-    [h : Footprint.JoinLe x r] : Footprint.JoinLe x (l ⊔ r) := ⟨h.le.trans le_sup_right⟩
+instance (priority := low) RestrictionLe.left {x l r : Finset VariableName}
+    [h : RestrictionLe x l] : RestrictionLe x (l ∪ r) := ⟨h.le.trans Finset.subset_union_left⟩
+
+instance (priority := low) RestrictionLe.right {x l r : Finset VariableName}
+    [h : RestrictionLe x r] : RestrictionLe x (l ∪ r) := ⟨h.le.trans Finset.subset_union_right⟩
 
 set_option synthInstance.checkSynthOrder false in
-/-- A module declared against `S₀` is declared against any sub-join `S` of it.  The declaration
+/-- A module declared against `S₀` is declared against any sub-union `S` of it.  The declaration
 is found first, its `S₀` unknown (a local hypothesis: `declare module`'s, an introduced binder's),
 then `S` checked against it: the synthesis order the check would not accept. -/
 instance (priority := low) Module.Declared.weaken {M : Type 1} [IsModule M] {A : M}
-    {S₀ S : Footprint VariableAssignment} [h : Module.Declared A S₀] [hS : Footprint.JoinLe S S₀] :
+    {S₀ S : Finset VariableName} [h : Module.Declared A S₀] [hS : RestrictionLe S S₀] :
     Module.Declared A S :=
-  ⟨h.finite, h.restr.trans (Footprint.compl_antimono hS.le)⟩
+  ⟨Finset.disjoint_of_subset_right hS.le h.restr⟩
 
-/-! ### Concrete modules: their `glob` read off their code
+/-- Every module is declared against nothing (EC's `A <: Adv`).  Not an instance: it would answer
+`Module.Declared A ?S₀` in `Module.Declared.weaken`'s search, which then tries every union below
+`∅`; `fp_disjoint` shows it. -/
+theorem Module.Declared.empty {M : Type 1} [IsModule M] (A : M) : Module.Declared A ∅ :=
+  ⟨Finset.disjoint_empty_right _⟩
 
-EC checks a restriction against a concrete module from its code (`glob Perm` is `Perm.m`,
-`Perm.mi`).  Here a concrete module carries `Module.GlobBound A B`: its footprint within a join
-`B` of `global_var`s (proven once, by `fp_module`, next to the module).  Instance search then
-derives `Module.Declared` for it, and for a declared module against the `glob` of a concrete
-one, as EC does:
+theorem Module.Declared.bot {M : Type 1} [IsModule M] (A : M) : Module.Declared A ⊥ :=
+  ⟨disjoint_bot_right⟩
 
-* `Footprint.Outside B S` — `B ≤ Sᶜ` over the joins: `global_var`s by their `Lens.Disjoint`
-  instances, the `glob` of a declared module (its restriction), of a concrete one (its bound);
-* `Module.Declared.ofGlobBound` — a concrete module is declared against what its bound stays
-  outside;
-* `Footprint.Covers S₀ S` — what stays outside `S₀` (finitely supported) stays outside `S`: the
-  joinands of `S₀`, and the `glob` of a concrete module whose bound is within `S₀`
-  (`Module.Declared.weakenCovers`, `weaken` extended). -/
-
-/-- A concrete module's footprint lies within `B`, a join of `global_var`s (`fp_module`): what
-EC reads off the module's code.  Not an EC notion. -/
-class Module.GlobBound {M : Type 1} [IsModule M] (A : M)
-    (B : outParam (Footprint VariableAssignment)) : Prop where
-  le : FVP.fvP A ≤ B
-  finite : (FVP.fvP A).FinitelySupported
-
-/-- `B` is a join of `global_var`s: finitely supported, and outside a finitely supported `F`,
-outside `glob F`. -/
-class Footprint.GlobalJoin (B : Footprint VariableAssignment) : Prop where
-  finite : B.FinitelySupported
-  le_compl_glob : ∀ F : Footprint VariableAssignment, F.FinitelySupported → F ≤ Bᶜ →
-    B ≤ F.globᶜ
-
-instance Footprint.GlobalJoin.var {T : Type} (x : Lens T VariableAssignment) {v : VariableName}
-    [Lens.IsGlobalVar x v] : Footprint.GlobalJoin x.footprint :=
-  ⟨Footprint.FinitelySupported.globalVar x, fun _ hF h => Footprint.globalVar_le_compl_glob hF x h⟩
-
-instance Footprint.GlobalJoin.sup {a b : Footprint VariableAssignment} [ha : Footprint.GlobalJoin a]
-    [hb : Footprint.GlobalJoin b] : Footprint.GlobalJoin (a ⊔ b) :=
-  ⟨ha.finite.sup hb.finite, fun F hF h => sup_le
-    (ha.le_compl_glob F hF (h.trans (Footprint.compl_antimono le_sup_left)))
-    (hb.le_compl_glob F hF (h.trans (Footprint.compl_antimono le_sup_right)))⟩
-
-/-- `B ≤ Sᶜ`, by instance search over the two joins. -/
-class Footprint.Outside (B S : Footprint VariableAssignment) : Prop where
-  le : B ≤ Sᶜ
-
-instance Footprint.Outside.sup_left {a b S : Footprint VariableAssignment}
-    [ha : Footprint.Outside a S] [hb : Footprint.Outside b S] : Footprint.Outside (a ⊔ b) S :=
-  ⟨sup_le ha.le hb.le⟩
-
-instance Footprint.Outside.sup_right {B a b : Footprint VariableAssignment}
-    [ha : Footprint.Outside B a] [hb : Footprint.Outside B b] : Footprint.Outside B (a ⊔ b) :=
-  ⟨(Footprint.le_compl_comm _ _).mpr (sup_le ((Footprint.le_compl_comm _ _).mp ha.le)
-    ((Footprint.le_compl_comm _ _).mp hb.le))⟩
-
-/-- A module without globals (its bound is `⊥`) stays outside everything. -/
-instance Footprint.Outside.bot (S : Footprint VariableAssignment) : Footprint.Outside ⊥ S :=
-  ⟨bot_le⟩
-
-/-- Two `global_var`s: their `Lens.Disjoint` instance. -/
-instance Footprint.Outside.var {T U : Type} (x : Lens T VariableAssignment)
-    (y : Lens U VariableAssignment) [Lens.Disjoint x y] :
-    Footprint.Outside x.footprint y.footprint :=
-  ⟨Lens.footprint_le_compl_of_disjoint x y⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- The `glob` of a declared module `N`: its restriction keeps it outside `B`. -/
-instance (priority := low) Footprint.Outside.glob_declared {M : Type 1} [IsModule M] {N : M}
-    {B S₀ : Footprint VariableAssignment} [h : Module.Declared N S₀] [hB : Footprint.GlobalJoin B]
-    [hS : Footprint.JoinLe B S₀] : Footprint.Outside B (FVP.fvP N).glob :=
-  ⟨hB.le_compl_glob _ h.finite (h.restr.trans (Footprint.compl_antimono hS.le))⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- The `glob` of a declared module `N` on the left: its restriction keeps the `global_var`s `S`
-outside it. -/
-instance (priority := low) Footprint.Outside.glob_declared_left {M : Type 1} [IsModule M] {N : M}
-    {S S₀ : Footprint VariableAssignment} [h : Module.Declared N S₀] [hS : Footprint.GlobalJoin S]
-    [hJ : Footprint.JoinLe S S₀] : Footprint.Outside (FVP.fvP N).glob S :=
-  ⟨(Footprint.le_compl_comm _ _).mp
-    (hS.le_compl_glob _ h.finite (h.restr.trans (Footprint.compl_antimono hJ.le)))⟩
-
-/-- The `glob` of a concrete module `N`, its bound `B'` outside `B`. -/
-instance Footprint.Outside.glob_concrete {M : Type 1} [IsModule M] {N : M}
-    {B B' : Footprint VariableAssignment} [h : Module.GlobBound N B'] [hB : Footprint.GlobalJoin B]
-    [hO : Footprint.Outside B' B] : Footprint.Outside B (FVP.fvP N).glob :=
-  ⟨hB.le_compl_glob _ h.finite (h.le.trans hO.le)⟩
-
-/-- **A concrete module is declared** against what its bound stays outside (EC's check of a
-restriction from the module's code). -/
-instance Module.Declared.ofGlobBound {M : Type 1} [IsModule M] {A : M}
-    {B S : Footprint VariableAssignment} [h : Module.GlobBound A B] [hO : Footprint.Outside B S] :
-    Module.Declared A S :=
-  ⟨h.finite, h.le.trans hO.le⟩
-
-/-- **A concrete functor applied to a declared module** is declared where both stay outside
-(EC's restriction of `F(A)` from `F`'s code and `A`'s declaration). -/
+/-- **A functor applied to a module** is declared where both are (EC's restriction of `F(A)`):
+the globals of the application are within theirs. -/
 instance Module.Declared.app {A B : Type 1} [IsModule A] [IsModule B] {F : Module.Arr A B} {X : A}
-    {BF S : Footprint VariableAssignment} [hF : Module.GlobBound F BF] [hX : Module.Declared X S]
-    [hO : Footprint.Outside BF S] : Module.Declared (Module.app F X) S :=
-  ⟨(hF.finite.sup hX.finite).mono (FVP.fvP_app F X),
-    (FVP.fvP_app F X).trans (sup_le (hF.le.trans hO.le) hX.restr)⟩
+    {S : Finset VariableName} [hF : Module.Declared F S] [hX : Module.Declared X S] :
+    Module.Declared (Module.app F X) S :=
+  ⟨Finset.disjoint_of_subset_left (globalsOfModule_app_subset F X)
+    (Finset.disjoint_union_left.mpr ⟨hF.restr, hX.restr⟩)⟩
 
-/-- **EC's syntactic `glob A`**: `R`, a region containing `A`'s footprint, within the `glob` of a
-finitely supported footprint (a declared module's `glob`, joined with `global_var`s).  Given once
-for a local module built from declared ones (EC's `glob D'` is `glob D` and the variables of
-`D'`'s code), where `glob (fvP A)` would not do: `fvP` of an application is only bounded
-above. -/
-class Module.ECGlob {M : Type 1} [IsModule M] (A : M)
-    (R : outParam (Footprint VariableAssignment)) : Prop where
-  finite : (FVP.fvP A).FinitelySupported
-  le : FVP.fvP A ≤ R
-  base : ∃ GF : Footprint VariableAssignment, GF.FinitelySupported ∧ R ≤ GF.glob
+instance Module.Declared.pair {A B : Type 1} [IsModule A] [IsModule B] {a : A} {b : B}
+    {S : Finset VariableName} [ha : Module.Declared a S] [hb : Module.Declared b S] :
+    Module.Declared (Module.pair a b) S :=
+  ⟨by rw [globalsOfModule_pair]; exact Finset.disjoint_union_left.mpr ⟨ha.restr, hb.restr⟩⟩
+
+instance Module.Declared.fst {A B : Type 1} [IsModule A] [IsModule B] {m : Module.Prod A B}
+    {S : Finset VariableName} [h : Module.Declared m S] : Module.Declared (Module.fst m) S :=
+  ⟨Finset.disjoint_of_subset_left (globalsOfModule_fst_subset m) h.restr⟩
+
+instance Module.Declared.snd {A B : Type 1} [IsModule A] [IsModule B] {m : Module.Prod A B}
+    {S : Finset VariableName} [h : Module.Declared m S] : Module.Declared (Module.snd m) S :=
+  ⟨Finset.disjoint_of_subset_left (globalsOfModule_snd_subset m) h.restr⟩
 
 /-- `simp` leaves the restriction of a declared module alone (see
-`Footprint.restrictedStatement`). -/
+`RestrictedRegion.restrictedStatement`). -/
 simproc ↓ Module.declaredStatement (Module.Declared _ _) := fun e =>
   return .done { expr := e }
 
-/-- `simp` leaves the region given for a module alone (see `Footprint.restrictedStatement`). -/
+/-- `simp` leaves the region given for a module alone (see
+`RestrictedRegion.restrictedStatement`). -/
 simproc ↓ Module.ecGlobStatement (Module.ECGlob _ _) := fun e =>
   return .done { expr := e }
 
-set_option synthInstance.checkSynthOrder false in
-/-- A declared module's EC `glob` is its `glob`. -/
-instance (priority := low) Module.ECGlob.declared {M : Type 1} [IsModule M] {A : M}
-    {S : Footprint VariableAssignment} [h : Module.Declared A S] :
-    Module.ECGlob A (FVP.fvP A).glob :=
-  ⟨h.finite, Footprint.le_glob _, ⟨_, h.finite, le_rfl⟩⟩
+/-! ### A region for `glob A` (`declare module … with glob R`) -/
 
-/-- A module is declared against what its EC `glob` stays outside (EC's restriction of a local
-module, `{-PRPi}` on `D'`). -/
+/-- A module's globals are a region for it. -/
+theorem Module.ECGlob.self {M : Type 1} [IsModule M] (A : M) :
+    Module.ECGlob A (globalsOfModule A) :=
+  ⟨subset_rfl⟩
+
+set_option synthInstance.checkSynthOrder false in
+/-- A module is declared against what its region is restricted against (EC's restriction of a
+local module, `{-PRPi}` on `D'`). -/
 instance (priority := low) Module.Declared.ofECGlob {M : Type 1} [IsModule M] {A : M}
-    {R S : Footprint VariableAssignment} [h : Module.ECGlob A R] [hO : Footprint.Outside R S] :
-    Module.Declared A S :=
-  ⟨h.finite, h.le.trans hO.le⟩
+    {R S₀ S : Finset VariableName} [h : Module.ECGlob A R] [hR : RestrictedRegion R S₀]
+    [hS : RestrictionLe S S₀] : Module.Declared A S :=
+  ⟨Finset.disjoint_of_subset_left h.le (Finset.disjoint_of_subset_right hS.le hR.restr)⟩
+
+set_option synthInstance.checkSynthOrder false in
+/-- A region restricted against `S₀` is restricted against any sub-union `S` of it
+(as `Module.Declared.weaken`). -/
+instance (priority := low) RestrictedRegion.weaken {R S₀ S : Finset VariableName}
+    [h : RestrictedRegion R S₀] [hS : RestrictionLe S S₀] : RestrictedRegion R S :=
+  ⟨Finset.disjoint_of_subset_right hS.le h.restr⟩
+
+/-- **A declared module's globals are a restricted region**: the lemma stated against a region is
+applied to a declared module with `R` its globals. -/
+theorem RestrictedRegion.glob_declared {M : Type 1} [IsModule M] (A : M)
+    {S : Finset VariableName} [h : Module.Declared A S] :
+    RestrictedRegion (globalsOfModule A) S :=
+  ⟨h.restr⟩
 
 /-- The `glob` of a finitely supported footprint is finitely supported: within the same
 variables. -/
@@ -246,70 +175,6 @@ theorem Footprint.FinitelySupported.glob {F : Footprint VariableAssignment}
       le_rfl)
   haveI := varLens_disjoint hne
   exact Lens.footprint_le_compl_of_disjoint (GaudisCrypt.varLens v) (GaudisCrypt.varLens w)
-
-/-- What stays outside `S₀` (a finitely supported footprint) stays outside `S`. -/
-class Footprint.Covers (S₀ S : Footprint VariableAssignment) : Prop where
-  le : ∀ F : Footprint VariableAssignment, F.FinitelySupported → F ≤ S₀ᶜ → F ≤ Sᶜ
-
-instance (priority := low) Footprint.Covers.of_joinLe {S₀ S : Footprint VariableAssignment}
-    [h : Footprint.JoinLe S S₀] : Footprint.Covers S₀ S :=
-  ⟨fun _ _ hF => hF.trans (Footprint.compl_antimono h.le)⟩
-
-instance Footprint.Covers.sup {S₀ a b : Footprint VariableAssignment} [ha : Footprint.Covers S₀ a]
-    [hb : Footprint.Covers S₀ b] : Footprint.Covers S₀ (a ⊔ b) :=
-  ⟨fun F hfs hF => (Footprint.le_compl_comm _ _).mpr (sup_le
-    ((Footprint.le_compl_comm _ _).mp (ha.le F hfs hF))
-    ((Footprint.le_compl_comm _ _).mp (hb.le F hfs hF)))⟩
-
-/-- The `glob` of a concrete module whose bound lies within `S₀` (EC: a module restricted
-against `Perm.m`, `Perm.mi` is restricted against `glob Perm`). -/
-instance Footprint.Covers.glob_concrete {M : Type 1} [IsModule M] {N : M}
-    {S₀ B : Footprint VariableAssignment} [h : Module.GlobBound N B] [hB : Footprint.GlobalJoin B]
-    [hS : Footprint.JoinLe B S₀] : Footprint.Covers S₀ (FVP.fvP N).glob :=
-  ⟨fun F hfs hF => Footprint.le_compl_glob_symm h.finite
-    (h.le.trans (hB.le_compl_glob F hfs (hF.trans (Footprint.compl_antimono hS.le))))⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- `Module.Declared.weaken`, to what a declaration's set `Covers`: also the `glob` of the
-concrete modules within it. -/
-instance (priority := low) Module.Declared.weakenCovers {M : Type 1} [IsModule M] {A : M}
-    {S₀ S : Footprint VariableAssignment} [h : Module.Declared A S₀] [hS : Footprint.Covers S₀ S] :
-    Module.Declared A S :=
-  ⟨h.finite, hS.le _ h.finite h.restr⟩
-
-/-! ### A region for `glob A` (`declare module … with glob R`)
-
-`Footprint.Restricted R S` (`Logic/FootprintSolver.lean`) is weakened like a declaration, and
-gives the `Footprint.Outside` instances of `R` (so a module with `Module.ECGlob A R` is declared,
-`Module.Declared.ofECGlob`). -/
-
-set_option synthInstance.checkSynthOrder false in
-/-- A region restricted against `S₀` is restricted against any sub-join `S` of it
-(as `Module.Declared.weaken`). -/
-instance (priority := low) Footprint.Restricted.weaken {R S₀ S : Footprint VariableAssignment}
-    [h : Footprint.Restricted R S₀] [hS : Footprint.JoinLe S S₀] : Footprint.Restricted R S :=
-  ⟨h.finite, h.restr.trans (Footprint.compl_antimono hS.le)⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- `Footprint.Restricted.weaken`, to what the restriction `Covers`
-(as `Module.Declared.weakenCovers`). -/
-instance (priority := low) Footprint.Restricted.weakenCovers
-    {R S₀ S : Footprint VariableAssignment} [h : Footprint.Restricted R S₀]
-    [hS : Footprint.Covers S₀ S] : Footprint.Restricted R S :=
-  ⟨h.finite, hS.le _ h.finite h.restr⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- A restricted region stays outside the sub-joins of its restriction. -/
-instance (priority := low) Footprint.Outside.ofRestricted {R S₀ S : Footprint VariableAssignment}
-    [h : Footprint.Restricted R S₀] [hS : Footprint.JoinLe S S₀] : Footprint.Outside R S :=
-  ⟨h.restr.trans (Footprint.compl_antimono hS.le)⟩
-
-/-- **A declared module's `glob` is a restricted region**: the lemma stated against a region is
-applied to a declared module with `R` its `glob`. -/
-theorem Footprint.Restricted.glob_declared {M : Type 1} [IsModule M] (A : M)
-    {S : Footprint VariableAssignment} [h : Module.Declared A S] [hS : Footprint.GlobalJoin S] :
-    Footprint.Restricted (FVP.fvP A).glob S :=
-  ⟨h.finite.glob, (Footprint.le_compl_comm _ _).mp (hS.le_compl_glob _ h.finite h.restr)⟩
 
 /-- Every procedure signature of `holes` has nonempty parameter and result types. -/
 def HoleSigs.AllNonempty : HoleSigs → Prop
@@ -357,24 +222,20 @@ macro "holes_nonempty" : tactic =>
       forall_const, and_true]) <;>
     (try and_intros) <;> infer_instance)
 
-/-- **A declared module is EasyCrypt-like** (`Module.ECModule`): its finite support is part of
-the declaration, and over a first-order module type its representability is a theorem
+/-- **A declared module is EasyCrypt-like** (`Module.ECModule`): its footprint is finitely
+supported (every module's is), and over a first-order module type its representability is a theorem
 (`Module.representable_of_firstOrder`).  The side conditions are discharged by default for a
 module type declared by `moduletype` and its canonical `ext` (each procedure in order). -/
 theorem Module.Declared.ecModule {T : Type 1} [IsModule T] {sig : ProcedureSignature}
-    (A : Module.Arr T (Module.Proc sig)) [h : Module.Declared A ⊥]
+    (A : Module.Arr T (Module.Proc sig))
     (ext : T → ((Module.moduleTypeRep T).holesApp .empty).Instantiation)
     (hT : (Module.moduleTypeRep T).FirstOrder := by module_first_order)
     (hne : ((Module.moduleTypeRep T).holesApp .empty).AllNonempty := by holes_nonempty)
     (hext : ∀ O, ext O = (Module.moduleTypeRep T).extOf (Module.cast T O) := by
       intro _; rfl) :
     Module.ECModule A ext :=
-  ⟨Module.representable_of_firstOrder hT (fun n => hne.index n) ext hext A, h.finite⟩
-
-/-- The restriction as a hypothesis. -/
-theorem Module.Declared.le_compl {M : Type 1} [IsModule M] (A : M)
-    {S : Footprint VariableAssignment} [h : Module.Declared A S] : FVP.fvP A ≤ Sᶜ :=
-  h.restr
+  ⟨Module.representable_of_firstOrder hT (fun n => hne.index n) ext hext A,
+    FVP.fvP_finitelySupported A⟩
 
 /-- A global variable's footprint is finitely supported (one variable): what `Module.Declared`'s
 finite support combines with for the modules built from declared ones and the theory's variables. -/
@@ -451,33 +312,42 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
     return out
 
 open Elab Term in
-/-- The restriction `{-X₁, …, -Xₖ}` as a footprint term, resolved in the current context, as
-`declare module` resolves it: a declared module (a local) is `glob X`; a region (a local, of
-`declare module … with glob R`) itself; a global variable itself; a concrete module (a definition)
-the globals its code mentions. -/
+/-- The restriction `{-X₁, …, -Xₖ}` as a set of variable names, resolved in the current context,
+as `declare module` resolves it: a region (a local of type `Finset VariableName`, of
+`declare module … with glob R`) itself; a module (a local or a definition) its globals,
+`globalsOfModule X`; a global variable `x` itself, `{x.var}`.  A definition that is neither (a
+procedure, …): the global variables its code mentions. -/
 def restrictionTerm (xs : Array Ident) : Elab.Term.TermElabM (TSyntax `term) := do
   let mut out : Array (TSyntax `term) := #[]
-  let mut seen : NameSet := {}
   for x in xs do
     if let some d := (← getLCtx).findFromUserName? x.getId then
-      -- a region (`declare module … with glob R`): itself
-      if (← whnfR (← instantiateMVars d.type)).isAppOf ``Footprint then
+      if (← whnfR (← instantiateMVars d.type)).isAppOf ``Finset then
         out := out.push x
       else
-        out := out.push (← `((FVP.fvP $x).glob))
+        out := out.push (← `(globalsOfModule $x))
       continue
     let c ← Elab.realizeGlobalConstNoOverloadWithInfo x
     let env ← getEnv
-    let vars := if isGlobalVar env c then #[c] else globalVarsOf env #[c]
+    if isGlobalVar env c then
+      -- its `x.var`, or (an alias of a clone's variable) the name its instance gives
+      let v : TSyntax `term ← if env.contains (c ++ `var) then pure ⟨(mkCIdent (c ++ `var)).raw⟩
+        else `(Lens.globalVarName $(mkCIdent c))
+      out := out.push (← `((Singleton.singleton $v : Finset VariableName)))
+      continue
+    let ci ← getConstInfo c
+    if (← synthInstance? (mkApp (mkConst ``IsModule) ci.type)).isSome then
+      out := out.push (← `(globalsOfModule $(mkCIdent c)))
+      continue
+    let vars := globalVarsOf env #[c]
     if vars.isEmpty then
       logWarningAt x m!"`{c}` mentions no global variable: the restriction `-{x}` is empty"
     for v in vars do
-      unless seen.contains v do
-        seen := seen.insert v
-        out := out.push (← `(Lens.footprint $(mkCIdent v)))
+      let n : TSyntax `term ← if env.contains (v ++ `var) then pure ⟨(mkCIdent (v ++ `var)).raw⟩
+        else `(Lens.globalVarName $(mkCIdent v))
+      out := out.push (← `((Singleton.singleton $n : Finset VariableName)))
   match out.toList with
-  | [] => `((⊥ : Footprint VariableAssignment))
-  | j :: js => js.foldlM (fun acc t => `($acc ⊔ $t)) j
+  | [] => `((∅ : Finset VariableName))
+  | j :: js => js.foldlM (fun acc t => `($acc ∪ $t)) j
 
 end DeclareModule
 
@@ -525,22 +395,21 @@ elab_rules : command
     let xs := (xs.getD #[])
     let S ← runTermElabM fun _ => restrictionTerm xs
     elabCommand (← `(variable ($A : $ty) [Module.Declared $A $S]
-      {$R : Footprint VariableAssignment} [Module.ECGlob $A $R] [Footprint.Restricted $R $S]))
+      {$R : Finset VariableName} [Module.ECGlob $A $R] [RestrictedRegion $R $S]))
     elabCommand (← `(set_option linter.unusedSectionVars false))
 
 open Lean Meta Elab Tactic in
 /-- **`clear_decl_hyps`**: clear the hypotheses that state a declared module's restrictions
-(`Module.Declared A S`, `Footprint.Restricted R S`, `Module.ECGlob A R`: instances that
+(`Module.Declared A S`, `RestrictedRegion R S`, `Module.ECGlob A R`: instances that
 `declare module` puts in the context), where nothing depends on them.
 
 For the closers, in front of `simp_all`: it simplifies every hypothesis, and a restriction is a
-join of dozens of footprints that it can do nothing with (measured: 4 s per call under
+union of dozens of sets that it can do nothing with (measured: 4 s per call under
 `SHA3Security.ec`'s adversary, in every `auto`; 7 s per call under `SHA3OSecurity.ec`'s, in
 `sim`'s closer before it cleared them).  Only where the goal is then closed or the step undone:
 the footprint tactics need these hypotheses. -/
 elab "clear_decl_hyps" : tactic => liftMetaTactic1 fun g => g.withContext do
-  let classes : List Name := [`GaudisCrypt.Module.Declared, `GaudisCrypt.Footprint.Restricted,
-    `GaudisCrypt.Module.ECGlob]
+  let classes : List Name := [``Module.Declared, ``RestrictedRegion, ``Module.ECGlob]
   let mut g := g
   for d in (← getLCtx).decls.toArray.reverse do
     let some d := d | continue

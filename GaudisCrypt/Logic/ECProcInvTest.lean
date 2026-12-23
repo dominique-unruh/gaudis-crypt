@@ -95,7 +95,7 @@ hp : p
 ⊢ p
 -/
 #guard_msgs in
-example (A : Orc) [Module.Declared A pCount.footprint] (p : Prop) (hp : p) : p := by
+example (A : Orc) [Module.Declared A {pCount.var}] (p : Prop) (hp : p) : p := by
   clear_decl_hyps
   trace_state
   exact hp
@@ -171,7 +171,7 @@ declare module A <: ADV {-pCount, -pOther}
 /--
 trace: case oracle
 A : ADV
-inst✝ : Module.Declared A (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared A ({pCount.var} ∪ {pOther.var})
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ pCount.get g₂ = 2 * pCount.get g₁) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ pCount.get g₂ = 2 * pCount.get g₁
 -/
@@ -233,7 +233,7 @@ declare module S <: SIM {-pCount, -pOther}
 /--
 trace: case oracle
 S : SIM
-inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared S ({pCount.var} ∪ {pOther.var})
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ pCount.get g₂ = 2 * pCount.get g₁) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ pCount.get g₂ = 2 * pCount.get g₁
 -/
@@ -255,7 +255,7 @@ include S_rep in
 /--
 trace: case oracle
 S : SIM
-inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared S ({pCount.var} ∪ {pOther.var})
 S_rep : S.Rep
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ pCount.get g₂ = 2 * pCount.get g₁) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ pCount.get g₂ = 2 * pCount.get g₁
@@ -276,7 +276,7 @@ include S_rep in
 /--
 trace: case oracle
 S : SIM
-inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared S ({pCount.var} ∪ {pOther.var})
 S_rep : S.Rep
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ pCount.get g₂ = 2 * pCount.get g₁) Inc.get.procedure Inc2.get.procedure
@@ -284,7 +284,7 @@ R : ℤ → ℤ → Prop
 
 case pre
 S : SIM
-inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared S ({pCount.var} ∪ {pOther.var})
 S_rep : S.Rep
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
@@ -353,7 +353,7 @@ include S_q in
 /--
 trace: case pre
 S : SIM
-inst✝ : Module.Declared S (pCount.footprint ⊔ pOther.footprint)
+inst✝ : Module.Declared S ({pCount.var} ∪ {pOther.var})
 S_q : Module.CallsNoOracle Two.q S
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt

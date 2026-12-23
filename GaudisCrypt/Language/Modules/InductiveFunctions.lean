@@ -9,6 +9,9 @@ structure InductiveFunction t :=
   nothing : t
   join : t → t → t
   proc {holes sig} (p : ProcedureWithHoles holes sig) : t
+  /-- The value of a variable set (`varset vs`): `nothing` unless it counts (`globals` counts it,
+  the footprint does not). -/
+  varset (vs : Finset VariableName) : t := nothing
 
 class Reducible {t : Type _} (ind : InductiveFunction t)
     extends Preorder t, Std.Commutative ind.join, Std.Associative ind.join where
@@ -45,7 +48,7 @@ def InductiveFunction.evalMexpr {t} (ind : InductiveFunction t)
   | .abs m => InductiveFunction.evalMexpr ind m
   | .pair m n => ind.join (InductiveFunction.evalMexpr ind m) (InductiveFunction.evalMexpr ind n)
   | .unit => ind.nothing
-  | .varset _ => ind.nothing
+  | .varset vs => ind.varset vs
 
 lemma InductiveFunction.evalMexpr_rename {t : Type _} (ind : InductiveFunction t)
     (m : ModuleExpression) (ρ : Nat → Nat) :
@@ -99,10 +102,14 @@ lemma InductiveFunction.evalMexpr_substituteSimultaneously_le {t : Type _} (ind 
         ind.evalMexpr (m.substituteSimultaneously σ) ≤ ind.join (ind.evalMexpr m) extra := by
   intro m
   induction m with
-  | unit | varset _ =>
+  | unit =>
       intro σ extra hσ
       simpa [ModuleExpression.substituteSimultaneously, InductiveFunction.evalMexpr] using
         (Reducible.le_join_left (ind := ind) ind.nothing extra)
+  | varset vs =>
+      intro σ extra hσ
+      simpa [ModuleExpression.substituteSimultaneously, InductiveFunction.evalMexpr] using
+        (Reducible.le_join_left (ind := ind) (ind.varset vs) extra)
   | proc p =>
       intro σ extra hσ
       simpa [ModuleExpression.substituteSimultaneously, InductiveFunction.evalMexpr] using
@@ -452,12 +459,11 @@ theorem InductiveFunction.unit (ind : InductiveFunction t) (m : Module .unit) :
 
 @[simp]
 theorem InductiveFunction.varset_moduleExpression (ind : InductiveFunction t)
-    (vs : Finset VariableName) : ind.evalMexpr (.varset vs) = ind.nothing := rfl
+    (vs : Finset VariableName) : ind.evalMexpr (.varset vs) = ind.varset vs := rfl
 
-/-- The variable set of a `varset` module does not count (for now): it evaluates to `nothing`. -/
-@[simp]
-theorem InductiveFunction.varset (ind : InductiveFunction t) (m : Module .varset) :
-    ind.eval m = ind.nothing := by
+/-- A `varset` module evaluates to `ind.varset` of its set. -/
+theorem InductiveFunction.eval_varset (ind : InductiveFunction t) (m : Module .varset) :
+    ∃ vs, ind.eval m = ind.varset vs := by
   have h : ∃ vs, m.expression = .varset vs := by
     have hn := m.normal
     have ht := m.typed
@@ -470,8 +476,18 @@ theorem InductiveFunction.varset (ind : InductiveFunction t) (m : Module .varset
     | abs _ => cases ht
     | pair _ _ => cases ht
   obtain ⟨vs, h⟩ := h
+  refine ⟨vs, ?_⟩
   change ind.evalMexpr m.expression = _
   rw [h]; rfl
+
+/-- The variable set of a `varset` module does not count where `ind.varset` is `nothing` (the
+footprint's). -/
+@[simp]
+theorem InductiveFunction.eval_varset_nothing (ind : InductiveFunction t)
+    (hv : ∀ vs, ind.varset vs = ind.nothing) (m : Module .varset) :
+    ind.eval m = ind.nothing := by
+  obtain ⟨vs, h⟩ := ind.eval_varset m
+  rw [h, hv]
 
 
 

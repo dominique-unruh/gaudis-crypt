@@ -91,6 +91,8 @@ import GaudisCrypt.Lib.RO.OneWayness_GameHop.GuessExperiment
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.UpToBad
 import GaudisCrypt.Logic.FreshVariable
 import GaudisCrypt.Logic.FootprintSolver
+import GaudisCrypt.Logic.GlobalsFootprint
+import GaudisCrypt.Logic.Restriction
 import GaudisCrypt.Logic.FootprintUpper
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.ExpectationCall
@@ -124,6 +126,7 @@ import GaudisCrypt.Logic.PHoareWpTest
 import GaudisCrypt.Logic.PHoareSeqTest
 import GaudisCrypt.Logic.ByPrTest
 import GaudisCrypt.Logic.ConcreteFootprint
+import GaudisCrypt.Logic.WithinFootprint
 import GaudisCrypt.Logic.GlobWrites
 import GaudisCrypt.Logic.GlobWritesTest
 import GaudisCrypt.Logic.PRHL

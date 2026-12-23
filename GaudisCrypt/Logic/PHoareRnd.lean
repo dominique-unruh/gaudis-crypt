@@ -481,7 +481,7 @@ elab_rules : tactic
         let s' ← saveState
         try
           let gs ← evalTacticAt (← `(tactic| first
-            | exact inferInstance | exact ⟨by fp_finite, by fp_disjoint⟩)) m
+            | exact inferInstance | exact ⟨by fp_disjoint⟩)) m
           if gs.isEmpty then continue
           s'.restore
         catch _ => s'.restore

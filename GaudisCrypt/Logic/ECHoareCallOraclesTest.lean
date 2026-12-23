@@ -78,17 +78,17 @@ declare module A <: Adv {-count}
 /--
 trace: case oracle
 A : Adv
-inst✝ : Module.Declared A count.footprint
+inst✝ : Module.Declared A {count.var}
 ⊢ hoareProc (fun x g ↦ 0 < count.get g) R.read.procedure fun x g' ↦ 0 < count.get g'
 ---
 trace: case oracle
 A : Adv
-inst✝ : Module.Declared A count.footprint
+inst✝ : Module.Declared A {count.var}
 ⊢ hoareProc (fun x g ↦ 0 < count.get g) C.inc.procedure fun x g' ↦ 0 < count.get g'
 ---
 trace: case oracle
 A : Adv
-inst✝ : Module.Declared A count.footprint
+inst✝ : Module.Declared A {count.var}
 ⊢ hoareProc (fun x g ↦ 0 < count.get g) C.reset.procedure fun x g' ↦ 0 < count.get g'
 -/
 #guard_msgs in

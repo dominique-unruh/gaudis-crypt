@@ -509,12 +509,12 @@ elab_rules (kind := equivCallUpto) : tactic
       -- the losslessness of `D(O₁)`, `D(O₂)` from EC's `D_ll` and the oracles' losslessness
       -- `glob D`: the region given for `D` (`declare module … with glob R`, `Module.ECGlob D R`),
       -- else `D`'s own
-      let Gdef ← mkAppM ``Footprint.glob #[← mkAppM ``FVP.fvP #[D]]
+      let Gdef ← mkAppM ``globalsOfModule #[D]
       let G ← try
           let R ← mkFreshExprMVar (← inferType Gdef)
           let _ ← synthInstance (← mkAppM ``Module.ECGlob #[D, R])
           let R ← instantiateMVars R
-          if R.hasExprMVar || R.isAppOfArity ``Footprint.glob 1 then pure Gdef else pure R
+          if R.hasExprMVar || R.isAppOfArity ``globalsOfModule 3 then pure Gdef else pure R
         catch _ => pure Gdef
       let llOf (p : Lean.Expr) : MetaM Lean.Expr := mkAppM ``Procedure.IsLossless #[p]
       let llL ← ecOrder.mapM fun i => do
@@ -530,7 +530,7 @@ elab_rules (kind := equivCallUpto) : tactic
       let llM ← mkFreshExprSyntheticOpaqueMVar llTy `ll
       let declProof (X : Lean.Expr) : TacticM Lean.Expr := do
         let e ← Term.elabTermEnsuringType
-          (← `(Module.Declared.mk (by fp_finite) (by fp_disjoint)))
+          (← `((by fp_disjoint)))
           (← mkAppM ``Module.Declared #[X, G])
         Term.synthesizeSyntheticMVarsNoPostponing
         instantiateMVars e

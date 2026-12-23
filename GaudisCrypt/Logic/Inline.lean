@@ -606,7 +606,7 @@ theorem ProgramDenotation.zoom_chain {s : Type u₁} {t : Type u₂} {u : Type u
   rw [SubProbability.pure_hbind]
 
 /-- Reading through a zoomed lens is reading through the composed getter. -/
-theorem ProgramDenotation.zoom_get {s t : Type u} {a : Type v} (l : Lens s t) (g : Getter a s) :
+theorem ProgramDenotation.zoom_get {s : Type u} {t : Type w} {a : Type v} (l : Lens s t) (g : Getter a s) :
     ProgramDenotation.zoom l (ProgramDenotation.get g)
       = ProgramDenotation.get (l.chainGetter g) := by
   funext tv
@@ -617,7 +617,7 @@ theorem ProgramDenotation.zoom_get {s t : Type u} {a : Type v} (l : Lens s t) (g
   rfl
 
 /-- Writing through a zoomed lens is writing through the composed setter. -/
-theorem ProgramDenotation.zoom_set {s t : Type u} {a : Type v} (l : Lens s t) (x : Setter a s)
+theorem ProgramDenotation.zoom_set {s : Type u} {t : Type w} {a : Type v} (l : Lens s t) (x : Setter a s)
     (v : a) :
     ProgramDenotation.zoom l (ProgramDenotation.set x v)
       = ProgramDenotation.set (l.chainSetter x) v := by

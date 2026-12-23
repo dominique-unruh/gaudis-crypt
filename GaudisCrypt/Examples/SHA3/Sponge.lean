@@ -3514,7 +3514,7 @@ theorem Experiment_Hybrid_Lazy_Eager (m : VariableAssignment) :
   haveI : Module.Declared (HybridIRODist BlockSim Dist)
       (HybridIRO.HybridIROEager.mp.footprint ⊔ HybridIRO.HybridIROLazy.mp.footprint ⊔
         HybridIRO.ERO.RO.m.footprint ⊔ HybridIRO.ERO.FRO.m.footprint) :=
-    ⟨by fp_finite, by fp_disjoint⟩
+    ⟨by fp_disjoint⟩
   rw [Experiment_HybridIROExper_Lazy BlockSim Dist BlockSim_init m,
     HybridIRO.HybridIROExper_Lazy_Eager (HybridIRODist BlockSim Dist) m,
     HybridIROExper_Experiment_Eager BlockSim Dist BlockSim_init m]

@@ -55,7 +55,7 @@ declare module A <: Guesser
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 m : VariableAssignment
 ⊢ equiv[ ={allGlobals} ==> §b{1} = true → §b{2} = true ] {
       var k : ℕ, b : Bool;
@@ -69,7 +69,7 @@ m : VariableAssignment
 ---
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 m : VariableAssignment
 ⊢ equiv[ ={allGlobals} ==>
       ={k, glob A} ∧
@@ -96,7 +96,7 @@ example (m : VariableAssignment) :
 /--
 trace: case judgment
 A : Guesser
-inst✝ : Module.Declared A ⊥
+inst✝ : Module.Declared A ∅
 m : VariableAssignment
 ⊢ equiv[ ={allGlobals} ==> §b{1} = true ↔ §b{2} = true ] {
       var k : ℕ, b : Bool;

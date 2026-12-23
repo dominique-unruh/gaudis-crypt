@@ -92,7 +92,7 @@ theorem abs_val (P : ℝ → Prop)
   -- EC: case (Pr[A.main() @ &m : res] <= 1%r / 2%r)=> Hle.
   by_cases Hle : Pr[ A () @ &m : §res ] ≤ 1 / 2
   -- EC: + by move: (HP &m (Neg_main(A))); rewrite (Neg_A_Pr_minus A &m) //#.
-  · have h := @HP m Neg_main(A).main ⟨by fp_finite, by fp_disjoint⟩
+  · have h := @HP m Neg_main(A).main ⟨by fp_disjoint⟩
     rw [Neg_A_Pr_minus A m Hl] at h
     rw [abs_of_nonpos (by linarith)]; convert h using 1; ring
   -- EC: by move: (HP &m A)=> /#.

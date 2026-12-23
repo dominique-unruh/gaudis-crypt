@@ -386,14 +386,14 @@ declare module A <: ADV {-cCount, -cFlag}
 /--
 trace: case oracle
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ cCount.get g₁ = cCount.get g₂) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ cCount.get g₁ = cCount.get g₂
 
 case pre
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
     (fun σ₁ σ₂ ↦
@@ -435,7 +435,7 @@ example (R : ℤ → ℤ → Prop) :
 /--
 trace: case oracle
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlProc
     (fun a₁ g₁ a₂ g₂ ↦
@@ -449,7 +449,7 @@ R : ℤ → ℤ → Prop
 
 case pre
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
     (fun σ₁ σ₂ ↦
@@ -493,14 +493,14 @@ example (R : ℤ → ℤ → Prop) :
 /--
 trace: case oracle
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ cCount.get g₁ = cCount.get g₂) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ cCount.get g₁ = cCount.get g₂
 
 case pre
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
     (fun σ₁ σ₂ ↦
@@ -550,7 +550,7 @@ reason: sim: no region contains the callee
 error: unsolved goals
 case h
 A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (globals₁ globals₂ : VariableAssignment),
     (FVP.fvP A).touched_getter.get globals₁ = (FVP.fvP A).touched_getter.get globals₂ ∧
         cCount.get globals₁ = cCount.get globals₂ →
@@ -563,7 +563,7 @@ example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main : ={glob A, cCount} ==> =
 -- `sim` where the callees differ: it stops there
 /--
 trace: A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ equiv[ ={glob A, cCount} ==> ={r} ] {
       var r : ℤ;
       cFlag <- true;
@@ -604,10 +604,10 @@ include A_ll in
 /--
 trace: case ll
 A : ADV
-inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
-R : Footprint VariableAssignment
+inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
+R : Finset VariableName
 inst✝¹ : Module.ECGlob A R
-inst✝ : R.Restricted (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : RestrictedRegion R ({cCount.var} ∪ {cFlag.var})
 A_ll : ∀ (O : Orc) [Module.Declared O R], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 ⊢ ∀ (O0 : Orc) [inst : Module.Declared O0 R], O0.get.procedure.IsLossless → A(O0).procedure.IsLossless
 ---
@@ -623,8 +623,8 @@ example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
   all_goals sorry
 
 -- EC's `A_ll (Inc) _`: a lemma about a declared module at a concrete one, `A_ll(Inc)`; the
--- restriction `{-R}` is shown for `Inc` (`fp_finite`, `fp_disjoint`), not given by hand
--- (`@A_ll Inc ⟨by fp_finite, by fp_disjoint⟩ h`)
+-- restriction `{-R}` is shown for `Inc` (`fp_disjoint`), not given by hand
+-- (`@A_ll Inc ⟨by fp_disjoint⟩ h`)
 include A_ll in
 example (h : islossless Inc.get) : islossless A(Inc).run :=
   A_ll(Inc) (by simpa only [Inc, Orc.get.mk_simp] using h)
@@ -633,10 +633,10 @@ example (h : islossless Inc.get) : islossless A(Inc).run :=
 /--
 trace: case oracle
 A : ADV
-inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
-R✝ : Footprint VariableAssignment
+inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
+R✝ : Finset VariableName
 inst✝¹ : Module.ECGlob A R✝
-inst✝ : R✝.Restricted (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : RestrictedRegion R✝ ({cCount.var} ∪ {cFlag.var})
 A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ cCount.get g₁ = cCount.get g₂) Inc.get.procedure Inc2.get.procedure
@@ -644,10 +644,10 @@ R : ℤ → ℤ → Prop
 
 case pre
 A : ADV
-inst✝² : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
-R✝ : Footprint VariableAssignment
+inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
+R✝ : Finset VariableName
 inst✝¹ : Module.ECGlob A R✝
-inst✝ : R✝.Restricted (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : RestrictedRegion R✝ ({cCount.var} ∪ {cFlag.var})
 A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
@@ -688,18 +688,19 @@ example (R : ℤ → ℤ → Prop) :
 
 -- the restrictions against the region, as EC checks them: a concrete module (its variables are
 -- in `R`'s restriction), a module built from one declared against `R`
-example : Module.Declared Inc R := ⟨by fp_finite, by fp_disjoint⟩
+example : Module.Declared Inc R := ⟨by fp_disjoint⟩
 
 -- declared against nothing (EC's `A <: T` without restriction, as `Neg_main(A)` of
 -- `AdvAbsVal` asks of a concrete game)
-example : Module.Declared Inc ⊥ := ⟨by fp_finite, by fp_disjoint⟩
+example : Module.Declared Inc ⊥ := ⟨by fp_disjoint⟩
 
-example (O : Orc) [Module.Declared O R] : FVP.fvP (Module.app Twice O) ≤ Rᶜ := by fp_disjoint
+example (O : Orc) [Module.Declared O R] : FVP.fvP (Module.app Twice O) ≤ (varsFootprint R)ᶜ := by
+  fp_disjoint
 
 -- the region is restricted against less (as a declaration is)
-example : Footprint.Restricted R cFlag.footprint := inferInstance
+example : RestrictedRegion R {cFlag.var} := inferInstance
 
-example : Module.Declared A cFlag.footprint := inferInstance
+example : Module.Declared A {cFlag.var} := inferInstance
 
 -- `sim`'s closer with the restrictions in context (cleared for its `simp_all` attempts, which
 -- would otherwise simplify them each time): the implication `equiv_skip` leaves is closed
@@ -719,7 +720,7 @@ declare module B <: Orc {-cCount}
 declare module A <: ADV {-cCount, -cFlag, -B} with glob R
 
 -- an abstract module the region is restricted against
-example : Module.Declared (Module.app Twice B) R := ⟨by fp_finite, by fp_disjoint⟩
+example : Module.Declared (Module.app Twice B) R := ⟨by fp_disjoint⟩
 
 end
 
@@ -796,7 +797,7 @@ example : equiv[ ={glob A} ==> ={glob A} ] {
 -- `cFlag`, `Peek` reads it without writing it), not `cCount` (`Peek` writes it)
 /--
 trace: A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (σ₁ σ₂ : ProgramState),
     ((FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
           cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
@@ -821,7 +822,7 @@ example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
 -- … not without frames by writes
 /--
 trace: A : ADV
-inst✝ : Module.Declared A (cCount.footprint ⊔ cFlag.footprint)
+inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (σ₁ σ₂ : ProgramState),
     ((FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
           cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
