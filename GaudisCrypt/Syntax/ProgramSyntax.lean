@@ -177,6 +177,16 @@ command; read through `GaudisCrypt.isModuleProc`. -/
 initialize GaudisCrypt.gaudiModuleAliasAttr : TagAttribute ←
   registerTagAttribute `gaudiModuleAlias "a procedure alias of a `module` (`proc f = c;`)"
 
+open Lean in
+/-- `@[gaudiModuleRecord]` marks a module `X` declared by `module X { … }` without a parameter
+list: defined as the record of its procedures and variables (`N.mk { f := X.f, …, vars := … }`, or
+the anonymous `Module.pair X.f (…)`), nothing else.  `X.globals_eq` of a module whose procedures
+call `N.f X` unfolds such an `X` (and nothing else) to get at `X.f`.  Written by the `module`
+command. -/
+initialize GaudisCrypt.gaudiModuleRecordAttr : TagAttribute ←
+  registerTagAttribute `gaudiModuleRecord
+    "a module declared by `module` without parameter list: the record of its procedures"
+
 /-- `c` is a procedure of a `module`: an ordinary one, with its body `c.procedure`, or an alias
 (`@[gaudiModuleAlias]`). -/
 def GaudisCrypt.isModuleProc (env : Lean.Environment) (c : Lean.Name) : Bool :=

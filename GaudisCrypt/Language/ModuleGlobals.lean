@@ -69,8 +69,30 @@ def Getter.unit {m : Type _} : Getter Unit m := ⟨fun _ => ()⟩
 
 @[simp] theorem ModuleExpression.globals_unit : ModuleExpression.unit.globals = ∅ := rfl
 
+/-- The globals of a procedure with its holes filled: its own, and those of the procedures filling
+the holes its body uses. -/
+theorem ProcedureWithHoles.globals_instantiate {holes : HoleSigs} {sig}
+    (p : ProcedureWithHoles holes sig) (inst : holes.Instantiation) :
+    (p.instantiate inst).globals = inst.unionGlobals p.body p.globals := rfl
+
+/-- An assignment fills no hole. -/
+@[simp] theorem StmtWithHoles.holeGlobals_assign {holes : HoleSigs} (inst : holes.Instantiation)
+    {a : Type} (x : Setter a ProgramState) (e : Getter a ProgramState) :
+    (StmtWithHoles.assign x e : StmtWithHoles holes).holeGlobals inst = ∅ := rfl
+
+/-- A call of a procedure (not of a hole) fills no hole. -/
+@[simp] theorem StmtWithHoles.holeGlobals_call {holes : HoleSigs} (inst : holes.Instantiation)
+    {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig) (args : Getter sig.ParamType ProgramState) :
+    (StmtWithHoles.call x p args : StmtWithHoles holes).holeGlobals inst = ∅ := rfl
+
 @[simp] theorem globalsOfModule_module {T : ModuleTypeRep} (A : Module T) :
     globalsOfModule A = A.expression.globals := rfl
+
+/-- `globalsOfModule_module` the other way round: the globals of a closed module's expression are
+the module's (for rewriting with the module's own lemmas, `X.globals_eq`).  Not `@[simp]`: it
+would undo `globalsOfModule_module`. -/
+theorem ModuleExpression.globals_expression {T : ModuleTypeRep} (A : Module T) :
+    A.expression.globals = globalsOfModule A := rfl
 
 @[simp, module_globals] theorem globalsOfModule_proc {sig} (p : Procedure sig) :
     globalsOfModule (Module.proc p) = p.globals := by

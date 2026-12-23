@@ -1123,8 +1123,22 @@ EasyCrypt's `var x : T` in a module: `var x : T;` (also `var x y : T, z : U;`) a
 procedures declares the global variable `X.x` with `module_var` (its slot named after its full
 name, as `global_var` names it, which is what a clone renames), usable in the procedures as `X.x`
 or plainly `x`.  The set of the module's variables, `{X.x.var, …}`, is the record's last component
-`vars` (`Module.varset`), empty when the module declares none.  A module with no parameter list
-also gets `X.globals_eq : globalsOfModule X = {…}`: its variables and those its procedures use.
+`vars` (`Module.varset`), empty when the module declares none.
+
+## Global variables — `X.globals_eq`
+
+Every module gets `X.globals_eq : globalsOfModule X = {…}`: its variables, then those its
+procedures use (those of the procedures they call included, the parameters contributing nothing).
+It is computed by rewriting `globalsOfModule X` with lemmas generated along with the declarations
+it meets, never looking at a procedure's body:
+* each procedure `X.f.procedure` gets `X.f.procedure.globals_eq` (the `globals` of its literal)
+  and, if it has holes, `X.f.procedure.globals_instantiate` (with its holes filled by `args`: its
+  own and those of the procedures `args.lookup i` filling them);
+* a functor (a module with a parameter list) gets `X.expression_eq`, the normal form of its
+  expression, by which a module applying it reduces the application;
+* a module with no parameter list is tagged `@[gaudiModuleRecord]`: it is the record of its
+  procedures, which may be unfolded to get at them.
+See `elabGlobalsEq`.
 
 ## Procedure aliases — `proc f = c;`
 
@@ -1889,6 +1903,80 @@ def elabProcApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × T
     run_tac _root_.GaudisCrypt.procApply $(quote modId.getId)))
   return thmId
 
+/-- The `globals` field of the procedure literal (`ProcedureWithHoles.mk …`) that `p` is, or
+unfolds to (`X.f.procedure`, the `proc` term it was defined as). -/
+partial def procLiteralGlobals? (p : Lean.Expr) (fuel : Nat := 16) : MetaM (Option Lean.Expr) := do
+  if fuel == 0 then return none
+  let p ← whnfCore (← instantiateMVars p)
+  if p.isAppOf ``ProcedureWithHoles.mk && p.getAppNumArgs ≥ 8 then return some p.getAppArgs[7]!
+  let some p' ← unfoldDefinition? p | return none
+  procLiteralGlobals? p' (fuel - 1)
+
+/-- Add the theorem `name : ∀ xs, type := fun xs => value`, abstracted over the section variables
+(and other free variables) it mentions, too.  Built as a term: its statement never goes through
+syntax. -/
+def addGeneratedTheorem (name : Name) (xs : Array Lean.Expr) (type value : Lean.Expr) :
+    TermElabM Unit := do
+  let type ← instantiateMVars (← mkForallFVars xs type)
+  let value ← instantiateMVars (← mkLambdaFVars xs value)
+  if type.hasMVar || value.hasMVar then throwError "`{name}`: unassigned metavariables"
+  let res ← Closure.mkValueTypeClosure type value (zetaDelta := true)
+  let thm : TheoremVal :=
+    { name, levelParams := res.levelParams.toList, type := res.type, value := res.value }
+  addDecl (Declaration.thmDecl thm)
+
+/-- Declare the lemmas about the global variables of `X.<f>.procedure` that `X.globals_eq` (of `X`
+and of the modules calling it) rewrites with, so that it never looks at the procedure's body:
+
+* `X.f.procedure.globals_eq : X.f.procedure.globals = {…}`, the `globals` of the literal, by `rfl`;
+* for a procedure with holes, `X.f.procedure.globals_instantiate (args) :
+  (X.f.procedure.instantiate args).globals = {…}`, the `globals` of the right-hand side of
+  `X.f.procedure.apply_simp` (where each hole call is a call of `args.lookup i`, whose `globals`
+  count).
+
+Returns what it declared, for `logDeclared`; warns (and declares nothing) if the literal is not found.
+-/
+def elabProcGlobals (P : LeanParams) (r : ProcResult) : CommandElabM (Array DeclInfo) := do
+  let ns ← getCurrNamespace
+  let eqId := r.declId.getId ++ `globals_eq
+  let instId := r.declId.getId ++ `globals_instantiate
+  let instRef ← P.ref r.instThmId
+  let hasHoles := !r.callees.isEmpty
+  let ok ← runTermElabM fun _ => Term.elabBinders P.binders fun xs => do
+    let p ← Term.elabTerm r.declRef none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let p ← instantiateMVars p
+    let lhs ← mkAppM ``ProcedureWithHoles.globals #[p]
+    let some g ← procLiteralGlobals? p | return false
+    let eq ← mkEq lhs g
+    addGeneratedTheorem (ns ++ eqId) xs eq (← mkExpectedTypeHint (← mkEqRefl lhs) eq)
+    if hasHoles then
+      let thm ← Term.elabTerm instRef none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      let thm ← instantiateMVars thm
+      let ok ← forallTelescopeReducing (← inferType thm) fun args body => do
+        let some (_, l, rhs) := body.eq? | return false
+        let some g' ← procLiteralGlobals? rhs | return false
+        let lhs' ← mkAppM ``ProcedureWithHoles.globals #[l]
+        let eq' ← mkEq lhs' g'
+        let pf ← mkCongrArg lhs'.appFn! (mkAppN thm args)
+        addGeneratedTheorem (ns ++ instId) (xs ++ args) eq' (← mkExpectedTypeHint pf eq')
+        return true
+      unless ok do return false
+    return true
+  let fn := r.fn.getId
+  unless ok do
+    logWarningAt r.fn m!"could not read off the global variables of `{r.declId.getId}`"
+    return #[]
+  let eqInfo : DeclInfo := ⟨eqId, s!"the global variables of proc {fn}",
+    s!"`{r.declId.getId}.globals`, written out: the global variables `proc {fn}` uses (those of \
+      the closed procedures it calls included).  True by `rfl`."⟩
+  if !hasHoles then return #[eqInfo]
+  return #[eqInfo, ⟨instId, s!"the global variables of proc {fn}, its holes filled",
+    s!"The global variables of `{r.declId.getId}` with its holes filled by `holeArgs`: those of \
+      `proc {fn}` itself, and those of the procedures `holeArgs.lookup …` filling the holes it \
+      calls.  From `{r.instThmId.getId}`."⟩]
+
 /-- Declare an alias `proc f = c;` of `module X (…)`, EasyCrypt's `proc f = M.g`:
 
 * `X.<f>`, the callee `c` itself when it mentions no module parameter, and otherwise `c` read as a
@@ -2118,208 +2206,255 @@ def elabApplySimp (nm : Ident) (P : LeanParams) (paramBs : Array (Ident × Term)
     run_tac _root_.GaudisCrypt.moduleApply $(quote nm.getId)))
   return thmId
 
-/-- What `X.globals_eq` reads off the procedures of `X`: the variable names their `globals`
-literals list, the other sets those `globals` are made of, and the constants unfolded to get there
-(which the proof unfolds too). -/
-structure GlobalsPieces where
-  vars : Array Lean.Expr := #[]
-  others : Array Lean.Expr := #[]
-  unfolded : Array Name := #[]
+/-- The framework lemmas `X.globals_eq` rewrites with: the `globals` of module expressions and of
+modules (with the `module_globals` simp set), procedures of modules, looking up the procedures
+filling holes, accessors of anonymous records. -/
+def globalsFixedLemmas : Array Name := #[
+  ``ModuleExpression.globals, ``ModuleExpression.globals_expression, ``Module.procedure_proc',
+  ``ProcedureWithHoles.instantiate_empty, ``HoleSigs.Instantiation.lookup_zero_single,
+  ``HoleSigs.Instantiation.lookup_zero_cons, ``HoleSigs.Instantiation.lookup_succ,
+  ``Module.fst_pair', ``Module.snd_pair', ``Finset.union_empty, ``Finset.empty_union]
 
-/-- Unfold the definition at the head of `e` (recording it in `unfolded`), if it is a constant. -/
-private def unfoldRecording (e : Lean.Expr) (acc : GlobalsPieces) :
-    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
-  let some c := e.getAppFn.constName? | return none
-  let some e' ← Meta.unfoldDefinition? e | return none
-  return some (← Meta.whnfCore e', { acc with unfolded := acc.unfolded.push c })
+/-- The framework lemmas `X.expression_eq` (the normal form of a functor `X`) rewrites with, besides
+reducing (`reduceSimp`): modules down to their expressions, substitution. -/
+def exprFixedLemmas : Array Name := #[
+  ``Module.toModule_expression, ``ModuleExpression.reduce_app_left, ``Module.varset_expression,
+  ``Module.proc_expression, ``Module.procWithHoles_expression_cons,
+  ``ModuleExpression.substituteSimultaneously_rename, ``ModuleExpression.rename,
+  ``ModuleExpression.substituteSimultaneously, ``Function.comp_def,
+  ``ModuleExpression.variableSubstitution, ``Module.substituteSimultaneously_expression,
+  ``Module.rename_expression, ``Module.reduce_expression, ``ModuleExpression.reduce_proc,
+  ``Module.expression_pair']
 
-mutual
+/-- What `X.globals_eq` rewrites the constant `c` with: the lemmas generated for it — `globals_eq`
+(of a module, or of a procedure literal), `globals_instantiate` (of a procedure literal with
+holes), `apply_simp` (applying a functor or one of its procedures; not the one of a procedure
+literal, which would inline its body), `mk_simp` (a module type's accessor) — and `c` itself if it
+is a module record declared by `module` (`@[gaudiModuleRecord]`), to get at its fields. -/
+def globalsConstLemmas (c : Name) : MetaM (Array Name) := do
+  let env ← getEnv
+  let mut out : Array Name := #[]
+  for s in [`globals_eq, `globals_instantiate, `mk_simp] do
+    if env.contains (c ++ s) then out := out.push (c ++ s)
+  let procLiteral := c.getString! == "procedure" && isModuleProc env c.getPrefix
+  if !procLiteral && env.contains (c ++ `apply_simp) then out := out.push (c ++ `apply_simp)
+  if gaudiModuleRecordAttr.hasTag env c then out := out.push c
+  return out
 
-/-- The procedure literal (`ProcedureWithHoles.mk …`) that `p` (`X.f.procedure`,
-`Module.Proc.procedure X.f`) unfolds to, if any. -/
-partial def procLiteral? (p : Lean.Expr) (acc : GlobalsPieces) (fuel : Nat := 16) :
-    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
-  if fuel == 0 then return none
-  let p ← Meta.whnfCore (← instantiateMVars p)
-  if p.isAppOf ``ProcedureWithHoles.mk && p.getAppNumArgs ≥ 8 then return some (p, acc)
-  if p.isAppOf ``Module.Proc.procedure then
-    let some (q, acc) ← procOfModule? p.appArg! acc | return none
-    return ← procLiteral? q acc (fuel - 1)
-  let some (p', acc) ← unfoldRecording p acc | return none
-  procLiteral? p' acc (fuel - 1)
+open Tactic in
+/-- Run `tac` on the main goal; `true` if it changed it (else the state is restored). -/
+def globalsTry (tac : TacticM Unit) : TacticM Bool := do
+  let s ← saveState
+  let g ← getMainGoal
+  let before ← instantiateMVars (← g.getType)
+  try
+    tac
+    let after ← instantiateMVars (← getMainTarget)
+    if after == before then s.restore; return false
+    return true
+  catch _ => s.restore; return false
 
-/-- The procedure `p` of a closed procedure module that unfolds to `Module.proc p`, if any. -/
-partial def procOfModule? (m : Lean.Expr) (acc : GlobalsPieces) (fuel : Nat := 16) :
-    MetaM (Option (Lean.Expr × GlobalsPieces)) := do
-  if fuel == 0 then return none
-  let m ← Meta.whnfCore (← instantiateMVars m)
-  if m.isAppOf ``Module.proc then return some (m.appArg!, acc)
-  let some (m', acc) ← unfoldRecording m acc | return none
-  procOfModule? m' acc (fuel - 1)
+open Tactic in
+/-- `simp only` with the given lemmas (and simp sets). -/
+def simpOnlyWith (ns : Array Name) (withModuleGlobals : Bool) : TacticM Unit := do
+  let ids := ns.map mkCIdent
+  if withModuleGlobals then evalTactic (← `(tactic| simp only [$[$ids:ident],*, module_globals]))
+  else evalTactic (← `(tactic| simp only [$[$ids:ident],*]))
 
-/-- The pieces of a `globals` set as the `proc` parser writes it (`Union`s of `insert`/`singleton`
-literals and of other sets), following the `globals` of a callee to its literal where it can. -/
-partial def globalsPieces (g : Lean.Expr) (acc : GlobalsPieces) : MetaM GlobalsPieces := do
-  let g ← instantiateMVars g
-  let args := g.getAppArgs
-  if g.isAppOfArity ``Union.union 4 then
-    return ← globalsPieces args[3]! (← globalsPieces args[2]! acc)
-  if g.isAppOfArity ``Insert.insert 5 then
-    return ← globalsPieces args[4]! { acc with vars := acc.vars.push args[3]! }
-  if g.isAppOfArity ``Singleton.singleton 4 then return { acc with vars := acc.vars.push args[3]! }
-  if g.isAppOf ``EmptyCollection.emptyCollection then return acc
-  -- the `globals` of a callee, or of an alias's callee: its literal's, if it has one
-  let lit? ← if g.isAppOf ``ProcedureWithHoles.globals then procLiteral? g.appArg! acc
-    else if g.isAppOf ``globalsOfModule then do
-      match ← procOfModule? g.appArg! acc with
-      | some (p, acc) => procLiteral? p acc
-      | none => pure none
-    else pure none
-  if let some (lit, acc) := lit? then return ← globalsPieces lit.getAppArgs[7]! acc
-  return { acc with others := acc.others.push g }
+open Tactic in
+/-- The constants on the left-hand side of the main goal (an equation). -/
+def lhsConsts : TacticM (Array Name) := do
+  let some (_, lhs, _) := (← instantiateMVars (← getMainTarget)).eq? | return #[]
+  return lhs.getUsedConstants
 
-end
+open Tactic in
+/-- Repeat `step` until it makes no progress (at most `fuel` times). -/
+partial def repeatProgress (step : TacticM Bool) (fuel : Nat := 200) : TacticM Unit := do
+  if fuel == 0 then return
+  if ← step then repeatProgress step (fuel - 1)
 
-/-- A variable name as syntax that elaborates back to it: `x.var` for a global variable, and a
-slot written out (`⟨"n", T⟩`) with its key and key proof given (delaborating would drop them). -/
-def varNameSyntax (v : Lean.Expr) : TermElabM Term := do
-  if let .const n _ := v then return mkCIdent n
-  if v.isAppOfArity ``VariableName.mk 5 then
-    let args := v.getAppArgs
-    if let (.lit (.strVal n), .lit (.natVal k), .const kc _) := (args[0]!, args[3]!, args[4]!) then
-      return ← `(@VariableName.mk $(quote n) $(← PrettyPrinter.delab args[1]!) _
-        $(quote k) $(mkCIdent kc))
-  -- (full names: a key proof is an auxiliary lemma of the procedure the variable came from, which
-  -- a short name would resolve to the one of the same name here)
-  withOptions (fun o => ((o.setBool `pp.proofs true).setBool `pp.explicit true).setBool
-      `pp.fullNames true) do
-    PrettyPrinter.delab v
+open Tactic in
+/-- One step of normalizing `globals …`: `simp only` with `globalsFixedLemmas`, `module_globals`,
+and the lemmas of the constants on the left (`globalsConstLemmas`). -/
+def globalsStep : TacticM Bool := do
+  let consts ← lhsConsts
+  let dyn ← consts.foldlM (fun acc c => return acc ++ (← globalsConstLemmas c)) #[]
+  globalsTry (simpOnlyWith (globalsFixedLemmas ++ dyn) true)
 
-/-- Does the module expression in the definition of `X.<f>` (a procedure abstracted over the
-parameters it uses) mention a closed module — a callee like `A(myMod)` passing one to a parameter?
-Its globals are then part of `X`'s, which `elabGlobalsEq` does not read off. -/
-def mentionsClosedModule (e : Lean.Expr) : Bool :=
-  (e.find? fun t => t.isAppOfArity ``Module.expression 2 && !t.hasLooseBVars &&
-    !(t.appArg!.isAppOf ``Module.procWithHoles)).isSome
+open Tactic in
+/-- One step of normalizing the expression of a functor: `simp only` with `exprFixedLemmas`, the
+functor's own procedures `own` (unfolded), the normal forms `c.expression_eq` of the functors on
+the left, and, for a closed module passed to a functor (`G(O, C)`), what takes `C` to the pair of
+its procedures: unfolding `C` (`@[gaudiModuleRecord]`) and its module type's `N.mk`, and the
+`apply_simp` of the procedures of such a `C` (`C.f = Module.proc C.f.procedure`); else a reduction step
+(`reduceSimp`). -/
+def exprStep (own : Array Name) : TacticM Bool := do
+  let env ← getEnv
+  let consts ← lhsConsts
+  let dyn := consts.foldl (init := #[]) fun acc c =>
+    if env.contains (c ++ `expression_eq) then acc.push (c ++ `expression_eq)
+    else if gaudiModuleRecordAttr.hasTag env c then acc.push c
+    else if c.getString! == "mk" && env.contains (c.getPrefix ++ `mk_destruct) then acc.push c
+    else if gaudiModuleRecordAttr.hasTag env c.getPrefix && env.contains (c ++ `apply_simp) then
+      acc.push (c ++ `apply_simp)
+    else acc
+  if ← globalsTry (simpOnlyWith (exprFixedLemmas ++ own ++ dyn) false) then return true
+  globalsTry reduceSimp
 
-/-- Declare `X.globals_eq : globalsOfModule X = {…}`: the variables `X` declares, then those its
-procedures' `globals` list (each once, those of the closed procedures they call included), and
-whatever else those `globals` are made of (the `globals` of a callee that is not a literal).
-Proved by unfolding `X` and its procedures (the `module_globals` simp set) and comparing the two
-sets elementwise.
+/-- The elements and the other pieces of a set written with `∪`, `insert`, `{·}` and `∅`. -/
+partial def globalsFlatten (e : Lean.Expr) (acc : Array Lean.Expr × Array Lean.Expr) :
+    MetaM (Array Lean.Expr × Array Lean.Expr) := do
+  let e ← instantiateMVars e
+  let args := e.getAppArgs
+  if e.isAppOfArity ``Union.union 4 then
+    return ← globalsFlatten args[3]! (← globalsFlatten args[2]! acc)
+  if e.isAppOfArity ``Insert.insert 5 then
+    return ← globalsFlatten args[4]! (acc.1.push args[3]!, acc.2)
+  if e.isAppOfArity ``Singleton.singleton 4 then return (acc.1.push args[3]!, acc.2)
+  if e.isAppOf ``EmptyCollection.emptyCollection then return acc
+  return (acc.1, acc.2.push e)
 
-For a module with a parameter list (`paramProd?`, the type of its parameter tuple), `X` is the
-normal form of `.abs` of the record, and the proof first takes the normal form apart (under the
-binder, the components of the record terminating, being well-typed, `moduletyping`).  The
-parameters contribute nothing: they are variables.  Declares nothing (`none`) when a callee passes
-a closed module to a parameter (`A(myMod)`), whose globals this does not read off. -/
-def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
-    (vars : Array Ident) (paramProd? : Option Term := none) (withVarset : Bool := true) :
-    CommandElabM (Option Ident) := do
-  let bs := P.binders
-  let procRefs ← procs.mapM fun r => P.ref (procModId nm r)
-  -- the pieces of the procedures' `globals`, read off their definitions
-  let some (otherVars, others, unfolded) ← runTermElabM fun _ => P.withBinders do
-    let mut acc : GlobalsPieces := {}
-    for r in procs, pr in procRefs do
-      if paramProd?.isSome && !r.usedPos.isEmpty then
-        let m ← Term.elabTerm pr none
-        let some m' ← Meta.unfoldDefinition? m | return none
-        if mentionsClosedModule (← instantiateMVars m') then return none
-        -- an alias of a callee made of parameters only: nothing of its own
-        if r.aliasSig?.isSome then continue
-      let e ← Term.elabTerm r.declRef none
-      acc ← globalsPieces (← if r.aliasSig?.isSome then Meta.mkAppM ``globalsOfModule #[e]
-        else Meta.mkAppM ``ProcedureWithHoles.globals #[e]) acc
-    let mut vs : Array Term := #[]
-    let mut seen : Array Lean.Expr := #[]
-    for v in acc.vars do
-      let v ← instantiateMVars v
-      if seen.contains v then continue
-      seen := seen.push v
-      vs := vs.push (← varNameSyntax v)
-    let os ← acc.others.mapM fun o => PrettyPrinter.delab o
-    return some (vs, os, acc.unfolded)
-    | return none
-  -- each variable once: the declared ones first
-  let mut lits : Array Term := #[]
-  for v in vars ++ otherVars do
-    unless lits.any (fun w => if w.raw.isIdent && v.raw.isIdent then w.raw.getId == v.raw.getId
-        else w.raw.structEq v.raw) do
-      lits := lits.push v
-  let lit : Option Term ← match lits.back? with
+/-- `{v₁, …, vₙ} ∪ (o₁ ∪ (… ∪ oₘ))`, as a `Finset VariableName` (`∅` if there is nothing). -/
+def globalsSetExpr (vs others : Array Lean.Expr) : MetaM Lean.Expr := do
+  let vnT := Lean.mkConst ``VariableName
+  let setT ← mkAppM ``Finset #[vnT]
+  let lit? ← match vs.back? with
     | none => pure none
     | some last => do
-      let single ← `((Singleton.singleton $last : Finset GaudisCrypt.VariableName))
-      pure (some (← lits.pop.foldrM (fun v acc => `(Insert.insert $v $acc)) single))
-  let pieces := lit.toArray ++ others
-  let rhs ← match pieces.back? with
-    | none => `((∅ : Finset GaudisCrypt.VariableName))
-    | some last => pieces.pop.foldrM (fun p acc => `($p ∪ $acc)) last
-  -- the right-hand side has to elaborate back to what was read off (a variable that is no
-  -- `x.var`, written out as its slot, may not: a cloned variable's key proof); else no lemma
-  let rhsOk ← runTermElabM fun _ => P.withBinders do
-    let log ← Core.getMessageLog
-    Core.resetMessageLog
-    try
-      let e ← Term.withoutErrToSorry do
-        let e ← Term.elabTerm rhs (← Meta.mkAppM ``Finset #[mkConst ``VariableName])
-        Term.synthesizeSyntheticMVarsNoPostponing
-        instantiateMVars e
-      return !e.hasSyntheticSorry && !(← Core.getMessageLog).hasErrors
-    catch _ => return false
-    finally Core.setMessageLog log
-  unless rhsOk do return none
-  let thmId := mkIdent (nm.getId ++ `globals_eq)
-  -- what to unfold: `X`, its procedures as modules, their literals, and the callees' on the way
-  let mut unfoldNames : Array Name := #[]
-  for n in unfolded do
-    unless unfoldNames.contains n do unfoldNames := unfoldNames.push n
-  let procMods : Array Ident := procs.map (procModId nm)
-  let unfolds : Array Ident := #[nm] ++ procMods ++ unfoldNames.map mkCIdent
-  let compare ← `(tactic| try (ext; simp only [Finset.mem_union, Finset.mem_insert,
-    Finset.mem_singleton, Finset.notMem_empty, or_false, false_or]; try tauto))
-  let some paramProd := paramProd? | do
-    elabGenerated (← `(command| theorem $thmId:ident $bs* :
-        GaudisCrypt.globalsOfModule $(← P.ref nm) = $rhs := by
-      simp only [$[$unfolds:ident],*, GaudisCrypt.Module.procedure_proc', module_globals];
-      $compare:tactic))
-    return some thmId
-  -- a functor: the normal form of `.abs` of the record `(f₁, (…, vars))`, taken apart
-  let splits : Array Ident := #[mkCIdent ``ModuleExpression.reduce_abs_of_terminating] ++
-    (Array.replicate (procs.size + (if withVarset then 1 else 0) - 1)
-      (mkCIdent ``ModuleExpression.reduce_pair_terminating))
-  let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
-    (Δ := [GaudisCrypt.Module.moduleTypeRep $paramProd]) ⟨_, by moduletyping⟩)
-  elabGenerated (← `(command| theorem $thmId:ident $bs* :
-      GaudisCrypt.globalsOfModule $(← P.ref nm) = $rhs := by
-    change GaudisCrypt.ModuleExpression.globals (GaudisCrypt.Module.expression $(← P.ref nm)) = _
-    simp only [$nm:ident, GaudisCrypt.Module.toModule_expression]
-    rw [$[$splits:ident],*]
-    all_goals try ($term:tactic)
-    repeat (first | reduce_simp | simp only [GaudisCrypt.ModuleExpression.globals,
-      $[$procMods:ident],*, GaudisCrypt.Module.toModule_expression,
-      GaudisCrypt.ModuleExpression.reduce_app_left, GaudisCrypt.Module.varset_expression,
-      GaudisCrypt.Module.proc_expression, GaudisCrypt.Module.procWithHoles_expression_cons,
-      GaudisCrypt.ModuleExpression.substituteSimultaneously_rename,
-      GaudisCrypt.ModuleExpression.rename, GaudisCrypt.ModuleExpression.substituteSimultaneously,
-      Function.comp_def, GaudisCrypt.ModuleExpression.variableSubstitution])
-    try simp only [GaudisCrypt.Module.reduce_expression, GaudisCrypt.ModuleExpression.reduce_proc,
-      GaudisCrypt.Module.substituteSimultaneously_expression,
-      GaudisCrypt.Module.rename_expression, GaudisCrypt.ModuleExpression.globals,
-      GaudisCrypt.Module.varset_expression, GaudisCrypt.Module.proc_expression,
-      $[$unfolds:ident],*, GaudisCrypt.Module.procedure_proc', module_globals];
-    $compare:tactic))
-  return some thmId
+      let single ← mkAppOptM ``Singleton.singleton #[vnT, setT, none, some last]
+      pure (some (← vs.pop.foldrM
+        (fun v s => mkAppOptM ``Insert.insert #[vnT, setT, none, some v, some s]) single))
+  let pieces := lit?.toArray ++ others
+  match pieces.back? with
+  | none => mkAppOptM ``EmptyCollection.emptyCollection #[setT, none]
+  | some last => pieces.pop.foldrM (fun p s => mkAppM ``Union.union #[p, s]) last
 
-/-- The `DeclInfo` of `X.globals_eq`, if it was declared. -/
-def globalsDecl (globalsId? : Option Ident) (nm : Ident) : Array DeclInfo :=
-  match globalsId? with
-  | none => #[]
-  | some g => #[⟨g.getId, "its global variables",
-      s!"`globalsOfModule {nm.getId}`, the global variables of the module: those it declares \
-        (`var`), and those its procedures use (`globals`, those of the callees that are not \
-        parameters included)."⟩]
+/-- Rewrite `lhs` to a right-hand side: run `tac` on the goal `lhs = ?r`, under a new metavariable
+depth so that it cannot assign `?r` (as `rw`'s closing `rfl` would), take what the left-hand side
+has become, `lhs'`, and make it the right-hand side `finish lhs'` (proved equal to `lhs'` by `rfl`,
+or else elementwise, `ext` and `tauto`).  Returns the right-hand side and the proof of
+`lhs = rhs`; `none` if a step fails. -/
+def rewriteToRhs (lhs : Lean.Expr) (tac : Tactic.TacticM Unit)
+    (finish : Lean.Expr → MetaM Lean.Expr := pure) :
+    TermElabM (Option (Lean.Expr × Lean.Expr)) := do
+  let r ← mkFreshExprMVar (← inferType lhs)
+  withNewMCtxDepth do
+    let g ← mkFreshExprMVar (← mkEq lhs r)
+    let gs ← try Tactic.run g.mvarId! tac catch _ => pure [g.mvarId!, g.mvarId!]
+    let [g'] := gs | return none
+    let some (_, lhs', _) := (← instantiateMVars (← g'.getType)).eq? | return none
+    let rhs ← finish lhs'
+    r.mvarId!.assign rhs
+    let cmp ← `(tactic| (ext; simp only [Finset.mem_union, Finset.mem_insert,
+      Finset.mem_singleton, Finset.notMem_empty, or_false, false_or]; try tauto))
+    let [] ← try Tactic.run g' (Tactic.evalTactic (← `(tactic| first | rfl | $cmp:tactic)))
+        catch _ => pure [g']
+      | return none
+    -- (instantiated here: leaving the new depth forgets the assignments made under it)
+    return some (← instantiateMVars rhs, ← instantiateMVars g)
+
+/-- Declare `X.globals_eq : globalsOfModule X = {…}`: the variables `X` declares, then the other
+variables its procedures use (each once, those of the callees that are not parameters included),
+then whatever else is left (the `globals` of a module that is a Lean variable, say).  For a functor
+(`paramProd?`, the type of its parameter tuple), also `X.expression_eq : X.expression = …`, its
+normal form.
+
+The right-hand side is computed, not predicted: it starts as the left-hand side, which is
+rewritten with a fixed set of lemmas only — those of the framework (`globalsFixedLemmas`) and those
+generated for the constants it meets (`globalsConstLemmas`: `C.globals_eq` of another module,
+`C.f.procedure.globals_eq`/`globals_instantiate` of a procedure, `apply_simp`, `mk_simp`) — until
+none applies; then it is put in order and deduplicated.  What has no such lemma (a module that is a
+Lean variable) stays as it is.  Nothing is unfolded but `X` itself and module records declared by
+`module` (`@[gaudiModuleRecord]`, just the record of their procedures); no procedure body is ever
+looked at.
+
+For a functor, `globalsOfModule X` is the `globals` of the normal form of its expression, `.abs` of
+the record: so that is computed first, `X.expression_eq`, by unfolding `X` and its own procedures,
+taking the record apart (each component terminating, being well-typed, `moduletyping`) and reducing
+(`reduceSimp`, with the normal forms `G.expression_eq` of the functors it applies).  The parameters
+contribute nothing to the globals: they are variables.
+
+Both lemmas are built as terms and added directly, their statements never going through syntax.
+Warns and declares nothing if a proof fails, or runs out of heartbeats (it gets a budget of its own,
+four times `maxHeartbeats`: reducing the record of a functor that applies others can take a while,
+`SigmaProtocol`'s `SimulateHonestVerifier` some 240000). -/
+def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
+    (vars : Array Ident) (paramProd? : Option Term := none) (withVarset : Bool := true) :
+    CommandElabM (Array DeclInfo) := do
+  let xRef ← P.ref nm
+  let declared ← varsetLit vars
+  let ns ← getCurrNamespace
+  let globalsId := nm.getId ++ `globals_eq
+  let exprId := nm.getId ++ `expression_eq
+  let own ← procs.mapM fun r => do
+    let id := procModId nm r
+    return (← liftCoreM <| realizeGlobalConstNoOverload id)
+  -- its own heartbeat budget, four times the usual: reducing a functor's record can take a while
+  let ok ← runTermElabM fun _ => Term.elabBinders P.binders fun xs => withCurrHeartbeats <|
+   withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 4 * ctx.maxHeartbeats }) <|
+   tryCatchRuntimeEx (do
+    let xe ← Term.elabTerm xRef none
+    let declaredE ← Term.elabTerm declared (← mkAppM ``Finset #[Lean.mkConst ``VariableName])
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let xe ← instantiateMVars xe
+    let declaredE ← instantiateMVars declaredE
+    let some xc := xe.getAppFn.constName? | return false
+    -- the right-hand side: the declared variables first, then the others, each once
+    let finish (lhs' : Lean.Expr) : MetaM Lean.Expr := do
+      let (dvs, _) ← globalsFlatten declaredE (#[], #[])
+      let (fvs, others) ← globalsFlatten lhs' (#[], #[])
+      let mut vs : Array Lean.Expr := #[]
+      for v in dvs ++ fvs do
+        unless vs.contains v do vs := vs.push v
+      let mut os : Array Lean.Expr := #[]
+      for o in others do
+        unless os.contains o do os := os.push o
+      globalsSetExpr vs os
+    let lhs ← mkAppM ``globalsOfModule #[xe]
+    match paramProd? with
+    | none =>
+      let some (rhs, pf) ← rewriteToRhs lhs (repeatProgress globalsStep) finish | return false
+      addGeneratedTheorem (ns ++ globalsId) xs (← mkEq lhs rhs) pf
+      return true
+    | some paramProd =>
+      -- the normal form of `X`'s expression
+      let ex ← mkAppM ``Module.expression #[xe]
+      let splits : Array Ident :=
+        #[mkCIdent ``ModuleExpression.reduce_abs_of_terminating] ++
+        (Array.replicate (procs.size + (if withVarset then 1 else 0) - 1)
+          (mkCIdent ``ModuleExpression.reduce_pair_terminating))
+      let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
+        (Δ := [GaudisCrypt.Module.moduleTypeRep $paramProd]) ⟨_, by moduletyping⟩)
+      let some (nf, pfE) ← rewriteToRhs ex (do
+          Tactic.evalTactic (← `(tactic| simp only [$(mkCIdent xc):ident,
+            GaudisCrypt.Module.toModule_expression]))
+          Tactic.evalTactic (← `(tactic| rw [$[$splits:ident],*]))
+          Tactic.evalTactic (← `(tactic| all_goals try ($term:tactic)))
+          if (← Tactic.getGoals).length != 1 then throwError "a component does not terminate"
+          repeatProgress (exprStep own))
+        | return false
+      addGeneratedTheorem (ns ++ exprId) xs (← mkEq ex nf) pfE
+      -- its globals
+      let gnf ← mkAppM ``ModuleExpression.globals #[nf]
+      let some (rhs, pfG) ← rewriteToRhs gnf (repeatProgress globalsStep) finish | return false
+      let eq ← mkEq lhs rhs
+      let pf ← mkEqTrans (← mkCongrArg (Lean.mkConst ``ModuleExpression.globals) pfE) pfG
+      addGeneratedTheorem (ns ++ globalsId) xs eq (← mkExpectedTypeHint pf eq)
+      return true)
+    (fun _ => return false)
+  unless ok do
+    logWarningAt nm m!"could not prove `{nm.getId}.globals_eq`, `globalsOfModule {nm.getId} = …`; \
+      not declared"
+    return #[]
+  let gInfo : DeclInfo := ⟨globalsId, "its global variables",
+    s!"`globalsOfModule {nm.getId}`, the global variables of the module: those it declares \
+      (`var`), and those its procedures use (`globals`, those of the callees that are not \
+      parameters included)."⟩
+  if paramProd?.isNone then return #[gInfo]
+  return #[⟨exprId, "its normal form",
+    s!"The expression of `{nm.getId}`, normalized: `.abs` of the record of its procedures, each \
+      applied to the parameters it uses (and of its variables).  What `{globalsId}` reads off, and \
+      what `globals_eq` of a module applying `{nm.getId}` reduces that application with."⟩, gInfo]
 
 /-- Declare the module `X` itself: the record of its procedures (a right-nested `.pair`, as
 `moduletype` nests its fields) — each of them the constant `X.<f>` declared by `elabProcModule`,
@@ -2404,8 +2539,9 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
     let body ← mkRecord mkId? procs (← procs.mapM fun r => P.ref (procModId nm r)) vars
       withVarset
     elabCommand (← `(command| noncomputable def $nm:ident $bs* : $ty := $body))
-    let globalsId? ← elabGlobalsEq nm P procs vars none withVarset
-    return varsDecl ++ (globalsDecl globalsId? nm) ++ #[⟨nm.getId, "the module itself",
+    elabCommand (← `(command| attribute [gaudiModuleRecord] $nm:ident))
+    let globalsDecls ← elabGlobalsEq nm P procs vars none withVarset
+    return varsDecl ++ globalsDecls ++ #[⟨nm.getId, "the module itself",
       s!"The module declared by `module {nm.getId}`: the record of its procedures {procList}.\n\n\
         The declaration has no parameter list, so no procedure of it can call one either and the \
         module is not a function — it is the plain record itself, and there is no \
@@ -2429,7 +2565,7 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   elabCommand (← `(command| noncomputable def $nm:ident $bs* : $ty :=
     GaudisCrypt.ModuleExpression.toModule (m := $body)))
   let thmId ← elabApplySimp nm P paramBs mkId? procs vars withVarset
-  let globalsId? ← elabGlobalsEq nm P procs vars (some paramProd) withVarset
+  let globalsDecls ← elabGlobalsEq nm P procs vars (some paramProd) withVarset
   let abstraction :=
     if n == 0 then
       s!"abstracted over {paramList}: `Module.Arr Module.Unit M`, {resultType}, so that the only \
@@ -2440,7 +2576,7 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   let applied :=
     if n == 0 then s!"applying `{nm.getId}` to the empty tuple"
     else s!"applying `{nm.getId}` to a tuple of {paramList}"
-  return varsDecl ++ (globalsDecl globalsId? nm) ++ #[⟨nm.getId, "the module itself",
+  return varsDecl ++ globalsDecls ++ #[⟨nm.getId, "the module itself",
       s!"The module declared by `module {nm.getId}`, {abstraction}.\n\nApplied to such a tuple it \
         is the record of its procedures {procList}, each applied to the parameters that procedure \
         itself uses — which is what the `@[simp]` lemma `{thmId.getId}` says."⟩,
@@ -2544,6 +2680,7 @@ elab_rules : command
           right-hand side is the whole body written out, so letting it fire on its own would turn \
           any goal mentioning an instantiated procedure into that body.  Inlining a procedure is a \
           step to ask for by name (`simp [{r.instThmId.getId}]`)."⟩
+      declared := declared ++ (← elabProcGlobals P r)
       let modId ← elabProcModule nm P paramBs r
       declared := declared.push ⟨modId.getId,
         if r.usedPos.isEmpty then s!"proc {fn} as a module"

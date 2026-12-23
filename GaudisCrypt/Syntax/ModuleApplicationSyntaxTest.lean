@@ -392,3 +392,64 @@ example : SwapTwice FairCoin = Module.app Swap (Module.app Swap FairCoin) := rfl
 example : Swap(FairCoin).flip = Coin.flip (Swap(FairCoin)) := rfl
 
 end GaudisCrypt.ModuleApplicationSyntaxTest
+
+/-! ## `X.globals_eq` of modules applying functors -/
+
+namespace GaudisCrypt.ModuleApplicationGlobalsTest
+
+moduletype Counter {
+  proc incr () -> Unit;
+  proc get () -> Nat;
+}
+
+global_var other : Nat
+
+module C : Counter {
+  var x : Nat;
+  var unused : Bool;
+  proc incr () : Unit { C.x <- $C.x + $other; return () };
+  proc get () : Nat { return $x };
+}
+
+module G using (O : Counter) : Counter {
+  var w : Nat;
+  proc incr () : Unit { _ <- call O.incr (); G.w <- 3; return () };
+  proc get () : Nat { _ <- call C.incr (); return $G.w };
+}
+
+-- calling a functor application: `G`'s globals count, whatever the argument
+module U using (O : Counter) : Counter {
+  var u : Nat;
+  proc incr () : Unit { _ <- call G(O).incr (); return () };
+  proc get () : Nat { _ <- call G(C).incr (); return $U.u };
+}
+example : globalsOfModule U = {U.u.var, G.w.var, C.x.var, other.var} := U.globals_eq
+
+-- an alias of a functor application's procedure
+module V using (O : Counter) : Counter {
+  proc incr = G(O).incr;
+  proc get () : Nat { return $other };
+}
+example : globalsOfModule V = {G.w.var, other.var} := V.globals_eq
+
+-- no parameters, calling a functor applied to a closed module
+module W : Counter {
+  proc incr () : Unit { _ <- call G(C).incr (); return () };
+  proc get () : Nat { return 0 };
+}
+example : globalsOfModule W = {G.w.var, C.x.var, other.var} := W.globals_eq
+
+-- a functor applied to a parameter and a closed module: only the closed module's procedures that
+-- fill holes count (`C.incr`, not `C.unused`)
+module H2 using (O : Counter, P : Counter) : Counter {
+  var h : Nat;
+  proc incr () : Unit { _ <- call O.incr (); _ <- call P.incr (); H2.h <- 1; return () };
+  proc get () : Nat { return 0 };
+}
+module M using (O : Counter) : Counter {
+  proc incr () : Unit { _ <- call H2(O, C).incr (); return () };
+  proc get = H2(C, O).get;
+}
+example : globalsOfModule M = {H2.h.var, C.x.var, other.var} := M.globals_eq
+
+end GaudisCrypt.ModuleApplicationGlobalsTest

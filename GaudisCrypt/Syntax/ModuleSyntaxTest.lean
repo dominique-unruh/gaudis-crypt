@@ -877,6 +877,9 @@ module H using (O : Counter, P : Counter) : Counter {
 }
 example : globalsOfModule H = ∅ := H.globals_eq
 
+-- the per-procedure lemmas it is computed from
+example : G.incr.procedure.globals = {G.w.var} := G.incr.procedure.globals_eq
+
 -- anonymous modules (deprecated): the varset only if they declare variables, so that a single
 -- procedure without variables stays that procedure
 module Anon1 { proc f () : Nat { return 1 }; }
