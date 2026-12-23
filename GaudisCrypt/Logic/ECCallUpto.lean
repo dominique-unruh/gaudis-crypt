@@ -71,15 +71,16 @@ open Classical in
 /-- **EC's `call (_: bad, I, J)` on an abstract procedure**: see the module docstring. -/
 theorem prhlProc_abstract_call_upto_ec {T : Type 1} [IsModule T] {sig : ProcedureSignature}
     {holes : HoleSigs} (D : Module.Arr T (Module.Proc sig)) (ext : T → holes.Instantiation)
-    (hD : Module.Representable D ext) (hDL : FVP.fvP D ≤ (L.footprint)ᶜ)
+    (hD : Module.Representable D ext) (F : Footprint VariableAssignment) (hDF : FVP.fvP D ≤ F)
+    (hDL : F ≤ (L.footprint)ᶜ)
     (hc : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Countable sig'.ParamType)
     (bad : Ω → Prop) (I Q : Ω → Ω → Prop) (O₁ O₂ : T)
     (hll₁ : (Module.app D O₁).procedure.IsLossless)
     (hll₂ : (Module.app D O₂).procedure.IsLossless)
     (hwk₁ : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
-      StmtWithHoles.WritesKeep (FVP.fvP D).touched_getter.get ((ext O₁).lookup n).body)
+      StmtWithHoles.WritesKeep F.touched_getter.get ((ext O₁).lookup n).body)
     (hwk₂ : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
-      StmtWithHoles.WritesKeep (FVP.fvP D).touched_getter.get ((ext O₂).lookup n).body)
+      StmtWithHoles.WritesKeep F.touched_getter.get ((ext O₂).lookup n).body)
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       prhlProc (fun a₁ g₁ a₂ g₂ => ¬ bad (L.get g₂) ∧ a₁ = a₂ ∧ I (L.get g₁) (L.get g₂))
         ((ext O₁).lookup n) ((ext O₂).lookup n)
@@ -90,11 +91,11 @@ theorem prhlProc_abstract_call_upto_ec {T : Type 1} [IsModule T] {sig : Procedur
     (hQ₂ : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig') (ω₁ : Ω),
       phoareProc (fun _ g => bad (L.get g) ∧ Q ω₁ (L.get g)) ((ext O₂).lookup n)
         (fun _ g => indicatorE (bad (L.get g) ∧ Q ω₁ (L.get g))) Eq (fun _ _ => 1)) :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ syncInv L (FVP.fvP D) I bad g₁ g₂)
+    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ syncInv L F I bad g₁ g₂)
       (Module.app D O₁).procedure (Module.app D O₂).procedure
       (fun r₁ g₁ r₂ g₂ => badInv L bad Q g₁ g₂ ∨
-        (r₁ = r₂ ∧ syncInv L (FVP.fvP D) I bad g₁ g₂)) := by
-  refine prhlProc_conseq (prhlProc_abstract_call_upto_module L D ext hD (FVP.fvP D) le_rfl hDL hc
+        (r₁ = r₂ ∧ syncInv L F I bad g₁ g₂)) := by
+  refine prhlProc_conseq (prhlProc_abstract_call_upto_module L D ext hD F hDF hDL hc
     bad I Q O₁ O₂ hll₁ hll₂ (fun n => prhlProc_upto_of_writesKeep L (hwk₁ n) (hwk₂ n)
       (prhlProc_conseq (horacle n) (fun _ _ _ _ ⟨ha, hI, hb⟩ => ⟨hb, ha, hI⟩)
         (fun _ _ _ _ h => ?_))) hQ₁
@@ -176,26 +177,27 @@ theorem prhlProc_abstract_call_upto_ecF_bad {T : Type 1} [IsModule T] {sig : Pro
   · exact Or.inl ⟨hb, h⟩
   · exact Or.inr ⟨h.1, h.2.1, h.2.2, hb⟩
 
-/-- **EC's abstract `call (_: ={…} /\ I)`** with the region `glob D` alone: the oracles' judgments
-are EC's `={arg} /\ I ==> ={res} /\ I`, `={glob D}` framed syntactically (their writes keep
-`glob D`, `StmtWithHoles.WritesKeep`). -/
+/-- **EC's abstract `call (_: ={…} /\ I)`** with the region `F` of `glob D` alone: the oracles'
+judgments are EC's `={arg} /\ I ==> ={res} /\ I`, `={glob D}` framed syntactically (their writes
+keep `glob D`, `StmtWithHoles.WritesKeep`). -/
 theorem prhlProc_abstract_call_module_ec {T : Type 1} [IsModule T] {sig : ProcedureSignature}
     {holes : HoleSigs} (D : Module.Arr T (Module.Proc sig)) (ext : T → holes.Instantiation)
-    (hD : Module.Representable D ext) (hFL : FVP.fvP D ≤ (L.footprint)ᶜ) (I : Ω → Ω → Prop)
+    (hD : Module.Representable D ext) (F : Footprint VariableAssignment) (hDF : FVP.fvP D ≤ F)
+    (hFL : F ≤ (L.footprint)ᶜ) (I : Ω → Ω → Prop)
     (hc : ∀ {sig' : ProcedureSignature}, HoleIndex holes sig' → Countable sig'.ParamType)
     (O₁ O₂ : T)
     (hwk₁ : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
-      StmtWithHoles.WritesKeep (FVP.fvP D).touched_getter.get ((ext O₁).lookup n).body)
+      StmtWithHoles.WritesKeep F.touched_getter.get ((ext O₁).lookup n).body)
     (hwk₂ : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
-      StmtWithHoles.WritesKeep (FVP.fvP D).touched_getter.get ((ext O₂).lookup n).body)
+      StmtWithHoles.WritesKeep F.touched_getter.get ((ext O₂).lookup n).body)
     (horacle : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'),
       prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ I (L.get g₁) (L.get g₂))
         ((ext O₁).lookup n) ((ext O₂).lookup n)
         (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ I (L.get g₁) (L.get g₂))) :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L (FVP.fvP D) I g₁ g₂)
+    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ globInvF L F I g₁ g₂)
       (Module.app D O₁).procedure (Module.app D O₂).procedure
-      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L (FVP.fvP D) I g₁ g₂) :=
-  prhlProc_abstract_call_moduleF L D ext hD (FVP.fvP D) le_rfl hFL I hc O₁ O₂ fun n =>
+      (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ globInvF L F I g₁ g₂) :=
+  prhlProc_abstract_call_moduleF L D ext hD F hDF hFL I hc O₁ O₂ fun n =>
     prhlProc_globInvF_of_writesKeep L (hwk₁ n) (hwk₂ n) (horacle n)
 
 end GaudisCrypt
@@ -204,10 +206,20 @@ namespace GaudisCrypt.ECCallUpto
 
 open Lean Meta Elab Tactic PRHLWp FelTactic ECCall
 
-/-- The frame goals `StmtWithHoles.WritesKeep (FVP.fvP D).touched_getter.get o.body` of the `k`
-oracle procedures (one goal `gw` for all holes): each split down to its writes, a write to a local
-or a global outside `glob D` (`D`'s restriction, `fp_disjoint`) closed. -/
-def closeWritesKeep (gw : MVarId) (k : Nat) (D O₁ : Lean.Expr) (fs₁ fs₂ : Array Lean.Expr) :
+/-- The region of `glob A₁, …` in the goal `g` stated as `glob A₁`, … again
+(`ECGlob.globSimpDecls`); `g` itself if there is none. -/
+def globSimpGoal (g : MVarId) : TacticM MVarId := do
+  let ids : Array Ident := ECGlob.globSimpDecls.toArray.map mkCIdent
+  let s ← saveState
+  try
+    let [g'] ← evalTacticAt (← `(tactic| simp only [$[$ids:ident],*])) g | s.restore; pure g
+    pure g'
+  catch _ => s.restore; pure g
+
+/-- The frame goals `StmtWithHoles.WritesKeep F.touched_getter.get o.body` of the `k` oracle
+procedures (one goal `gw` for all holes), `F` the region of `glob D`: each split down to its
+writes, a write to a local or a global outside `F` (`D`'s restriction, `fp_disjoint`) closed. -/
+def closeWritesKeep (gw : MVarId) (k : Nat) (F O₁ : Lean.Expr) (fs₁ fs₂ : Array Lean.Expr) :
     TacticM Unit := do
   let hs ← ECCall.splitHoles gw k
   for (h, i) in hs.zipIdx do
@@ -218,14 +230,14 @@ def closeWritesKeep (gw : MVarId) (k : Nat) (D O₁ : Lean.Expr) (fs₁ fs₂ : 
       liftMetaTactic (writesKeepSplit ·)
       evalTactic (← `(tactic| all_goals try exact fun _ _ => rfl))
       -- a write to a global `X`: `X` outside `glob D` (the declaration's restriction)
-      let DS ← Term.exprToSyntax D
+      let FS ← Term.exprToSyntax F
       for leaf in ← getGoals do
         let lty ← instantiateMVars (← leaf.getType)
         let some lift := lty.find? (·.isAppOfArity ``liftLens 4) | continue
         let XS ← Term.exprToSyntax lift.appArg!
         let [] ← leaf.withContext <| withoutRecover <| evalTacticAt (← `(tactic|
             exact fun v σ => touched_set_of_le_compl
-              (show Lens.footprint $XS ≤ (FVP.fvP $DS)ᶜ by fp_disjoint) v σ.globals))
+              (show Lens.footprint $XS ≤ ($FS)ᶜ by fp_disjoint) v σ.globals))
             leaf
           | pure ()
       (← getGoals).filterM fun g => return !(← g.isAssigned)
@@ -299,30 +311,15 @@ def onGlobals (fs : Array Lean.Expr) :
 
 
 /-- EC's `={glob X, …}` in the invariant `I` of `call (_: bad, I, J)` (`I` that or `={…} ∧ rest`):
-a declared `X` (a local) leaves `={…}`, its `glob` joins the region kept equal (returned, as
-`FVP.fvP X`); a concrete module's `glob` is its global variables (`DeclareModule.globalVarsOf`). -/
-def splitGlobs (I : Term) : TacticM (Term × Array Term) := do
+each `glob X` taken apart (`ECGlob.splitGlobItems`): its abstract modules leave `={…}`, their
+`glob`s join the region kept equal (returned, the modules); its variables stay in `={…}`. -/
+def splitGlobs (I : Term) : TacticM (Term × Array Lean.Expr) := do
   let (some eqs, rest?) ← (match I with
       | `(={ $xs,* } ∧ $r) => pure (some xs.getElems, some r)
       | `(={ $xs,* }) => pure (some xs.getElems, none)
       | _ => pure (none, none) : TacticM (Option (Array Term) × Option Term))
     | return (I, #[])
-  let mut items : Array Term := #[]
-  let mut globs : Array Term := #[]
-  for x in eqs do
-    match x with
-    | `(glob_old $a:ident) =>
-      if (← getLCtx).findFromUserName? a.getId |>.isSome then
-        globs := globs.push (← `(FVP.fvP $a))
-      else
-        let c ← realizeGlobalConstNoOverloadWithInfo a
-        let vars := DeclareModule.globalVarsOf (← getEnv) #[c]
-        if vars.isEmpty then throwErrorAt a "equiv_call: `glob_old {a}` names no global variable"
-        for v in vars do
-          let t : Term := mkCIdent v
-          unless items.any (·.raw == t.raw) do items := items.push t
-    | `(glob_old $a) => throwErrorAt a "equiv_call: `glob_old` of a module name expected"
-    | _ => items := items.push x
+  let (globs, items) ← ECGlob.splitGlobItems eqs
   let sep : Syntax.TSepArray `term "," := .ofElems items
   let eqT ← `(={ $sep,* })
   let I' ← match rest? with
@@ -413,17 +410,19 @@ elab_rules (kind := equivCallUpto) : tactic
       -- a declared module with several procedures: the callee is an accessor of `D(O)`, and
       -- the rule is the one at a region (`glob D`), about the accessor composed with `D`
       let acc? ← accessorOfCall? last callee
-      let (wrap, repr, fple) ← accPieces acc? extS
+      -- the region kept equal: `glob D`, and the other `glob`s named
+      let atoms := #[D] ++ (← globs.filterM fun a => return !(← isDefEq a D))
+      let F ← ECGlob.globsRegion atoms
+      let FS ← Term.exprToSyntax F
+      let fple ← ECGlob.fvPLeGlobsRegion atoms
+      let (wrap, repr, fple) ← accPieces acc? extS fple
       if globs.isEmpty && acc?.isNone then
         evalTactic (← `(tactic| refine prhlStmt_seq_call
             (prhlProc_abstract_call_upto_ec (L := $LS) _ $extS
-              (Module.Declared.ecModule _ $extS).representable ?hdisj ?hc $badS $IS $QS _ _
-              ?ll₁ ?ll₂ ?wk₁ ?wk₂ ?oracle ?left ?right) ?pre))
+              (Module.Declared.ecModule _ $extS).representable $FS $fple ?hdisj ?hc $badS $IS
+              $QS _ _ ?ll₁ ?ll₂ ?wk₁ ?wk₂ ?oracle ?left ?right) ?pre))
       else
-        -- `={glob X, …}` in `I`: the region `glob D ⊔ glob X ⊔ …` kept equal, by the oracles
-        let DS ← Term.exprToSyntax D
-        let gs := #[← `(FVP.fvP $DS)] ++ globs
-        let FS ← gs.pop.foldrM (fun x acc => `($x ⊔ $acc)) gs.back!
+        -- `={glob X, …}` in `I`: the region `glob D, glob X, …` kept equal, by the oracles
         -- (for a procedure of a module with several: EC's precondition in full, the bad event
         -- before the call included)
         let rule := mkIdent (if acc?.isSome then ``prhlProc_abstract_call_upto_ecF_bad
@@ -478,7 +477,7 @@ elab_rules (kind := equivCallUpto) : tactic
         done := done.push gc
       for t in [`wk₁, `wk₂] do
         if let some gw ← byTag t then
-          closeWritesKeep gw k D O₁ fs₁ fs₂
+          closeWritesKeep gw k F O₁ fs₁ fs₂
           done := done.push gw
       -- `J` kept by the left oracles: closed when `J` does not read the left side
       if let some gl ← byTag `left then
@@ -494,6 +493,7 @@ elab_rules (kind := equivCallUpto) : tactic
         let hs := (← splitHoles go k).toArray
         for i in ecOrder do
           let h ← niceGoal hs[i]! O₁ fs₁[i]! fs₂[i]!
+          let h ← globSimpGoal h
           h.setTag `oracle
           oracleGs := oracleGs.push h
         done := done.push go
@@ -554,13 +554,14 @@ elab_rules (kind := equivCallUpto) : tactic
             -- (the postcondition only, and its reads through the call's write-back)
             let p' ← (do try Judgment.simpArg p 3 [``syncInv, ``badInv, ``globInvF, ``Lens.pair] []
                          catch _ => pure p : TacticM MVarId)
-            let p' ← (do try Judgment.simpArg p' 3 relSimpDecls [] catch _ => pure p'
-                       : TacticM MVarId)
+            let p' ← (do try Judgment.simpArg p' 3 (relSimpDecls ++ ECGlob.globSimpDecls) []
+                         catch _ => pure p' : TacticM MVarId)
             p'.setTag `pre
             pure (some p')
           else
           let [p'] ← evalTacticAt (← `(tactic|
               dsimp only [syncInv, badInv, globInvF, Lens.pair])) p | pure (some p)
+          let p' ← globSimpGoal p'
           p'.setTag `pre
           pure (some p')
         | none => pure none
@@ -604,12 +605,15 @@ elab "glob_set_present" : tactic => withMainContext do
 end GaudisCrypt
 
 /-- EC's implicit `={glob D}` across code writing outside `glob D`: each write `x.set v g` under
-`(FVP.fvP D).touched_getter.get` removed (`touched_set_of_le_compl`, `x` outside `glob D` by
+`(Module.glob D).get` or `(FVP.fvP D).touched_getter.get` removed
+(`Module.glob_get_set_of_le_compl`, `touched_set_of_le_compl`, `x` outside `glob D` by
 `fp_disjoint`), as long as one is found (`glob_set_present` says whether there is one to look
 for); the view taken into conditional states first. -/
 macro "glob_simp" : tactic => `(tactic| (
-  (try simp only [GaudisCrypt.touched_getter_get_ite])
-  repeat (glob_set_present; rw [GaudisCrypt.touched_set_of_le_compl ?_]; rotate_left; fp_disjoint)
+  (try simp only [GaudisCrypt.touched_getter_get_ite, GaudisCrypt.Module.glob_get_ite])
+  repeat (glob_set_present; first
+    | (rw [GaudisCrypt.touched_set_of_le_compl ?_]; rotate_left; fp_disjoint)
+    | (rw [GaudisCrypt.Module.glob_get_set_of_le_compl _ ?_]; rotate_left; fp_disjoint))
   (try simp only [ite_self])))
 
 namespace GaudisCrypt
@@ -664,11 +668,15 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
         let last₁ ← if st₁.isAppOfArity ``StmtWithHoles.seq 3 then
             TacticMisc.openStmt (st₁.getArg! 2) else pure st₁
         let acc? ← accessorOfCall? last₁ c₁
-        let DS ← Term.exprToSyntax D
-        let gs := #[← `(FVP.fvP $DS)] ++ globs
-        let FS ← match region? with
-          | some R => (Term.exprToSyntax R : TermElabM Term)
-          | none => gs.pop.foldrM (fun x acc => `($x ⊔ $acc)) gs.back!
+        -- the region kept equal: `glob D`, and the other `glob`s named
+        let atoms := #[D] ++ (← globs.filterM fun a => return !(← isDefEq a D))
+        let F ← match region? with
+          | some R => pure R
+          | none => ECGlob.globsRegion atoms
+        let FS ← Term.exprToSyntax F
+        let fpleD ← match region? with
+          | some _ => `((by fp_le))
+          | none => ECGlob.fvPLeGlobsRegion atoms
         let T ← inferType O₁
         let TS ← Term.exprToSyntax T
         let extS ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
@@ -679,10 +687,10 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
         if ec && acc?.isNone then
           evalTactic (← `(tactic| refine prhlStmt_seq_call
               (prhlProc_abstract_call_module_ec (L := $LS) _ $extS
-                (Module.Declared.ecModule _ $extS).representable ?hdisj $IS ?hc _ _ ?wk₁ ?wk₂
-                ?oracle) ?pre))
+                (Module.Declared.ecModule _ $extS).representable $FS $fpleD ?hdisj $IS ?hc _ _
+                ?wk₁ ?wk₂ ?oracle) ?pre))
         else
-          let (wrap, repr, fple) ← accPieces acc? extS
+          let (wrap, repr, fple) ← accPieces acc? extS fpleD
           let inner ← wrap (← `(prhlProc_abstract_call_moduleF (L := $LS) _ $extS
                 $repr $FS $fple ?hdisj $IS ?hc _ _ ?oracle))
           evalTactic (← seqCallTactic acc? inner ty)
@@ -717,7 +725,7 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
           done := done.push gc
         for t in [`wk₁, `wk₂] do
           if let some gw ← byTag t then
-            closeWritesKeep gw k D O₁ fs₁ fs₂
+            closeWritesKeep gw k F O₁ fs₁ fs₂
             done := done.push gw
         let mut oracleGs : Array MVarId := #[]
         if let some go ← byTag `oracle then
@@ -731,9 +739,11 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
                   Term.synthesizeSyntheticMVarsNoPostponing
                   instantiateMVars F
                 hook h F
-              | none => (do
-                let [h'] ← evalTacticAt (← `(tactic| dsimp only [globInvF])) h | pure h
-                pure h') <|> pure h
+              | none => do
+                let h ← (do
+                  let [h'] ← evalTacticAt (← `(tactic| dsimp only [globInvF])) h | pure h
+                  pure h') <|> pure h
+                globSimpGoal h
             h.setTag `oracle
             oracleGs := oracleGs.push h
           done := done.push go
@@ -744,12 +754,13 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
               -- (the postcondition only: a tuple l-value of the code is a `Lens.pair` too)
               let p ← (do try Judgment.simpArg g' 3 [``globInvF, ``Lens.pair] []
                           catch _ => pure g' : TacticM MVarId)
-              let p ← (do try Judgment.simpArg p 3 relSimpDecls [] catch _ => pure p
-                        : TacticM MVarId)
+              let p ← (do try Judgment.simpArg p 3 (relSimpDecls ++ ECGlob.globSimpDecls) []
+                          catch _ => pure p : TacticM MVarId)
               p.setTag `pre
               pure p
             else
             let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair])) g' | pure g'
+            let p' ← globSimpGoal p'
             p'.setTag `pre
             pure p'
           else pure g'
@@ -816,7 +827,7 @@ elab_rules (kind := equivCallInv) : tactic
     let mut items : Array Term := #[]
     for x in xs.getElems do
       match x with
-      | `(glob_old $a:ident) =>
+      | `(glob $a:ident) =>
         match (← getLCtx).findFromUserName? a.getId with
         | some d => unless d.toExpr == D do throwUnsupportedSyntax
         | none => items := items.push x
@@ -859,7 +870,7 @@ rule.)  Any other `equiv_call (_ : ={…})` goes on to that form. -/
 elab_rules (kind := equivCallInv) : tactic
   | `(tactic| equiv_call (_ : ={ $xs,* })) => do
     let isGlob : Term → Bool := fun t => match t with
-      | `(glob_old $_) => true
+      | `(glob $_) => true
       | _ => false
     unless xs.getElems.all isGlob do throwUnsupportedSyntax
     unless ← lastCallsDeclared do throwUnsupportedSyntax

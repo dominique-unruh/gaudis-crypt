@@ -45,6 +45,9 @@ def invItems (eqset : Array Lean.Expr × Array Lean.Expr) :
     for P in joinParts R do
       if P.isAppOfArity ``FVP.fvP 3 then
         unless globs.contains P.appArg! do globs := globs.push P.appArg!
+      else if let some A := ECGlob.globModuleOf? P then
+        -- EC's `glob A`: the region of `A`'s globals
+        unless globs.contains A do globs := globs.push A
       else if P.isAppOfArity ``Lens.footprint 3 then
         unless xs.contains P.appArg! do xs := xs.push P.appArg!
       else return none
@@ -63,9 +66,9 @@ name): a declared module's, or a constant's. -/
 def globTerms (Ms : Array Lean.Expr) : TermElabM (Array Term) :=
   Ms.mapM fun M => do
     if M.isFVar then
-      `(glob_old $(mkIdent (← M.fvarId!.getUserName)))
+      `(glob $(mkIdent (← M.fvarId!.getUserName)))
     else if let some c := M.getAppFn.constName? then
-      `(glob_old $(mkCIdent c))
+      `(glob $(mkCIdent c))
     else throwError "sim: `glob` of{indentExpr M}"
 
 /-- Close the judgment `g` of an oracle (`prhlProc … p p …`) as `sim` does: `proc; sim` for a

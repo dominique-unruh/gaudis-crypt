@@ -77,7 +77,7 @@ section
 variable (A B Zed Ab : Counter) (F : Counter →ₘ Counter)
 
 /--
-info: Module.glob A : Getter (Module.Glob A) VariableAssignment
+info: glob A : Getter (Module.Glob A) VariableAssignment
 -/
 #guard_msgs in
 #check glob A
@@ -85,7 +85,7 @@ info: Module.glob A : Getter (Module.Glob A) VariableAssignment
 /--
 warning: Your input `glob (Module.app F B)` was rewritten to `(glob B, glob F)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app F B)`, write `Module.glob (Module.app F B)` instead.
 ---
-info: (Module.glob B).pair (Module.glob F) : Getter (Module.Glob B × Module.Glob F) VariableAssignment
+info: (glob B).pair (glob F) : Getter (Module.Glob B × Module.Glob F) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app F B)
@@ -93,7 +93,7 @@ info: (Module.glob B).pair (Module.glob F) : Getter (Module.Glob B × Module.Glo
 /--
 warning: Your input `glob (Module.app F C)` was rewritten to `(glob F, cnt)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app F C)`, write `Module.glob (Module.app F C)` instead.
 ---
-info: (Module.glob F).pair cnt.toGetter : Getter (Module.Glob F × ℕ) VariableAssignment
+info: (glob F).pair cnt.toGetter : Getter (Module.Glob F × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app F C)
@@ -117,7 +117,7 @@ info: cnt.pair D.z.toGetter : Getter (ℕ × ℕ) VariableAssignment
 /--
 warning: Your input `glob (Module.app G A)` was rewritten to `(glob A, G.w)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app G A)`, write `Module.glob (Module.app G A)` instead.
 ---
-info: (Module.glob A).pair G.w.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
+info: (glob A).pair G.w.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app G A)
@@ -141,7 +141,7 @@ info: H.v.toGetter : Getter ℕ VariableAssignment
 /--
 warning: Your input `glob (Module.app G Zed)` was rewritten to `(glob Zed, G.w)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app G Zed)`, write `Module.glob (Module.app G Zed)` instead.
 ---
-info: (Module.glob Zed).pair G.w.toGetter : Getter (Module.Glob Zed × ℕ) VariableAssignment
+info: (glob Zed).pair G.w.toGetter : Getter (Module.Glob Zed × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app G Zed)
@@ -149,7 +149,7 @@ info: (Module.glob Zed).pair G.w.toGetter : Getter (Module.Glob Zed × ℕ) Vari
 /--
 warning: Your input `glob (Module.app F Ab)` was rewritten to `(glob Ab, glob F)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app F Ab)`, write `Module.glob (Module.app F Ab)` instead.
 ---
-info: (Module.glob Ab).pair (Module.glob F) : Getter (Module.Glob Ab × Module.Glob F) VariableAssignment
+info: (glob Ab).pair (glob F) : Getter (Module.Glob Ab × Module.Glob F) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app F Ab)
@@ -163,7 +163,7 @@ info: G.w.toGetter : Getter ℕ VariableAssignment
 #check glob G
 -- EC: glob F
 /--
-info: Module.glob F : Getter (Module.Glob F) VariableAssignment
+info: glob F : Getter (Module.Glob F) VariableAssignment
 -/
 #guard_msgs in
 #check glob F
@@ -171,7 +171,7 @@ info: Module.glob F : Getter (Module.Glob F) VariableAssignment
 /--
 warning: Your input `glob (Module.app F D)` was rewritten to `(glob F, cnt, D.z)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app F D)`, write `Module.glob (Module.app F D)` instead.
 ---
-info: (Module.glob F).pair (cnt.pair D.z.toGetter) : Getter (Module.Glob F × ℕ × ℕ) VariableAssignment
+info: (glob F).pair (cnt.pair D.z.toGetter) : Getter (Module.Glob F × ℕ × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app F D)
@@ -179,7 +179,7 @@ info: (Module.glob F).pair (cnt.pair D.z.toGetter) : Getter (Module.Glob F × �
 /--
 warning: Your input `glob (Module.app G (Module.app G A))` was rewritten to `(glob A, G.w)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(Module.app G (Module.app G A))`, write `Module.glob (Module.app G (Module.app G A))` instead.
 ---
-info: (Module.glob A).pair G.w.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
+info: (glob A).pair G.w.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (Module.app G (Module.app G A))
@@ -212,7 +212,7 @@ module K : Counter {
 /--
 warning: Your input `glob (K A)` was rewritten to `(glob A, K.k)`, since this is how EasyCrypt parses `glob`. If you actually meant the globals of `(K A)`, write `Module.glob (K A)` instead.
 ---
-info: (Module.glob A).pair K.k.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
+info: (glob A).pair K.k.toGetter : Getter (Module.Glob A × ℕ) VariableAssignment
 -/
 #guard_msgs in
 #check glob (K A)

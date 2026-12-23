@@ -27,7 +27,7 @@ declare module A <: ADV {-pCount, -pOther}
 
 -- EC's `proc; sim`: the call of `A(Inc)` with the equality set `={pCount}` as the invariant of
 -- its oracle, whose judgment `sim` closes (`proc; sim`)
-example : equiv[ Game(A).main ~ Game(A).main : ={glob_old A} ==> ={res, pCount} ] := by
+example : equiv[ Game(A).main ~ Game(A).main : ={glob A} ==> ={res, pCount} ] := by
   equiv_proc
   sim
 

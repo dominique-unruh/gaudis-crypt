@@ -71,6 +71,18 @@ theorem Module.Proc.frame_region {β : Type}
   intro a g r hr
   exact (Lens.footprint_touched_getter_eq_iff X _ _).2 (Module.Proc.frame_lens X hX a g r hr)
 
+/-- The globals of a module `A` (EC's `glob A`, `Module.glob A`) that `M` stays out of are a
+frame of `M`. -/
+theorem Module.Proc.frame_module_glob {N : Type _} [IsModule N] (A : N)
+    (hA : varsFootprint (globalsOfModule A) ≤ (FVP.fvP M)ᶜ) :
+    M.Frame fun g g' => (Module.glob A).get g' = (Module.glob A).get g := by
+  intro a g r hr
+  have h := ProgramDenotation.preserves_touched_of_fromLens (Module.Proc.inFootprint_fvP M a)
+    (Lens.footprint_fromLens (varsetLens ↑(globalsOfModule A)))
+    ((varsetLens_footprint_eq _).trans_le hA) g r hr
+  rw [varsetLens_footprint_eq] at h
+  exact (varsFootprint_globals_touched_getter_eq_iff A).mp h
+
 /-- **EC's `call{1} H`**, `H : islossless M`: the call `x₁ <- M(e₁)` at the end of the left side,
 nothing on the right.  The precondition: the postcondition for every result `r` and every
 globals `g` in the frame `Fr` of the left state's. -/
@@ -96,26 +108,20 @@ namespace ECCallOneSided
 
 open Lean Meta Elab Tactic PRHLWp
 
-/-- The frame `x₁, …, glob A` as a proof of `M.Frame _`: a lens, or the `glob` of a module. -/
+/-- The frame `x₁, …, glob A` as a proof of `M.Frame _`: a lens, or the globals of a module. -/
 def frameTerm (xs : Array Term) : TacticM Term := do
-  let parts ← xs.mapM fun t => match t with
-    | `(glob_old $a) => do
-      -- a concrete module's `glob` (its variables' tuple, `glob_region`): their frame
-      let R ← Term.elabTerm (← `(glob_region $a)) none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      let R ← instantiateMVars R
-      if let some X ← TacticMisc.regionLens? R then
-        let XS ← Term.exprToSyntax X
-        let RS ← Term.exprToSyntax R
-        `(Module.Proc.frame_region $XS (R := $RS) (by first | rfl | simp only [Footprint.lens_pair])
-          (by fp_disjoint))
-      else `(Module.Proc.frame_glob (FVP.fvP $a) (by fp_finite) (by fp_disjoint))
-    | _ => do
-      -- the clone's names as the code spells them (`SRO.RO.m` ↦ `SecureRO.RO.m`)
-      let x ← Term.elabTerm t none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      let x ← Term.exprToSyntax (← unfoldCloneAliases (← instantiateMVars x))
-      `(Module.Proc.frame_lens $x (by fp_disjoint))
+  -- (each `glob X` taken apart as EC reads it: its abstract modules, its variables)
+  let (atoms, items) ← ECGlob.splitGlobItems xs
+  let mut parts ← items.mapM fun t => do
+    -- the clone's names as the code spells them (`SRO.RO.m` ↦ `SecureRO.RO.m`)
+    let x ← Term.elabTerm t none
+    Term.synthesizeSyntheticMVarsNoPostponing
+    let x ← Term.exprToSyntax (← unfoldCloneAliases (← instantiateMVars x))
+    `(Module.Proc.frame_lens $x (by fp_disjoint))
+  for a in atoms do
+    -- an abstract module's `glob`: the region of its globals
+    parts := parts.push
+      (← `(Module.Proc.frame_module_glob $(← Term.exprToSyntax a) (by fp_disjoint)))
   match parts.back? with
   | none => `(Module.Proc.frame_true _)
   | some last => parts.pop.foldrM (fun p acc => `(Module.Proc.frame_and $p $acc)) last

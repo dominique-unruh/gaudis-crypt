@@ -185,14 +185,16 @@ def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: clos
   -- keep the restrictions, and a contextual `simp_all` over them fails slowly (half a minute)
   let ty ← instantiateMVars (← g.getType)
   let hasGlob := (ty.find? fun e =>
-    e.isConstOf ``globInvF || e.isConstOf ``Footprint.touched_getter).isSome
+    e.isConstOf ``globInvF || e.isConstOf ``Footprint.touched_getter ||
+      e.isConstOf ``Module.glob).isSome
   let globTac ← if hasGlob then `(tactic| first
       | (intros
          -- states agreeing on `glob A` and some variables (EC's `={glob A, x}`, the invariant
          -- `globInvF` of an abstract call): `glob A` past the writes outside it (`fp_disjoint`),
          -- the writes read through
          simp only [globInvF, Prod.mk.injEq] at *
-         (try simp (disch := fp_disjoint) only [touched_set_of_le_compl])
+         (try simp (disch := fp_disjoint) only [touched_set_of_le_compl,
+           Module.glob_get_set_of_le_compl])
          simp_all (config := { contextual := true }) [Lens.set_get, Lens.get_of_disjoint_set,
            Setter.throwaway, ProgramState.globalL]
          done)
@@ -200,7 +202,8 @@ def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: clos
          -- … the variables' equations substituted first, the conditional writes split
          simp only [globInvF, Prod.mk.injEq] at *
          casesm* _ ∧ _
-         (try split_ifs) <;> (try simp (disch := fp_disjoint) only [touched_set_of_le_compl]) <;>
+         (try split_ifs) <;> (try simp (disch := fp_disjoint) only [touched_set_of_le_compl,
+           Module.glob_get_set_of_le_compl]) <;>
            simp_all (config := { contextual := true }) [Lens.set_get, Lens.get_of_disjoint_set,
              Setter.throwaway, ProgramState.globalL]
          done))
@@ -230,7 +233,8 @@ def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: clos
 def runOn (g : MVarId) (stx : TSyntax `tactic) : TacticM (List MVarId) := evalTacticAt stx g
 
 /-- EC's equality set of a relational precondition `A` (`fun σ₁ σ₂ => …`): the regions it keeps
-equal (`R.touched_getter.get σ₁.globals = …`) and the global variables it reads. -/
+equal (`R.touched_getter.get σ₁.globals = …`; `varsFootprint (globalsOfModule A)` for EC's `glob A`,
+`(Module.glob A).get σ₁.globals = …`) and the global variables it reads. -/
 def eqSetOf (A : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) :=
     StepProfile.step "sim: eq set" do
   let A ← instantiateMVars A
@@ -245,6 +249,12 @@ def eqSetOf (A : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) :=
         let G := e.getArg! 2
         if G.isAppOf ``Footprint.touched_getter then
           let R := G.appArg!
+          let local_ := R.containsFVar σ₁.fvarId! || R.containsFVar σ₂.fvarId!
+          unless local_ || (← Rs.get).contains R do Rs.modify (·.push R)
+        else if G.isAppOfArity ``Module.glob 3 then
+          -- EC's `glob A` (`Module.glob A`): the region of `A`'s globals
+          let R ← mkAppM ``varsFootprint
+            #[← mkAppOptM ``globalsOfModule #[G.getArg! 0, G.getArg! 1, G.getArg! 2]]
           let local_ := R.containsFVar σ₁.fvarId! || R.containsFVar σ₂.fvarId!
           unless local_ || (← Rs.get).contains R do Rs.modify (·.push R)
         else if G.isAppOfArity ``Lens.toGetter 3 then
@@ -404,7 +414,10 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
       let s' ← saveState
       let log ← Core.getMessageLog
       try
-        let fr ← `(Module.Proc.frame_glob (M := $MS) $GS (by fp_finite) $(← globCompl G))
+        let fr ← match ECGlob.globModuleOf? G with
+          | some A => `(Module.Proc.frame_module_glob (M := $MS) $(← Term.exprToSyntax A)
+              (by fp_disjoint))
+          | none => `(Module.Proc.frame_glob (M := $MS) $GS (by fp_finite) $(← globCompl G))
         let e ← Term.withoutErrToSorry do
           let e ← Term.elabTerm fr none
           Term.synthesizeSyntheticMVarsNoPostponing
@@ -435,7 +448,7 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
     g.assign (mkAppN c ms)
     let hp := ms[← idx `hpre]!.mvarId!
     hp.setKind .syntheticOpaque
-    return (some (← Judgment.simpArg hp 3 relSimpDecls []), none)
+    return (some (← Judgment.simpArg hp 3 (relSimpDecls ++ ECGlob.globSimpDecls) []), none)
   catch e => s.restore; return (none, some e)
 
 /-- The program variables the statements `ss` mention: the locals (`localVarLens`, of the
@@ -689,6 +702,9 @@ def loopInvWith (J : Lean.Expr) (Rs xs : Array Lean.Expr) (l₁ l₂ : Lean.Expr
     -- a lens of the state or of the globals, or a region (`glob A`)
     let get (x st : Lean.Expr) : MetaM Lean.Expr := do
       let t ← whnfR (← inferType x)
+      if let some A := ECGlob.globModuleOf? x then
+        return ← mkAppM ``Getter.get #[← mkAppM ``Module.glob #[A],
+          ← mkAppM ``ProgramState.globals #[st]]
       if t.isAppOf ``Footprint then
         return ← mkAppM ``Getter.get #[← mkAppM ``Footprint.touched_getter #[x],
           ← mkAppM ``ProgramState.globals #[st]]

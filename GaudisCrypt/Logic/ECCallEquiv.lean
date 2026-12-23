@@ -220,9 +220,11 @@ elab_rules (kind := GaudisCrypt.equivCallConcrete) : tactic
       let resI := mkIdent `res
       evalTactic (← `(tactic| equiv_call (_ : ={$argI, $xs,*} ==> ={$resI, $xs,*})))
       return
-    let Rs ← xs.getElems.mapM fun (t : Term) => match t with
-      | `(glob_old $a) => `(glob_region $a)
-      | _ => `(Lens.footprint $t)
+    -- the variables' footprints, and the region of the `glob`s' modules' globals
+    let (atoms, items) ← g.withContext <| ECGlob.splitGlobItems xs.getElems
+    let Rs ← items.mapM fun t => `(Lens.footprint $t)
+    let Rs ← if atoms.isEmpty then pure Rs else g.withContext do
+      pure (Rs.push (← Term.exprToSyntax (← ECGlob.globsRegion atoms)))
     let some last := Rs.back? | throwError "equiv_call: `=\{glob M, x₁, …}`"
     let R ← Rs.pop.foldrM (fun x acc => `($x ⊔ $acc)) last
     let (fr₁, fr₂) ← g.withContext do
@@ -237,7 +239,7 @@ elab_rules (kind := GaudisCrypt.equivCallConcrete) : tactic
     let [gp] ← withoutRecover <| g.withContext <| evalTacticAt (← `(tactic| refine
         prhlStmt_seq_call_frame (prhlProc_glob_module _ (R := $R) (by fp_le)) $fr₁ $fr₂ ?_)) g
       | throwError "equiv_call: the call rule left more than the code before the calls"
-    replaceMainGoal [← Judgment.simpArg gp 3 relSimpDecls []]
+    replaceMainGoal [← Judgment.simpArg gp 3 (relSimpDecls ++ ECGlob.globSimpDecls) []]
 
 open Lean Meta Elab Tactic GaudisCrypt in
 /-- **EC's `exfalso`** on a relational judgment: the goal is that the precondition is

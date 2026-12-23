@@ -494,7 +494,6 @@ theorem pr_bad_Game1_Game2 (m : VariableAssignment) :
   -- EC: by byequiv eq_Game1_Game2.
   --     (the events agree: `={glob Log}` is `={Log.qs}`)
   byequiv eq_Game1_Game2
-  auto_progress; glob_reads; simp_all
 
 include A_a1_ll A_a2_ll in
 theorem pr_Game2 (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] = 1 / 2 := by

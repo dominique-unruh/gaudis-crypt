@@ -160,6 +160,13 @@ theorem satisfies {s : Stmt} (h : Stmt.KeepsRegion F s) (σ : ProgramState) :
       F.touched_getter.get r.2.globals = F.touched_getter.get σ.globals :=
   (h (F.touched_getter.get σ.globals)).satisfies rfl
 
+/-- `satisfies` for the region of a module's globals, read as `glob A` (`Module.glob A`). -/
+theorem satisfies_glob {M : Type _} [IsModule M] (A : M) {s : Stmt}
+    (h : Stmt.KeepsRegion (varsFootprint (globalsOfModule A)) s) (σ : ProgramState) :
+    (programDenotation s σ).satisfies fun r =>
+      (Module.glob A).get r.2.globals = (Module.glob A).get σ.globals :=
+  fun r hr => (varsFootprint_globals_touched_getter_eq_iff A).mp (h.satisfies σ r hr)
+
 theorem «skip» : Stmt.KeepsRegion F StmtWithHoles.skip := fun _ => hoare_skip_of_imp fun _ h => h
 
 theorem seq {p q : Stmt} (hp : Stmt.KeepsRegion F p) (hq : Stmt.KeepsRegion F q) :
@@ -491,13 +498,19 @@ partial def keepsRegionOf (s F : Lean.Expr) : MetaM Lean.Expr := do
     byRule ``Stmt.KeepsRegion.«call»
   | _ => throwError "keeps region: no rule for{indentExpr s}"
 
-/-- The regions `F` whose `F.touched_getter` the conditions `es` read (EC's `glob A`). -/
+/-- The regions `F` whose `F.touched_getter` the conditions `es` read (EC's `glob_old A`), and
+the regions `varsFootprint (globalsOfModule A)` of the `Module.glob A` they read (EC's `glob A`). -/
 def regionsOf (es : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
   let out ← IO.mkRef (#[] : Array Lean.Expr)
   for e in es do
     Meta.forEachExpr (← instantiateMVars e) fun t => do
       if t.isAppOfArity ``Footprint.touched_getter 2 && !t.hasLooseBVars then
         let F := t.appArg!
+        unless (← out.get).contains F do out.modify (·.push F)
+      -- EC's `glob A` (`Module.glob A`): the region of `A`'s globals
+      if t.isAppOfArity ``Module.glob 3 && !t.hasLooseBVars then
+        let F ← mkAppM ``varsFootprint
+          #[← mkAppOptM ``globalsOfModule #[t.getArg! 0, t.getArg! 1, t.getArg! 2]]
         unless (← out.get).contains F do out.modify (·.push F)
   out.get
 
@@ -552,6 +565,9 @@ def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr :=
           ← mkAppM ``ProgramState.globals #[st]]
       mkAppM ``Getter.get #[← mkAppM ``Lens.toGetter #[x], st]
     let getR (F st : Lean.Expr) : MetaM Lean.Expr := do
+      if let some A := ECGlob.globModuleOf? F then
+        return ← mkAppM ``Getter.get #[← mkAppM ``Module.glob #[A],
+          ← mkAppM ``ProgramState.globals #[st]]
       mkAppM ``Getter.get #[← mkAppM ``Footprint.touched_getter #[F],
         ← mkAppM ``ProgramState.globals #[st]]
     let mut body := mkConst ``True
@@ -562,9 +578,11 @@ def frameOf (s : Lean.Expr) (xs : Array Lean.Expr) (regions : Array Lean.Expr :=
     let F ← mkLambdaFVars #[σ, τ] body
     let μ ← mkAppM ``programDenotation #[s, σ]
     let mut pf ← mkAppM ``SubProbability.satisfies_true' #[μ]
-    for (_, hk) in keptR.reverse do
-      pf ← mkAppM ``SubProbability.satisfies_and'
-        #[← mkAppM ``Stmt.KeepsRegion.satisfies #[hk, σ], pf]
+    for (F, hk) in keptR.reverse do
+      let hF ← match ECGlob.globModuleOf? F with
+        | some A => mkAppM ``Stmt.KeepsRegion.satisfies_glob #[A, hk, σ]
+        | none => mkAppM ``Stmt.KeepsRegion.satisfies #[hk, σ]
+      pf ← mkAppM ``SubProbability.satisfies_and' #[hF, pf]
     for (_, hk) in kept.reverse do
       pf ← mkAppM ``SubProbability.satisfies_and' #[← mkAppM ``Stmt.Keeps.satisfies #[hk, σ], pf]
     return (F, ← mkLambdaFVars #[σ] pf)

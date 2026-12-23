@@ -213,7 +213,7 @@ theorem pedersen_computational_binding : ∀ (B <: Binder), ∀ m : VariableAssi
   -- EC: wp; call (_: true); auto => /> x _ [ c m d m' d'] /= comm comm' m_neq_m'.
   --     (GAP 6: the names; EC's `/>` closes the case where the binder's output does not verify)
   stmt_wp; equiv_call (_ : True); equiv_auto; auto_progress
-  · rename_i _ x _ r _ comm comm' m_neq_m' _
+  · rename_i _ x _ r _ _ comm comm' m_neq_m'
     obtain ⟨c, μ, d, μ', d'⟩ := r
     simp only at comm comm' m_neq_m' ⊢
     -- EC: rewrite eq_sym eqT.
@@ -233,7 +233,7 @@ theorem pedersen_computational_binding : ∀ (B <: Binder), ∀ m : VariableAssi
       true_iff, Option.some.injEq]
     rw [← div_eq_mul_inv, div_eq_iff hne]
     linear_combination key
-  · rename_i h _
+  · rename_i h
     simpa [and_assoc] using h
 
 /-!

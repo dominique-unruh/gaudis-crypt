@@ -105,6 +105,36 @@ def varLensName? (v : Lean.Expr) : MetaM (Option Name) := do
   let x := n.getPrefix
   return if (← getEnv).contains x then some x else none
 
+/-- The leading string literal of a string expression (`"N.x/" ++ cloneName` gives `"N.x/"`). -/
+private partial def leadingString? (e : Lean.Expr) : Option String :=
+  match e.consumeMData with
+  | .lit (.strVal s) => some s
+  | e' => if e'.isAppOfArity ``HAppend.hAppend 6 then leadingString? (e'.getArg! 4) else none
+
+/-- The lens of the variable `v` as its declaration spells it, for a variable that is not a
+constant `x.var`: a theory's module variable in a clone (`Log.qs`, named `"N.Log.qs/" ++
+cloneName`), the constant `N.Log.qs` applied to the arguments that make it `varLens v`. -/
+def varLensTerm? (v : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let v' ← whnfR v
+  unless v'.isAppOf ``VariableName.mk do return none
+  let some s := leadingString? (v'.getArg! 0) | return none
+  let x := (s.splitOn "/").head!.toName
+  unless (← getEnv).contains x do return none
+  let s0 ← saveState
+  try
+    let c ← mkConstWithFreshMVarLevels x
+    let (args, bis, _) ← forallMetaTelescope (← inferType c)
+    let e := mkAppN c args
+    unless ← isDefEq e (← mkAppM ``varLens #[v]) do s0.restore; return none
+    -- the instances the slot does not mention (`[Inhabited rand]`): by instance search
+    for a in args, bi in bis do
+      if bi.isInstImplicit && !(← a.mvarId!.isAssigned) then
+        a.mvarId!.assign (← synthInstance (← instantiateMVars (← inferType a)))
+    let e ← instantiateMVars e
+    if e.hasExprMVar then s0.restore; return none
+    return some e
+  catch _ => s0.restore; return none
+
 /-- A name to sort a variable by, EC's: its module path, then its own name. -/
 def varKey (v : Lean.Expr) : MetaM (Name × String) := do
   match ← varLensName? v with
@@ -280,7 +310,9 @@ elab_rules : term
     let varTerms ← vars.mapM fun v => do
       match ← ModuleGlobSyntax.varLensName? v with
       | some x => `(Lens.toGetter $(mkCIdent x))
-      | none => `(Lens.toGetter (varLens $(← exprToSyntax v)))
+      | none => match ← ModuleGlobSyntax.varLensTerm? v with
+        | some x => `(Lens.toGetter $(← exprToSyntax x))
+        | none => `(Lens.toGetter (varLens $(← exprToSyntax v)))
     let pieces := atomTerms ++ varTerms
     let t ← match pieces.back? with
       | none => `((Getter.unit : Getter Unit VariableAssignment))
@@ -291,7 +323,9 @@ elab_rules : term
     let varMsgs ← vars.mapM fun v => do
       match ← ModuleGlobSyntax.varLensName? v with
       | some x => return m!"{.ofConstName x}"
-      | none => return m!"{v}"
+      | none => match ← ModuleGlobSyntax.varLensTerm? v with
+        | some x => return m!"{x}"
+        | none => return m!"{v}"
     let ms := atomMsgs ++ varMsgs
     let shown : MessageData := match ms.toList with
       | [] => m!"()"
@@ -304,5 +338,18 @@ elab_rules : term
       EasyCrypt parses `glob`. If you actually meant the globals of `{src}`, write \
       `Module.glob {src}` instead."
     return r
+
+open Lean PrettyPrinter Delaborator SubExpr in
+/-- `Module.glob A` prints as `glob A` where `glob A` reads back as it: `A` a single abstract
+module (`ModuleGlobSyntax.ecGlobPieces`). -/
+@[delab app.GaudisCrypt.Module.glob]
+def delabModuleGlob : Delab := whenPPOption getPPNotation do
+  let e ← getExpr
+  guard (e.getAppNumArgs == 3)
+  let A := e.appArg!
+  let (atoms, vars) ← try ModuleGlobSyntax.ecGlobPieces A catch _ => failure
+  guard (vars.isEmpty && atoms.size == 1 && atoms[0]! == A)
+  let AS ← withAppArg delab
+  `(glob $AS)
 
 end GaudisCrypt

@@ -342,8 +342,10 @@ def markReads (σ : Lean.Expr) (i : Nat) (e : Lean.Expr) : MetaM Lean.Expr := do
         if cs.isAppOfArity ``CurrentState.mk 1 && cs.appArg! == σ then
           if let some r ← mk (e.getArg! 4) then return .done r
         return .continue
-      -- a region's getter read at the globals: `F.touched_getter.get σ.globals` (EC's `glob A`)
-      if e.isAppOfArity ``Getter.get 4 && (e.getArg! 2).isAppOf ``Footprint.touched_getter &&
+      -- a region's getter read at the globals: `F.touched_getter.get σ.globals` (EC's
+      -- `glob_old A`), or `(Module.glob A).get σ.globals` (EC's `glob A`)
+      if e.isAppOfArity ``Getter.get 4 && ((e.getArg! 2).isAppOf ``Footprint.touched_getter ||
+            (e.getArg! 2).isAppOf ``Module.glob) &&
           globalsOf? (e.getArg! 3) == some σ then
         if let some r ← mk (e.getArg! 2) then
           if ← isDefEq r e then return .done r

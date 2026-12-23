@@ -179,4 +179,77 @@ theorem FVP.fvP_le_compl_of_disjoint_globals {M N : Type _} [IsModule M] [IsModu
   (FVP.fvP_le_globals A).trans <| (varsFootprint_le_compl_of_disjoint h).trans <|
     Footprint.compl_antimono (FVP.fvP_le_globals B)
 
+/-! ## `glob A` as a region
+
+The EC tactics keep regions equal across calls (`F.touched_getter`).  `glob A` (`Module.glob A`,
+the values of `A`'s global variables) is the region `varsFootprint (globalsOfModule A)`: the two
+agree exactly on the same states (`varsFootprint_globals_touched_getter_eq_iff`), which is how
+the tactics turn the region back into `glob A` in the goals they leave. -/
+
+/-- **The footprint of `varsetLens` is that of its slots**, exactly. -/
+theorem varsetLens_footprint_eq (G : Finset VariableName) :
+    (varsetLens ↑G).footprint = varsFootprint G := by
+  induction G using Finset.induction_on with
+  | empty =>
+      haveI : IsEmpty (↑(↑(∅ : Finset VariableName) : Set VariableName)) :=
+        ⟨fun ⟨v, hv⟩ => by simp at hv⟩
+      rw [Lens.footprint_eq_bot_of_subsingleton, varsFootprint_empty]
+  | insert v G hv ih =>
+      have hv' : v ∉ (↑G : Set VariableName) := hv
+      have hc : (↑(insert v G) : Set VariableName) = insert v ↑G := Finset.coe_insert v G
+      rw [varsFootprint_insert, ← ih]
+      have key : (varsetLens (insert v ↑G)).footprint =
+          (varLens v).footprint ⊔ (varsetLens ↑G).footprint := by
+        rw [varsetLens_insert v _ hv', Lens.footprint_chain, Lens.bijection_footprint,
+          Lens.liftFootprint_top, Footprint.lens_pair]
+      convert key using 3; rw [hc]
+
+/-- Two states agree on the region of the variables `G` iff they agree on each of them. -/
+theorem varsFootprint_touched_getter_eq_iff (G : Finset VariableName)
+    {a b : VariableAssignment} :
+    (varsFootprint G).touched_getter.get a = (varsFootprint G).touched_getter.get b ↔
+      ∀ v ∈ G, a v = b v := by
+  rw [← varsetLens_footprint_eq, Lens.footprint_touched_getter_eq_iff, varsetLens_get_eq_iff]
+  simp only [Finset.mem_coe]
+
+/-- **`glob A` as a region**: agreeing on the region of `A`'s globals is agreeing on `glob A`. -/
+@[simp] theorem varsFootprint_globals_touched_getter_eq_iff {M : Type _} [IsModule M] (A : M)
+    {a b : VariableAssignment} :
+    (varsFootprint (globalsOfModule A)).touched_getter.get a =
+        (varsFootprint (globalsOfModule A)).touched_getter.get b ↔
+      (Module.glob A).get a = (Module.glob A).get b := by
+  rw [varsFootprint_touched_getter_eq_iff, Module.glob_get_eq_iff]
+
+/-- Agreeing on the region of `G ∪ H` is agreeing on that of `G` and on that of `H` (`={glob A,
+glob B}` as one region). -/
+@[simp] theorem varsFootprint_union_touched_getter_eq_iff (G H : Finset VariableName)
+    {a b : VariableAssignment} :
+    (varsFootprint (G ∪ H)).touched_getter.get a = (varsFootprint (G ∪ H)).touched_getter.get b ↔
+      (varsFootprint G).touched_getter.get a = (varsFootprint G).touched_getter.get b ∧
+        (varsFootprint H).touched_getter.get a = (varsFootprint H).touched_getter.get b := by
+  simp only [varsFootprint_touched_getter_eq_iff, Finset.mem_union]
+  exact ⟨fun h => ⟨fun v hv => h v (.inl hv), fun v hv => h v (.inr hv)⟩,
+    fun ⟨h₁, h₂⟩ v hv => hv.elim (h₁ v) (h₂ v)⟩
+
+/-- The region of `glob A` contains everything `A` touches (`FVP.fvP_le_globals`), and so does
+that of any superset of its globals. -/
+theorem FVP.fvP_le_varsFootprint {M : Type _} [IsModule M] (A : M) {G : Finset VariableName}
+    (h : globalsOfModule A ⊆ G) : FVP.fvP A ≤ varsFootprint G :=
+  (FVP.fvP_le_globals A).trans (varsFootprint_mono h)
+
+/-- `touched_getter_get_ite` for EC's `glob A` (`Module.glob A`). -/
+theorem Module.glob_get_ite {M : Type _} [IsModule M] (A : M) (c : Prop) [Decidable c]
+    (a b : VariableAssignment) :
+    (Module.glob A).get (if c then a else b) =
+      if c then (Module.glob A).get a else (Module.glob A).get b :=
+  apply_ite _ _ _ _
+
+/-- A write through a lens outside `A`'s globals leaves EC's `glob A` (`Module.glob A`) as it
+is (`touched_set_of_le_compl`). -/
+theorem Module.glob_get_set_of_le_compl {M : Type _} [IsModule M] (A : M) {β : Type}
+    {X : Lens β VariableAssignment} (h : X.footprint ≤ (varsFootprint (globalsOfModule A))ᶜ)
+    (v : β) (g : VariableAssignment) :
+    (Module.glob A).get (X.set v g) = (Module.glob A).get g :=
+  (varsFootprint_globals_touched_getter_eq_iff A).mp (touched_set_of_le_compl h v g)
+
 end GaudisCrypt

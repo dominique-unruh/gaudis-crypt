@@ -200,7 +200,8 @@ macro "auto_prep" : tactic => `(tactic| (
   all_goals try glob_simp
   -- … and in the hypotheses
   all_goals try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
-    GaudisCrypt.touched_getter_get_ite, ite_self] at *
+    GaudisCrypt.Module.glob_get_set_of_le_compl, GaudisCrypt.touched_getter_get_ite,
+    GaudisCrypt.Module.glob_get_ite, ite_self] at *
   all_goals try simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true',
     Bool.not_eq_eq_eq_not, Bool.not_true, not_lt, not_le, and_true, true_and,
     indicatorE_eq_one_iff, if_true, if_false, Prod.mk.injEq, ite_self] at *

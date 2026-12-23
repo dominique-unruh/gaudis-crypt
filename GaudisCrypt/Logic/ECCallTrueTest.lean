@@ -72,9 +72,9 @@ A : Guesser
 inst✝ : Module.Declared A ∅
 m : VariableAssignment
 ⊢ equiv[ ={allGlobals} ==>
-      ={k, glob_old A} ∧
+      ={k, glob A} ∧
         ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
-          r₁ = r₂ ∧ (FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A).touched_getter.get g₂ → r₁ = true → r₂ = true ]
+          r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ → r₁ = true → r₂ = true ]
       {
       var k : ℕ;
       k <- 1;

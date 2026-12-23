@@ -278,7 +278,7 @@ example (R : ℤ → ℤ → Prop) :
 -- 2026-12-05 after `proc` itself; before, after `inline*`)
 /--
 trace: O : Orc
-⊢ equiv[ ={x, glob_old O} ==> ={r, glob_old O} ] {
+⊢ equiv[ ={x, glob O} ==> ={r, glob O} ] {
       var x : ℤ, r : ℤ;
       r <- call O.get.procedure (§x);
       r <- call O.get.procedure (§r);
@@ -290,7 +290,7 @@ trace: O : Orc
 -/
 #guard_msgs in
 example (O : Orc) :
-    equiv[ Twice(FwT(O)).main ~ Twice(O).main : ={arg, glob_old O} ==> ={res, glob_old O} ] := by
+    equiv[ Twice(FwT(O)).main ~ Twice(O).main : ={arg, glob O} ==> ={res, glob O} ] := by
   equiv_proc
   trace_state
   sim
@@ -396,9 +396,7 @@ A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
-    (fun σ₁ σ₂ ↦
-      (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-        cCount.get σ₁.globals = cCount.get σ₂.globals)
+    (fun σ₁ σ₂ ↦ (glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals)
     (GaudiProg[
         cFlag <- true;
   ])
@@ -406,12 +404,9 @@ R : ℤ → ℤ → Prop
         cFlag <- true;
   ])
     fun σ₁ σ₂ ↦
-    (() = () ∧
-        (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
       ∀ (r₁ : ℤ) (g₁ : VariableAssignment) (r₂ : ℤ) (g₂ : VariableAssignment),
-        r₁ = r₂ ∧
-            (FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A).touched_getter.get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
+        r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
           R ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₁ (ProgramState.globalL.set g₁ σ₁)))
             ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₂ (ProgramState.globalL.set g₂ σ₂)))
 ---
@@ -425,10 +420,9 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
-      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob_old A, cCount})
+  equiv_call (_ : ={glob A, cCount})
   trace_state
   all_goals sorry
 
@@ -438,24 +432,16 @@ trace: case oracle
 A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
-⊢ prhlProc
-    (fun a₁ g₁ a₂ g₂ ↦
-      a₁ = a₂ ∧
-        (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₂ ∧
-          cCount.get g₁ = cCount.get g₂)
+⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂)
     Inc.get.procedure Inc2.get.procedure fun r₁ g₁ r₂ g₂ ↦
-    r₁ = r₂ ∧
-      (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₂ ∧
-        cCount.get g₁ = cCount.get g₂
+    r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂
 
 case pre
 A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
-    (fun σ₁ σ₂ ↦
-      (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-        cCount.get σ₁.globals = cCount.get σ₂.globals)
+    (fun σ₁ σ₂ ↦ (glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals)
     (GaudiProg[
         cFlag <- true;
   ])
@@ -463,13 +449,9 @@ R : ℤ → ℤ → Prop
         cFlag <- true;
   ])
     fun σ₁ σ₂ ↦
-    (() = () ∧
-        (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
       ∀ (r₁ : ℤ) (g₁ : VariableAssignment) (r₂ : ℤ) (g₂ : VariableAssignment),
-        r₁ = r₂ ∧
-            (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A ⊔ FVP.fvP A).touched_getter.get g₂ ∧
-              cCount.get g₁ = cCount.get g₂ →
+        r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
           R ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₁ (ProgramState.globalL.set g₁ σ₁)))
             ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₂ (ProgramState.globalL.set g₂ σ₂)))
 ---
@@ -483,10 +465,9 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
-      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob_old A} ∧ §cCount{1} = §cCount{2})
+  equiv_call (_ : ={glob A} ∧ §cCount{1} = §cCount{2})
   trace_state
   all_goals sorry
 
@@ -505,9 +486,7 @@ A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
-    (fun σ₁ σ₂ ↦
-      (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-        cCount.get σ₁.globals = cCount.get σ₂.globals)
+    (fun σ₁ σ₂ ↦ (glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals)
     (GaudiProg[
         cFlag <- true;
   ])
@@ -515,12 +494,9 @@ R : ℤ → ℤ → Prop
         cFlag <- true;
   ])
     fun σ₁ σ₂ ↦
-    (() = () ∧
-        (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
       ∀ (r₁ : ℤ) (g₁ : VariableAssignment) (r₂ : ℤ) (g₂ : VariableAssignment),
-        r₁ = r₂ ∧
-            (FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A).touched_getter.get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
+        r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
           R ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₁ (ProgramState.globalL.set g₁ σ₁)))
             ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₂ (ProgramState.globalL.set g₂ σ₂)))
 ---
@@ -534,10 +510,9 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
-      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob_old Inc})
+  equiv_call (_ : ={glob Inc})
   trace_state
   all_goals sorry
 
@@ -555,20 +530,18 @@ case h
 A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (globals₁ globals₂ : VariableAssignment),
-    (FVP.fvP A).touched_getter.get globals₁ = (FVP.fvP A).touched_getter.get globals₂ ∧
-        cCount.get globals₁ = cCount.get globals₂ →
+    (glob A).get globals₁ = (glob A).get globals₂ ∧ cCount.get globals₁ = cCount.get globals₂ →
       cFlag.set true globals₁ = cFlag.set true globals₂
 -/
 #guard_msgs in
-example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
-    ={glob_old A, cCount} ==> ={res, cCount} ] := by
+example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main : ={glob A, cCount} ==> ={res, cCount} ] := by
   equiv_proc; sim
 
 -- `sim` where the callees differ: it stops there
 /--
 trace: A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
-⊢ equiv[ ={glob_old A, cCount} ==> ={r} ] {
+⊢ equiv[ ={glob A, cCount} ==> ={r} ] {
       var r : ℤ;
       cFlag <- true;
       r <- call A(Inc).procedure ();
@@ -585,7 +558,7 @@ warning: 'sim' tactic does nothing
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/
 #guard_msgs in
-example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob_old A, cCount} ==> ={res} ] := by
+example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> ={res} ] := by
   equiv_proc; sim
   trace_state
   all_goals sorry
@@ -619,7 +592,7 @@ warning: declaration uses `sorry`
 -/
 #guard_msgs in
 example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
-    ={glob_old A, cCount} ==> ¬ (10 < §cCount{2}) → ={res} ] := by
+    ={glob A, cCount} ==> ¬ (10 < §cCount{2}) → ={res} ] := by
   equiv_proc
   equiv_call (_ : 10 < §cCount, ={cCount})
   · trace_state
@@ -655,9 +628,7 @@ inst✝ : RestrictedRegion R✝ ({cCount.var} ∪ {cFlag.var})
 A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
-    (fun σ₁ σ₂ ↦
-      (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-        cCount.get σ₁.globals = cCount.get σ₂.globals)
+    (fun σ₁ σ₂ ↦ (glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals)
     (GaudiProg[
         cFlag <- true;
   ])
@@ -665,12 +636,9 @@ R : ℤ → ℤ → Prop
         cFlag <- true;
   ])
     fun σ₁ σ₂ ↦
-    (() = () ∧
-        (FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
       ∀ (r₁ : ℤ) (g₁ : VariableAssignment) (r₂ : ℤ) (g₂ : VariableAssignment),
-        r₁ = r₂ ∧
-            (FVP.fvP A).touched_getter.get g₁ = (FVP.fvP A).touched_getter.get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
+        r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ ∧ cCount.get g₁ = cCount.get g₂ →
           R ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₁ (ProgramState.globalL.set g₁ σ₁)))
             ((localVarLens "r" ℤ).get ((liftLens (localVarLens "r" ℤ)).set r₂ (ProgramState.globalL.set g₂ σ₂)))
 ---
@@ -684,8 +652,7 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
-      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
   equiv_call (_ : §cCount{1} = §cCount{2})
   trace_state
@@ -790,7 +757,7 @@ declare module A <: ADV {-cCount, -cFlag}
 -- `glob A` past a write of another module's variable (`cCount`, outside `A`): the strict `auto`
 -- reads it off (`touched_set_of_le_compl` by `fp_disjoint`), as EC's `auto` reads `glob` off the
 -- code
-example : equiv[ ={glob_old A} ==> ={glob_old A} ] {
+example : equiv[ ={glob A} ==> ={glob A} ] {
       cCount <- 0;
     } ~ {
       cCount <- 1;
@@ -804,23 +771,21 @@ example : equiv[ ={glob_old A} ==> ={glob_old A} ] {
 trace: A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (σ₁ σ₂ : ProgramState),
-    ((FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
         cFlag.get σ₁.globals = true →
       ∀ (τ₁ τ₂ : ProgramState),
         cFlag.get τ₁.globals = cFlag.get σ₁.globals ∧ True →
           cFlag.get τ₂.globals = cFlag.get σ₂.globals ∧ True →
-            §(localVarLens "r" ℤ) = §(localVarLens "r" ℤ) ∧
-                §(FVP.fvP A).touched_getter = §(FVP.fvP A).touched_getter ∧ §cCount = §cCount →
+            §(localVarLens "r" ℤ) = §(localVarLens "r" ℤ) ∧ §(glob A) = §(glob A) ∧ §cCount = §cCount →
               (localVarLens "r" ℤ).get τ₁ = (localVarLens "r" ℤ).get τ₂ ∧ cFlag.get τ₁.globals = true
 ---
 warning: declaration uses `sorry`
 -/
 #guard_msgs in
 example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
-    ={glob_old A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
+    ={glob A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
   equiv_proc
-  equiv_conseq (: _ ==> ={r, glob_old A, cCount})
+  equiv_conseq (: _ ==> ={r, glob A, cCount})
   case post => trace_state; sorry
   all_goals sorry
 
@@ -829,14 +794,12 @@ example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
 trace: A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ⊢ ∀ (σ₁ σ₂ : ProgramState),
-    ((FVP.fvP A).touched_getter.get σ₁.globals = (FVP.fvP A).touched_getter.get σ₂.globals ∧
-          cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
+    ((glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals) ∧
         cFlag.get σ₁.globals = true →
       ∀ (τ₁ τ₂ : ProgramState),
         True →
           True →
-            §(localVarLens "r" ℤ) = §(localVarLens "r" ℤ) ∧
-                §(FVP.fvP A).touched_getter = §(FVP.fvP A).touched_getter ∧ §cCount = §cCount →
+            §(localVarLens "r" ℤ) = §(localVarLens "r" ℤ) ∧ §(glob A) = §(glob A) ∧ §cCount = §cCount →
               (localVarLens "r" ℤ).get τ₁ = (localVarLens "r" ℤ).get τ₂ ∧ cFlag.get τ₁.globals = true
 ---
 warning: declaration uses `sorry`
@@ -844,9 +807,9 @@ warning: declaration uses `sorry`
 #guard_msgs in
 set_option ec.frameWrites false in
 example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
-    ={glob_old A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
+    ={glob A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
   equiv_proc
-  equiv_conseq (: _ ==> ={r, glob_old A, cCount})
+  equiv_conseq (: _ ==> ={r, glob A, cCount})
   case post => trace_state; sorry
   all_goals sorry
 

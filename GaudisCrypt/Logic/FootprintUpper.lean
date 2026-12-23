@@ -39,6 +39,21 @@ partial def solve (g : MVarId) (fuel : Nat := 64) : MetaM Unit := g.withContext 
     let g' ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``LE.le #[B, U])
     g.assign (← mkAppM ``le_trans #[pf, g'])
     solve g'.mvarId! (fuel - 1)
+  -- the variables `G` inside a joinand `varsFootprint H` of `U`, `G ⊆ H` (EC's `glob A` inside
+  -- `glob A, glob B`: `globalsOfModule A ⊆ globalsOfModule A ∪ globalsOfModule B`)
+  if X.isAppOfArity ``varsFootprint 1 then
+    let rec joinands (e : Lean.Expr) : Array Lean.Expr :=
+      match sup? e with
+      | some (a, b) => joinands a ++ joinands b
+      | none => #[e]
+    for J in joinands U do
+      unless J.isAppOfArity ``varsFootprint 1 do continue
+      if ← attempt (do
+          let hsub ← mkFreshExprMVar (← mkAppM ``HasSubset.Subset #[X.appArg!, J.appArg!])
+          let ([], _) ← Elab.runTactic hsub.mvarId! (← `(tactic|
+              (intro x hx; simp only [Finset.mem_union, hx, true_or, or_true])))
+            | failure
+          viaBound (← mkAppM ``varsFootprint_mono #[← instantiateMVars hsub])) then return
   -- a bound hypothesis `X ≤ B` (not a restriction `X ≤ Sᶜ`)
   for h in ← getLCtx do
     if h.isImplementationDetail then continue
@@ -84,7 +99,10 @@ partial def solve (g : MVarId) (fuel : Nat := 64) : MetaM Unit := g.withContext 
       let some pf ← ModuleFootprint.cachedBound M | failure
       viaBound pf) then return
   -- a definition (a module type's accessor or constructor, a named module): unfold it
-  let some M' ← unfoldDefinition? M | throwError "fp_le: no bound for{indentExpr X}"
+  let some M' ← unfoldDefinition? M | do
+    -- an abstract module: the region of its globals (EC's `glob A`, `FVP.fvP_le_globals`)
+    if ← attempt (viaBound (← mkAppM ``FVP.fvP_le_globals #[M])) then return
+    throwError "fp_le: no bound for{indentExpr X}"
   let g' ← g.replaceTargetDefEq (← mkAppM ``LE.le #[← mkAppM ``FVP.fvP #[M'], U])
   solve g' (fuel - 1)
 

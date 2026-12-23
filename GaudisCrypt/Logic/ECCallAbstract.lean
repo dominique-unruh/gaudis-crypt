@@ -191,18 +191,18 @@ open Lean Elab Tactic in
 /-- The pieces of an abstract call rule's application that depend on whether the callee is the
 functor's result (`D(O)`) or an accessor of it (`acc? = some …`, `accessorOfCall?`): the wrapper
 around the rule, the representability of the functor, and the bound of its footprint by the
-region kept equal (`inner` its bound for `D` itself). -/
-def accPieces (acc? : Option (Lean.Expr × Name)) (extS : Term) :
+region kept equal (`fple` its bound for `D` itself). -/
+def accPieces (acc? : Option (Lean.Expr × Name)) (extS : Term) (fple : Term) :
     TacticM ((Term → TacticM Term) × Term × Term) := do
   match acc? with
   | none =>
-    return (pure, ← `((Module.Declared.ecModule _ $extS).representable), ← `((by fp_le)))
+    return (pure, ← `((Module.Declared.ecModule _ $extS).representable), fple)
   | some (U, u) =>
     let US ← Term.exprToSyntax U
     return (fun inner => `(prhlProc_of_comp_accessor $US _ _ _ $inner),
       ← `((Module.representable_comp_firstOrder _ _ $extS)),
       ← `((FVP.fvP_comp_le_of_pure (by unfold $(mkIdent u):ident; dsimp only; fp_module)
-        (by fp_le))))
+        $fple)))
 
 open Lean Elab Tactic in
 /-- After a rule applied through `accPieces`: the goals that still name the composite
@@ -280,8 +280,8 @@ elab_rules (kind := equivCallInv) : tactic
       let last ← if st.isAppOfArity ``StmtWithHoles.seq 3 then TacticMisc.openStmt (st.getArg! 2)
         else pure st
       try
-        let (ext, _, C) ← abstractCall last
-        pure (some (ext, C))
+        let (ext, D, C) ← abstractCall last
+        pure (some (ext, D, C))
       catch _ => pure none
     -- an abstract callee `D(O)` (`D` declared) of a module type without `T.ext` (a product
     -- `DFUNCTIONALITY ×ₘ DPRIMITIVE`): its canonical `ext`, one oracle goal per procedure
@@ -306,10 +306,7 @@ elab_rules (kind := equivCallInv) : tactic
         accessorOfCall? last c₁
     if let some (D, O₁, O₂) := gen? then
       g.withContext do
-        let isGlob : Term → Bool := fun t => match t with
-          | `(glob_old $_) => true
-          | _ => false
-        let items := xs.getElems.filter (!isGlob ·)
+        let (atoms, items) ← ECGlob.splitGlobItems xs.getElems
         let some last := items.back?
           | throwError "equiv_call: the oracles' variables, `=\{glob A, x₁, …}`"
         let L ← items.pop.foldrM (fun x acc => `(Lens.pair $x $acc)) last
@@ -317,17 +314,13 @@ elab_rules (kind := equivCallInv) : tactic
           let Le ← Term.elabTerm L none
           Term.synthesizeSyntheticMVarsNoPostponing
           Term.exprToSyntax (← unfoldCloneAliases (← instantiateMVars Le))
-        -- the region kept equal: the `glob`s named, the callee's among them
-        let DS ← Term.exprToSyntax D
-        let globs ← xs.getElems.filterMapM fun (t : Term) => match t with
-          | `(glob_old $a) => return some (← `(glob_region $a))
-          | _ => return none
-        let globs ← if globs.isEmpty then pure #[← `(FVP.fvP $DS)] else pure globs
-        let F ← globs.pop.foldrM (fun x acc => `($x ⊔ $acc)) globs.back!
+        -- the region kept equal: `glob D` (always, as EC's), and the other `glob`s named
+        let atoms := #[D] ++ (← atoms.filterM fun a => return !(← isDefEq a D))
+        let F ← Term.exprToSyntax (← ECGlob.globsRegion atoms)
         let T ← inferType O₁
         let TS ← Term.exprToSyntax T
         let extS ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
-        let (wrap, repr, fple) ← accPieces acc? extS
+        let (wrap, repr, fple) ← accPieces acc? extS (← ECGlob.fvPLeGlobsRegion atoms)
         let inner ← wrap (← `(prhlProc_abstract_call_moduleF (L := $L) _ $extS
               $repr $F $fple ?hdisj Eq ?hc _ _ ?oracle))
         let rule ← seqCallTactic acc? inner ty
@@ -362,12 +355,16 @@ elab_rules (kind := equivCallInv) : tactic
               | throwError "equiv_call: an oracle's argument type is not countable"
           done := done.push gc
         let mut oracleGs : Array MVarId := #[]
+        let globSimpIds : Array Ident := ECGlob.globSimpDecls.toArray.map mkCIdent
         if let some go ← byTag `oracle then
           let hs := (← splitHoles go k).toArray
           for i in ecOrder do
             let h ← niceGoal hs[i]! O₁ fs₁[i]! fs₂[i]!
             let h ← (do
               let [h'] ← evalTacticAt (← `(tactic| dsimp only [globInvF])) h | pure h
+              pure h') <|> pure h
+            let h ← (do
+              let [h'] ← evalTacticAt (← `(tactic| simp only [$[$globSimpIds:ident],*])) h | pure h
               pure h') <|> pure h
             h.setTag `oracle
             oracleGs := oracleGs.push h
@@ -379,14 +376,14 @@ elab_rules (kind := equivCallInv) : tactic
               if acc?.isSome then
                 try Judgment.simpArg g' 3 [``globInvF, ``Lens.pair] [] catch _ => pure g'
               else pure g' : TacticM MVarId)
-            try Judgment.simpArg g' 3 relSimpDecls [] catch _ => pure g'
+            try Judgment.simpArg g' 3 (relSimpDecls ++ ECGlob.globSimpDecls) [] catch _ => pure g'
           else pure g'
         setGoals (oracleGs.toList ++ rest)
       return
     -- a concrete callee: `Logic/ECCallEquiv.lean`'s rule (EC's frame: what the callee does not
     -- write keeps its value), else, when that does not apply, it touches only what `={…}` names
     -- (`prhlProc_glob_module`)
-    let some (ext, C) := abs? | do
+    let some (ext, D, C) := abs? | do
       let s ← saveState
       let others := (← getGoals).filter (· != g)
       try
@@ -401,9 +398,10 @@ elab_rules (kind := equivCallInv) : tactic
           concrete callee; using the rule without a frame (what the callee does not write is \
           not kept)" (some e)
       setGoals (g :: others)
-      let Rs ← xs.getElems.mapM fun (t : Term) => match t with
-        | `(glob_old $a) => `(glob_region $a)
-        | _ => `(Lens.footprint $t)
+      let (atoms, items) ← g.withContext <| ECGlob.splitGlobItems xs.getElems
+      let Rs ← items.mapM fun t => `(Lens.footprint $t)
+      let Rs ← if atoms.isEmpty then pure Rs else g.withContext do
+        pure (Rs.push (← Term.exprToSyntax (← ECGlob.globsRegion atoms)))
       let some last := Rs.back? | throwError "equiv_call: `=\{glob M, x₁, …}`"
       let R ← Rs.pop.foldrM (fun x acc => `($x ⊔ $acc)) last
       g.withContext <| evalTactic (← `(tactic| refine prhlStmt_seq_call
@@ -411,10 +409,7 @@ elab_rules (kind := equivCallInv) : tactic
       untagGoals
       closeTagged `hM (← `(tactic| fp_le))
       return
-    let isGlob : Term → Bool := fun t => match t with
-      | `(glob_old $_) => true
-      | _ => false
-    let items := xs.getElems.filter (!isGlob ·)
+    let (atoms, items) ← g.withContext <| ECGlob.splitGlobItems xs.getElems
     let some last := items.back?
       | throwError "equiv_call: the oracles' variables, `=\{glob A, x₁, …}`"
     let L ← items.pop.foldrM (fun x acc => `(Lens.pair $x $acc)) last
@@ -423,9 +418,14 @@ elab_rules (kind := equivCallInv) : tactic
       Term.synthesizeSyntheticMVarsNoPostponing
       Term.exprToSyntax (← unfoldCloneAliases (← instantiateMVars Le))
     let extS ← Term.exprToSyntax ext
+    -- the region kept equal: `glob D` (always, as EC's), and the other `glob`s named
+    let (F, fple) ← g.withContext do
+      let atoms := #[D] ++ (← atoms.filterM fun a => return !(← isDefEq a D))
+      pure (← Term.exprToSyntax (← ECGlob.globsRegion atoms), ← ECGlob.fvPLeGlobsRegion atoms)
     g.withContext <| evalTactic (← `(tactic| refine prhlStmt_seq_call
-        (prhlProc_abstract_call_module (L := $L) _ $extS
-          (Module.Declared.ecModule _ $extS).representable ?hdisj Eq ?hc _ _ ?oracle) ?pre))
+        (prhlProc_abstract_call_moduleF (L := $L) _ $extS
+          (Module.Declared.ecModule _ $extS).representable $F $fple ?hdisj Eq ?hc _ _ ?oracle)
+        ?pre))
     untagGoals
     closeTagged `hdisj (← `(tactic| ((try simp only [Footprint.lens_pair]); fp_disjoint)))
     closeTagged `hc (← `(tactic| (apply HoleIndex.forall_single; first
@@ -443,16 +443,17 @@ elab_rules (kind := equivCallInv) : tactic
       let extC := C ++ `ext
       let [go'] ← evalTacticAt (← `(tactic| apply HoleIndex.forall_single)) go
         | throwError "equiv_call: one oracle procedure expected"
+      let globSimpIds : Array Ident := ECGlob.globSimpDecls.toArray.map mkCIdent
       let rest ← evalTacticAt (← `(tactic|
           simp only [$(mkIdent extC):ident, HoleSigs.Instantiation.lookup_zero_single,
-            $[$mkSimps:ident],*])) go'
+            $[$mkSimps:ident],*, globInvF, $[$globSimpIds:ident],*])) go'
       setGoals (gs.filter (· != go) ++ rest)
       for r in rest do r.setTag `oracle
     -- the code before the calls: its postcondition simplified as `equiv_call`'s
     let gs ← getGoals
     let gs ← gs.mapM fun g' => do
       if (← g'.getTag) == `pre then
-        try Judgment.simpArg g' 3 relSimpDecls [] catch _ => pure g'
+        try Judgment.simpArg g' 3 (relSimpDecls ++ ECGlob.globSimpDecls) [] catch _ => pure g'
       else pure g'
     -- EC's order: the oracles' judgments, then the code before the calls
     let isOracle (g' : MVarId) : TacticM Bool := return (← g'.getTag) == `oracle
@@ -485,7 +486,7 @@ elab_rules (kind := equivCallTrue) : tactic
     for x in cands do
       let s ← saveState
       try
-        evalTactic (← `(tactic| equiv_call (_ : ={glob_old $(mkIdent x)})))
+        evalTactic (← `(tactic| equiv_call (_ : ={glob $(mkIdent x)})))
         return
       catch _ => s.restore
     throwError "equiv_call (_ : True): the last statements are not calls of an abstract \

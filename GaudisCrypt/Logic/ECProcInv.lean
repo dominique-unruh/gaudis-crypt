@@ -208,6 +208,18 @@ def closeImp (g : MVarId) : TacticM (Option MVarId) := do
     s.restore
     return some g
 
+/-- The region of the regions `Rs` kept equal (`none` for none): the region of all their modules'
+globals if they are all EC's `glob A` (`varsFootprint (globalsOfModule A)`), else their `⊔`. -/
+def joinRegions (Rs : Array Lean.Expr) : TermElabM (Option Lean.Expr) := do
+  let some last := Rs.back? | return none
+  let mods := Rs.filterMap ECGlob.globModuleOf?
+  if mods.size == Rs.size then return some (← ECGlob.globsRegion mods)
+  let ss ← Rs.pop.mapM fun R => (Term.exprToSyntax R : TermElabM Term)
+  let FS ← ss.foldrM (fun x acc => `($x ⊔ $acc)) (← Term.exprToSyntax last)
+  let F ← Term.elabTerm FS none
+  Term.synthesizeSyntheticMVarsNoPostponing
+  return some (← instantiateMVars F)
+
 /-- The index of the argument `n` of a lemma with binder names `names`. -/
 def argIdx (tac : String) (names : Array Name) (n : Name) : MetaM Nat := do
   let some i := names.findIdx? (· == n) | throwError "{tac}: no argument `{n}`"
@@ -253,10 +265,10 @@ def oracleGoal (o : MVarId) (F : Lean.Expr) : TacticM MVarId := do
     for g in gs do
       if (← g.getTag).eraseMacroScopes == `o then o' := g
       else closeWritesKeep g F
-    tidy o' (← `(tactic| dsimp only [Lens.pair]))
+    ECCallUpto.globSimpGoal (← tidy o' (← `(tactic| dsimp only [Lens.pair])))
   catch _ =>
     s.restore
-    tidy o (← `(tactic| dsimp only [globInvF, Lens.pair]))
+    ECCallUpto.globSimpGoal (← tidy o (← `(tactic| dsimp only [globInvF, Lens.pair])))
 
 end ECProcInv
 
@@ -301,19 +313,10 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
     let p₂ ← mkAppM ``Module.Proc.procedure #[← lastCallee (ty.getArg! 2)]
     -- the region kept equal: the `glob`s of the goal's precondition, and those `I` names
     let mut Rs ← ECConseqFrame.regionsOf #[ty.getArg! 0]
-    for t in globs do
-      let R ← Term.elabTerm t none
-      Term.synthesizeSyntheticMVarsNoPostponing
-      let R ← instantiateMVars R
+    for a in globs do
+      let R ← ECGlob.globsRegion #[a]
       unless Rs.contains R do Rs := Rs.push R
-    let F? ← match Rs.back? with
-      | none => pure none
-      | some last => do
-        let ss ← Rs.pop.mapM fun R => (Term.exprToSyntax R : TermElabM Term)
-        let FS ← ss.foldrM (fun x acc => `($x ⊔ $acc)) (← Term.exprToSyntax last)
-        let F ← Term.elabTerm FS none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        pure (some (← instantiateMVars F))
+    let F? ← ECProcInv.joinRegions Rs
     let mut errs : Array MessageData := #[]
     for lem in ← ECProcInv.rules do
       let s ← saveState
@@ -349,6 +352,7 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
                 | exact le_rfl
                 | assumption
                 | fp_le
+                | (apply FVP.fvP_le_varsFootprint; intro x hx; simp [hx]; done)
                 | module_accessor
                 | results_nonempty
                 | ((try simp only [Footprint.lens_pair]); (repeat' apply sup_le);
@@ -371,6 +375,7 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
         let gPre ← (do
           let [p'] ← evalTacticAt (← `(tactic| dsimp only [globInvF, Lens.pair])) gPre | pure gPre
           pure p') <|> pure gPre
+        let gPre ← ECCallUpto.globSimpGoal gPre
         gPre.setTag `pre
         let oracleGs ← oracles.mapM (oracleGoal · F)
         setGoals (oracleGs.toList ++ [gPre])
@@ -428,19 +433,10 @@ def ECProcInv.regionOfGoal (I : Term) : TacticM (Option Lean.Expr) := withMainCo
     g.withContext do
       let ty ← instantiateMVars (← g.getType)
       let mut Rs ← ECConseqFrame.regionsOf #[ty.getArg! 0]
-      for t in globs do
-        let R ← Term.elabTerm t none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        let R ← instantiateMVars R
+      for a in globs do
+        let R ← ECGlob.globsRegion #[a]
         unless Rs.contains R do Rs := Rs.push R
-      match Rs.back? with
-      | none => return none
-      | some last => do
-        let ss ← Rs.pop.mapM fun R => (Term.exprToSyntax R : TermElabM Term)
-        let FS ← ss.foldrM (fun x acc => `($x ⊔ $acc)) (← Term.exprToSyntax last)
-        let F ← Term.elabTerm FS none
-        Term.synthesizeSyntheticMVarsNoPostponing
-        return some (← instantiateMVars F)
+      ECProcInv.joinRegions Rs
   finally s.restore
 
 /-- **EC's `proc (I)`** on an abstract procedure: see the module docstring.  Goals: the oracles'

@@ -197,7 +197,8 @@ elab "mem_eq_reads" : tactic => withMainContext do
         let pfS ← Term.exprToSyntax pf'
         evalTactic (← `(tactic| (
           have hmem := $pfS
-          (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl] at hmem))))
+          (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
+            GaudisCrypt.Module.glob_get_set_of_le_compl] at hmem))))
         -- `try simp only [relSimpDecls] at hmem` (`hmem` the last hypothesis), with the theorem
         -- set built once for the file (`ProofMemo.simpOnlyTheoremsOf`): the tactic resolves its
         -- seventy names at every call
@@ -351,7 +352,8 @@ elab "mem_eq_read" : tactic => withMainContext do
       let hG := mkIdent `hG_mem
       evalTactic (← `(tactic| (
         have $hG := congrArg (GaudisCrypt.Getter.get $Gs) $hs
-        (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl] at $hG:ident)
+        (try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
+          GaudisCrypt.Module.glob_get_set_of_le_compl] at $hG:ident)
         (try simp_reads_all)
         first | exact $hG | exact ($hG).symm)))
       return
