@@ -2589,6 +2589,11 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
       let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
         (Δ := $Δ) ⟨_, by moduletyping⟩)
       let some (B, hB) ← globalsBound? rhs term | return false
+      -- in order and each once, as `rhs` (else as it is)
+      let (B, hB) ← match ← rewriteToRhs B (pure ()) finish with
+        | some (B', hEq) =>
+          pure (B', ← mkAppM ``Finset.Subset.trans #[hB, ← mkAppM ``Eq.subset #[hEq]])
+        | none => pure (B, hB)
       let ty ← mkAppM ``HasSubset.Subset #[lhs, B]
       addGeneratedTheorem (ns ++ subsetId) xs ty
         (← mkAppM ``globalsOfModule_subset_of_eq_of_subset #[pf, hB])
