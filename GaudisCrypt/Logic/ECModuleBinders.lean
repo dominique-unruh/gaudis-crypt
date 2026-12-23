@@ -1,4 +1,5 @@
 import GaudisCrypt.Syntax.ModuleApplicationSyntax
+import GaudisCrypt.Syntax.Theory
 import GaudisCrypt.Logic.ModuleFootprint
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.PHoare
@@ -70,12 +71,15 @@ shown likewise. -/
     let mut rest := args.getElems.toList
     let mut out : Array Term := #[]
     let mut T := hty
+    -- The explicit application below bypasses the theory elaborator. Supply the
+    -- section arguments a cloned lemma would get in ordinary application syntax.
+    if let some (head, _, []) ← Theory.autoApply m then
+      T ← inferType head
+      out ← head.getAppArgs.mapM exprToSyntax
     let mut go := true
     -- (the binders' types, to read a concrete module at a module type of fewer procedures:
     -- metavariables for the earlier arguments, the instances found)
     let mut vars : Array Lean.Expr := #[]
-    -- (was the last module given a declared one, a variable of the context?)
-    let mut lastLocal := false
     while go do
       match T with
       | .forallE _ d b bi =>
@@ -90,7 +94,7 @@ shown likewise. -/
           tryCatchRuntimeEx (v.mvarId!.assign (← synthInstance dty)) fun _ => pure ()
         if bi.isExplicit then
           match rest with
-          | a :: as =>
+          | a :: remaining =>
             let t ← ModuleApplication.ecModTerm a
             let dty ← instantiateMVars dty
             let view? ← ModuleApplication.structuralView? t dty
@@ -103,32 +107,27 @@ shown likewise. -/
             out := out.push (← match view? with
               | some v => pure v
               | none => if isModTy then do `((($t :) : $(← exprToSyntax dty))) else pure t)
-            let lctx ← getLCtx
-            lastLocal := match a with
-              | `(ec_mod| $x:ident) => (lctx.findFromUserName? x.getId).isSome
-              | _ => false
-            rest := as
+            rest := remaining
           | [] => go := false
         else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.Declared then
-          -- a declared module's restriction is an instance; a concrete module's is shown (no
-          -- instance search first: over a large restriction it runs long before it fails)
-          out := out.push (← if lastLocal then
-              `((by first | infer_instance | fp_disjoint))
-            else `((by first | fp_disjoint | infer_instance)))
+          -- Even a declared module may need weakening through a clone's variable aliases.
+          -- Keep the fast path reducible. Full definitional equality can compute the
+          -- entire union of names before the restriction solver even gets a turn.
+          out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
         else if !bi.isInstImplicit && d.getAppFn.isConstOf ``Finset && !rest.isEmpty then
           -- the region of `declare module D … with glob R`, an implicit argument of the
           -- section's lemmas: named in the list as well
           match rest with
-          | a :: as =>
+          | a :: remaining =>
             out := out.push (← ModuleApplication.ecModTerm a)
-            rest := as
+            rest := remaining
           | [] => pure ()
         else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.ECGlob then
           -- (`declare module D … with glob R`: the region's instances, for a region given in
           -- the list, `L(M, (R ∪ {x.var}))`)
-          out := out.push (← `((by first | infer_instance | fp_disjoint)))
+          out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
         else if bi.isInstImplicit && d.getAppFn.isConstOf ``RestrictedRegion then
-          out := out.push (← `((by first | infer_instance | fp_disjoint)))
+          out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
         else out := out.push (← `(_))
         if go then
           T := b

@@ -376,7 +376,7 @@ module SecondPreimage2 using (A : AdvSecondPreimage, F : RO_T) {
 -- EC's `D1(A, F)`, used as the `RO_Distinguisher` `D1(A)` (`RO_LRO_D (D1(A))`): `A` is a Lean
 -- parameter, so that `D1 A` is a module of its own; `D1(A, F)` is still written as in EC.  Its
 -- `distinguish` takes that type's `unit`.
-module D1 (A : AdvSecondPreimage) using (F : RO_T) {
+module D1 (A : AdvSecondPreimage) using (F : RO_T) : (procmod (Unit) → Bool) {
   proc distinguish (_x : Unit) : Bool {
     var b : Bool;
     b <- call SecondPreimage2(A, F).main ($D1.m1);

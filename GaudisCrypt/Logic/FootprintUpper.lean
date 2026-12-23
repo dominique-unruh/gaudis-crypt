@@ -39,21 +39,18 @@ partial def solve (g : MVarId) (fuel : Nat := 64) : MetaM Unit := g.withContext 
     let g' ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``LE.le #[B, U])
     g.assign (← mkAppM ``le_trans #[pf, g'])
     solve g'.mvarId! (fuel - 1)
-  -- the variables `G` inside a joinand `varsFootprint H` of `U`, `G ⊆ H` (EC's `glob A` inside
-  -- `glob A, glob B`: `globalsOfModule A ⊆ globalsOfModule A ∪ globalsOfModule B`)
-  if X.isAppOfArity ``varsFootprint 1 then
-    let rec joinands (e : Lean.Expr) : Array Lean.Expr :=
-      match sup? e with
-      | some (a, b) => joinands a ++ joinands b
-      | none => #[e]
-    for J in joinands U do
-      unless J.isAppOfArity ``varsFootprint 1 do continue
-      if ← attempt (do
-          let hsub ← mkFreshExprMVar (← mkAppM ``HasSubset.Subset #[X.appArg!, J.appArg!])
-          let ([], _) ← Elab.runTactic hsub.mvarId! (← `(tactic|
-              (intro x hx; simp only [Finset.mem_union, hx, true_or, or_true])))
-            | failure
-          viaBound (← mkAppM ``varsFootprint_mono #[← instantiateMVars hsub])) then return
+  -- Route bounds into regions of named globals through the same subset solver
+  -- as restrictions. This includes applications, projections and module records.
+  let rec joinands (e : Lean.Expr) : Array Lean.Expr :=
+    match sup? e with
+    | some (a, b) => joinands a ++ joinands b
+    | none => #[e]
+  for J in joinands U do
+    unless J.isAppOfArity ``varsFootprint 1 do continue
+    if ← attempt (do
+        let (G, pf) ← RestrictionSolver.bound X
+        let hsub ← RestrictionSolver.subset G J.appArg!
+        viaBound (← mkAppM ``le_trans #[pf, ← mkAppM ``varsFootprint_mono #[hsub]])) then return
   -- a bound hypothesis `X ≤ B` (not a restriction `X ≤ Sᶜ`)
   for h in ← getLCtx do
     if h.isImplementationDetail then continue

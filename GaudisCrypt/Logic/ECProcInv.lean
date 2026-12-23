@@ -89,20 +89,17 @@ namespace ECProcInv
 open Lean Meta Elab Tactic
 
 /-- The global variables (lenses into the globals, the components of a `Lens.pair`) and the
-regions (`F` of `F.touched_getter`) that the condition `e` of a procedure judgment reads. -/
+regions (including `Module.glob`) that the condition `e` of a procedure judgment reads. -/
 def readsOf (e : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) := do
   let e ← instantiateMVars e
   let lenses ← IO.mkRef (#[] : Array Lean.Expr)
-  let regions ← IO.mkRef (#[] : Array Lean.Expr)
   Meta.forEachExpr e fun t => do
     if t.hasLooseBVars || !(t.isApp || t.isConst || t.isFVar) then return
-    if t.isAppOfArity ``Footprint.touched_getter 2 then
-      unless (← regions.get).contains t.appArg! do regions.modify (·.push t.appArg!)
-    else if !t.isAppOf ``Lens.pair then
+    if !t.isAppOf ``Lens.pair then
       let some ty ← observing? (do whnfR (← inferType t)) | return
       if ty.isAppOfArity ``Lens 2 && (ty.getArg! 1).isConstOf ``VariableAssignment then
         unless (← lenses.get).contains t do lenses.modify (·.push t)
-  return (← lenses.get, ← regions.get)
+  return (← lenses.get, ← ECConseqFrame.regionsOf #[e])
 
 /-- The procedure `i` (argument `3` or `4`) of the goal `prhlProc A p₁ p₂ B` as `q`: the same
 term, or a procedure with the same body (the two unfolded, `Flatten.unfoldProcedure`: a module
@@ -176,7 +173,11 @@ def closeImp (g : MVarId) : TacticM (Option MVarId) := do
   if ← g.isAssigned then return none
   let s ← saveState
   try
-    let [g'] ← withoutRecover <| evalTacticAt (← `(tactic| (intros; try cases_type* And))) g
+    -- Compare agreements on the same representation before proving inclusions.
+    let [g'] ← withoutRecover <| evalTacticAt (← `(tactic| (
+      try simp only [← varsFootprint_globals_touched_getter_eq_iff]
+      intros
+      try cases_type* And))) g
       | return none
     let Rs ← ECConseqFrame.regionsOf #[← g'.getType]
     let mut g' := g'
@@ -193,7 +194,7 @@ def closeImp (g : MVarId) : TacticM (Option MVarId) := do
           let gNew ← g'.withContext do
             let le ← mkAppM ``LE.le #[R, tg.appArg!]
             let hle ← mkFreshExprSyntheticOpaqueMVar le
-            let [] ← withoutRecover <| evalTacticAt (← `(tactic| fp_sub)) hle.mvarId!
+            let [] ← withoutRecover <| evalTacticAt (← `(tactic| first | fp_sub | fp_le)) hle.mvarId!
               | throwError "left"
             let pf ← mkAppM ``Footprint.touched_getter_eq_of_le #[hle, d.toExpr]
             let (_, gNew) ← (← g'.assert `hglob (← inferType pf) pf).intro1P
@@ -355,6 +356,7 @@ def ECProcInv.byRule (I : Term) : TacticM Unit := withMainContext do
                 | (apply FVP.fvP_le_varsFootprint; intro x hx; simp [hx]; done)
                 | module_accessor
                 | results_nonempty
+                | (rw [Footprint.le_compl_comm, Lens.footprint_eq_bot_of_subsingleton] <;> exact bot_le)
                 | ((try simp only [Footprint.lens_pair]); (repeat' apply sup_le);
                     all_goals fp_disjoint))) m'.mvarId!
               | throwError "a premise is left"

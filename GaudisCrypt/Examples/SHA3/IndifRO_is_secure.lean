@@ -128,7 +128,7 @@ module FM using (C : CONSTRUCTION, P : PRIMITIVE) : SRO.RO.RO_T {
   };
 }
 
-module DColl (A : AdvCollision) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DColl (A : AdvCollision) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish = Collision(A, FInit(F)).main;
 }
 
@@ -171,7 +171,7 @@ theorem coll_resistant_if_indifferentiable [Countable f_in] (m : VariableAssignm
                 · sim
                 · phoare_proc; phoare_auto
                   exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
-          _ ≤ _ := RO_is_collision_resistant A m
+          _ ≤ _ := RO_is_collision_resistant(A) m
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
 
 end
@@ -180,7 +180,7 @@ end Collision
 
 module_var DPre.h : f_out
 
-module DPre (A : AdvPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DPre (A : AdvPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call Preimage(A, FInit(F)).main ($DPre.h);
@@ -229,7 +229,7 @@ theorem preimage_resistant_if_indifferentiable [Countable f_in] (m : VariableAss
                 · phoare_proc; phoare_auto
                   exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
 
-          _ ≤ _ := RO_is_preimage_resistant A m hash
+          _ ≤ _ := RO_is_preimage_resistant(A) m hash
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
 
 end
@@ -238,7 +238,7 @@ end Preimage
 
 module_var D2Pre.m2 : f_in
 
-module D2Pre (A : AdvSecondPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module D2Pre (A : AdvSecondPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call SecondPreimage(A, FInit(F)).main ($D2Pre.m2);
@@ -290,7 +290,7 @@ theorem second_preimage_resistant_if_indifferentiable [Countable f_in] [Countabl
                 · sim
                 · phoare_proc; phoare_auto
                   exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
-          _ ≤ _ := RO_is_second_preimage_resistant A m mess
+          _ ≤ _ := RO_is_second_preimage_resistant(A) m mess
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
 
 end

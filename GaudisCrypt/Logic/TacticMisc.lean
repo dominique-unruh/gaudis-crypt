@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.Judgment
 import GaudisCrypt.Logic.ECReport
+import GaudisCrypt.Language.ModuleGlobals
 
 /-!
 # Meta helpers for statement rewriting
@@ -748,6 +749,12 @@ a goal a rule leaves about the states whose reads do not generalize gets its ins
 (`normInst`) and is tried again. -/
 def isStrict : CoreM Bool := return ec.strict.get (← getOptions)
 
+/-- Concrete `glob` now builds a tuple of getters directly. Split it before
+generalizing reads, just as for a tuple recovered from a footprint. -/
+private def hasGlobTuple (e : Lean.Expr) : Bool :=
+  (e.find? fun t => t.isAppOfArity ``Footprint.touched_getter 2 ||
+    t.isAppOfArity ``Getter.pair 5).isSome
+
 /-- A region of variables, `X.footprint = R` (`X` their `Lens.pair`): equal on it is equal on
 `X` (EC's `={glob C}` as `={C.c, C.queries}`). -/
 theorem touched_getter_eq_iff_of_lens {β : Type} {X : Lens β VariableAssignment}
@@ -789,9 +796,10 @@ def globTuples (g : MVarId) : MetaM MVarId :=
     StepProfile.step "reads: glob tuples" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
   -- nothing to do without a region (the walk below opens every binder of the goal)
-  if (ty.find? (·.isAppOfArity ``Footprint.touched_getter 2)).isNone then return g
+  unless hasGlobTuple ty do return g
   let mut thms : SimpTheorems := {}
-  let mut found := false
+  let mut found := (ty.find? (·.isAppOfArity ``Getter.pair 5)).isSome
+  if found then thms ← thms.addConst ``Getter.pair_get
   let mut seen : Array Lean.Expr := #[]
   let cands := (← (Meta.transform (m := StateT (Array Lean.Expr) MetaM) ty (pre := fun e => do
     if e.isAppOfArity ``Footprint.touched_getter 2 then
@@ -837,7 +845,7 @@ def globTuplesAll (g : MVarId) : MetaM MVarId := do
     for d in ← getLCtx do
       if d.isImplementationDetail then continue
       let t ← instantiateMVars d.type
-      if (t.find? (·.isAppOfArity ``Footprint.touched_getter 2)).isSome then hs := hs.push d.fvarId
+      if hasGlobTuple t then hs := hs.push d.fvarId
     pure hs
   if hs.isEmpty then return g
   let (fvs, g1) ← g.revert hs (preserveOrder := true)

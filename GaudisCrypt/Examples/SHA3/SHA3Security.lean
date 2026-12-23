@@ -194,23 +194,6 @@ two games differ in `Cntr.c` (written on the right only); EC's invariant `={glob
 glob Perm} /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter, Cntr)` is the states equal outside
 `realL` with `realI` on its contents (the adversary is outside `realL`). -/
 
-/-- `Sponge` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge.Sponge ≤ ⊥ := by
-  fp_module
-
-/-! ### The sections' side conditions: adversaries, distinguishers, the simulator -/
-
-set_option maxHeartbeats 4000000 in
-/-- `Simulator` touches its maps and `Gconcl_list.BIRO2.IRO.mp`.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Simulator : FVP.fvP Simulator ≤ (Simulator.m).footprint ⊔
-    ((Simulator.mi).footprint ⊔ ((Simulator.paths).footprint ⊔
-      (Gconcl_list.BIRO2.IRO.mp).footprint)) := by
-  have h : FVP.fvP Simulator ≤ (Lens.pair Simulator.m (Lens.pair Simulator.mi
-      (Lens.pair Simulator.paths Gconcl_list.BIRO2.IRO.mp))).footprint := by
-    fp_module (Lens.pair Simulator.m (Lens.pair Simulator.mi
-      (Lens.pair Simulator.paths Gconcl_list.BIRO2.IRO.mp)))
-  simpa only [Footprint.lens_pair] using h
-
 /-! ## The section `Preimage`, with `declare module A <: SRO.AdvPreimage {…, -DPre}` and
 `declare axiom A_ll` (its local declarations in the namespace `Preimage`) -/
 
@@ -272,7 +255,9 @@ open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr)
 
 /-! ## `clone import IndifRO_is_secure as S with …` (EC l. 80–100) -/
 
-clone import GaudisCrypt.SHA3.IndifRO_is_secure as S with
+-- This clone includes both the random oracle and indifferentiability theories.
+set_option maxHeartbeats 1000000 in
+clone GaudisCrypt.SHA3.IndifRO_is_secure as S with
   type block <- block × capacity, type f_in <- List Bool, type f_out <- f_out,
   op sampleto <- dout,
   op bound <-
@@ -298,6 +283,7 @@ clone import GaudisCrypt.SHA3.IndifRO_is_secure as S with
        have h1 : 0 ≤ (size m + 1) / r := Int.ediv_nonneg (by unfold size; omega) hr.le
        have := le_max_right ((size_out + r - 1) / r - 1) 0
        omega)
+open S
 
 /-! ## The file's modules (EC l. 62–123) -/
 
@@ -345,137 +331,14 @@ module DFSetSize using (F : DFUNCTIONALITY) : Indiff0.DFUNCTIONALITY {
   };
 }
 
-/-! ## The globals of the file's modules, and the modules under the clone's module types
-
-EC reads a concrete module's globals off its code, and a module of a sponge module type is one
-of the clone's.  Here the bounds are stated (`@[fp_bound]`, `Module.GlobBound` at the clone's
-module types: what the clone's lemmas ask). -/
+/-! ## Module adapters -/
 
 -- EC's `module (DSetSize (D : Indiff0.DISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY)
 -- (P : DPRIMITIVE) = D(DFSetSize(F),P)`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module DSetSize (D : Indiff0.DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DSetSize (D : Indiff0.DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish = D(DFSetSize(F), P).distinguish;
 }
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the nest of `DPre`, `Preimage`, `Bounder`
-/-- `DSetSize(DPre(A))` touches `A`'s variables, `SRO.Counter.c`, `SRO.Bounder.bounder` and
-`DPre.h` (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_DSetSize_DPre (A : SRO.AdvPreimage) :
-    FVP.fvP (DSetSize (DPre A)) ≤ FVP.fvP A ⊔
-      (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint)) := by
-  have h : FVP.fvP (DSetSize (DPre A)) ≤ FVP.fvP A ⊔
-      (Lens.pair SRO.Counter.c (Lens.pair SRO.Bounder.bounder DPre.h)).footprint := by
-    fp_module (Lens.pair SRO.Counter.c (Lens.pair SRO.Bounder.bounder DPre.h))
-  simpa only [Footprint.lens_pair] using h
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the nest of `D2Pre`, `SecondPreimage`, `Bounder`
-/-- `DSetSize(D2Pre(A))` touches `A`'s variables, `SRO.Counter.c`, `SRO.Bounder.bounder` and
-`D2Pre.m2` (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_DSetSize_D2Pre (A : SRO.AdvSecondPreimage) :
-    FVP.fvP (DSetSize (D2Pre A)) ≤ FVP.fvP A ⊔
-      (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint)) := by
-  have h : FVP.fvP (DSetSize (D2Pre A)) ≤ FVP.fvP A ⊔
-      (Lens.pair SRO.Counter.c (Lens.pair SRO.Bounder.bounder D2Pre.m2)).footprint := by
-    fp_module (Lens.pair SRO.Counter.c (Lens.pair SRO.Bounder.bounder D2Pre.m2))
-  simpa only [Footprint.lens_pair] using h
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob DSetSize(D2Pre(A))`: `glob A` (the region given for `A`), `SRO.Counter.c`,
-`SRO.Bounder.bounder` and `D2Pre.m2`. -/
-instance instECGlobDSetSizeD2Pre (A : SRO.AdvSecondPreimage) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (DSetSize (D2Pre A))
-      (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint))) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_DSetSize_D2Pre A),
-    (fvP_DSetSize_D2Pre A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint)),
-      hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the nest of `DColl`, `Collision`, `Bounder`
-/-- `DSetSize(DColl(A))` touches `A`'s variables, `SRO.Counter.c` and `SRO.Bounder.bounder` (EC
-reads the globals off the code). -/
-@[fp_bound] theorem fvP_DSetSize_DColl (A : SRO.AdvCollision) :
-    FVP.fvP (DSetSize (DColl A)) ≤ FVP.fvP A ⊔
-      (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint) := by
-  have h : FVP.fvP (DSetSize (DColl A)) ≤ FVP.fvP A ⊔
-      (Lens.pair SRO.Counter.c SRO.Bounder.bounder).footprint := by
-    fp_module (Lens.pair SRO.Counter.c SRO.Bounder.bounder)
-  simpa only [Footprint.lens_pair] using h
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob DSetSize(DColl(A))`: `glob A` (the region given for `A`), `SRO.Counter.c` and
-`SRO.Bounder.bounder`. -/
-instance instECGlobDSetSizeDColl (A : SRO.AdvCollision) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (DSetSize (DColl A))
-      (R ⊔ (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint)) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_DSetSize_DColl A),
-    (fvP_DSetSize_DColl A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint),
-      hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob DSetSize(DPre(A))`: `glob A` (the region given for `A`), `SRO.Counter.c`,
-`SRO.Bounder.bounder` and `DPre.h`. -/
-instance instECGlobDSetSizeDPre (A : SRO.AdvPreimage) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (DSetSize (DPre A))
-      (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint))) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_DSetSize_DPre A),
-    (fvP_DSetSize_DPre A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint)),
-      hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
-
-/-- `CSetSize(Sponge)` has no globals (EC reads it off the code), at the clone's module type. -/
-@[fp_bound] theorem fvP_CSetSize_Sponge :
-    @FVP.fvP Indiff0.CONSTRUCTION _ (CSetSize Sponge) ≤ ⊥ := by
-  (fp_module)
-
-instance : @Module.GlobBound Indiff0.CONSTRUCTION _ (CSetSize Sponge) ⊥ :=
-  ⟨fvP_CSetSize_Sponge, by fp_finite⟩
-
-/-- `FGetSize` has no globals. -/
-@[fp_bound] theorem fvP_FGetSize : FVP.fvP FGetSize ≤ ⊥ := by
-  (fp_module)
-
-set_option maxHeartbeats 2000000 in
--- `fp_module` through `Perm`'s procedures
-/-- `Perm` touches `Perm.m`, `Perm.mi`, at the clone's module type (`Perm` is an
-`Indiff0.PRIMITIVE` by definition). -/
-@[fp_bound] theorem fvP_Perm :
-    @FVP.fvP Indiff0.PRIMITIVE _ Perm ≤ Perm.m.footprint ⊔ Perm.mi.footprint := by
-  rw [← Footprint.lens_pair]
-  fp_module (Lens.pair Perm.m Perm.mi)
-
-instance : @Module.GlobBound Indiff0.PRIMITIVE _ Perm (Perm.m.footprint ⊔ Perm.mi.footprint) :=
-  ⟨fvP_Perm, by fp_finite⟩
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the simulator's three procedures
-/-- `SimSetSize(Simulator)` touches `Simulator`'s maps and `Gconcl_list.BIRO2.IRO.mp` (EC reads
-it off the code), at the clone's module type. -/
-@[fp_bound] theorem fvP_SimSetSize_Simulator :
-    @FVP.fvP Indiff0.SIMULATOR _ (SimSetSize Simulator) ≤ Simulator.m.footprint ⊔
-      Simulator.mi.footprint ⊔ Simulator.paths.footprint ⊔
-      Gconcl_list.BIRO2.IRO.mp.footprint := by
-  refine (FVP.fvP_comp_le _ _).trans (sup_le
-    (GaudisCrypt.SHA3.SHA3Security.fvP_Simulator.trans ?_) (fvP_FGetSize.trans bot_le))
-  simp only [sup_assoc, le_refl]
-
-instance : @Module.GlobBound Indiff0.SIMULATOR _ (SimSetSize Simulator)
-    (Simulator.m.footprint ⊔ Simulator.mi.footprint ⊔ Simulator.paths.footprint ⊔
-      Gconcl_list.BIRO2.IRO.mp.footprint) :=
-  ⟨fvP_SimSetSize_Simulator, by fp_finite⟩
 
 /-! ## Section `Preimage` (EC l. 125–475) -/
 
@@ -566,12 +429,6 @@ theorem dlist_to_list (a : f_out) : (dlist dbool size_out).1 {to_list a} = dout.
   rw [← map_mu1_inj dout (f := to_list) Params.to_list_inj a]
   exact congrArg (fun μ : SubProbability (List Bool) => μ.1 {to_list a})
     Params.dout_equal_dlist.symm
-
-/-- `Sample.sample` and `LoopSnoc.sample` have no variables (EC reads it off the code): the frame
-of `call Sample_LoopSnoc_eq`. -/
-@[fp_bound] theorem fvP_Prog_Sample_sample : FVP.fvP Prog.Sample.sample ≤ ⊥ := by fp_module
-
-@[fp_bound] theorem fvP_Prog_LoopSnoc_sample : FVP.fvP Prog.LoopSnoc.sample ≤ ⊥ := by fp_module
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: both cases of the oracle, each with a loop
@@ -910,11 +767,9 @@ variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F
 
 include R A_ll
 
+set_option maxRecDepth 4000 in
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracle
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of the lemmas applied)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_preimage_resistant &m ha :
 (DPre.h{m} = ha) =>
 Pr[SRO.Preimage(A, FM(CSetSize(Sponge), Perm)).main(ha) @ &m : res] <=
@@ -932,9 +787,9 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   rw [div_eq_mul_inv ((sigma + 1 : ℤ) : ℝ), ← doutE1 ha]
   -- EC: rewrite(preimage_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m ha
   --       init_ha).
-  refine S.preimage_resistant_if_indifferentiable A (CSetSize Sponge) Perm m ha init_ha ?_
+  refine S.preimage_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m ha init_ha ?_
   -- EC: exists (SimSetSize(Simulator))=>//=; split.
-  refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
+  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -1097,7 +952,8 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)),
-    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ DPre.h.footprint)))) m ?_
+    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder,
+      Lens.globalVarName DPre.h})) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp; auto.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1159,11 +1015,9 @@ variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F
 
 include R A_ll
 
+set_option maxRecDepth 4000 in
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracle
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of the lemmas applied)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_second_preimage_resistant &m mess :
 (D2Pre.m2{m} = mess) =>
 Pr[SRO.SecondPreimage(A, FM(CSetSize(Sponge), Perm)).main(mess) @ &m : res] <=
@@ -1182,10 +1036,10 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   rw [div_eq_mul_inv ((sigma + 1 : ℤ) : ℝ), ← doutE1 default]
   -- EC: rewrite(second_preimage_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m
   --       mess init_mess).
-  refine S.second_preimage_resistant_if_indifferentiable A (CSetSize Sponge) Perm m mess
+  refine S.second_preimage_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m mess
     init_mess ?_
   -- EC: exists (SimSetSize(Simulator)); split.
-  refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
+  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -1510,7 +1364,8 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(D2Pre(A)),
-    (R ⊔ (SRO.Counter.c.footprint ⊔ (SRO.Bounder.bounder.footprint ⊔ D2Pre.m2.footprint)))) m ?_
+    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder,
+      Lens.globalVarName D2Pre.m2})) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1576,11 +1431,9 @@ variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F
 
 include R A_ll
 
+set_option maxRecDepth 4000 in
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracle
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of the lemmas applied)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_coll_resistant &m :
 Pr[SRO.Collision(A, FM(CSetSize(Sponge), Perm)).main() @ &m : res] <=
 (limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r +
@@ -1594,9 +1447,9 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   -- EC: rewrite -(doutE1 witness).
   rw [div_eq_mul_inv (((sigma * (sigma - 1) + 2 : ℤ) : ℝ) / 2), ← doutE1 default]
   -- EC: rewrite (coll_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m).
-  refine S.coll_resistant_if_indifferentiable A (CSetSize Sponge) Perm m ?_
+  refine S.coll_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m ?_
   -- EC: exists (SimSetSize(Simulator)); split.
-  refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩
+  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -1900,7 +1753,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(DColl(A)),
-    (R ⊔ (SRO.Counter.c.footprint ⊔ SRO.Bounder.bounder.footprint))) m ?_
+    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder})) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp
@@ -1946,23 +1799,13 @@ module X using (F : SRO.Oracle) : SRO.Oracle {
 -- EC's `module AdvCollisionSHA3 (A : SRO.AdvCollision) (F : SRO.Oracle)`, with `A` a Lean
 -- parameter so that `AdvCollisionSHA3 A` is an `SRO.AdvCollision`
 set_option linter.gaudisCrypt.using false in
-module AdvCollisionSHA3 (A : SRO.AdvCollision) using (F : SRO.Oracle) {
+module AdvCollisionSHA3 (A : SRO.AdvCollision) using (F : SRO.Oracle) : (procmod () → (List Bool × List Bool)) {
   proc guess () : (List Bool × List Bool) {
     var m1 : List Bool, m2 : List Bool;
     m1, m2 <- call A(X(F)).guess ();
     return ($m1 ++ [false, true], $m2 ++ [false, true])
   };
 }
-
-/-- `AdvCollisionSHA3(A)` touches `A`'s variables only (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_AdvCollisionSHA3 (A : SRO.AdvCollision) :
-    FVP.fvP (AdvCollisionSHA3 A) ≤ FVP.fvP A := by
-  (fp_module)
-
-/-- EC's `glob AdvCollisionSHA3(A)`: `glob A`. -/
-instance instECGlobAdvCollisionSHA3 (A : SRO.AdvCollision) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (AdvCollisionSHA3 A) R :=
-  ⟨h.finite.mono (fvP_AdvCollisionSHA3 A), (fvP_AdvCollisionSHA3 A).trans h.le, h.base⟩
 
 namespace SHA3_Collision
 
@@ -1991,10 +1834,6 @@ variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F
 
 include R A_ll
 
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`AdvCollisionSHA3(A)` against the modules of
--- `Sponge_coll_resistant`)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma SHA3_coll_resistant &m :
 Pr[SRO.Collision(AdvCollisionSHA3(A), FM(CSetSize(Sponge), Perm)).main() @ &m : res] <=
 (limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r +

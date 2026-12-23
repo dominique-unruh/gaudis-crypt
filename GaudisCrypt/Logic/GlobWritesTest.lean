@@ -80,6 +80,14 @@ example (σ σ' : VariableAssignment) :
   glob_tuples
   exact Iff.rfl
 
+-- The getter tuple produced by a concrete glob must split before reads are generalized.
+example (σ τ : VariableAssignment)
+    (h : (Getter.pair gwCount.toGetter gwMap.toGetter).get σ =
+      (Getter.pair gwCount.toGetter gwMap.toGetter).get τ) :
+    gwCount.get σ = gwCount.get τ ∧ gwMap.get σ = gwMap.get τ := by
+  glob_tuples
+  exact h
+
 /-- `M` also reads `gwRead`: its region is not its writes', left as it is. -/
 example (σ σ' : VariableAssignment)
     (h : (FVP.fvP M).touched_getter.get σ = (FVP.fvP M).touched_getter.get σ') :
@@ -106,11 +114,10 @@ example (g : VariableAssignment) :
   fail_if_success glob_set_present
   rfl
 
-/-! ### A bound `fp_module` cannot prove is no bound
+/-! ### Globals of a wrapped concrete module
 
-`Wrap(M)`, a functor applied to a concrete module, is bounded by `FVP.fvP M`; `fp_module`, meeting
-`M`'s variables in the code, cannot show it.  The footprint read off the code is then none (not a
-`sorry`, cached, with an error logged in the caller's proof), and `fp_disjoint` fails. -/
+`Wrap(M)` calls `M.f`. The globals of its callee suffice to exclude `gwOther`.
+The wrapper can still read `gwRead` and write `gwMap` through the call to `Fill.fill`. -/
 
 set_option linter.gaudisCrypt.using false in
 module Wrap (P : Two) {
@@ -122,8 +129,12 @@ module Wrap (P : Two) {
 }
 
 #guard_msgs in
+example : FVP.fvP (Wrap M) ≤ (gwOther.footprint)ᶜ := by fp_disjoint
+
+#guard_msgs in
 example : True := by
-  fail_if_success have : FVP.fvP (Wrap M) ≤ (gwOther.footprint)ᶜ := by fp_disjoint
+  fail_if_success have : FVP.fvP (Wrap M) ≤ (gwRead.footprint)ᶜ := by fp_disjoint
+  fail_if_success have : FVP.fvP (Wrap M) ≤ (gwMap.footprint)ᶜ := by fp_disjoint
   trivial
 
 /-! ### A module of procedure aliases

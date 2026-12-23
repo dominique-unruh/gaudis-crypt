@@ -88,9 +88,8 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
 * GAP 11 (closed 2026-12-06): `bs` has one type on the left (bits) and another on the right
   (blocks); it is `§bs{1}`, `§bs{2}` as in EC, also in the relations of `equiv_trans`, whose
   names are those of each relation's own two programs (the 160 reads had the lens).
-* `call (_ : ={HybridIROEager.mp})` on the concrete `fill_in` needs its footprint, which EC reads
-  off the code: `fvP_HybridIROEager_fill_in`, `fvP_BIRO_IRO_fill_in` (`@[fp_bound]`).  The
-  callee's goal (EC: `if=> //; wp; rnd; auto`) is then closed by the tactic.
+* `call (_ : ={HybridIROEager.mp})` on the concrete `fill_in` uses the globals computed from
+  its code. The tactic closes the callee's goal (EC's `if=> //; wp; rnd; auto`).
 * GAP 12 (closed 2026-11-21): the strict `auto` and `equiv_skip` ran out of recursion depth on a
   goal whose conditions have `bs{1} = take n1 bs{2}` next to `={bs}`; EC's `skip; smt(take_size)`
   since the closers' runtime limits are caught (2026-11-21).
@@ -116,8 +115,8 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   (`init { }`, `f {F.f}`, `fi {F.f}`); a module type here has no such lists.  `f` and `fi` may
   call all of the oracle, which needs no hypothesis.  `init` may call nothing: the final section
   states that as the promise `BlockSim_init : Module.CallsNoOracle PRIMITIVE.init BlockSim`
-  (`init` is the same procedure at every oracle; `Logic/CallsNoOracle.lean`).  From it:
-  `BlockSim_init_call` for EC's `call (_ : true)` on `BlockSim(F).init`.  EC's `proc (I)` on
+  (`init` is the same procedure at every oracle, `Logic/CallsNoOracle.lean`). This lets
+  `equiv_call` handle `BlockSim(F).init` with a constant invariant and the two framed modules. EC's `proc (I)` on
   `BlockSim(F).f`, `.fi` is `equiv_proc (I)` (`Logic/ECProcInv.lean`), as on any procedure of a
   declared functor.
   EC's `swap` past `BlockSim(F).init` has no footprint to check (the oracle list is known for
@@ -140,11 +139,6 @@ Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
   (`Logic/ECProcInv.lean`), which frames what the procedures do not write and closes the two
   implications when they are trivial; a section's module that `H`'s procedures do not name is
   given (`RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f BlockSim`).
-* The frames need the footprints of the concrete modules (`@[fp_bound]` lemmas
-  before the final section, each by `fp_module`).  Two traps: `omit [BlockSponge.Params]` on such
-  a lemma makes `fp_module` fail on a procedure that calls another one (the unfolding
-  lemma takes the instance), and a bound stated after `include R` takes `R` as an
-  argument and is not found.
 
 ## `Sponge_Raise_BlockSponge_f` in EC's form — the second tactic experiment
 
@@ -401,7 +395,7 @@ module RaiseFun using (F : BlockSponge.DFUNCTIONALITY) : DFUNCTIONALITY {
 -- alias (since 2026-12-05; before, it called `D`, exception E5)
 set_option linter.gaudisCrypt.using false in
 module LowerDist (D : DISTINGUISHER)
-    using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) {
+    using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish = D(RaiseFun(F), P).distinguish;
 }
 
@@ -553,7 +547,10 @@ theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
   · sim
   -- EC: by symmetry; call (FullEager.RO_LRO_D D _); auto; rewrite dbool_ll.
   equiv_sym
-  equiv_call (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
+  have h : equiv[ D(ERO.RO).distinguish (x) ~ D(ERO.LRO).distinguish (x) :
+      ={x, glob D, ERO.RO.m} ==> ={res} ] := by
+    equiv_conseq_frame (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
+  equiv_call h
   ec_auto
 
 -- Make a hybrid IRO out of a random oracle (EC's local `HIRO(RO : ERO.RO) : HYBRID_IRO`)
@@ -581,30 +578,6 @@ module HIRO using (RO : ERO.RO_T) : HYBRID_IRO {
     return $bs
   };
 }
-
-local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
-
-omit [BlockSponge.Params] in
-/-- `HIRO` has no globals of its own. -/
-theorem fvP_HIRO : FVP.fvP HIRO = ⊥ := by
-  refine le_antisymm ?_ bot_le
-  show E HIRO.expression ≤ ⊥
-  unfold HIRO
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_pair, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  refine sup_le ?_ ?_
-  · unfold HIRO.init
-    refine (evalMexpr_toModule_le _ _).trans ?_
-    simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_var,
-      evalMexpr_unit, sup_bot_eq]
-    exact (evalMexpr_procWithHoles_le _).trans
-      (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
-  · unfold HIRO.f
-    refine (evalMexpr_toModule_le _ _).trans ?_
-    simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_snd,
-      evalMexpr_var, evalMexpr_unit, sup_bot_eq]
-    exact (evalMexpr_procWithHoles_le _).trans
-      (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)
 
 /-- EC's `local lemma HybridIROLazy_HIRO_LRO_init : equiv[HybridIROLazy.init ~ HIRO(LRO).init :
 true ==> HybridIROLazy.mp{1} = ERO.RO.m{2}]`. -/
@@ -761,27 +734,13 @@ theorem HIRO_RO_HybridIROEager_f :
 -- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
 -- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
 set_option linter.gaudisCrypt.using false in
-module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
+module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) : (procmod (Unit) → Bool) {
   proc distinguish (_x : Unit) : Bool {
     var b : Bool;
     b <- call D(HIRO(RO)).distinguish ();
     return $b
   };
 }
-
-/-- `RODist(D)` touches what `D` does. -/
-theorem fvP_RODist_le (D : HYBRID_IRO_DIST) : FVP.fvP (RODist D) ≤ FVP.fvP D := by
-  show E (RODist D).expression ≤ E D.expression
-  unfold RODist
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  unfold RODist.distinguish
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_var, evalMexpr_unit,
-    sup_bot_eq]
-  refine sup_le ((evalMexpr_procWithHoles_le _).trans
-    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) (sup_le le_rfl ?_)
-  exact (show E HIRO.expression = ⊥ from fvP_HIRO).le.trans bot_le
 
 /-- EC's `local lemma Exper_HybridIROLazy_LRO &m :
 Pr[HybridIROExper(HybridIROLazy, D).main() @ &m : res] =
@@ -818,9 +777,6 @@ theorem Exper_RO_HybridIROEager (m : VariableAssignment) :
   · equiv_conseq HIRO_RO_HybridIROEager_f
   -- EC: auto.
   ec_auto
-
--- EC reads `RODist`'s globals off its code (for `LRO_RO`'s restriction)
-attribute [local fp_bound] GaudisCrypt.SHA3.Sponge.HybridIRO.fvP_RODist_le
 
 /-- EC's `lemma HybridIROExper_Lazy_Eager' &m :
 Pr[HybridIROExper(HybridIROLazy, D).main() @ &m : res] =
@@ -2139,20 +2095,6 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_next_block (i2 : ℤ) :
 /-! ### `HybridIROEagerTrans.loop` and `BlockSpongeTrans.loop` (EC l. 1507–1612) -/
 
 omit [BlockSponge.Params] in
-/-- `HybridIROEager.fill_in` touches `HybridIROEager.mp`.  Not an EC lemma (EC reads a concrete
-module's globals off its code, for `call (_ : ={HybridIROEager.mp})`). -/
-@[fp_bound] theorem fvP_HybridIROEager_fill_in :
-    FVP.fvP HybridIROEager.fill_in ≤ HybridIROEager.mp.footprint := by
-  fp_module HybridIROEager.mp
-
-omit [BlockSponge.Params] in
-/-- `BlockSponge.BIRO.IRO.fill_in` touches `BlockSponge.BIRO.IRO.mp`.  Not an EC lemma (as
-`fvP_HybridIROEager_fill_in`). -/
-@[fp_bound] theorem fvP_BIRO_IRO_fill_in :
-    FVP.fvP BlockSponge.BIRO.IRO.fill_in ≤ BlockSponge.BIRO.IRO.mp.footprint := by
-  fp_module BlockSponge.BIRO.IRO.mp
-
-omit [BlockSponge.Params] in
 /-- The guard that EC's `splitwhile{1} 3 : (i < (n - 1) * r)` leaves on the first loop, at
 `n = n' + 1`. -/
 private theorem splitwhile_guard (i n : ℤ) :
@@ -3264,27 +3206,6 @@ theorem Sponge_Raise_BlockSponge_f :
           equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
       case hpre => ec_auto
 
-/-! ### Footprints of the concrete modules of the final section
-
-EC reads a concrete module's globals off its code; the frame rules ask `fp_le` for a bound on a
-concrete callee, which it has for the modules it can read and otherwise takes from the lemmas
-stated here (`@[fp_bound]`), each proved by `fp_module`.  They are what the frames of `call H`,
-`conseq H` and `proc (I)` below are found from.  Not EC lemmas. -/
-
-omit [SLCommon.Params] [BlockSponge.Params] in
-/-- `IRO.f` touches `IRO.mp`. -/
-@[fp_bound] theorem fvP_IRO_f : FVP.fvP IRO.f ≤ IRO.mp.footprint := by
-  fp_module IRO.mp
-
-omit [BlockSponge.Params] in
-/-- `RaiseHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_RaiseHybridIRO : FVP.fvP HybridIRO.RaiseHybridIRO ≤ ⊥ := by
-  fp_module
-
-/-- `LowerHybridIRO` has no variables. -/
-@[fp_bound] theorem fvP_LowerHybridIRO : FVP.fvP HybridIRO.LowerHybridIRO ≤ ⊥ := by
-  fp_module
-
 /-! ## The main result (EC l. 1913–2146)
 
 `local clone HybridIRO as HIRO`: the clone's variables are those of `HybridIRO` above; they are
@@ -3324,17 +3245,7 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
   · equiv_proc; sim
   -- EC: conseq Sponge_Raise_BlockSponge_f=> //.
   · equiv_conseq Sponge_Raise_BlockSponge_f
-    · rintro a₁ g₁ a₂ g₂ ⟨rfl, hm, hmi⟩
-      refine ⟨rfl, ?_⟩
-      change (Perm.mi.footprint ⊔ Perm.m.footprint).touched_getter.get g₁ =
-        (Perm.mi.footprint ⊔ Perm.m.footprint).touched_getter.get g₂
-      rw [TacticMisc.touched_getter_eq_iff_of_lens (X := Lens.pair Perm.mi Perm.m)
-        (Footprint.lens_pair Perm.mi Perm.m)]
-      exact Prod.ext hmi hm
-    · rintro r₁ g₁ r₂ g₂ ⟨hr, hg⟩
-      have hg' := Eq.mp (TacticMisc.touched_getter_eq_iff_of_lens
-        (X := Lens.pair Perm.mi Perm.m) (Footprint.lens_pair Perm.mi Perm.m) g₁ g₂) hg
-      exact ⟨hr, congrArg Prod.snd hg', congrArg Prod.fst hg'⟩
+    all_goals auto_close
   -- EC: auto.
   ec_auto
 
@@ -3344,18 +3255,6 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
 -- `init` may call nothing, which the section states (exception E2): `BlockSim(F).init` is the
 -- same procedure at every `F`.
 variable (BlockSim_init : Module.CallsNoOracle BlockSponge.PRIMITIVE.init BlockSim)
-
-include BlockSim_init in
-/-- EC's `call (_ : true)` on `BlockSim(F).init ~ BlockSim(F').init`: `init` calls no oracle
-(`BlockSim_init`), so the two sides run the same code, which keeps `={glob BlockSim}` (and
-`={glob Dist}`, which it does not touch).  Not an EC lemma. -/
-theorem BlockSim_init_call (F F' : BlockSponge.DFUNCTIONALITY) :
-    equiv[ BlockSim(F).init ~ BlockSim(F').init :
-      ={glob Dist, glob BlockSim} ==> ={glob Dist, glob BlockSim} ] :=
-  prhlProc_conseq (prhlProc_abstract_call_noOracle IRO.mp BlockSim BlockSim_init
-      (by module_accessor) (by results_nonempty)
-      (FVP.fvP Dist ⊔ FVP.fvP BlockSim) le_sup_right (by fp_disjoint) (fun _ _ => True) F F')
-    (fun _ _ _ _ h => ⟨rfl, h, trivial⟩) (fun _ _ _ _ h => h.2.1)
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO lazy_invar lazy_invar0) in
 include BlockSim_init in
@@ -3374,10 +3273,9 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
   equiv_seq 2 2 : (={glob Dist, glob BlockSim} ∧ §IRO.mp{1} = FMap.empty ∧
     §HybridIRO.HybridIROLazy.mp{2} = FMap.empty)
   · -- EC: inline*; wp; call (_ : true); auto.
-    --     (`BlockSim_init_call`: EC's module type says that `init` calls no oracle)
     simp only [RaiseSim, Module.app_comp]
     stmt_inline*; stmt_wp
-    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_init _ _)
+    equiv_call (_ : ={glob Dist, glob BlockSim} ∧ True)
     ec_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ IRO.mp{1} = empty /\
   --       HIRO.HybridIROLazy.mp{2} = empty ==> ={res}).
@@ -3409,7 +3307,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
 omit R in
 set_option linter.gaudisCrypt.using false in
 module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
-    using (HI : HybridIRO.HYBRID_IRO) {
+    using (HI : HybridIRO.HYBRID_IRO) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call BlockSim(HybridIRO.LowerHybridIRO(HI)).init ();
@@ -3418,30 +3316,6 @@ module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
     return $b
   };
 }
-
-section
-
-local notation "E" => FVP.fvpInductiveFunctionGS.evalMexpr
-
-omit R in
-/-- `HybridIRODist` touches what `BlockSim` and `Dist` do. -/
-theorem fvP_HybridIRODist_le (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER) :
-    FVP.fvP (HybridIRODist BlockSim Dist) ≤ FVP.fvP BlockSim ⊔ FVP.fvP Dist := by
-  show E (HybridIRODist BlockSim Dist).expression ≤ E BlockSim.expression ⊔ E Dist.expression
-  unfold HybridIRODist
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_var, sup_bot_eq]
-  unfold HybridIRODist.distinguish
-  refine (evalMexpr_toModule_le _ _).trans ?_
-  have hL : E HybridIRO.LowerHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_LowerHybridIRO
-  have hR : E HybridIRO.RaiseHybridIRO.expression = ⊥ := le_bot_iff.mp fvP_RaiseHybridIRO
-  simp only [evalMexpr_abs, evalMexpr_app, evalMexpr_pair, evalMexpr_fst, evalMexpr_snd,
-    evalMexpr_var, evalMexpr_unit, sup_bot_eq, hL, hR]
-  refine sup_le ((evalMexpr_procWithHoles_le _).trans
-    (FVP.fvP_proc_le_of_localsOnly _ (by locals_only) (by locals_only) _)) ?_
-  exact sup_le le_sup_left (sup_le le_sup_right (sup_le bot_le (sup_le le_sup_left le_sup_left)))
-
-end
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
 include BlockSim_init in
@@ -3490,9 +3364,6 @@ theorem HybridIROExper_Experiment_Eager (m : VariableAssignment) :
   -- EC: sim.
   sim
 
--- EC reads `HybridIRODist`'s globals off its code (for `HybridIROExper_Lazy_Eager`'s restriction)
-attribute [local fp_bound] GaudisCrypt.SHA3.Sponge.fvP_HybridIRODist_le
-
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO HybridIROExper) in
 include BlockSim_init in
 /-- EC's `local lemma Experiment_Hybrid_Lazy_Eager &m :
@@ -3511,12 +3382,8 @@ theorem Experiment_Hybrid_Lazy_Eager (m : VariableAssignment) :
   -- EC: by rewrite (Experiment_HybridIROExper_Lazy &m)
   --       (HIRO.HybridIROExper_Lazy_Eager HybridIRODist &m)
   --       (HybridIROExper_Experiment_Eager &m).
-  haveI : Module.Declared (HybridIRODist BlockSim Dist)
-      (HybridIRO.HybridIROEager.mp.footprint ⊔ HybridIRO.HybridIROLazy.mp.footprint ⊔
-        HybridIRO.ERO.RO.m.footprint ⊔ HybridIRO.ERO.FRO.m.footprint) :=
-    ⟨by fp_disjoint⟩
   rw [Experiment_HybridIROExper_Lazy BlockSim Dist BlockSim_init m,
-    HybridIRO.HybridIROExper_Lazy_Eager (HybridIRODist BlockSim Dist) m,
+    HybridIRO.HybridIROExper_Lazy_Eager(HybridIRODist(BlockSim, Dist)) m,
     HybridIROExper_Experiment_Eager BlockSim Dist BlockSim_init m]
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO eager_invar) in
@@ -3543,6 +3410,7 @@ theorem RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
   intro (n' : ℤ) (xs2 : List block)
   -- EC: call (HIRO.HybridIROEager_f_BlockIRO_f n' xs2).
   equiv_call (HybridIRO.HybridIROEager_f_BlockIRO_f n' xs2)
+  simp only [varsFootprint_globals_touched_getter_eq_iff]
   -- EC: skip=> |> &1 &2 ? res1 res2 mp1 mp2 ? vb_imp not_vb_imp.
   ec_auto
   rintro x₁ tg₁ mp₁ bs₁ n₁ imp₁ x₂ tg₂ imp₂ bs₂ n₂ mp₂ ⟨⟨⟨⟨⟨⟨rfl, rfl⟩, hinv⟩, rfl⟩, hx⟩, rfl⟩, rfl⟩
@@ -3586,7 +3454,7 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
     §BlockSponge.BIRO.IRO.mp{2} = FMap.empty)
   · -- EC: inline*; wp; call (_ : true); auto.
     stmt_inline*; stmt_wp
-    equiv_call (BlockSim_init_call BlockSim Dist BlockSim_init _ _)
+    equiv_call (_ : ={glob Dist, glob BlockSim} ∧ True)
     ec_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ HIRO.HybridIROEager.mp{1} = empty /\
   --       BlockSponge.BIRO.IRO.mp{2} = empty ==> ={res}).

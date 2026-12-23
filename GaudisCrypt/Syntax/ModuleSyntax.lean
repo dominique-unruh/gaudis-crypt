@@ -1189,6 +1189,13 @@ A declaration *with* a parameter list also gets the `@[simp]` lemma `X.apply_sim
 the procedures, each applied to the parameters it uses.  So the two ways of instantiating a
 module — applying the record `X` or applying the individual `X.f` — agree, by `simp`.
 
+## Explicit procedure results
+
+A functor whose interface is `T →ₘ procmod (…) → R` declares its result as
+`: procmod (…) → R`. Its sole procedure is the result itself, with all the module parameters
+packed in the usual tuple. Its globals come from that procedure. A module that declares
+variables needs a record to retain them, including the ones no procedure uses.
+
 ## Without a module type
 
 `module X ‹params› { … }` with no `: M` is
@@ -2490,8 +2497,9 @@ partial def globalsPieces (e : Lean.Expr) : Array Lean.Expr :=
 /-- For a right-hand side `rhs` of `X.globals_eq` that keeps pieces `(e.reduce).globals` (an
 expression `e` that does not reduce further, as `A(H)` for a module `A` that is a Lean variable):
 a bound `rhs ⊆ B`, each such piece replaced by `e.globals` (`ModuleExpression.globals_reduce_subset`,
-`e` terminating by `term`), normalized.  `none` if there is no such piece or a step fails. -/
-def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
+`e` terminating by `term`), normalized. Repeat for inner reductions exposed by this step,
+as when a procedure hole is filled by an abstract functor application. -/
+partial def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
     TermElabM (Option (Lean.Expr × Lean.Expr)) := do
   let pieces := globalsPieces rhs
   unless pieces.any (fun p => p.isAppOfArity ``ModuleExpression.globals 1 &&
@@ -2507,6 +2515,7 @@ def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
       let ht ← mkFreshExprMVar (← mkAppM ``ModuleExpression.Terminating #[e])
       -- (quietly: a typing the tactic does not find is no error, just no bound)
       let msgs ← Core.getMessageLog
+      Core.setMessageLog {}
       let ok ← Term.withoutErrToSorry do
         try pure (← Tactic.run ht.mvarId! (Tactic.evalTactic term)).isEmpty catch _ => pure false
       let ok := ok && !(← instantiateMVars ht).hasSorry && !(← MonadLog.hasErrors)
@@ -2514,8 +2523,11 @@ def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
       unless ok do return none
       let some (s, pf) ← rewriteToRhs (← mkAppM ``ModuleExpression.globals #[e])
           (repeatProgress globalsStep) flat | return none
-      bounds := bounds.push
-        (s, ← mkAppM ``ModuleExpression.globals_reduce_subset_of_eq #[← instantiateMVars ht, pf])
+      let h ← mkAppM ``ModuleExpression.globals_reduce_subset_of_eq #[← instantiateMVars ht, pf]
+      if let some (s', h') ← globalsBound? s term then
+        bounds := bounds.push (s', ← mkAppM ``Finset.Subset.trans #[h, h'])
+      else
+        bounds := bounds.push (s, h)
     else
       bounds := bounds.push (p, ← mkAppM ``Finset.Subset.refl #[p])
   let some (last, hlast) := bounds.back? | return none
@@ -2587,7 +2599,9 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
     -- where `rhs` keeps a `reduce` that does not go away: `X.globals_subset`, a bound
     let addBound (rhs pf : Lean.Expr) (Δ : Term) : TermElabM Bool := do
       let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
-        (Δ := $Δ) ⟨_, by moduletyping⟩)
+        (Δ := $Δ) ⟨_, by
+          moduletyping
+          repeat' (apply GaudisCrypt.ModuleExpression.reduce_hasType <;> moduletyping)⟩)
       let some (B, hB) ← globalsBound? rhs term | return false
       -- in order and each once, as `rhs` (else as it is)
       let (B, hB) ← match ← rewriteToRhs B (pure ()) finish with
@@ -2687,8 +2701,15 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   let n := paramBs.size
   let prod := fun (a b : Term) => `(GaudisCrypt.Module.Prod $a $b)
   let mkId? ← moduletypeMk? (some mt) (procs.map (·.fn.getId))
-  -- (the record ends in the varset of the module's variables, as every module type does)
-  let withVarset := true
+  -- A procedure type has no record fields. Keep the varset on all module records,
+  -- including inferred records with just one procedure.
+  let isProc ← if mkId?.isSome then pure false else runTermElabM fun _ => P.withBinders do
+    let ty ← Term.elabType mt
+    Term.synthesizeSyntheticMVarsNoPostponing
+    return (← whnfR (← instantiateMVars ty)).isAppOf ``Module.Proc
+  if isProc && (procs.size != 1 || !vars.isEmpty) then
+    throwErrorAt mt "a `procmod` result requires exactly one procedure and no module variables"
+  let withVarset := !isProc
   let paramProd ←
     if n == 0 then `(GaudisCrypt.Module.Unit) else rightNest prod (paramBs.map (·.2))
   let ty ← match params? with

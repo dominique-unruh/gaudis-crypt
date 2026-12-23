@@ -43,4 +43,32 @@ example (C : Coin) (h : ∀ (F <: Flip), islossless F.flip → islossless UseFli
     (hw : ∀ F : Flip, islossless F.flip) : islossless UseFlip(Wrap(C)).main :=
   h(Wrap(C)) (hw _)
 
+-- A distinguisher wrapped twice. Reducing the outer call can leave a
+-- substitution under a binder, but both wrappers have typed source expressions.
+abbrev Observer := Coin ×ₘ Coin →ₘ procmod () → Bool
+global_var seen : Bool
+
+set_option linter.gaudisCrypt.using false in
+module Observe (A : Observer) using (C : Coin, D : Coin) : (procmod () → Bool) {
+  proc run () : Bool {
+    var b : Bool;
+    b <- call (Module.app A (Module.pair C D)) ();
+    seen <- $b;
+    return $b
+  };
+}
+
+set_option linter.gaudisCrypt.using false in
+module Twice (A : Observer) using (C : Coin) : (procmod () → Bool) {
+  proc run () : Bool {
+    var b : Bool;
+    b <- call (Module.app (Observe A) (Module.pair (Module.app Wrap C) C)) ();
+    return $b
+  };
+}
+
+example (A : Observer) {R : Finset VariableName} [Module.ECGlob A R] :
+    Module.ECGlob (Twice A) (R ∪ {seen.var}) := by
+  fp_disjoint
+
 end GaudisCrypt.ECModuleBindersTest

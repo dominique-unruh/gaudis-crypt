@@ -894,4 +894,30 @@ module Anon3 using (O : Counter) {
 example : Anon2.vars = Module.varset {Anon2.q.var} := rfl
 example : globalsOfModule Anon2 = {Anon2.q.var} := Anon2.globals_eq
 
+-- An explicit procedure result keeps the interface of a higher-order caller.
+module ReadBoth using (O : Counter, P : Counter) : (procmod () → Nat) {
+  proc run () : Nat {
+    var n : Nat;
+    _ <- call O.incr ();
+    n <- call P.get ();
+    return $n + $other
+  };
+}
+#check (ReadBoth : Counter ×ₘ Counter →ₘ procmod () → Nat)
+example : globalsOfModule ReadBoth = {other.var} := ReadBoth.globals_eq
+
+-- A hole filled with an abstract functor applied to another functor leaves nested
+-- reductions. Its globals are bounded by those of the functor and its argument.
+set_option linter.gaudisCrypt.using false in
+module Wrap (A : Counter →ₘ procmod () → Nat) using (O : Counter) : (procmod () → Nat) {
+  proc run () : Nat {
+    var n : Nat;
+    n <- call (Module.app A (Module.app G O)) ();
+    return $n
+  };
+}
+example (A : Counter →ₘ procmod () → Nat) :
+    globalsOfModule (Wrap A) ⊆ {G.w.var, C.x.var, other.var} ∪ globalsOfModule A :=
+  Wrap.globals_subset A
+
 end ModuleVarTest

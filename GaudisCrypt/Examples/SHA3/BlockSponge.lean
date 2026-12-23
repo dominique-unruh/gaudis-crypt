@@ -29,6 +29,21 @@ open GaudisCrypt.SHA3.SLCommon (state max_size)
 
 export GaudisCrypt.SHA3.SLCommon (state)
 
+/-! ## Query counter
+
+The counter is independent of the sponge parameters. It counts input blocks and the
+additional blocks requested during squeezing. -/
+
+/-- EC's `C.c`. -/
+global_var C.c : ℤ
+
+module C {
+  proc init () : Unit {
+    C.c <- 0;
+    return ()
+  };
+}
+
 variable [SLCommon.Params]
 
 /-! ## Indifferentiability: `clone include Indifferentiability with type p <- block * capacity,
@@ -77,21 +92,7 @@ theorem parse_valid (p : List block) : valid_block p → parse p = (p, 1) := by
   conv_lhs => rw [← hp]
   exact parseK p 1 one_pos h
 
-/-! ## Restrictions
-
-The counter for the functionality counts the number of times the underlying primitive is called
-inside the functionality: the number of blocks of the input message plus the number of
-additional blocks the squeezing phase has to output. -/
-
-/-- EC's `C.c`. -/
-global_var C.c : ℤ
-
-module C {
-  proc init () : Unit {
-    C.c <- 0;
-    return ()
-  };
-}
+/-! ## Restrictions -/
 
 module FC using (F : DFUNCTIONALITY) : FUNCTIONALITY {
   proc init () : Unit {
@@ -135,7 +136,7 @@ module PC using (P : DPRIMITIVE) : PRIMITIVE {
 
 -- EC's `DRestr(D)(F)(P)`, with `D` a Lean parameter so that `DRestr D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call C.init ();

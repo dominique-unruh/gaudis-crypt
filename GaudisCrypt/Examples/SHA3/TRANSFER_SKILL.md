@@ -111,17 +111,17 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `module M = { var x : t … }` | `global_var M.x : t` before `module M { … }` | Disjoint from every other variable by instance search. |
 | module variable whose type mentions only theory types | `module_var M.x : T` (`Syntax/ModuleVar.lean`) | It takes the theory's instance; `global_var` (in `Language/`, off-limits) does not. |
 | `module type T = { proc f(x : a) : b … }` | `moduletype T { proc f (x : a) -> b; … }` | A module type named like a module: suffix `_T` (E3). |
-| `module type A (F : Oracle) = { proc guess … }` | `abbrev A := Oracle →ₘ procmod (a) → b` | |
+| `module type A (F : Oracle) = { proc guess … }` | `abbrev A := Oracle →ₘ procmod (a) → b` | Implement this result with `module X using (F : Oracle) : (procmod (a) → b) { … }`. An unannotated module yields a record with a `vars` field, even for one procedure. |
 | `module type Adv (O : POracle) = { proc a1 … proc a2 … }` (several procedures, with an oracle) | `moduletype AdvProcs { proc a1 …; proc a2 …; }` + `abbrev Adv := POracle →ₘ AdvProcs` | Calls are `A(O).a1`, `A(O).a2`.  All call rules take them (2026-11-15, `br93.ec`): `equiv_call (_ : ={glob A, x, …})`, `(_ : ={…} ∧ I)`, `(_ : bad, I)`, pHL's `phoare_call`; see section 4. |
 | `local module G1 = M(A) with { var r … proc main [ … ] }` (module update) | the module written out: `module_var G1.r : T`, `module G1 using (A : Adv) { proc main … }` | No module-update syntax.  `A` is a parameter, the lemmas say `G1(A).main`. |
 | `module M (A : T, F : U) : V = { … }` | `module M using (A : T, F : U) : V { … }` | Procedures: `proc f (x : a) : b { var y : c; …; return e };` Reads are `$x`, writes `x <- e`, samplings `x <$ d`, calls `x <- call F.f ($a)`; booleans of props via `decide`; `open Classical in` before the module if needed. |
 | EC's `witness` | `default` | |
 | subtyping `RO <: RF` (passing an `RF` where an `Oracle` is expected) | `module_subtype RF <: Oracle` | Same-field module types: identity coercion. Module-type abbreviations are seen through. |
 | a concrete module with more procedures than the module type it is given at (`module IRO : IRO` with its own `fill_in`, in `IdealIndif(IRO, S, D)`; `Iter(ReSample)`) | the module's name, as in EC: `IdealIndif(IRO, S, D)`; in a Lean term `(IRO : FUNCTIONALITY)` | No view to declare (`Syntax/ModuleApplicationSyntax.lean`, `structuralView?`): the argument is the record of the module's procedures of the module type's names, and prints as the module.  Needs the argument to be a name and every procedure `M.f` to exist. |
-| `module CF(D) = Indif(SqueezelessSponge(PF), PF, D)` (alias) | `noncomputable abbrev CF (D : T) : procmod () → Bool := Indif(SqueezelessSponge(PF), PF, D)` | EC's module expression is a term since 2026-12-05 (`M(A₁, …, Aₙ)`, no space before the parenthesis; not `Module.app Indif (Module.pair …)`).  Prefer an alias over a `def` (a `def` needs `unfold` in proofs). |
+| `module CF(D) = Indif(SqueezelessSponge(PF), PF, D)` (alias) | `noncomputable abbrev CF (D : T) : procmod () → Bool := Indif(SqueezelessSponge(PF), PF, D).main` | Select the procedure of the resulting record when the alias has a procedure type. |
 | `section S. declare module A <: T {-M₁, -M₂}.` | `section S` … `declare module A <: T {-M₁, -M₂}` … `end S` (`Logic/DeclareModule.lean`; needs the enclosing `section`, as do `declare axiom`s) | Variable + instance-implicit `[Module.Declared A S]`; `S` read off the `global_var`s of `M₁`'s code / `glob` of declared modules. Representability is derived. |
 | `declare axiom D_ll : …` | `variable (D_ll : ∀ (F <: T {-D}), …, islossless D(F, P).distinguish)` + `include D_ll in` on the lemmas using it | `∀ (F <: T {-X}), P` and `∃ (S <: T {-X}), P` are `Logic/ECModuleBinders.lean`. |
-| `declare module D` whose lemma is later applied to a module built from a declared one (`Real_Ideal (A(D))`), with `declare axiom D_ll` over `{-D}` | `declare module D <: T {-M₁, -M₂} with glob R` and `{-R}` for `{-D}` in `D_ll` | E14. EC's `glob A(D)` is `glob D` and `A`'s variables by definition; ours is known from above only, so `{-A(D)}` does not give `{-D}`. `R` is a region above `D`'s footprint, restricted like `D`. Proofs do not change. At the application the region is written out: an instance `Module.ECGlob (A D) (R ⊔ C.c.footprint)` next to `A` (from `fvP_A`), and `@Real_Ideal _ (A D) ⟨by fp_finite, by fp_disjoint⟩ _ _ ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ A_lossless m` (`Gconcl_list.concl`). A section whose lemmas receive such a `D_ll` needs the form too (the whole chain below the application). |
+| `declare module D` whose lemma is applied to a wrapper `A(D)` with losslessness over `{-D}` | `declare module D <: T {-M₁, -M₂} with glob R` and `{-R}` in `D_ll` | E14. `R` is a `Finset VariableName` containing the globals of `D`. Include the wrapper’s additional variables when applying the lemma, as in `Gconcl.Real_Ideal(A(D), (R ∪ globalsOfModule C)) (A_lossless D D_lossless) m`. |
 | `local module L (A : T) = { … }` | an ordinary `module` (or `module_var`s + `module`) at EC's position, inside the section, after its `declare module` (in a `namespace` of the section's name only when two sections reuse the name) | Its freshness for the declared adversary goes in the adversary's restriction list (EC: implicit) — e.g. `{-RO, -Preimage, -Preimage.Preimage2}`.  A module parameter hides the section's declared module of its name, as in EC (`module EROExper using (O : RO_T, D : RO_Distinguisher)` in a section with `declare module D`).  A local module that uses the section's declared module takes it as a Lean parameter (`module RODist (D : T) using (RO : …)`, used as `RODist(D)`).  After `include R` (a section with `with glob R`), write `omit R in` on the module and on its footprint lemma: a bound that takes `R` as an argument is not found. |
 | `local` (clones, lemmas) | nothing — names stay visible | |
 | `lemma l &m (h : to) : Pr[ … ]` | `theorem l (m : VariableAssignment) (h : «to») : Pr[ … ]` | `&m` is an explicit memory argument. |
@@ -296,12 +296,9 @@ call to them).
 * **A lemma about declared modules applied to modules**: `L(M₁, …, Mₙ) h &m` for EC's
   `L (M₁) … (Mₙ) h &m` (`D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) …`,
   `equiv_call (equiv_sim_f(IRO))`, `rw [LRO_RO(RODist(D)) m]`).  Each `Module.Declared Mᵢ R` is
-  found among the instances or shown by `fp_finite`, `fp_disjoint`: not
-  `@L _ _ M ⟨by fp_finite, by fp_disjoint⟩`.  A lemma of a section with `declare module D …
-  with glob R` takes the region next, in the list too (whether the lemma has it explicit or
-  implicit): `SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)), (R ⊔ X.footprint)) m ?_`,
-  `Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m`; its `ECGlob` and `Restricted` instances are
-  found or shown likewise.
+  found in context or proved by `fp_disjoint`. For `declare module D … with glob R`, pass the
+  region immediately after the module, as in `Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m`.
+  The same tactic checks `Module.ECGlob` and `RestrictedRegion`.
   Each module is taken at its binder's module type by EC's subtyping, as an argument of a
   module application is (2026-12-06): for `h : ∀ (F <: ODFUNCTIONALITY) (P <: ODPRIMITIVE), …`,
   EC's `call (h (OFC(DFSome(F))) (OPC(DPSome(P))) _ _ _)` is
@@ -672,9 +669,7 @@ Document each in the docstring when it applies.
   the call last.  The inner-procedure form (`[M : pre]`) takes any number of procedures, the
   oracles of a product module type, and EC's event `bad ∧ cntr ≤ q`.
 * **`rw`** fails on goals with terms well-typed only by unfolding module types (`PRIMITIVE.f Perm`
-  at a PRP type): use `simp only`.  Module types are not reducibly equal (making `moduletype`'s
-  types `@[reducible]` is proposed, not done); instances like `Module.GlobBound` must be stated at
-  the module type the lemmas ask for.
+  at a PRP type). Use `simp only` when the two module types differ.
 * **`@D_ll _ ?_ _ ?_`**: restriction holes of declared axioms are spelled out in `phoare_call`.
 * **Regions**: `={glob A, glob B}` is one region (no join lemma — never split it); EC's
   `call (: true)` on init code is `equiv_call (_ : ={glob D, glob P})`.
@@ -837,13 +832,9 @@ Document each in the docstring when it applies.
   states introduced or not: `intros; exact ⟨‹ProgramState›, trivial⟩` works for both.
 * **A theory's lemma applied to concrete modules** (`SHA3Security.ec`:
   `rewrite (preimage_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m ha init_ha)`,
-  `exists (SimSetSize(Simulator))`): give each concrete module its globals once, at the module
-  type the lemma asks for — `@[fp_bound] theorem fvP_M : @FVP.fvP T _ M ≤ x.footprint ⊔ …` and
-  `instance : @Module.GlobBound T _ M (x.footprint ⊔ …) := ⟨fvP_M, by fp_finite⟩` (a bound `⊥` for
-  a module without globals).  Then the restrictions are found by instance search:
-  `refine S.lemma A (CSetSize Sponge) Perm m ha init_ha ?_` and
-  `refine ⟨SimSetSize Simulator, inferInstance, ?_, ?_⟩`.  (`synthInstance.maxHeartbeats 400000`,
-  `synthInstance.maxSize 1024` on the lemma.)
+  `exists (SimSetSize(Simulator))`) uses the same restriction checks as other module applications.
+  Use `refine S.preimage_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m ha init_ha ?_`
+  and `refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩`.
 * **A clone's game over modules of another module type** (`Indiff0.GReal(CSetSize(Sponge), Perm,
   D)`, the modules declared at the sponge's types): the game applies them at the clone's types;
   `inline` by EC's paths and the call lemmas stated at the sponge's types see them there, nothing
@@ -1283,14 +1274,9 @@ Document each in the docstring when it applies.
   that names the callee's copy (reset and reassigned at the top of the body) fails in the closers
   with "a state is still used after the reads are generalized" (`Gconcl_list.equal1`,
   `SHA3Security.equiv_ro_iro`).
-* **A wrapper around a declared adversary, passed to a lemma of another section** (`apply
-  (Reduction (A_CPA(A)) _ _ &m)`): `module A_CPA (A : Adv) using (H : POracle) : AdvProcs`
-  (`A` a Lean parameter: `A_CPA A` is EC's `A_CPA(A)`), `theorem fvP_A_CPA : FVP.fvP (A_CPA A)
-  ≤ FVP.fvP A := by (fp_module)`, the instance `Module.ECGlob (A_CPA A) R` from it, and the
-  lemma's section in the form `declare module A … with glob R` (E14).  The application:
-  `refine @Instance.Reduction _ … (A_CPA A) ⟨by fp_finite, by fp_disjoint⟩ _ _
-  (Footprint.Restricted.glob_declared A) ?_ ?_ m`; the losslessness goals are then about
-  oracles outside `glob A`, EC's hypotheses.
+* **A wrapper around a declared adversary** can reuse the same region if it introduces no
+  globals. In a section with `declare module D … with glob R`, the application
+  `concl(Neg_D(D), R) (Neg_D_lossless D D_lossless) m` keeps the oracle restrictions on `R`.
 * **`fp_module` as the last tactic before `set_option … in`**: write `(fp_module)` — its
   optional argument otherwise takes the next command as a term.
 * **A tactic with a shorter and a longer form** (`equiv_rnd f` / `equiv_rnd f g`,

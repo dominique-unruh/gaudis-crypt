@@ -277,7 +277,16 @@ def onGlobals (fs : Array Lean.Expr) :
           if σ == σ₁ || σ == σ₂ then
             unless (← xsRef.get).contains x do xsRef.modify (·.push x)
     let xs ← xsRef.get
-    if xs.isEmpty then throwError "equiv_call: the conditions read no global variable"
+    if xs.isEmpty then
+      -- A state-independent invariant such as EC's `call (_ : true)` has an empty view.
+      for e in es do
+        if e.containsFVar σ₁.fvarId! || e.containsFVar σ₂.fvarId! then
+          throwError "equiv_call: a condition reads the states other than through global variables:{indentExpr e}"
+      let Ω := mkConst ``Unit
+      let L ← Term.elabTerm (← `((Lens.punit : Lens Unit VariableAssignment))) none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      let preds := es.map fun e => mkLambda `u .default Ω (mkLambda `v .default Ω e)
+      return (← instantiateMVars L, Ω, preds)
     let tys ← xs.mapM fun x => do
       let t ← whnfR (← inferType x)
       unless t.isAppOfArity ``Lens 2 && (t.getArg! 1).isConstOf ``VariableAssignment do

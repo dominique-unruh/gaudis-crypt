@@ -3778,8 +3778,8 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
         equiv_auto
         --     (EC's twelve bullets, ~60 lines with `lemma5`, `m_mh_of_INV`, `mh_of_INV`,
         --     `build_hpath_prefix`: the old port's `PJ1_step`, the loop's step — deviation)
-        rintro p₁ i₁ c₁ q₁ sa₁ pref sc₁ m₁ mi₁ p₂ i₂ c₂ q₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths
-          sa₂ cnt h ⟨⟨hp, hi, ⟨hc, hqq⟩⟩, hbs2, hsa0, hi0, hiq, hpref, hq0, hq, hdom, hJ,
+        rintro p₁ i₁ q₁ c₁ sa₁ pref sc₁ m₁ mi₁ p₂ i₂ q₂ c₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths
+          sa₂ cnt h ⟨⟨hp, hi, ⟨hqq, hc⟩⟩, hbs2, hsa0, hi0, hiq, hpref, hq0, hq, hdom, hJ,
             ⟨hi1, hi1'⟩, -, -, hbad, hdom1, hsz⟩
         subst hp hi hc hqq
         obtain ⟨hI, rfl, hcnt, ⟨f, hh⟩, hb, hif⟩ := hJ hbad
@@ -3851,9 +3851,9 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
   --     deviation)
   case hpre =>
     equiv_auto
-    rintro p₁ i₁ c₁ q₁ bs₁ pref sa₁ sc₁ m₁ mi₁ pref0 bcol₁ bext₁ hs₁ ch₁ gm₁ gmi₁ mh₁ mhi₁ ro₁
-      paths₁ p₂ i₂ c₂ q₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths sa₂ cnt h bad1 m₂ mi₂ pref₂
-      ⟨⟨⟨⟨hp, hi, ⟨hc, hqq⟩, hbs⟩, hbs2, hpi, hpref, -, -, hq, hJ, -, hsz⟩, rfl⟩, rfl⟩
+    rintro p₁ i₁ q₁ c₁ bs₁ pref sa₁ sc₁ m₁ mi₁ pref0 bcol₁ bext₁ hs₁ ch₁ gm₁ gmi₁ mh₁ mhi₁ ro₁
+      paths₁ p₂ i₂ q₂ c₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths sa₂ cnt h bad1 m₂ mi₂ pref₂
+      ⟨⟨⟨⟨hp, hi, ⟨hqq, hc⟩, hbs⟩, hbs2, hpi, hpref, -, -, hq, hJ, -, hsz⟩, rfl⟩, rfl⟩
     subst hp hi hc hqq hbs hbs2
     refine ⟨⟨⟨⟨rfl, rfl, rfl, rfl⟩, hpi.le, by rw [← hpi]; exact prefix_sizel _ _, hpref, rfl, hq,
       fun hb => ?_⟩, rfl⟩, ?_⟩
@@ -4133,8 +4133,6 @@ theorem CF_G1 : equiv[ CF(DRestr(D)).main ~ G1(DRestr(D)).main :
     · exact absurd hb hnb
     · exact hr
 
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
 include D_ll in
 /-- EC's `lemma Real_G1 &m : Pr[GReal(D).main() @ &m: res /\ C.c <= max_size] <=
 Pr[G1(DRestr(D)).main() @ &m: res] + (max_size ^ 2 - max_size)%r * inv 2%r * mu dstate
@@ -4148,7 +4146,7 @@ theorem Real_G1 (m : VariableAssignment) :
         Pr[ G1(DRestr(D)).main () @ &m : §G1.bext ] := by
   -- EC: apply (@RealOrder.ler_trans _ _ _ (Real_Concrete D _ &m))=>//=.
   --     + exact: D_ll.
-  refine le_trans (ConcreteF.Real_Concrete D D_ll m) ?_
+  refine le_trans (ConcreteF.Real_Concrete(D, R) D_ll m) ?_
   -- EC: have : Pr[CF(DRestr(D)).main() @ &m : res] <=
   --           Pr[G1(DRestr(D)).main() @ &m : res] +
   --           Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext].

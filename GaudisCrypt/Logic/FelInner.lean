@@ -1,6 +1,7 @@
 import GaudisCrypt.Logic.FelTactic
 import GaudisCrypt.Logic.ExpectationFrame
 import GaudisCrypt.Logic.ECCallAbstract
+import GaudisCrypt.Logic.ECProc
 
 /-!
 # EasyCrypt's `fel` over a procedure the oracles call
@@ -221,9 +222,8 @@ elab "exp_decr_write_fp" : tactic => do
     (try simp only [Footprint.lens_pair])
     fp_disjoint)))
 
-/-- `expDecrSplit` (`Logic/ExpectationFrame.lean`) for `fel`: a call's step lemma is also looked for
-at default transparency when none matches reducibly (a named procedure reached through an
-oracle record, `Iter(ReSample)`'s `Orcl.f (Orcl.mk {f := ReSample.f})`). -/
+/-- `expDecrSplit` for `fel`. When a step lemma does not match reducibly, read the procedure
+off its oracle record before trying default transparency, as `equiv_proc` does. -/
 partial def expDecrSplit' (g : MVarId) (fuel : Nat := 256) : TacticM (List MVarId) := do
   if fuel == 0 then return [g]
   let ty ← whnf (← instantiateMVars (← g.getType))
@@ -236,7 +236,8 @@ partial def expDecrSplit' (g : MVarId) (fuel : Nat := 256) : TacticM (List MVarI
       let [g'] ← g.apply (mkConst ``Or.inl []) | throwError "Or.inl"
       let ty ← instantiateMVars (← g'.getType)
       let g' ← g'.replaceTargetDefEq (foldCalleeEwp ty)
-      try withReducible g'.assumption catch _ => g'.assumption
+      try withReducible g'.assumption
+      catch _ => (← ECProc.accessorNorm g').assumption
       return []
     catch _ =>
       s.restore

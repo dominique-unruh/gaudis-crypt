@@ -89,7 +89,7 @@ set_option ec.strict true
 /-- EC's `Gcol.count`. -/
 global_var Gcol.count : ℤ
 
-module Gcol.sample_c {
+module Gcol.sample_c : (procmod () → capacity) {
   proc sample_c () : capacity {
     var c : capacity;
     c <- c0;
@@ -288,10 +288,6 @@ theorem cdistr_expected_mem (S : Finset capacity) :
     _ = _ := by rw [Finset.sum_congr rfl fun a _ => cdistr1E a, Finset.sum_const, nsmul_eq_mul]
 
 /-! ## The invariant of `G1_col` and the oracles' steps -/
-
-/-- A variable's footprint below a join of footprints it is a joinand of (`C.footprint`
-unfolded). -/
-macro "gcol_fp" : tactic => `(tactic| ((try unfold C.footprint); fp_mem))
 
 /-- EC's `local lemma Pr_col &m : Pr[Gcol.main()@&m : G1.bcol /\ Gcol.count <= max_size] <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/

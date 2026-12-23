@@ -120,7 +120,7 @@ module Squeeze using (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY {
 
 -- EC's `A(D : DISTINGUISHER) : SLCommon.DISTINGUISHER`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module A (D : DISTINGUISHER) using (F : SLCommon.DFUNCTIONALITY, P : SLCommon.DPRIMITIVE) {
+module A (D : DISTINGUISHER) using (F : SLCommon.DFUNCTIONALITY, P : SLCommon.DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call BlockSponge.C.init ();
@@ -364,51 +364,12 @@ noncomputable def bound : ℝ :=
     (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
     (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ))
 
-/-! ## Footprints and losslessness of the oracles (for `A_lossless`, `Ideal_lossless`)
-
-EasyCrypt reads a concrete module's globals off its code and proves the oracles' losslessness inline
-(`proc; inline*; ...; while (true) (n - i)`); here they are lemmas. -/
-
-omit [BlockSponge.Params] [Params] in
-/-- `FC` touches `C.c` only.  Not an EC lemma (EC reads it off the code). -/
-@[fp_bound] theorem fvP_FC : FVP.fvP BlockSponge.FC ≤ (BlockSponge.C.c).footprint := by
-  fp_module BlockSponge.C.c
-
-omit [BlockSponge.Params] [Params] in
-/-- `PC` touches `C.c` only.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_PC : FVP.fvP BlockSponge.PC ≤ (BlockSponge.C.c).footprint := by
-  fp_module BlockSponge.C.c
-
-omit [Params] in
-/-- `SimLast(S)` touches `S`'s globals and `BIRO2.IRO.mp`.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_SimLast (S : SLCommon.SIMULATOR) :
-    FVP.fvP (SimLast S) ≤ FVP.fvP S ⊔ (BIRO2.IRO.mp).footprint := by
-  fp_module BIRO2.IRO.mp
-
-omit [BlockSponge.Params] [Params] in
-/-- `Gconcl.S` touches `S.m`, `S.mi`, `S.paths`.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_S : FVP.fvP Gconcl.S ≤
-    (Gconcl.S.m).footprint ⊔ ((Gconcl.S.mi).footprint ⊔ (Gconcl.S.paths).footprint) := by
-  have h : FVP.fvP Gconcl.S ≤
-      (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths)).footprint := by
-    fp_module (Lens.pair Gconcl.S.m (Lens.pair Gconcl.S.mi Gconcl.S.paths))
-  simpa only [Footprint.lens_pair] using h
-
-omit [BlockSponge.Params] [Params] in
-/-- `DSqueeze` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_DSqueeze : FVP.fvP DSqueeze ≤ ⊥ := by
-  fp_module
-
+/-! ## Losslessness of the primitive -/
 omit [BlockSponge.Params] [Params] in
 /-- `P.f` is lossless (`RP`'s `f_ll`: `dstate` is full). -/
 theorem P_f_ll :
     (Indifferentiability.PRIMITIVE.f P).procedure.IsLossless :=
   Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
-
-omit [BlockSponge.Params] [Params] in
-/-- `Sponge` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge ≤ ⊥ := by
-  fp_module
 
 /-! ## The section `Ideal` -/
 
@@ -521,7 +482,9 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_proc; stmt_inline*; equiv_auto; stmt_sp
   -- EC: call(: ={glob IF, glob S, glob A} /\ SLCommon.C.c{1} <= C.c{1}
   --     /\ SLCommon.C.queries{1} <= F.RO.m{2});auto;last first.
-  equiv_call (_ : ={glob IF, glob S, glob A} ∧ §SLCommon.C.c{1} ≤ §C.c{1} ∧
+  -- The rule already keeps glob D. A(D) adds the counter C. IF aliases F.RO,
+  -- whose map also occurs in the inclusion below.
+  equiv_call (_ : ={SLCommon.F.RO.m, glob S, glob C} ∧ §SLCommon.C.c{1} ≤ §C.c{1} ∧
     «<=» §SLCommon.C.queries{1} §SLCommon.F.RO.m{2})
   --     (EC's `last first`: the precondition is our last goal)
   -- EC: + proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if=>//=;2:auto=>/#.
@@ -543,6 +506,8 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     stmt_if
     · auto_close
     all_goals equiv_auto
+    -- Only the map equations matter here. Keep the module's restriction out of grind.
+    clear_decl_hyps
     smt_close [leq_add_nin]
   -- EC: + by proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if;auto;smt().
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if
@@ -588,6 +553,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       --     (EC's `smt` selects `<=`'s definition, `mem_set`, `domE`, `valid_spec`, the `oget` of a
       --     known key itself)
       equiv_auto
+      clear_decl_hyps
       smt_close [SLCommon.Prefix.prefix_ge0, FMap.get_setE, «<=», FMap.mem_set, FMap.domE,
         valid_spec, get_eq_some_oget]
     -- EC: splitwhile{1}5: i + 1 < n;splitwhile{2}5: i + 1 < n.
@@ -1612,15 +1578,17 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
 
 -- EC's `local module D2 (D : DISTINGUISHER) (F : F.RO) = {
 --   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
+set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
+module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish;
 }
 
 -- EC's `local module D3 (D : DISTINGUISHER) (F : F.RO) = {
 --   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish }`
+set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
+module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
 }
 
@@ -1679,7 +1647,7 @@ module FValid using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
 -- EC's local `DValid(D)(F)(P) = D(FValid(F), P)`, with `D` a Lean parameter; used as a
 -- `DISTINGUISHER`: its procedure is the alias `proc distinguish = D(FValid(F), P).distinguish`
 set_option linter.gaudisCrypt.using false in
-module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish = D(FValid(F), P).distinguish;
 }
 
@@ -1761,7 +1729,7 @@ theorem equiv_L3_L4 :
       --     (EC's `sp`: nothing to do here)
       -- EC: rcondf{1}5; 1:(auto; smt(parse_valid parse_gt0 mem_set nseq0 cats0)); sp.
       stmt_rcondf{1} 5
-      · ec_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+      · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
       --     (EC's `sp`: nothing to do here)
       -- EC: wp 4 2;rnd{1};wp 2 2.
       stmt_wp 4 2; equiv_rnd{1}; stmt_wp 2 2
@@ -1805,7 +1773,7 @@ theorem equiv_L3_L4 :
     rotate_left
     -- EC: - rcondf{1}5;1:auto;1:smt(mem_set nseq0 cats0 parse_valid).
     · stmt_rcondf{1} 5
-      · ec_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+      · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
       -- EC: wp 4 2;rnd{1};wp 2 2.
       stmt_wp 4 2; equiv_rnd{1}; stmt_wp 2 2
       -- EC: conseq(:_==> ={F.RO.m} /\ r3{1} = r0{2} /\ x9{1} \in F.RO.m{1});
@@ -1850,7 +1818,7 @@ theorem equiv_L3_L4 :
     · intro σ₂
       ec_auto
       hoare_conseq (: _ ==> §i1 + 1 = §n1)
-      case post => smt_close [FMap.mem_set, parseK, parse_valid, formatK]
+      case post => clear_decl_hyps; smt_close [FMap.mem_set, parseK, parse_valid, formatK]
       hoare_while (§i1 + 1 ≤ §n1)
       · ec_auto
       ec_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
@@ -2051,7 +2019,7 @@ theorem equiv_L3_L4 :
     ec_auto
     hoare_while (§i + 1 ≤ §n)
     · ec_auto
-    ec_auto; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
+    ec_auto; clear_decl_hyps; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
   -- EC: wp 8 5;rnd{1};wp 6 5.
   stmt_wp 8 5; equiv_rnd{1}; stmt_wp 6 5
   -- EC: conseq(:_==> ={F2.RO.m} /\ format pp{2} n{2} = x3{2}).
@@ -2441,16 +2409,18 @@ theorem equiv_L4_ideal :
 --   D(FC(FValid(DSqueeze2(F, F2.RO))), PC(S(Last(DSqueeze2(F, F2.RO)))))`, with `S2(…)` for EC's
 -- `S(Last(…))`: EC's `S2` is that by definition (`module S2 (F) = S(Last(F))`), ours a module of
 -- its own (exception E5), and `L4`'s simulator is `S2`
+set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
+module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
   proc distinguish = D(FC(FValid(DSqueeze2(F, F2.RO))),
     PC(S2(DSqueeze2(F, F2.RO)))).distinguish;
 }
 
 -- EC's `local module D6 (D : DISTINGUISHER) (F2 : F2.RO) =
 --   D(FC(FValid(DSqueeze2(F.LRO, F2))), PC(S(Last(DSqueeze2(F.LRO, F2)))))` (as `D5`)
+set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) {
+module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) : (procmod () → Bool) {
   proc distinguish = D(FC(FValid(DSqueeze2(SLCommon.F.LRO, F2'))),
     PC(S2(DSqueeze2(SLCommon.F.LRO, F2')))).distinguish;
 }
@@ -4300,19 +4270,14 @@ end Real
 /-! ## Section `Real_Ideal`
 
 `concl` (EC l. 1786) applies `Gconcl.Real_Ideal` to the composed distinguisher `A(D)`, with
-`A_lossless` for its `D_ll`.  EC's `glob A(D)` is `glob D` and `C.c` by definition; here the
-footprint of an application is bounded from above only, so `{-A(D)}` does not give `{-D}`.  The
+`A_lossless` for its `D_ll`.  EC's `glob A(D)` is `glob D` and `C.c` by definition. A bound on
+the globals of an application alone does not let us deduce `{-D}` from `{-A(D)}`. The
 pilots' `Real_Ideal` is therefore stated against a region for `glob D`
 (`declare module … with glob R`, `Logic/DeclareModule.lean`; exception E14), and `concl` gives the
-region of `A(D)` written out, `R ⊔ C.c.footprint`.  This section's `D` has a region too: EC
+region of `A(D)` written out, `R ∪ globalsOfModule C`. This section's `D` has a region too: EC
 applies `concl` to `Neg_D(D)` (`neg_D_concl`). -/
 
 section Real_Ideal
-
-omit [Params] in
-/-- `A(D)` touches `D`'s globals and `C.c`.  Not an EC lemma. -/
-theorem fvP_A (D : DISTINGUISHER) : FVP.fvP (A D) ≤ FVP.fvP D ⊔ BlockSponge.C.c.footprint := by
-  fp_module BlockSponge.C.c
 
 omit [BlockSponge.Params] [Params] in
 /-- `dstate`'s mass at a point (EC: `dprod1E`, `dunifin1E`, `block_card`, `capacity_card`). -/
@@ -4332,17 +4297,6 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
   -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob A(D)`: `glob D` (the region given for `D`; a declared module's is its `glob`) and
-`C.c`, the variable of `A`'s code. -/
-instance (D : DISTINGUISHER) {R : Footprint VariableAssignment} [h : Module.ECGlob D R] :
-    Module.ECGlob (A D) (R ⊔ C.c.footprint) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_A D), (fvP_A D).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ C.c.footprint, hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
-
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
   islossless P0.f → islossless P0.fi → islossless F0.f → islossless D(F0, P0).distinguish)
@@ -4360,7 +4314,7 @@ theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-R, -C}),
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
   -- EC: call(:true);auto.
   --     + exact D_lossless.
-  phoare_call (@D_lossless _ ?_ _ ?_ ?_ ?_ ?_)
+  phoare_call (D_lossless(FC(DSqueeze(F)), PC(P0)) ?_ ?_ ?_)
   · phoare_auto
   -- EC: + proc;inline*;sp;if;auto;call H;auto.
   · phoare_proc; stmt_sp; stmt_if
@@ -4385,10 +4339,6 @@ theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-R, -C}),
       · phoare_auto
     · phoare_auto
 
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
--- EC's restriction checks by instance search (`D` against the modules of `pr_real` and
--- `equiv_ideal`, among the thirty-five variables of its declaration)
 include D_lossless in
 /-- EC's `lemma concl &m : Pr [ RealIndif(Sponge,P,DRestr(D)).main() @ &m : res ] <=
 Pr [ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res ] +
@@ -4402,15 +4352,14 @@ theorem concl (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: rewrite-(pr_real D &m).
-  rw [← pr_real D m]
+  rw [← pr_real(D) m]
   -- EC: rewrite-(equiv_ideal D &m).
-  rw [← equiv_ideal D m]
+  rw [← equiv_ideal(D) m]
   -- EC: have:=Real_Ideal (A(D)) A_lossless &m.
-  --     (EC's `glob A(D)` written out, `glob D` and `C.c`, exception E14: the instance above;
+  --     (EC's `glob A(D)` written out, `glob D` and `glob C`, exception E14;
   --     here EC's two restriction checks, `A(D)` against `Real_Ideal`'s modules and the region
   --     against them)
-  have := @Gconcl.Real_Ideal _ (A D) ⟨by fp_disjoint⟩ _ _
-    ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩
+  have := Gconcl.Real_Ideal(A(D), (R ∪ globalsOfModule C))
     (A_lossless D D_lossless) m
   -- EC: pose x:=witness;elim:x=>a b.
   --     rewrite/dstate dprod1E DBlock.dunifin1E DCapacity.dunifin1E/=
@@ -4434,16 +4383,6 @@ section Real_Ideal_Abs
 
 open GaudisCrypt.EC.AdvAbsVal (Neg_main Neg_A_Pr_minus)
 
-omit [Gconcl_list.Params] in
-/-- `DRestr(D)` touches what `D` does and the counter `C.c`.  Not an EC lemma: `Neg_A_Pr_minus`
-takes the games on `Neg_D(D)` as modules with finitely many globals, which the footprint solver
-reads through it. -/
-theorem fvP_DRestr' (D : DISTINGUISHER) :
-    FVP.fvP (DRestr D) ≤ FVP.fvP D ⊔ C.c.footprint := by
-  fp_module C.c
-
-attribute [local fp_bound] fvP_DRestr'
-
 -- (the same restriction as section `Real_Ideal`'s, whose `concl` is applied to `Neg_D(D)`; and
 -- a region for `glob D`, exception E14: `Inefficient_Real_Ideal` is applied to a distinguisher
 -- built from a declared one in `SHA3Indiff`)
@@ -4456,24 +4395,13 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
 
 -- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call D(F, P).distinguish ();
     return !$b
   };
 }
-
-omit [Params] in
-/-- `Neg_D(D)` touches what `D` does.  Not an EC lemma. -/
-theorem fvP_Neg_D (D : DISTINGUISHER) : FVP.fvP (Neg_D D) ≤ FVP.fvP D := by
-  fp_module
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob Neg_D(D)`: `glob D` (`Neg_D` has no variables). -/
-instance instECGlobNegD (D : DISTINGUISHER) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob D R] : Module.ECGlob (Neg_D D) R :=
-  ⟨h.finite.mono (fvP_Neg_D D), (fvP_Neg_D D).trans h.le, h.base⟩
 
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
@@ -4515,7 +4443,7 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
   -- EC: proc;inline*;auto;call(: invm Perm.m Perm.mi);2..:auto.
   --     + exact D_lossless.
   phoare_proc; phoare_inline*; stmt_wp
-  phoare_call (@D_lossless _ ?_ _ ?_ ?_ ?_ ?_)
+  phoare_call (D_lossless(FC(Sponge(Perm)), PC(Perm)) ?_ ?_ ?_)
   · phoare_auto
   -- EC: + proc;inline*;sp;if;auto;sp;if;auto;progress.
   --       - by have:=useful _ _ _ H H1.
@@ -4583,7 +4511,7 @@ theorem Ideal_lossless :
     islossless IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D))).main := by
   -- EC: proc;inline*;auto;call(D_lossless (FC(BIRO.IRO)) (PC(SimLast(S, BIRO.IRO))) _ _ _);auto.
   phoare_proc; phoare_inline*; stmt_wp
-  phoare_call (@D_lossless _ ?_ _ ?_ ?_ ?_ ?_)
+  phoare_call (D_lossless(FC(BIRO.IRO), PC(SimLast(S, BIRO.IRO))) ?_ ?_ ?_)
   · phoare_auto
   rotate_left 2
   -- EC: proc;inline*;sp;if;auto;sp;if;auto;while(true)(n-i);auto;2:smt().
@@ -4647,10 +4575,6 @@ theorem Ideal_lossless :
     · phoare_auto
 
 set_option maxHeartbeats 4000000 in
--- EC's restriction checks by instance search and `fp_disjoint` (`Neg_D(D)` against the
--- thirty-five variables of `concl`'s declaration)
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
 include D_lossless in
 /-- EC's `local lemma neg_D_concl &m :
 Pr [ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res ] <=
@@ -4658,10 +4582,8 @@ Pr [ RealIndif(Sponge,P,DRestr(D)).main() @ &m : res ] +
 (max_size ^ 2 - max_size)%r / 2%r / (2^r)%r / (2^c)%r + max_size%r * ((2*max_size)%r / (2^c)%r) +
 max_size%r * ((2*max_size)%r / (2^c)%r)`.
 
-EC's script, with `AdvAbsVal`'s `Neg_main` and `Neg_A_Pr_minus` (`Lib/EC/AdvAbsVal.lean`); the
-games are modules with finitely many globals (`Neg_A_Pr_minus`'s `A <: Adv`) through the bound
-`fvP_DRestr'`.  `concl` is applied to `Neg_D(D)` with the region of `D` (`glob Neg_D(D)` is
-`glob D`). -/
+EC uses `AdvAbsVal`'s `Neg_main` and `Neg_A_Pr_minus`. The wrapper `Neg_D` adds no
+globals, so `concl` takes the same region as `D`. -/
 theorem neg_D_concl (m : VariableAssignment) :
     Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] ≤
       Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] +
@@ -4700,14 +4622,10 @@ theorem neg_D_concl (m : VariableAssignment) :
     (Real_lossless D D_lossless)
   -- EC: have/#:=concl (Neg_D(D)) _ &m;progress.
   --     by proc;call(D_lossless F0 P0 H H0 H1);auto.
-  have hc := @concl _ _ _ (Neg_D D) ⟨by fp_disjoint⟩ _ _ _
-    (Neg_D_lossless D D_lossless) m
+  have hc := concl(Neg_D(D), R) (Neg_D_lossless D D_lossless) m
   rw [h2, h1]
   linarith
 
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`D` against the modules of `concl`)
-set_option synthInstance.maxSize 1024 in
 include D_lossless in
 /-- EC's `lemma Inefficient_Real_Ideal &m :
 `|Pr [ RealIndif(Sponge,Perm,DRestr(D)).main() @ &m : res ] -
@@ -4881,7 +4799,7 @@ module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
 -- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
 -- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
 set_option linter.gaudisCrypt.using false in
-module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
+module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) : (procmod (Unit) → Bool) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     b <- call BlockSponge.Experiment(BlockSponge.BIRO.IRO,
@@ -4894,7 +4812,7 @@ module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
 /-- EC's `local module L (F : IRO2.RO)`:
 `proc distinguish = IdealIndif(BIRO.IRO, Simu(F), DRestr(D)).main` (an alias). -/
 noncomputable abbrev L (D : DISTINGUISHER) (F : IRO2.RO_T) : procmod () → Bool :=
-  Experiment(BIRO.IRO, Simu(F, BIRO.IRO), DRestr(D))
+  Experiment(BIRO.IRO, Simu(F, BIRO.IRO), DRestr(D)).main
 
 omit [Gconcl_list.Params] in
 /-- EC proves this inline, three times in `equal1` (`have->>: q = (parse l).`1`, the same for
@@ -5044,7 +4962,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
       · ec_auto
       · ec_auto; smt_close
     -- EC: by auto=> />; smt(mem_set).
-    · ec_auto; smt_close [FMap.mem_set]
+    · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set]
   -- EC: wp; rnd{2}; wp=> /=; conseq=> />.
   stmt_wp; equiv_rnd{2}; stmt_wp; equiv_conseq />
   -- EC: conseq(:_==> i{2} = k{2} /\
@@ -5229,9 +5147,6 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
   islossless P0.f → islossless P0.fi → islossless F0.f → islossless D(F0, P0).distinguish)
 
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`D` against the modules of the two lemmas)
-set_option synthInstance.maxSize 1024 in
 include D_lossless in
 /-- EC's `lemma Real_Ideal &m : `|Pr [ RealIndif(Sponge,Perm,DRestr(D)).main() @ &m : res ] -
 Pr [ IdealIndif(BIRO.IRO, Simulator, DRestr(D)).main() @ &m : res ]| <=
@@ -5245,9 +5160,9 @@ theorem Real_Ideal (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: rewrite(Simplify_simulator D D_lossless &m).
-  rw [Simplify_Simulator.Simplify_simulator D m]
+  rw [Simplify_Simulator.Simplify_simulator(D) m]
   -- EC: exact/(Inefficient_Real_Ideal D D_lossless &m).
-  exact Inefficient_Real_Ideal D D_lossless m
+  exact Inefficient_Real_Ideal(D, R) D_lossless m
 
 end Real_Ideal
 

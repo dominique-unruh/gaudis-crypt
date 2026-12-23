@@ -61,9 +61,7 @@ theorem Footprint.exists_fresh_glob (T : Type) [Nonempty T] {F G : Footprint Var
     ∃ L : Lens T VariableAssignment, L.footprint ≤ F.globᶜ ∧ L.footprint ≤ (F ⊔ G)ᶜ ∧
       L.footprint.FinitelySupported := by
   obtain ⟨vs, hvs⟩ := hF.sup hG
-  let w : VariableName :=
-    { name := freshName vs, type := T, key := VariableName.encode (freshName vs),
-      keyCorrect := rfl }
+  let w := VariableName.named T (freshName vs)
   have hw : (GaudisCrypt.varLens w).footprint ≤ (F ⊔ G)ᶜ := by
     refine le_trans ?_ (Footprint.compl_antimono hvs)
     rw [Footprint.le_compl_comm]

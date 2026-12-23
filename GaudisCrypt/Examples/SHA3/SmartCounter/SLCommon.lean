@@ -56,7 +56,7 @@ Translation (as the pilots' `IndifRO_is_secure`):
   are Lean functions assembling the procedures with `T.mk`.
 * `DRestr(D : DISTINGUISHER, F, P)` takes `D` as a Lean parameter, so that `DRestr D` is a
   `DISTINGUISHER` (EasyCrypt uses it partially applied, `DRestr(D)`).
-* A memory restriction `{-C}` is a footprint hypothesis against `C.footprint`.
+* A memory restriction `{-C}` excludes the variable names of `C`.
 -/
 
 namespace GaudisCrypt.SHA3.SLCommon
@@ -132,10 +132,6 @@ module C {
     return ()
   };
 }
-
-/-- What `C` touches: the restriction `{-C}`. -/
-noncomputable def C.footprint : Footprint VariableAssignment :=
-  C.c.footprint ⊔ (C.queries).footprint
 
 module PC using (P : PRIMITIVE) : PRIMITIVE {
   proc init () : Unit {
@@ -241,7 +237,7 @@ module FRestr using (F : FUNCTIONALITY) : FUNCTIONALITY {
 -- EC's `DRestr(D : DISTINGUISHER, F : DFUNCTIONALITY, P : DPRIMITIVE)`, with `D` a Lean parameter
 -- so that `DRestr D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call C.init ();

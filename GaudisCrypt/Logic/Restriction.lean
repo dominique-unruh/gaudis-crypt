@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.GlobalsFootprint
 import GaudisCrypt.Logic.Granular
+import GaudisCrypt.Logic.ProofMemo
 import GaudisCrypt.Syntax.ClonePath
 
 /-!
@@ -324,6 +325,13 @@ def globalsEqOf? (c : Name) (lhs : Lean.Expr) (lemName : Name := `globals_eq) :
     return some (← instantiateMVars r, ← instantiateMVars (mkAppN pf args))
   catch _ => st.restore; return none
 
+/-- Keep a called procedure's module visible so its accessor and restriction
+lemmas apply even when the procedure is extracted from an abstract module. -/
+theorem procedure_globals {sig} (M : Module.Proc sig) :
+    M.procedure.globals = globalsOfModule M := by
+  change _ = ModuleExpression.globals M.expression
+  rw [Module.procedure_spec]; rfl
+
 /-- Take the set `e` apart one step. -/
 def step (e : Lean.Expr) : MetaM Step := do
   let e ← instantiateMVars e
@@ -364,17 +372,35 @@ def step (e : Lean.Expr) : MetaM Step := do
         (← mkAppM ``globalsOfModule_proc #[p])
     if M.isAppOfArity ``Module.varset 1 then
       return .rewrite (M.getArg! 0) (← mkAppM ``globalsOfModule_varset #[M.getArg! 0])
+    -- If normalization stopped inside a substitution, use the closed expression
+    -- before reduction. Its typing proof gives termination, and its module leaves
+    -- still have their own globals lemmas. No procedure body is unfolded.
+    if M.isAppOfArity ``ModuleExpression.toModule 3 then
+      let raw ← mkAppM ``ModuleExpression.globals #[M.getArg! 1]
+      let thms ← ProofMemo.simpTheoremsOf [``ModuleExpression.globals,
+        ``Module.procWithHoles_expression_cons, ``Module.proc_expression,
+        ``ModuleExpression.globals_expression, ``Finset.union_empty, ``Finset.empty_union]
+      let ctx ← Simp.mkContext (simpTheorems := #[thms]) (congrTheorems := ← getSimpCongrTheorems)
+      let (r, _) ← simp raw ctx
+      let ht ← mkAppM ``ModuleExpression.HasType.terminating #[M.getArg! 2]
+      return .subset r.expr (← mkAppM ``ModuleExpression.globals_reduce_subset_of_eq
+        #[ht, ← r.getProof])
     -- a concrete module: its `globals_eq`, or its bound `globals_subset` where that keeps a
     -- `reduce` (a module that is a Lean variable, applied)
     if let some c := M.getAppFn.constName? then
-      if let some (r, pf) ← globalsEqOf? c e `globals_subset then return .subset r pf
-      if let some (r, pf) ← globalsEqOf? c e then return .rewrite r pf
+      if let some (r, pf) ← globalsEqOf? c e `globals_subset then
+        if (r.find? (·.isConstOf ``ModuleExpression.reduce)).isNone then return .subset r pf
+      else if let some (r, pf) ← globalsEqOf? c e then
+        if (r.find? (·.isConstOf ``ModuleExpression.reduce)).isNone then return .rewrite r pf
     -- a definition: unfolded
     if let some M' ← unfoldDefinition? M then
       return .defeq (← mkAppOptM ``globalsOfModule #[none, none, M'])
     return .atom
   if e.isAppOfArity ``ProcedureWithHoles.globals 3 then
     let p := e.getArg! 2
+    if p.isAppOfArity ``Module.Proc.procedure 2 then
+      let M := p.appArg!
+      return .rewrite (← mkAppM ``globalsOfModule #[M]) (← mkAppM ``procedure_globals #[M])
     if let some c := p.getAppFn.constName? then
       if let some (r, pf) ← globalsEqOf? c e then return .rewrite r pf
     let e' ← whnfCore e

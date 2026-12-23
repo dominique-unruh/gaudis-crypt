@@ -49,9 +49,6 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
   -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
-set_option synthInstance.maxHeartbeats 400000 in
--- the restriction checks by instance search, as in `SHA3Indiff.lean`
-set_option synthInstance.maxSize 1024 in
 /-- EasyCrypt's `lemma SHA3Indiff`, for the parser `Realization.parse`: the sponge over an ideal
 permutation is indifferentiable from the infinite random oracle `IRO`, with the simulator
 `Simulator`, for a distinguisher whose queries amount to at most `limit` calls to the
@@ -67,7 +64,7 @@ theorem SHA3Indiff (m : VariableAssignment) :
       Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) :=
-  GaudisCrypt.SHA3.SHA3Indiff.SHA3Indiff Dist m
+  GaudisCrypt.SHA3.SHA3Indiff.SHA3Indiff(Dist, R) m
 
 end Indiff
 
@@ -95,9 +92,6 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
 
 include R
 
-set_option synthInstance.maxHeartbeats 400000 in
--- the restriction checks by instance search, as in `SHA3_OIndiff.lean`
-set_option synthInstance.maxSize 1024 in
 /-- EasyCrypt's `lemma SHA3OIndiff`, for the parser `Realization.parse`: the same bound for the
 games whose oracles may fail (their answers are options).
 
@@ -111,7 +105,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       Pr[ OGIdeal(FSome(IRO), OSimulator, ODRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) :=
-  GaudisCrypt.SHA3.SHA3_OIndiff.SHA3OIndiff (R := R) Dist m
+  GaudisCrypt.SHA3.SHA3_OIndiff.SHA3OIndiff(Dist, R) m
 
 end OIndiff
 

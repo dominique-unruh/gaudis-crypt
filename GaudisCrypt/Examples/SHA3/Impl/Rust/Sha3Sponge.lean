@@ -1,6 +1,5 @@
 import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Rust
 import GaudisCrypt.Examples.SHA3.Impl.Rust.SpongeBridge
-import GaudisCrypt.Logic.ModuleFootprint
 
 /-!
 # SymCrypt's Rust SHA3-256 computes the sponge of the security proof
@@ -133,8 +132,7 @@ theorem rust_sha3_256_sponge_keccak (hR : r = 1088) (hC : c = 512) (data : Slice
     phoare[ Sponge(KeccakPrim).f (x) :
       §x = (bytesBits (data.val.map (·.bv)) ++ [false, true], 256) ==>
       §res = bytesBits (rustSha3_256 data) ] = 1 := by
-  refine @rust_sha3_256_sponge _ _ hR hC KeccakPrim
-    (Module.Declared.mk (by fp_finite) (by fp_disjoint)) ?_ data
+  refine @rust_sha3_256_sponge _ _ hR hC KeccakPrim (by fp_disjoint) ?_ data
   intro st
   rw [← keccakState_eq]
   phoare_proc

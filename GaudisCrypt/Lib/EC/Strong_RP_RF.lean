@@ -30,7 +30,7 @@ Only what ported developments use is here: `ARP`, `DBounder` and `Conclusion` wi
 
 * The axiom `uD_uf_fu` (EC: `is_uniform uD /\ is_lossless uD /\ is_full uD`) is stated as
   lossless and uniform on the whole type, from which fullness follows (`uD_full`).
-* The variable of the section `Upto`'s local module, `PRP_indirect_bad.bad`, is a lens parameter
+* The variable of the section `Upto`'s local module, `PRP_indirect_bad.bad`, is a named slot
   (exception E6 of the SHA-3 port): `PartialConclusion` chooses it fresh for the distinguisher.
 -/
 
@@ -209,11 +209,18 @@ theorem excepted_lossless
   exact dexcepted_ll uD _ uD_uf_fu.1 ⟨y, hy, uD_full y⟩
 /-! ### The section `Upto`, with `declare module D <: Distinguisher {-PRPi, -ARP}` -/
 
+/-- The slots of the two oracles, before adding the section's local flag. -/
+noncomputable def oracleVars : Finset VariableName :=
+  {Lens.globalVarName PRPi.m, Lens.globalVarName PRPi.mi, Lens.globalVarName ARP.coll, Lens.globalVarName ARP.m, Lens.globalVarName ARP.mi}
+
 section Upto
 
-/-! The local module's variable `PRP_indirect_bad.bad` is the lens parameter
-`PRP_indirect_bad_bad` (exception E6 of the SHA-3 port). -/
-variable (PRP_indirect_bad_bad : Lens Bool VariableAssignment)
+/-! The local module's variable `PRP_indirect_bad.bad` is a slot chosen by name
+(`badName`) (exception E6 of the SHA-3 port). -/
+variable (badName : String)
+
+noncomputable abbrev PRP_indirect_bad_bad : Lens Bool VariableAssignment :=
+  varLens (VariableName.named Bool badName)
 
 open Classical in
 -- EC's `local module PRP_indirect_bad` (it has more procedures than `PRP`: no type annotation, its
@@ -723,12 +730,8 @@ theorem PRPi'_Indirect_eq_equiv [Countable D]
       | succ n => cases n with
         | zero => exact inferInstanceAs (Countable D)
         | succ n => nomatch n)
-    (SPRP_Oracles.mk
-      { f := PRP.f (Module.app PRPi' Indirect)
-        fi := PRP.fi (Module.app PRPi' Indirect) })
-    (SPRP_Oracles.mk
-      { f := PRP.f PRP_indirect_bad.asPRP
-        fi := PRP.fi PRP_indirect_bad.asPRP })
+    (↑(Module.app PRPi' Indirect) : SPRP_Oracles)
+    (↑PRP_indirect_bad.asPRP : SPRP_Oracles)
     (fun n => by cases n with
       | zero =>
         simp only [SPRP_Oracles.ext, HoleSigs.Instantiation.lookup_zero_cons,
@@ -760,12 +763,9 @@ theorem pr_PRPi'_Indirect_ARP_equiv [Countable D]
     [Lens.Disjoint PRP_indirect_bad_bad PRPi.m] [Lens.Disjoint PRP_indirect_bad_bad PRPi.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.m] [Lens.Disjoint PRP_indirect_bad_bad ARP.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.coll]
-    (hfs : (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ PRP_indirect_bad_bad.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint).FinitelySupported)
-    (Dist : Distinguisher) (G : Footprint VariableAssignment) (hDG : FVP.fvP Dist ≤ G)
-    (hG : G ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ PRP_indirect_bad_bad.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint)ᶜ)
-    (D_ll : ∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ Gᶜ →
+    (Dist : Distinguisher) (G : Finset VariableName) (hDG : globalsOfModule Dist ⊆ G)
+    (hG : Disjoint G (oracleVars ∪ {VariableName.named Bool badName}))
+    (D_ll : ∀ O : SPRP_Oracles, Module.Declared O G →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless) :
     prhlProc (fun _ g₁ _ g₂ => g₁ = g₂)
@@ -774,27 +774,22 @@ theorem pr_PRPi'_Indirect_ARP_equiv [Countable D]
       (Module.app (Module.app IND.main ARP) Dist).procedure
       (fun r₁ g₁ r₂ g₂ => (ARP.coll.get g₂ ∧ (PRP_indirect_bad_bad.get g₁ ↔ ARP.coll.get g₂)) ∨
         (r₁ = r₂ ∧ ¬ PRP_indirect_bad_bad.get g₁ ∧ ¬ ARP.coll.get g₂)) := by
-  have hll₁ : (Module.app Dist (SPRP_Oracles.mk
-      { f := PRP.f PRP_indirect_bad.asPRP
-        fi := PRP.fi
-          PRP_indirect_bad.asPRP })).procedure
+  have hll₁ : (Module.app Dist (↑PRP_indirect_bad.asPRP : SPRP_Oracles)).procedure
       |>.IsLossless := by
-    refine D_ll _ (hfs.mono (by fp_le)) (by fp_disjoint) ?_ ?_
+    refine D_ll _ (by fp_disjoint) ?_ ?_
     · simp only [SPRP_Oracles.f.mk_simp, PRP_indirect_bad.asPRP, PRP.f.mk_simp]
       exact PRP_indirect_bad_f_ll
     · simp only [SPRP_Oracles.fi.mk_simp, PRP_indirect_bad.asPRP, PRP.fi.mk_simp]
       exact PRP_indirect_bad_fi_ll
-  have hll₂ : (Module.app Dist (SPRP_Oracles.mk
-      { f := PRP.f ARP
-        fi := PRP.fi ARP })).procedure.IsLossless := by
-    refine D_ll _ (hfs.mono (by fp_le)) (by fp_disjoint) ?_ ?_
+  have hll₂ : (Module.app Dist (↑ARP : SPRP_Oracles)).procedure.IsLossless := by
+    refine D_ll _ (by fp_disjoint) ?_ ?_
     · simp only [SPRP_Oracles.f.mk_simp]
       exact ARP_f_ll
     · simp only [SPRP_Oracles.fi.mk_simp]
       exact ARP_fi_ll
   have hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔
       PRP_indirect_bad_bad.footprint ⊔ ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint)ᶜ :=
-    hDG.trans hG
+    (FVP.fvP_le_varsFootprint Dist hDG).trans (by fp_disjoint)
   have hFm : PRPi.m.footprint ≤ (FVP.fvP Dist)ᶜ := (Footprint.le_compl_comm _ _).mp
     (hDd.trans (Footprint.compl_antimono (le_sup_left.trans (le_sup_left.trans
       (le_sup_left.trans (le_sup_left.trans le_sup_left))))))
@@ -888,6 +883,7 @@ theorem pr_PRPi'_Indirect_ARP_equiv [Countable D]
       touched_set_of_le_compl hFami]
   · haveI := (inferInstance : Lens.Disjoint PRPi.m PRPi.mi).symm
     simp [Lens.get_of_disjoint_set, Lens.set_get]
+    simp [PRP_indirect_bad_bad, varLens_set]
   · rintro r₁ g₁ r₂ g₂ (⟨hc, hq⟩ | ⟨hr, -, ⟨hb, -, -⟩, hc⟩)
     · exact Or.inl ⟨hc, hq⟩
     · exact Or.inr ⟨hr, hb, hc⟩
@@ -915,12 +911,9 @@ theorem pr_PRPi'_Indirect_ARP_of_region [Countable D]
     [Lens.Disjoint PRP_indirect_bad_bad PRPi.m] [Lens.Disjoint PRP_indirect_bad_bad PRPi.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.m] [Lens.Disjoint PRP_indirect_bad_bad ARP.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.coll]
-    (hfs : (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ PRP_indirect_bad_bad.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint).FinitelySupported)
-    (Dist : Distinguisher) (G : Footprint VariableAssignment) (hDG : FVP.fvP Dist ≤ G)
-    (hG : G ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ PRP_indirect_bad_bad.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint)ᶜ)
-    (D_ll : ∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ Gᶜ →
+    (Dist : Distinguisher) (G : Finset VariableName) (hDG : globalsOfModule Dist ⊆ G)
+    (hG : Disjoint G (oracleVars ∪ {VariableName.named Bool badName}))
+    (D_ll : ∀ O : SPRP_Oracles, Module.Declared O G →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
@@ -931,11 +924,9 @@ theorem pr_PRPi'_Indirect_ARP_of_region [Countable D]
         Dist).procedure () m (fun r _ => r = true)| ≤
       Procedure.Pr (Module.app (Module.app IND.main ARP)
         Dist).procedure () m (fun _ g => ARP.coll.get g = true) := by
-  rw [PRPi'_Indirect_eq Dist
-    (hDG.trans (hG.trans (Footprint.compl_antimono
-      (le_sup_right.trans (le_sup_left.trans (le_sup_left.trans le_sup_left)))))) m]
+  rw [PRPi'_Indirect_eq Dist ((FVP.fvP_le_varsFootprint Dist hDG).trans (by fp_disjoint)) m]
   refine Procedure.Pr_abs_sub_le_of_prhlProc_upto
-    (pr_PRPi'_Indirect_ARP_equiv hfs Dist G hDG hG D_ll)
+    (pr_PRPi'_Indirect_ARP_equiv Dist G hDG hG D_ll)
     (bad₁ := fun _ g => PRP_indirect_bad_bad.get g = true) ?_ ?_ rfl
   · rintro r₁ g₁ r₂ g₂ (⟨_, hq⟩ | ⟨_, hb, hc⟩)
     · exact hq
@@ -946,17 +937,14 @@ theorem pr_PRPi'_Indirect_ARP_of_region [Countable D]
 
 /-- EC's `lemma pr_PRPi'_Indirect_ARP &m`, for `declare module D <: Distinguisher {-PRPi, -ARP}`
 with the axiom `D_ll` (the restriction stated against `glob D`, exception E7; the local module's
-variable is a lens parameter, disjoint from the theory's, exception E6). -/
+variable is a named slot, disjoint from the theory's, exception E6). -/
 theorem pr_PRPi'_Indirect_ARP [Countable D]
     [Lens.Disjoint PRP_indirect_bad_bad PRPi.m] [Lens.Disjoint PRP_indirect_bad_bad PRPi.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.m] [Lens.Disjoint PRP_indirect_bad_bad ARP.mi]
     [Lens.Disjoint PRP_indirect_bad_bad ARP.coll]
-    (hfs : (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ PRP_indirect_bad_bad.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint).FinitelySupported)
     (Dist : Distinguisher)
-    (hDg : (FVP.fvP Dist).glob ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔
-      PRP_indirect_bad_bad.footprint ⊔ ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint)ᶜ)
-    (D_ll : ∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ (FVP.fvP Dist).globᶜ →
+    (hDg : Disjoint (globalsOfModule Dist) (oracleVars ∪ {VariableName.named Bool badName}))
+    (D_ll : ∀ O : SPRP_Oracles, Module.Declared O (globalsOfModule Dist) →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
@@ -967,7 +955,7 @@ theorem pr_PRPi'_Indirect_ARP [Countable D]
         Dist).procedure () m (fun r _ => r = true)| ≤
       Procedure.Pr (Module.app (Module.app IND.main ARP)
         Dist).procedure () m (fun _ g => ARP.coll.get g = true) :=
-  pr_PRPi'_Indirect_ARP_of_region hfs Dist _ (Footprint.le_glob _) hDg D_ll m
+  pr_PRPi'_Indirect_ARP_of_region Dist _ (Finset.Subset.refl _) hDg D_ll m
 
 end Upto
 
@@ -1000,7 +988,7 @@ module DBounder.FBounder using (F : SPRP_Oracles) : SPRP_Oracles {
 -- EC's `DBounder(D : Distinguisher, F : SPRP_Oracles)`, with `D` a Lean parameter so that
 -- `DBounder Dist` is a `Distinguisher`
 set_option linter.gaudisCrypt.using false in
-module DBounder (Dist : Distinguisher) using (F : SPRP_Oracles) {
+module DBounder (Dist : Distinguisher) using (F : SPRP_Oracles) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     DBounder.FBounder.c <- 0;
@@ -1187,9 +1175,7 @@ theorem collPotential_step {d : SubProbability D} (hfu : is_funiform d) (q b : �
 the potential in expectation (`collPotential_step`, EC's `rnd (rng ARP.m)` and `mu_mem_le`). -/
 theorem DBounder_ARP_f_potential (hfu : is_funiform uD) :
     phoareProc (fun _ _ => True)
-      (SPRP_Oracles.f (Module.app DBounder.FBounder (SPRP_Oracles.mk
-        { f := PRP.f ARP
-          fi := PRP.fi ARP }))).procedure
+      (SPRP_Oracles.f (Module.app DBounder.FBounder (↑ARP : SPRP_Oracles))).procedure
       (fun _ g => collPotential q (uD.1 {default})
         (DBounder.FBounder.c.get g, ARP.m.get g, ARP.mi.get g, ARP.coll.get g))
       (· ≤ ·)
@@ -1206,9 +1192,7 @@ theorem DBounder_ARP_f_potential (hfu : is_funiform uD) :
 /-- The oracle premise for `fi`. -/
 theorem DBounder_ARP_fi_potential (hfu : is_funiform uD) :
     phoareProc (fun _ _ => True)
-      (SPRP_Oracles.fi (Module.app DBounder.FBounder (SPRP_Oracles.mk
-        { f := PRP.f ARP
-          fi := PRP.fi ARP }))).procedure
+      (SPRP_Oracles.fi (Module.app DBounder.FBounder (↑ARP : SPRP_Oracles))).procedure
       (fun _ g => collPotential q (uD.1 {default})
         (DBounder.FBounder.c.get g, ARP.m.get g, ARP.mi.get g, ARP.coll.get g))
       (· ≤ ·)
@@ -1327,15 +1311,11 @@ end CollisionProbability
 section
 
 /-- `PartialConclusion` with `D`'s losslessness over a region `G` containing `D` and outside the
-module variables (exception E14 of the SHA-3 port), `G` inside the `glob` of a finitely supported
-`GF` (for the fresh choice of the section `Upto`'s local variable). -/
+module variables (exception E14 of the SHA-3 port). -/
 theorem PartialConclusion_of_region [Countable D]
-    (Dist : Distinguisher) (hD : Module.ECModule Dist SPRP_Oracles.ext)
-    (G GF : Footprint VariableAssignment) (hGF : GF.FinitelySupported) (hGGF : G ≤ GF.glob)
-    (hDG : FVP.fvP Dist ≤ G)
-    (hG : G ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔
-      ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)ᶜ)
-    (D_ll : ∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ Gᶜ →
+    (Dist : Distinguisher) (G : Finset VariableName) (hDG : globalsOfModule Dist ⊆ G)
+    (hG : Disjoint G (oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c}))
+    (D_ll : ∀ O : SPRP_Oracles, Module.Declared O G →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
@@ -1345,45 +1325,29 @@ theorem PartialConclusion_of_region [Countable D]
       Procedure.Pr (Module.app (Module.app IND.main ARP)
         (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
-  have hfs : (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔ ARP.m.footprint ⊔
-      ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint).FinitelySupported := by fp_finite
-  -- the section `Upto`'s local variable `PRP_indirect_bad.bad`, fresh (exception E6)
-  obtain ⟨B, hBg, hB, hBfs⟩ := Footprint.exists_fresh_glob Bool hGF hfs
-  have hB' : ∀ {X : Footprint VariableAssignment}, X ≤ GF ⊔ (PRPi.m.footprint ⊔
-      PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔
-      DBounder.FBounder.c.footprint) → B.footprint ≤ Xᶜ :=
-    fun h => hB.trans (Footprint.compl_antimono h)
-  haveI : Lens.Disjoint B PRPi.m := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_left.trans (le_sup_left.trans (le_sup_left.trans (le_sup_left.trans
-      (le_sup_left.trans le_sup_right))))))
-  haveI : Lens.Disjoint B PRPi.mi := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_right.trans (le_sup_left.trans (le_sup_left.trans (le_sup_left.trans
-      (le_sup_left.trans le_sup_right))))))
-  haveI : Lens.Disjoint B ARP.coll := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_right.trans (le_sup_left.trans (le_sup_left.trans (le_sup_left.trans le_sup_right)))))
-  haveI : Lens.Disjoint B ARP.m := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_right.trans (le_sup_left.trans (le_sup_left.trans le_sup_right))))
-  haveI : Lens.Disjoint B ARP.mi := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_right.trans (le_sup_left.trans le_sup_right)))
-  haveI : Lens.Disjoint B DBounder.FBounder.c := Lens.disjoint_of_footprint_le_compl _ _ (hB'
-    (le_sup_right.trans le_sup_right))
-  have hBg' : G ≤ B.footprintᶜ :=
-    (Footprint.le_compl_comm _ _).mp (hBg.trans (Footprint.compl_antimono hGGF))
-  have hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔
-      ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)ᶜ := hDG.trans hG
-  -- `pr_PRPi'_Indirect_ARP (DBounder(D))`, its `D_ll` from `D`'s (EC: `call (D_ll …)`)
-  have hupto := pr_PRPi'_Indirect_ARP_of_region B ((hfs.sup hBfs).mono (by fp_sub))
-    (DBounder Dist)
-    (G ⊔ DBounder.FBounder.c.footprint)
-    ((fvP_DBounder Dist).trans (sup_le_sup_right hDG _))
-    (by
-      have h1 := (Footprint.le_compl_comm _ _).mp hG
-      have h2 := (Footprint.le_compl_comm _ _).mp hBg'
-      refine sup_le ((Footprint.le_compl_comm _ _).mpr ?_) (by fp_disjoint)
-      simp only [sup_le_iff] at h1 ⊢
-      exact ⟨⟨⟨⟨⟨h1.1.1.1.1.1, h1.1.1.1.1.2⟩, h2⟩, h1.1.1.1.2⟩, h1.1.1.2⟩, h1.1.2⟩)
-    (fun O hOf hO hf hfi => DBounder_ll Dist O (D_ll _
-      (((hfs.mono le_sup_right).sup hOf).mono (by fp_le)) (by fp_disjoint)
+  -- Choose the local flag outside the region of DBounder(D) and both oracles.
+  obtain ⟨badName, hb⟩ := VariableName.exists_fresh Bool
+    (G ∪ {Lens.globalVarName DBounder.FBounder.c} ∪ oracleVars)
+  obtain ⟨hbc, hbo⟩ := Finset.disjoint_union_left.mp hb
+  have fresh {T : Type} (x : Lens T VariableAssignment) {v : VariableName}
+      [hx : Lens.IsGlobalVar x v] (hv : v ∈ oracleVars) : Lens.Disjoint PRP_indirect_bad_bad x :=
+    Lens.IsGlobalVar.disjoint (v := VariableName.named Bool badName) ⟨rfl, HEq.rfl⟩ hx
+      (fun e => Finset.disjoint_singleton_right.mp hbo (e.symm ▸ hv))
+  haveI : Lens.Disjoint PRP_indirect_bad_bad PRPi.m :=
+    fresh PRPi.m (by simp [oracleVars, Lens.globalVarName])
+  haveI : Lens.Disjoint PRP_indirect_bad_bad PRPi.mi :=
+    fresh PRPi.mi (by simp [oracleVars, Lens.globalVarName])
+  haveI : Lens.Disjoint PRP_indirect_bad_bad ARP.coll :=
+    fresh ARP.coll (by simp [oracleVars, Lens.globalVarName])
+  haveI : Lens.Disjoint PRP_indirect_bad_bad ARP.m :=
+    fresh ARP.m (by simp [oracleVars, Lens.globalVarName])
+  haveI : Lens.Disjoint PRP_indirect_bad_bad ARP.mi :=
+    fresh ARP.mi (by simp [oracleVars, Lens.globalVarName])
+  haveI : Module.ECGlob Dist G := ⟨hDG⟩
+  have hupto := pr_PRPi'_Indirect_ARP_of_region (DBounder Dist)
+    (G ∪ {Lens.globalVarName DBounder.FBounder.c}) (by fp_disjoint)
+    (Finset.disjoint_union_right.mpr ⟨by fp_disjoint, hbc⟩)
+    (fun O hO hf hfi => DBounder_ll Dist O (D_ll _ (by fp_disjoint)
       (FBounder_f_ll O hf) (FBounder_fi_ll O hfi))) m
   -- `pr_PRFi_collision`
   have hcoll := pr_PRFi_collision uD_uf_fu.2 Dist (by fp_disjoint) m
@@ -1393,10 +1357,9 @@ theorem PartialConclusion_of_region [Countable D]
 `Upto`'s local variable `PRP_indirect_bad.bad` is chosen fresh (exception E6), outside `glob D`
 too; `pr_PRPi'_Indirect_ARP` is applied to `DBounder(D)` at the region `glob D ⊔ DBounder.c`. -/
 theorem PartialConclusion [Countable D]
-    (Dist : Distinguisher) (hD : Module.ECModule Dist SPRP_Oracles.ext)
-    (hDg : (FVP.fvP Dist).glob ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔
-      ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)ᶜ)
-    (D_ll : ∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ (FVP.fvP Dist).globᶜ →
+    (Dist : Distinguisher)
+    (hDg : Disjoint (globalsOfModule Dist) (oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c}))
+    (D_ll : ∀ O : SPRP_Oracles, Module.Declared O (globalsOfModule Dist) →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
@@ -1406,8 +1369,7 @@ theorem PartialConclusion [Countable D]
       Procedure.Pr (Module.app (Module.app IND.main ARP)
         (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal :=
-  PartialConclusion_of_region
-    Dist hD _ _ hD.finitelySupported le_rfl (Footprint.le_glob _) hDg D_ll m
+  PartialConclusion_of_region Dist _ (Finset.Subset.refl _) hDg D_ll m
 end
 
 /-! ### The section `PRPi_PRPi'_Indirect`
@@ -1423,8 +1385,8 @@ rule frames it; `uD` lossless, EC's `dD_ll` of the `TwoStepSampling` clone).  Th
 run is a sampling from `uD \ X` (`dexcepted_indirect`), coupled by the identity
 (`equiv_rnd_run`). -/
 theorem eq_Direct_Indirect :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ g₁ = g₂) (Direct.sample).procedure
-      (Indirect.sample).procedure (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ g₁ = g₂) := by
+    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ g₁ = g₂) (Sample_t.sample Direct).procedure
+      (Sample_t.sample Indirect).procedure (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ g₁ = g₂) := by
   equiv_proc_to_stmt
   stmt_inline 0
   stmt_wp
@@ -1595,12 +1557,8 @@ theorem pr_PRPi_PRPi'_Indirect_equiv [Countable D] (Dist : Distinguisher)
       | succ n => cases n with
         | zero => exact inferInstanceAs (Countable D)
         | succ n => nomatch n)
-    (SPRP_Oracles.mk
-      { f := PRP.f PRPi.PRPi
-        fi := PRP.fi PRPi.PRPi })
-    (SPRP_Oracles.mk
-      { f := PRP.f (Module.app PRPi' Indirect)
-        fi := PRP.fi (Module.app PRPi' Indirect) })
+    (↑PRPi.PRPi : SPRP_Oracles)
+    (↑(Module.app PRPi' Indirect) : SPRP_Oracles)
     (fun n => by cases n with
       | zero =>
         simp only [SPRP_Oracles.ext, HoleSigs.Instantiation.lookup_zero_cons,
@@ -1640,15 +1598,12 @@ theorem pr_PRPi_PRPi'_Indirect [Countable D] (Dist : Distinguisher)
 end PRPi_PRPi'_Indirect
 
 /-- `Conclusion` with `D`'s losslessness over a region `G` containing `D` and outside the module
-variables (exception E14 of the SHA-3 port), `G` inside the `glob` of a finitely supported `GF`. -/
+variables (exception E14 of the SHA-3 port). -/
 theorem Conclusion_of_region [Countable D]
-    (Dist : Distinguisher) (hD : (FVP.fvP Dist).FinitelySupported)
-    (G GF : Footprint VariableAssignment) (hGF : GF.FinitelySupported) (hGGF : G ≤ GF.glob)
-    (hDG : FVP.fvP Dist ≤ G)
-    (hG : G ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔
-      ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)ᶜ)
+    (Dist : Distinguisher) (G : Finset VariableName) (hDG : globalsOfModule Dist ⊆ G)
+    (hG : Disjoint G (oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c}))
     (m : VariableAssignment) :
-    (∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ Gᶜ →
+    (∀ O : SPRP_Oracles, Module.Declared O G →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless) →
     |(Procedure.Pr (Module.app (Module.app IND.main PRPi.PRPi)
@@ -1657,13 +1612,9 @@ theorem Conclusion_of_region [Countable D]
         (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro D_ll
-  have hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔
-      ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)ᶜ :=
-    hDG.trans hG
-  rw [pr_PRPi_PRPi'_Indirect (DBounder Dist)
-    ((fvP_DBounder Dist).trans (by fp_disjoint)) m]
-  exact PartialConclusion_of_region Dist (Distinguisher.ecModule Dist hD) G GF hGF hGGF hDG hG
-    D_ll m
+  haveI : Module.ECGlob Dist G := ⟨hDG⟩
+  rw [pr_PRPi_PRPi'_Indirect (DBounder Dist) (by fp_disjoint) m]
+  exact PartialConclusion_of_region Dist G hDG hG D_ll m
 
 /-- EC's `lemma Conclusion (D <: Distinguisher {-PRPi, -ARP, -DBounder}) &m:
 (forall (O <: SPRP_Oracles{-D}), islossless O.f => islossless O.fi =>
@@ -1672,9 +1623,9 @@ Pr[IND(ARP,DBounder(D)).main() @ &m: res]| <= (q^2 - q)%r / 2%r * mu uD (pred1 w
 `mu uD (pred1 witness)` is the probability of `default`.  EC's restrictions are on EC's `glob D`
 (`Module.ECGlob`, the region `R`; exception E14 of the SHA-3 port): `D` outside the theory's
 module variables, the oracles `O <: SPRP_Oracles{-D}` declared against it. -/
-theorem Conclusion [Countable D] (Dist : Distinguisher) {R : Footprint VariableAssignment}
-    [hR : Module.ECGlob Dist R] [hD : Footprint.Outside R (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔
-      ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint)]
+theorem Conclusion [Countable D] (Dist : Distinguisher) {R : Finset VariableName}
+    [hR : Module.ECGlob Dist R]
+    [hD : RestrictedRegion R (oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c})]
     (m : VariableAssignment) :
     (∀ (O : SPRP_Oracles) [Module.Declared O R], islossless O.f → islossless O.fi →
       islossless (Module.app Dist O)) →
@@ -1682,8 +1633,7 @@ theorem Conclusion [Countable D] (Dist : Distinguisher) {R : Footprint VariableA
       Pr[ IND(ARP, DBounder(Dist)).main () @ &m : §res ]| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro hll
-  obtain ⟨GF, hGF, hRGF⟩ := hR.base
-  exact Conclusion_of_region Dist hR.finite R GF hGF hRGF hR.le hD.le m
-    (fun O hOf hO hf hfi => @hll O ⟨hOf, hO⟩ hf hfi)
+  simp only [IND.apply_simp, IND.ModuleType.main.mk_simp]
+  exact Conclusion_of_region Dist R hR.le hD.restr m (fun O h => @hll O h)
 
 end GaudisCrypt.EC.Strong_RP_RF

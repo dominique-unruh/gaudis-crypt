@@ -181,7 +181,7 @@ module G2.S using (HS : HFRO) : DPRIMITIVE {
 -- EC's `G2(D, HS).distinguish`, with `D` a Lean parameter (on purpose: `G2 D` is an `FRO`
 -- distinguisher); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G2 (D : DISTINGUISHER) using (HS : HFRO) {
+module G2 (D : DISTINGUISHER) using (HS : HFRO) : (procmod (Unit) → Bool) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     F.RO.m <- (FMap.empty : FMap (List block) block);
@@ -199,19 +199,6 @@ module G2 (D : DISTINGUISHER) using (HS : HFRO) {
     return $b
   };
 }
-
-set_option maxHeartbeats 8000000 in
--- `within_lens` on `G2.S`'s procedures, against a pair of ten variables, is slow
-/-- `G2(DRestr(D))` touches `glob D` and the variables of `C`, `F.RO` and `G1` (not `FRO.m`).  Not
-an EC lemma: EasyCrypt reads a concrete module's globals off its code (for `Eager_1_2`'s side
-conditions, in `Real_G2`). -/
-theorem fvP_G2 (D : DISTINGUISHER) :
-    FVP.fvP (G2 (DRestr D)) ≤ FVP.fvP D ⊔ (Lens.pair C.c (Lens.pair C.queries (Lens.pair F.RO.m
-      (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-        (Lens.pair G1.paths G1.bext))))))))).footprint := by
-  fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair F.RO.m
-      (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-        (Lens.pair G1.paths G1.bext)))))))))
 
 -- `clone include EagerCore` (of `ROhandle`'s `FullEager`)
 export GaudisCrypt.SHA3.Handle.ROhandle.FullEager (Eager Eager.main1 Eager.main2 RRO Iter)
@@ -356,68 +343,14 @@ set_option ec.strict true
 * (GAP 7, fixed: the local `h` in `G1_G2`'s `M.f` is a name of the conditions — as GAP 4.)
 * (GAP 6, fixed: `smt_close [size_ge0]` closes `0 ≤ size p` — when `grind` fails, the lemmas'
   instances at the goal's terms are added, `ec_instances`.)
-* GAP 8: `={glob M}` of a concrete functor application (`G2(DRestr(D))`) is the equality of an
-  upper bound of its footprint: it does not give its variables' equalities (`Real_G2`'s step
-  through `Eager_1_2` on `G1.bext \/ inv_ext …`); EC reads `glob M` off the code.  (A module of
-  procedures is read off its code now, `Logic/GlobWrites.lean`; `G2(DRestr(D))` is a functor, the
-  oracle applied later: its footprint has no lower bound by its procedures yet.)  The runs'
-  equality `Eager.main2_eq_main1` instead.
+* For both applications of EC's `Eager_1_2`, use the equality of the runs
+  `Eager.main2_eq_main1` that proves the library's equivalence. This works for the result
+  and for the event that reads `G1.bext`, the maps and `FRO.m`.
 * EC's `x` (the wrapper `DRestr`'s parameter) is not a program variable after our `sp`
   (it is substituted): `x{1} = x0{1}` dropped, `x` read as `x0`.
 -/
 
 open GaudisCrypt.SHA3.Handle
-
-/-! The footprints of `RRO`'s procedures (as `Lib/EC/PROM.lean`'s for `RO`; to move there). -/
-
-@[fp_bound] theorem fvP_FRO_init_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.init.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_get_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.get.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_set_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.set.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_rem_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.rem.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_sample_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.sample.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_queried_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.queried.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_FRO_allKnown_proc :
-    FVP.fvP (Module.proc (ROhandle.FRO.allKnown.procedure)) ≤ (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-@[fp_bound] theorem fvP_RRO_own_get_proc :
-    FVP.fvP (Module.proc (ROhandle.FullEager.RRO.own.get.procedure)) ≤
-      (ROhandle.FRO.m).footprint := by
-  fp_module ROhandle.FRO.m
-
-/-- The footprint of the functor `G2.S` (for the solver, which reads concrete modules off their
-code but not a functor's): `G1`'s variables and `F.RO.m` (EC reads a module's globals off its
-code). -/
-@[fp_bound] theorem fvP_G2S :
-    FVP.fvP G2.S ≤ (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths G1.bext))))))).footprint := by
-  fp_module (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths G1.bext)))))))
-
-/-- The footprint of the functor `G2.M` (as `fvP_G2S`). -/
-@[fp_bound] theorem fvP_G2M :
-    FVP.fvP G2.M ≤ (Lens.pair F.RO.m (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-      C.queries)))).footprint := by
-  fp_module (Lens.pair F.RO.m (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-      C.queries))))
 
 /-! ## The first section: `G1` and the lazy `G2` -/
 
@@ -689,7 +622,7 @@ module ReSample {
 }
 
 -- EC's `Gext.resample`
-module Gext.resample {
+module Gext.resample : (procmod () → Unit) {
   proc resample () : Unit {
     _ <- call Iter(ReSample).iter
       ((FMap.fdom (FMap.restr Unknown ($FRO.m : FMap handle (capacity × flag)))).toList);
@@ -838,34 +771,6 @@ module Gext (D : DISTINGUISHER) {
     return $b
   };
 }
-
-set_option maxHeartbeats 2000000 in
--- `within_lens` on a long oracle
-/-- The footprints of `Gext`'s oracles' procedures (for the solver, which does not read a
-procedure called as a module, `Module.proc`). -/
-@[fp_bound] theorem fvP_GextSf :
-    FVP.fvP (Module.proc Gext.S.f.procedure) ≤ (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths (Lens.pair G1.bext
-        (Lens.pair ROhandle.FRO.m ReSample.count))))))))).footprint := by
-  fp_module (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths (Lens.pair G1.bext
-        (Lens.pair ROhandle.FRO.m ReSample.count)))))))))
-
-set_option maxHeartbeats 2000000 in
--- `within_lens` on a long oracle
-@[fp_bound] theorem fvP_GextSfi :
-    FVP.fvP (Module.proc Gext.S.fi.procedure) ≤ (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths (Lens.pair G1.bext
-        (Lens.pair ROhandle.FRO.m ReSample.count))))))))).footprint := by
-  fp_module (Lens.pair F.RO.m (Lens.pair G1.m (Lens.pair G1.mi (Lens.pair G1.mh
-      (Lens.pair G1.mhi (Lens.pair G1.chandle (Lens.pair G1.paths (Lens.pair G1.bext
-        (Lens.pair ROhandle.FRO.m ReSample.count)))))))))
-
-@[fp_bound] theorem fvP_GextMf :
-    FVP.fvP (Module.proc Gext.M.f.procedure) ≤ (Lens.pair F.RO.m (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-      (Lens.pair C.queries ROhandle.FRO.m))))).footprint := by
-  fp_module (Lens.pair F.RO.m (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-      (Lens.pair C.queries ROhandle.FRO.m)))))
 
 section EXT
 
@@ -1411,7 +1316,7 @@ theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
       -- EC: inline *;auto=> &ml&mr [#]!->@/inv_le Hi0[#] _ H_c_0 H_c_max H1 [#]H_size_m H_size_mi
       --       H_count H2 H3/=.
       stmt_inline*; equiv_auto; auto_prep
-      refine ⟨(Lens.footprint_touched_getter_eq_iff _ _ _).mpr ‹_›,
+      refine ⟨by glob_tuples; assumption,
         fun r₁ g₁ r₂ g₂ ⟨hr, hF⟩ h₁ h₂ => ?_⟩
       auto_prep
       -- EC: rewrite H3/==>H_nin_dom H_counter_prefix c;rewrite DCapacity.dunifin_fu/=.
@@ -1463,9 +1368,6 @@ end EXT
 In EC's section `EXT`; here a section of its own, `D`'s restriction also naming the local
 modules of `Gcol` and `ConcreteF` (fresh in EC) that `Pr_G1col` and `Real_G1` exclude. -/
 
--- EC reads `G2(DRestr(D))`'s globals off its code (for `Eager_1_2`'s side conditions)
-attribute [fp_bound] GaudisCrypt.SHA3.Gext.fvP_G2
-
 section REAL
 
 declare module D <: DISTINGUISHER {-C.c, -C.queries, -PF, -G1, -G2, -Perm, -ROhandle.RO.m, -Redo,
@@ -1478,8 +1380,6 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
 include D_ll in
 /-- EC's `lemma Real_G2 &m: Pr[GReal(D).main() @ &m: res /\ C.c <= max_size] <=
 Pr[Eager(G2(DRestr(D))).main2() @ &m: res] + (max_size ^ 2 - max_size)%r / 2%r * mu dstate
@@ -1492,10 +1392,14 @@ theorem Real_G2 (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
-  refine le_trans (Handle.Real_G1 D D_ll m) ?_
-  -- EC's `Eager_1_2 (G2(DRestr(D)))`
-  have e12 := ROhandle.FullEager.Eager_1_2 (fun _ => BitWord.dunifin_ll) (G2 (DRestr D))
-    (by ec_module) (by fp_disjoint)
+  refine le_trans (Handle.Real_G1(D, R) D_ll m) ?_
+  -- The equality underlying EC's two uses of `Eager_1_2 (G2(DRestr(D)))`.
+  have e12 : procedureDenotation (Eager(G2(DRestr(D))).main2).procedure () =
+      procedureDenotation (Eager(G2(DRestr(D))).main1).procedure () := by
+    simp only [Eager, FullRO.FullEager.Eager, FullRO.FullEager.Eager.ModuleType.main1.mk_simp,
+      FullRO.FullEager.Eager.ModuleType.main2.mk_simp]
+    exact ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll)
+      (G2 (DRestr D)) (by ec_module) (by fp_disjoint) ()
   -- EC: do !apply ler_add => //.
   --     + have ->: Pr[G1(DRestr(D)).main() @ &m : res] =
   --                Pr[Eager(G2(DRestr(D))).main1() @ &m : res].
@@ -1505,11 +1409,12 @@ theorem Real_G2 (m : VariableAssignment) :
       Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] := by
     have : Pr[ G1(DRestr(D)).main () @ &m : §res ] =
         Pr[ Eager(G2(DRestr(D))).main1 (()) @ &m : §res ] := by
-      byequiv (G1_G2 D)
+      byequiv (G1_G2(D))
     rw [this]
-    byequiv e12
+    unfold Procedure.Pr
+    rw [e12]
   --     + by apply (Pr_G1col D D_ll &m).
-  have h2 := Gcol.Pr_G1col D m
+  have h2 := Gcol.Pr_G1col(D) m
   --     apply (ler_trans Pr[Eager(G2(DRestr(D))).main1()@&m:
   --       G1.bext \/ inv_ext G1.m G1.mi FRO.m]).
   --     + by byequiv (G1_G2 D)=>//#.
@@ -1522,20 +1427,16 @@ theorem Real_G2 (m : VariableAssignment) :
       (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
     refine le_trans (b := Pr[ Eager(G2(DRestr(D))).main1 (()) @ &m :
       §G1.bext ∨ inv_ext §G1.m §G1.mi §FRO.m ]) ?_ ?_
-    · byequiv (G1_G2 D)
+    · byequiv (G1_G2(D))
       --     (EC's `//#`: `inv_ext1` is the implication)
       exact fun _ _ _ _ h hb => h.2 hb
     refine le_trans (b := Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m :
       §G1.bext ∨ inv_ext §G1.m §G1.mi §FRO.m ]) ?_ ?_
-    --     (GAP 8: `Eager_1_2`'s `={glob G2(DRestr(D))}` does not give `={G1.m, G1.mi, G1.bext}`:
-    --     a module's footprint is bounded from above only, EC reads its globals off its code; the
-    --     eager equality of the runs instead, `Eager.main2_eq_main1`)
     · apply le_of_eq
       unfold Procedure.Pr
-      rw [ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll) (G2 (DRestr D))
-        (by ec_module) (by fp_disjoint)]
-    refine le_trans ?_ (Pr_ext D m)
-    byequiv (EG2_Gext D)
+      rw [e12]
+    refine le_trans ?_ (Pr_ext(D) m)
+    byequiv (EG2_Gext(D))
   linarith
 
 end REAL

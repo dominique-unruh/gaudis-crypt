@@ -47,6 +47,33 @@ open GaudisCrypt.SHA3.Sponge.BIRO
 -- `PRIMITIVE` also names `Common`'s (the `PRP` clone); here it is `Sponge`'s, imported last
 export GaudisCrypt.SHA3.Sponge (PRIMITIVE)
 
+private theorem globals_IRO :
+    globalsOfModule (IRO : DFUNCTIONALITY) = {Lens.globalVarName IRO.mp} :=
+  Finset.Subset.antisymm (by fp_disjoint) (by fp_disjoint)
+
+private theorem glob_IRO_eq {g g' : VariableAssignment} :
+    (Module.glob (IRO : DFUNCTIONALITY)).get g =
+    (Module.glob (IRO : DFUNCTIONALITY)).get g' ↔ IRO.mp.get g = IRO.mp.get g' := by
+  rw [Module.glob_get_eq_iff]
+  simp only [globals_IRO, Finset.mem_singleton, forall_eq]
+  rfl
+
+/-! ## Functionality counter
+
+The counter counts the number of times the underlying primitive is called inside the
+functionality. This is the number of blocks in the padding of the input plus the number
+of additional blocks the squeezing phase has to output. -/
+
+/-- EC's `Cntr.c`. -/
+global_var Cntr.c : ℤ
+
+module Cntr {
+  proc init () : Unit {
+    Cntr.c <- 0;
+    return ()
+  };
+}
+
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 /-- `op limit : int = SLCommon.max_size`. -/
@@ -119,21 +146,7 @@ module Simulator using (F : DFUNCTIONALITY) : PRIMITIVE {
   };
 }
 
-/-! ## Restrictions
-
-The counter for the functionality counts the number of times the underlying primitive is called
-inside the functionality.  This number is equal to the sum of the number of blocks in the padding
-of the input, plus the number of additional blocks the squeezing phase has to output. -/
-
-/-- EC's `Cntr.c`. -/
-global_var Cntr.c : ℤ
-
-module Cntr {
-  proc init () : Unit {
-    Cntr.c <- 0;
-    return ()
-  };
-}
+/-! ## Restrictions -/
 
 module FC using (F : DFUNCTIONALITY) : FUNCTIONALITY {
   proc init () : Unit {
@@ -178,7 +191,7 @@ module PC using (P : DPRIMITIVE) : PRIMITIVE {
 
 -- EC's `DRestr(D)(F)(P)`, with `D` a Lean parameter so that `DRestr D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Cntr.init ();
@@ -197,19 +210,6 @@ section
 /-- EC's `={c}(Cntr, BlockSponge.C)`: `Cntr.c{1} = BlockSponge.C.c{2}`. -/
 def cI (x y : ℤ × ℤ) : Prop := x.1 = y.2
 
-
-/-- `FC` touches `Cntr.c` only.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_FC : FVP.fvP FC ≤ Cntr.c.footprint := by
-  fp_module Cntr.c
-
-/-- `LowerDist(Dist)` touches what `Dist` does.  Not an EC lemma. -/
-theorem fvP_LowerDist (Dist : DISTINGUISHER) : FVP.fvP (LowerDist Dist) ≤ FVP.fvP Dist := by
-  fp_module
-
-/-- `DRestr(Dist)` touches `Dist`'s variables and `Cntr.c`.  Not an EC lemma. -/
-theorem fvP_DRestr (Dist : DISTINGUISHER) :
-    FVP.fvP (DRestr Dist) ≤ FVP.fvP Dist ⊔ Cntr.c.footprint := by
-  fp_module Cntr.c
 
 /-- `SimLast(Gconcl.S)`'s `init` calls no oracle (`Gconcl.S.init` calls nothing): EC's
 `proc init() : unit { }` of the module type `SIMULATOR`, by unfolding.  Not an EC lemma
@@ -265,29 +265,6 @@ set_option ec.strict true
 -/
 
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
-
-/-- `RaiseSim(S)` touches what `S` and `LowerFun` touch (`Module.comp`).  Not an EC lemma. -/
-@[fp_bound] theorem fvP_RaiseSim (S : BlockSponge.SIMULATOR) :
-    FVP.fvP (RaiseSim S) ≤ FVP.fvP S ⊔ FVP.fvP LowerFun := by
-  unfold RaiseSim; exact FVP.fvP_comp_le _ _
-
--- EC reads the globals of `DRestr(Dist)` and `LowerDist(Dist)` off their code
-attribute [local fp_bound] GaudisCrypt.SHA3.SHA3Indiff.fvP_DRestr
-  GaudisCrypt.SHA3.SHA3Indiff.fvP_LowerDist
-
-/-- EC's `glob Gconcl_list.SimLast(Gconcl.S)`: the variables of `Gconcl.S` and
-`Gconcl_list.BIRO2.IRO.mp`. -/
-instance instECGlobSimLast : Module.ECGlob (Gconcl_list.SimLast Gconcl.S)
-    (Gconcl.S.m.footprint ⊔ Gconcl.S.mi.footprint ⊔ Gconcl.S.paths.footprint ⊔
-      Gconcl_list.BIRO2.IRO.mp.footprint) :=
-  ⟨by fp_finite, by fp_le, ⟨_, by fp_finite, Footprint.le_glob _⟩⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob LowerDist(Dist)`: `glob Dist` (`LowerDist` has no variables). -/
-instance instECGlobLowerDist (D : DISTINGUISHER) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob D R] : Module.ECGlob (LowerDist D) R :=
-  ⟨h.finite.mono (GaudisCrypt.SHA3.SHA3Indiff.fvP_LowerDist D),
-    (GaudisCrypt.SHA3.SHA3Indiff.fvP_LowerDist D).trans h.le, h.base⟩
 
 section
 
@@ -394,11 +371,11 @@ theorem drestr_commute2 (m : VariableAssignment) :
   -- EC: proc; sp; if=> //; sim.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
-    all_goals sim
+    all_goals stmt_inline*; sim
   -- EC: proc; sp; if=> //; sim.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
-    all_goals sim
+    all_goals stmt_inline*; sim
   -- EC: proc=> /=.
   --     inline BlockSponge.FC(BlockSponge.BIRO.IRO).f.
   · equiv_proc
@@ -426,10 +403,8 @@ theorem drestr_commute2 (m : VariableAssignment) :
       -- EC: wp; sp.
       stmt_wp; stmt_sp
       -- EC: call (_ : ={BlockSponge.BIRO.IRO.mp}); first sim.
-      --     (the callees' judgment, EC's `first sim`, closed by `equiv_call`: the same procedure)
-      equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
       -- EC: auto.
-      equiv_auto
+      stmt_inline*; sim
     -- EC: by auto.
     · equiv_auto; auto_progress
       simp [blocks2bits_nil, take]
@@ -510,6 +485,10 @@ theorem replace_simulator (m : VariableAssignment) :
     Pr[ IdealIndif(IRO, RaiseSim(Gconcl_list.SimLast(Gconcl.S)), DRestr(Dist)).main ()
         @ &m : §res ] =
       Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ] := by
+  -- At the functionality interface IRO has just one global, its map.
+  have hf := @equiv_sim_f _ _ _ (IRO : DFUNCTIONALITY) ⟨by rw [globals_IRO]; fp_disjoint⟩
+  have hfi := @equiv_sim_fi _ _ _ (IRO : DFUNCTIONALITY) ⟨by rw [globals_IRO]; fp_disjoint⟩
+  simp only [eval_getter_global, glob_IRO_eq] at hf hfi
   -- EC: byequiv=>//=;proc;inline*;sp;wp.
   byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob IRO, glob DRestr, glob Gconcl_list.BIRO2.IRO}
@@ -520,14 +499,14 @@ theorem replace_simulator (m : VariableAssignment) :
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
     · stmt_wp
-      equiv_call (equiv_sim_f(IRO))
+      equiv_call (hf)
       equiv_auto
     · equiv_auto
   -- EC: + by proc;sp;if;auto;call(equiv_sim_fi IRO);auto.
   · equiv_proc; stmt_sp; stmt_if
     · auto_close
     · stmt_wp
-      equiv_call (equiv_sim_fi(IRO))
+      equiv_call (hfi)
       equiv_auto
     · equiv_auto
   -- EC: by proc;sim.
@@ -536,9 +515,6 @@ theorem replace_simulator (m : VariableAssignment) :
   --     leaves, `mem_eq_reads`)
   · equiv_auto; ec_close
 
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`Dist` against the modules of the lemmas used)
-set_option synthInstance.maxSize 1024 in
 include Dist_lossless in
 /-- EC's `lemma security &m :
 `|Pr[RealIndif(Sponge, Perm, DRestr(Dist)).main() @ &m : res] -
@@ -559,9 +535,17 @@ theorem security (m : VariableAssignment) :
   --     (the bound as `Gconcl_list.Real_Ideal` states it: the first port's `bound_eq`)
   refine le_of_le_of_eq ?_ GaudisCrypt.SHA3.SHA3Indiff.bound_eq
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
-  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S) ⟨by fp_disjoint⟩ _
-    instECGlobSimLast ⟨by fp_disjoint⟩ (DRestr Dist) ⟨by fp_disjoint⟩
-    GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
+  -- Compare the two IRO clones by their map variables.
+  have hIRO : globalsOfModule IRO = {Lens.globalVarName IRO.mp} :=
+    Finset.Subset.antisymm (by fp_disjoint) (by fp_disjoint)
+  let simVars : Finset VariableName := {Lens.globalVarName Gconcl.S.m, Lens.globalVarName Gconcl.S.mi,
+      Lens.globalVarName Gconcl.S.paths, Lens.globalVarName Gconcl_list.BIRO2.IRO.mp}
+  have hSim : globalsOfModule (Gconcl_list.SimLast Gconcl.S) ⊆ simVars := by
+    unfold simVars; fp_disjoint
+  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S)
+    ⟨Disjoint.mono_left hSim (by unfold simVars; rw [hIRO]; fp_disjoint)⟩ simVars
+    ⟨hSim⟩ ⟨by unfold simVars; rw [hIRO]; fp_disjoint⟩ (DRestr Dist)
+    ⟨by unfold simVars; fp_disjoint⟩ GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
   have h := Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m
   -- EC: + move=>F P hp hpi hf'//=.
@@ -599,8 +583,6 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
   -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma SHA3Indiff (Dist <: DISTINGUISHER{-Perm, -IRO, -BlockSponge.BIRO.IRO, -Cntr,
 -Simulator, -Gconcl_list.SimLast(Gconcl.S), -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO,
 -SLCommon.F.FRO, -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO,
@@ -621,7 +603,7 @@ theorem SHA3Indiff (m : VariableAssignment) :
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
   -- EC: move=>h;apply (security Dist h &m).
   intro h
-  exact security Dist h m
+  exact security(Dist, R) h m
 
 end
 

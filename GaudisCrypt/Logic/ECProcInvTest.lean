@@ -336,6 +336,12 @@ declare module S <: SIM {-pCount, -pOther}
 -- EC's module type says `proc q(x : int) : int { }`: the promise is in the context
 variable (S_q : Module.CallsNoOracle Two.q S)
 
+-- A constant invariant reads no globals. The precondition still supplies the frame.
+include S_q in
+example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :
+    ={x, glob S} ==> ={res, glob S} ] := by
+  equiv_proc (True)
+
 -- EC's `proc (I)`: no oracle's judgment, the two implications closed
 include S_q in
 example : equiv[ S(Inc).q (x) ~ S(Inc2).q (x) :

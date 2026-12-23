@@ -60,15 +60,23 @@ theorem freshName_ne (vs : List VariableName) (v : VariableName) (hv : v ∈ vs)
   rw [h] at hlen
   omega
 
+/-- A typed global slot with a name chosen at proof time. -/
+abbrev VariableName.named (T : Type) [Nonempty T] (n : String) : VariableName :=
+  { name := n, type := T, key := VariableName.encode n, keyCorrect := rfl }
+
+/-- Choose a slot outside a finite set of globals, retaining its name for use in procedures. -/
+theorem VariableName.exists_fresh (T : Type) [Nonempty T] (S : Finset VariableName) :
+    ∃ n, Disjoint S {VariableName.named T n} := by
+  refine ⟨freshName S.toList, Finset.disjoint_singleton_right.mpr fun h => ?_⟩
+  exact freshName_ne S.toList _ (Finset.mem_toList.mpr h) rfl
+
 /-- **Fresh variables.**  For a finitely supported footprint `F` and a nonempty type `T`, some
 variable of type `T` lies outside `F`; its slot is itself finitely supported. -/
 theorem Footprint.exists_fresh (T : Type) [Nonempty T] {F : Footprint VariableAssignment}
     (hF : F.FinitelySupported) :
     ∃ L : Lens T VariableAssignment, L.footprint ≤ Fᶜ ∧ L.footprint.FinitelySupported := by
   obtain ⟨vs, hvs⟩ := hF
-  let w : VariableName :=
-    { name := freshName vs, type := T, key := VariableName.encode (freshName vs),
-      keyCorrect := rfl }
+  let w := VariableName.named T (freshName vs)
   refine ⟨varLens w, ?_, Footprint.FinitelySupported.varLens w⟩
   refine le_trans ?_ (Footprint.compl_antimono hvs)
   rw [Footprint.le_compl_comm]

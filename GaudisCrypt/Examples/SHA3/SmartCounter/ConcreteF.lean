@@ -83,8 +83,6 @@ module PF : PRIMITIVE {
 }
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
--- (off at one call, `equiv_call (_ : ={glob D, glob P})`: the frameless rule is used there,
--- `set_option ec.strict false in`)
 set_option ec.strict true
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet
@@ -96,7 +94,7 @@ open GaudisCrypt.SHA3.SLCommon
 
 /-- `module CF(D : DISTINGUISHER) = Indif(SqueezelessSponge(PF), PF, D)`. -/
 noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
-  Indif(SqueezelessSponge(PF), PF, D)
+  Indif(SqueezelessSponge(PF), PF, D).main
 
 section
 
@@ -108,7 +106,7 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
 
 /-- `local module GReal' = Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)`. -/
 noncomputable abbrev GReal' : procmod () → Bool :=
-  Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)
+  Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D).main
 
 end
 
@@ -127,28 +125,6 @@ theorem dstate_uf_fu : dstate.1 Set.univ = 1 ∧ ∀ x y, dstate.1 {x} = dstate.
 clone import Strong_RP_RF as Switching with
   type D <- state, op uD <- dstate, type K <- Unit, op dK <- dunit (), op q <- max_size
   proof * by first | exact dstate_uf_fu | exact dunit_ll () | exact max_ge0
-
-/-! The `glob`s of `SqueezelessSponge` and `Perm`, which EC reads off their code
-(`Module.GlobBound`: instance search derives the restrictions against them).  Not EC lemmas. -/
-
-set_option maxHeartbeats 2000000 in
-@[fp_bound] theorem fvP_SqueezelessSponge :
-    FVP.fvP SqueezelessSponge ≤ Redo.prefixes.footprint := by
-  fp_module Redo.prefixes
-
--- at the module types the lemmas ask for (`Perm` is a `PRIMITIVE` by definition, `@` keeps the
--- type: an ascription would elaborate to `Perm` at its own type)
-instance : @Module.GlobBound CONSTRUCTION _ SqueezelessSponge Redo.prefixes.footprint :=
-  ⟨fvP_SqueezelessSponge, by fp_finite⟩
-
-set_option maxHeartbeats 2000000 in
-@[fp_bound] theorem fvP_Perm :
-    FVP.fvP (Perm : PRIMITIVE) ≤ Perm.m.footprint ⊔ Perm.mi.footprint := by
-  rw [← Footprint.lens_pair]
-  fp_module (Lens.pair Perm.m Perm.mi)
-
-instance : @Module.GlobBound PRIMITIVE _ Perm (Perm.m.footprint ⊔ Perm.mi.footprint) :=
-  ⟨fvP_Perm, by fp_finite⟩
 
 omit [SLCommon.Params] in
 /-- EC's `lemma size_behead (l : 'a list) : l <> [] => size (behead l) = size l - 1`. -/
@@ -466,7 +442,7 @@ module_subtype Switching.PRPSec.SPRP_Oracles <: DPRIMITIVE
 -- EC's `local module (D' : PRPSec.Distinguisher) (P' : PRPSec.SPRP_Oracles)`, `D` a Lean
 -- parameter (as `DRestr`)
 set_option linter.gaudisCrypt.using false in
-module D' (D : DISTINGUISHER) using (P' : Switching.PRPSec.SPRP_Oracles) {
+module D' (D : DISTINGUISHER) using (P' : Switching.PRPSec.SPRP_Oracles) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Redo.init ();
@@ -627,7 +603,7 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
     · stmt_wp; equiv_skip; auto_close
     · auto_close
   stmt_wp
-  set_option ec.strict false in equiv_call (_ : ={glob D, glob P})
+  equiv_call (_ : ={glob D, glob P})
   equiv_skip
   auto_progress
   all_goals first
@@ -672,7 +648,7 @@ theorem Real_GReal' (m : VariableAssignment) :
       stmt_alias{2} 1 query = §C.queries
       stmt_sp 0 1
       equiv_conseq (: _ ==> §sa{1} = §sa0{2} ∧ §p{1} = §p0{2} ∧
-          ={glob Perm, Redo.prefixes, i} ∧
+          ={Perm.m, Perm.mi, Redo.prefixes, i} ∧
           §C.c{1} = §C.c{2} - size §p0{2} + §i{2} ∧ §i{2} = size §p0{2} ∧
           FMap.get §Redo.prefixes{2} (take §i{2} §p0{2}) = some (§sa0{2}, §sc{2}) ∧
           (∀ l, FMap.dom §pref{2} l → FMap.get §pref{2} l = FMap.get §Redo.prefixes{2} l) ∧
@@ -759,13 +735,19 @@ theorem Real_GReal' (m : VariableAssignment) :
     · stmt_wp
       equiv_conseq (: _ ==> §sa{1} = (oget (FMap.get §Redo.prefixes{1} (take §i{1} §p{1}))).1 ∧
           §i{1} = size §p{1} ∧ FMap.get §Redo.prefixes{1} [] = some (b0, c0) ∧
-          ={glob Perm, Redo.prefixes, C.c})
+          ={Perm.m, Perm.mi, Redo.prefixes, C.c})
       · auto_progress
-        all_goals first
-          | smt_close [take_size]
-          | smt_close [take_size, prefix_inv]
-          | smt_close [all_prefixes]
-      equiv_while{1} (={glob Perm, Redo.prefixes, C.c} ∧ FMap.dom §C.queries{2} §p{1} ∧
+        all_goals
+          generalize_reads_all
+          subst_vars
+          obtain ⟨block_eq, prefixes, extend⟩ := ‹prefix_inv _ _›
+        · rw [take_size]
+          exact (block_eq _ (of_decide_eq_true (by assumption))).symm
+        · exact block_eq _ (by assumption)
+        · apply prefixes; assumption
+        · apply extend <;> assumption
+        · apply ‹all_prefixes _›; assumption
+      equiv_while{1} (={Perm.m, Perm.mi, Redo.prefixes, C.c} ∧ FMap.dom §C.queries{2} §p{1} ∧
           prefix_inv §C.queries{2} §Redo.prefixes{1} ∧ 0 ≤ §i{1} ∧ §i{1} ≤ size §p{1} ∧
           FMap.get §Redo.prefixes{1} [] = some (b0, c0) ∧
           (§sa{1}, §sc{1}) = oget (FMap.get §Redo.prefixes{1} (take §i{1} §p{1})) ∧
@@ -791,51 +773,6 @@ theorem Real_GReal' (m : VariableAssignment) :
 
 end
 
-/-! The `glob`s of the concrete modules, which EC reads off their code (`Module.GlobBound`:
-instance search derives the restrictions against them).  Not EC lemmas. -/
-
-set_option maxHeartbeats 2000000 in
-theorem fvP_PRPi :
-    FVP.fvP (Switching.PRPi.PRPi : Switching.PRPSec.PRP) ≤
-      Switching.PRPi.PRPi.m.footprint ⊔ Switching.PRPi.PRPi.mi.footprint := by
-  rw [← Footprint.lens_pair]
-  fp_module (Lens.pair Switching.PRPi.PRPi.m Switching.PRPi.PRPi.mi)
-
-instance : @Module.GlobBound Switching.PRPSec.PRP _ Switching.PRPi.PRPi
-    (Switching.PRPi.PRPi.m.footprint ⊔ Switching.PRPi.PRPi.mi.footprint) :=
-  ⟨fvP_PRPi, by fp_finite⟩
-
-set_option maxHeartbeats 2000000 in
-theorem fvP_ARP :
-    FVP.fvP (Switching.ARP : Switching.PRPSec.PRP) ≤
-      Switching.ARP.coll.footprint ⊔ (Switching.ARP.m.footprint ⊔ Switching.ARP.mi.footprint) := by
-  rw [← Footprint.lens_pair, ← Footprint.lens_pair]
-  fp_module (Lens.pair Switching.ARP.coll (Lens.pair Switching.ARP.m Switching.ARP.mi))
-
-instance : @Module.GlobBound Switching.PRPSec.PRP _ Switching.ARP
-    (Switching.ARP.coll.footprint ⊔ (Switching.ARP.m.footprint ⊔ Switching.ARP.mi.footprint)) :=
-  ⟨fvP_ARP, by fp_finite⟩
-
-set_option maxHeartbeats 4000000 in
-/-- `D'(D)` touches `D`'s variables, `C`'s and `Redo.prefixes`.  Not an EC lemma. -/
-theorem fvP_D' (D : DISTINGUISHER) : FVP.fvP (D' D) ≤
-    FVP.fvP D ⊔ (C.c.footprint ⊔ C.queries.footprint ⊔ Redo.prefixes.footprint) := by
-  rw [← Footprint.lens_pair, ← Footprint.lens_pair]
-  fp_module (Lens.pair (Lens.pair C.c C.queries) Redo.prefixes)
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob D'`: `glob D` (the region `R` given for `D`; a declared module's is its `glob`) and
-the variables of `D'`'s code. -/
-instance (D : DISTINGUISHER) {R : Footprint VariableAssignment} [h : Module.ECGlob D R] :
-    Module.ECGlob (D' D)
-      (R ⊔ (C.c.footprint ⊔ C.queries.footprint ⊔ Redo.prefixes.footprint)) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_D' D),
-    (fvP_D' D).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ (C.c.footprint ⊔ C.queries.footprint ⊔ Redo.prefixes.footprint),
-      hGF.sup (by fp_finite), sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-      (Footprint.le_glob_of_le le_sup_right)⟩⟩
-
 section
 
 -- EC's section's `D`, with the local clone's modules fresh for it (as `DoubleBounding`'s)
@@ -849,9 +786,6 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
 -- (long variable names, as `DoubleBounding`)
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 4000000 in
--- EC's restriction checks by instance search (`{-PRPi, -ARP, -DBounder}` on `glob D'`: 18 pairs
--- of variables)
-set_option synthInstance.maxSize 1024 in
 include D_ll in
 /-- EC's `lemma Real_Concrete &m : Pr[GReal(D).main()@ &m: res /\ C.c <= max_size] <=
 Pr[CF(DRestr(D)).main()@ &m: res] + (max_size ^ 2 - max_size)%r / 2%r * mu dstate (pred1
@@ -872,10 +806,10 @@ theorem Real_Concrete (m : VariableAssignment) :
       · phoare_auto; smt_close
       · stmt_wp; phoare_call p_ll; phoare_auto; smt_close
     · phoare_auto
-  apply le_trans (Pr_restr Perm SqueezelessSponge D p_ll pi_ll f_ll D_ll m)
+  apply le_trans (Pr_restr(Perm, SqueezelessSponge, D, R) p_ll pi_ll f_ll D_ll m)
   have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, DRestr(D)).main () @ &m : §res ] =
       Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder(D'(D))).main () @ &m : §res ] := by
-    rw [← DoubleBounding D PRPi.PRPi m]
+    rw [← DoubleBounding(D, PRPi.PRPi) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §Perm.m{1} = §PRPi.PRPi.m{2} ∧
       §Perm.mi{1} = §PRPi.PRPi.mi{2})
@@ -885,14 +819,16 @@ theorem Real_Concrete (m : VariableAssignment) :
   simp only [e1]
   have e2 : Pr[ (CF (DRestr D)) () @ &m : §res ] =
       Pr[ Switching.PRPSec.IND(ARP, DBounder(D'(D))).main () @ &m : §res ] := by
-    rw [← DoubleBounding D ARP m]
+    rw [← DoubleBounding(D, ARP) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §PF.m{1} = §ARP.m{2} ∧
       §PF.mi{1} = §ARP.mi{2})
     all_goals try (equiv_proc; stmt_inline*)
     all_goals sim (_ : §PF.m{1} = §ARP.m{2} ∧ §PF.mi{1} = §ARP.mi{2})
   simp only [e2]
-  have := Switching.Conclusion (D' D) m ?D'_ll
+  have := Switching.Conclusion(D'(D),
+    (R ∪ {Lens.globalVarName C.c, Lens.globalVarName C.queries, Lens.globalVarName Redo.prefixes}))
+    m ?D'_ll
   -- EC's `smt()`
   · linarith [(abs_le.1 this).2]
   case D'_ll =>

@@ -178,6 +178,16 @@ the module expression itself.
 
 ## E6: variables of local clones and local modules are lens parameters, fresh by hypothesis
 
+**Current formulation on `glob-definition2`** (2026-12-23)
+
+The switching proof in `Strong_RP_RF` chooses a typed name for its local Boolean
+flag with `VariableName.exists_fresh`. The finite set it avoids includes both
+oracles and the bounded distinguisher. For fixed clone variables, the port
+records the required exclusions in the module restrictions. See [E14](#e14--losslessness-for-a-wrapper-around-a-declared-module)
+for how these restrictions pass through wrappers.
+
+### Historical footprint formulation
+
 **Rule broken.** A Lean statement has the EasyCrypt statement's hypotheses, no more.
 
 **Why.** EasyCrypt gives a `local clone` (or a `local module`) declared in a section new variables,
@@ -455,7 +465,36 @@ the final `SHA3Indiff`).  And to `SHA3Security`: its sections' adversaries `A` g
 parameters, as `Sponge`'s `HybridIRO` section does (E6), and pick them fresh in `Real_Ideal` with
 `Footprint.exists_fresh` (under finite support of `D`, which `Module.ECModule` provides).
 
-## E14: `D_ll` over a region `G`, not `glob D`
+## E14 — Losslessness for a wrapper around a declared module
+
+**Current formulation on `glob-definition2`** (2026-12-23)
+
+EasyCrypt treats the globals of a wrapper as including the globals of the module it
+wraps. Gaudí computes the globals of the normalized module expression. Reduction can
+discard an unused argument, so an upper bound on the globals of an application
+does not imply the reverse inclusion.
+
+The proof carries a finite set of variable names through the losslessness hypotheses.
+For example, the counting section of `SLCommon` uses
+
+```lean
+declare module D <: DISTINGUISHER {-C, -P, -CO} with glob R
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+  islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
+```
+
+`Module.ECGlob D R` proves `globalsOfModule D ⊆ R`. The `RestrictedRegion` instance proves
+that `R` is disjoint from the excluded globals. Taking `R = globalsOfModule D` recovers
+the restriction on the declared distinguisher. A wrapper that adds state passes a
+larger set, as in `Gconcl.Real_Ideal(A(D), (R ∪ globalsOfModule C))`.
+The restriction solver checks the inclusion and disjointness at that application.
+The switching proof chooses its local flag outside the finite set using
+`VariableName.exists_fresh`.
+
+### Historical footprint formulation
+
+The notes below describe the earlier API and the motivation for E14. The
+`Footprint.Restricted` and `GF` arguments below are obsolete.
 
 **Rule broken.** A Lean statement has the EasyCrypt statement's hypotheses (as E6/E13).
 

@@ -70,9 +70,8 @@ Translation:
 * GAP 5 (closed 2026-11-21): `equiv_call (_ : ={x₁, …})` on the adversary put `={glob A}` into
   the oracles' judgments (EC's do not have it), on which `inline` did not end; it now gives EC's
   oracle judgments, so the invariants are EC's single equality sets;
-* a call behind the module type's record (`(SORO.RF_T.get RFList)`) keeps the other variables
-  only with its footprint stated at that spelling (`fvP_RF_T_get_RFList`, `fvP_SORO_Bounder`,
-  `fvP_RFWhile`: EC reads them off the code);
+* the frame for a call behind the module type's record (`SORO.RF_T.get RFList`) uses the
+  globals computed from the module's code;
 * EC's `rnd f g` between `dlist dbool size_out` and `dout` is `equiv_rnd (fun l => oget
   (of_list l))`: it asks that `f` push the first distribution to the second, which is the first
   port's `dlist_dout` (EC's `dout_equal_dlist`, `to_listK`);
@@ -218,22 +217,6 @@ theorem doutE1 (x : f_out) : (dout.1 {x}).toReal = ((2 : ℝ) ^ size_out)⁻¹ :
   have hl : ((Params.to_list x).length : ℤ) = size_out := hlen
   rw [← zpow_natCast, hl, ENNReal.toReal_ofNat, inv_zpow]
 
-/-- `FSome` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_FSome : FVP.fvP FSome ≤ ⊥ := by
-  fp_module
-
-/-- `Poget` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Poget : FVP.fvP Poget ≤ ⊥ := by
-  fp_module
-
-/-- `PSome` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_PSome : FVP.fvP PSome ≤ ⊥ := by
-  fp_module
-
-/-- `Sponge` has no globals.  Not an EC lemma. -/
-@[fp_bound] theorem fvP_Sponge : FVP.fvP Sponge.Sponge ≤ ⊥ := by
-  fp_module
-
 clone import DList.Program as PBool with type t <- Bool, op d <- dbool
 
 /-! `clone import FullRO as Eager with type in_t <- bool list * int, type out_t <- bool,
@@ -375,7 +358,7 @@ end Preimage
 `OIndif(FSome(Sponge(Poget(PSome(Perm)))), PSome(Perm))`. -/
 theorem OGReal_eq (D : ODISTINGUISHER) :
     OGReal(CSome(Sponge.Sponge), PSome(Perm), D) =
-      OIndif.OIndif(FSome(Sponge.Sponge(Poget(PSome(Perm)))), PSome(Perm), D) := by
+      OIndif.OIndif(FSome(Sponge.Sponge(Poget(PSome(Perm)))), PSome(Perm), D).main := by
   unfold OIndif.OGReal CSome
   erw [Module.app_comp, Module.app_comp]
 
@@ -394,7 +377,8 @@ open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
 
 /-! ## `clone import SecureORO as SORO with …` (EC l. 88–103) -/
 
-clone import GaudisCrypt.SHA3.SecureORO as SORO with
+set_option maxHeartbeats 1000000 in
+clone GaudisCrypt.SHA3.SecureORO as SORO with
   type «from» <- List Bool, type «to» <- f_out,
   op sampleto <- dout,
   op bound <- sigma,
@@ -414,9 +398,12 @@ clone import GaudisCrypt.SHA3.SecureORO as SORO with
        have := le_max_right ((size_out + r - 1) / r - 1) 0
        omega)
 
+open SORO
+
 /-! ## `clone import SecureHash as SH with …` (EC l. 105–118) -/
 
-clone import GaudisCrypt.SHA3.SecureHash as SH with
+set_option maxHeartbeats 1000000 in
+clone GaudisCrypt.SHA3.SecureHash as SH with
   type «from» <- List Bool, type «to» <- f_out,
   type block <- GaudisCrypt.SHA3.SHA3Indiff.state,
   op sampleto <- dout,
@@ -433,6 +420,8 @@ clone import GaudisCrypt.SHA3.SecureHash as SH with
        have h1 : 0 ≤ (size m + 1) / r := Int.ediv_nonneg (by unfold size; omega) hr.le
        have := le_max_right ((size_out + r - 1) / r - 1) 0
        omega)
+
+open SH
 
 /-! ## The file's modules (EC l. 143–175) -/
 
@@ -485,7 +474,9 @@ noncomputable def OSponge : SH.OIndif.OCONSTRUCTION := Module.comp FSetSize (CSo
 /-- EC's `proc get = f` of `FSetSize`: `FSetSize(F)` is also an `Oracle`, its `get` the procedure
 `f`.  (A coercion of the module type: EC's alias is outside the module type.) -/
 noncomputable instance : Coe SH.OIndif.OFUNCTIONALITY SORO.Oracle :=
-  ⟨fun F => SORO.Oracle.mk { get := SH.OIndif.OFUNCTIONALITY.f F }⟩
+  ⟨fun F => SORO.Oracle.mk {
+    get := SH.OIndif.OFUNCTIONALITY.f F
+    vars := SH.OIndif.OFUNCTIONALITY.vars F }⟩
 
 /-! ## `clone import Program as PBool`, `clone import FullRO as Eager` (EC l. 177–188)
 
@@ -565,7 +556,7 @@ module ExtendOutput using (F : SORO.RF_T) {
 -- (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) {
+module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var hash : f_out, hash' : Option f_out, m : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -581,7 +572,7 @@ module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIM
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_P1 (A : SH.AdvPreimage) using (F : SORO.Oracle) {
+module SORO_P1 (A : SH.AdvPreimage) using (F : SORO.Oracle) : (procmod (f_out) → (List Bool)) {
   proc guess (h : f_out) : (List Bool) {
     var mi : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -1289,14 +1280,14 @@ theorem eq_eager_ideal2 :
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvPreimage) using (F : Eager.RO_T) {
+module Dist (A : SH.AdvPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P1Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) {
+module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -1307,59 +1298,6 @@ module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) {
     return $bo
   };
 }
-
-/-- `RFList`'s `get` as the oracle games call it (behind the module type's record) touches
-`RFList.m` only (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_RF_T_get_RFList :
-    FVP.fvP (SORO.RF_T.get RFList) ≤ RFList.m.footprint := by
-  fp_module RFList.m
-
-/-- `RFWhile`'s `get` as the oracle games call it touches `RFList.m` only. -/
-@[fp_bound] theorem fvP_RF_T_get_RFWhile :
-    FVP.fvP (SORO.RF_T.get RFWhile) ≤ RFList.m.footprint := by
-  fp_module RFList.m
-
-/-- The clone `SORO`'s `Bounder` touches `SORO.Bounder.bounder` only (EC reads the globals off
-the code). -/
-@[fp_bound] theorem fvP_SORO_Bounder : FVP.fvP SORO.Bounder ≤ SORO.Bounder.bounder.footprint := by
-  fp_module SORO.Bounder.bounder
-
-/-- `RFWhile` touches `RFList.m` only. -/
-@[fp_bound] theorem fvP_RFWhile : FVP.fvP RFWhile ≤ RFList.m.footprint := by
-  fp_module RFList.m
-
-set_option maxHeartbeats 10000000 in
--- `fp_module` through `SORO_P1`'s nest of oracles
-/-- `SORO_P1(A)` touches `A`'s variables, `Log.m`, `Counter.c`, the simulator's maps and
-`Gconcl_list.BIRO2.IRO.mp` (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_SORO_P1 (A : SH.AdvPreimage) :
-    FVP.fvP (SORO_P1 A) ≤ FVP.fvP A ⊔ (Log.m.footprint ⊔ (Counter.c.footprint ⊔
-      (Simulator.m.footprint ⊔ (Simulator.mi.footprint ⊔ (Simulator.paths.footprint ⊔
-        Gconcl_list.BIRO2.IRO.mp.footprint))))) := by
-  have h : FVP.fvP (SORO_P1 A) ≤ FVP.fvP A ⊔ (Lens.pair Log.m (Lens.pair Counter.c
-      (Lens.pair Simulator.m (Lens.pair Simulator.mi (Lens.pair Simulator.paths
-        Gconcl_list.BIRO2.IRO.mp))))).footprint := by
-    fp_module (Lens.pair Log.m (Lens.pair Counter.c (Lens.pair Simulator.m
-      (Lens.pair Simulator.mi (Lens.pair Simulator.paths Gconcl_list.BIRO2.IRO.mp)))))
-  simpa only [Footprint.lens_pair] using h
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the adversary's oracles
-/-- `Dist_of_P1Adv(A)` touches `A`'s variables and `Log.m` (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_Dist_of_P1Adv (A : SH.AdvPreimage) :
-    FVP.fvP (Dist_of_P1Adv A) ≤ FVP.fvP A ⊔ Log.m.footprint := by
-  fp_module Log.m
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob Dist_of_P1Adv(A)`: `glob A` (the region given for `A`) and `Log.m`. -/
-instance instECGlobDist_of_P1Adv (A : SH.AdvPreimage) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (Dist_of_P1Adv A) (R ⊔ Log.m.footprint) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_Dist_of_P1Adv A),
-    (fvP_Dist_of_P1Adv A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ Log.m.footprint, hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
 
 section
 
@@ -2159,10 +2097,9 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_preimage_resistant (SORO_P1(A)) &m)).
   --     (EC checks `SORO_P1(A)` against the restriction of `RO_is_preimage_resistant`)
-  have hP : Module.Declared (SORO_P1 A) (SORO.RO.RO.m.footprint ⊔
-      SORO.Bounder.bounder.footprint ⊔ SORO.Preimage.Preimage2.hash.footprint) :=
-    ⟨by fp_disjoint⟩
-  refine (SORO.RO_is_preimage_resistant (SORO_P1 A) m).trans ?_
+  refine (SORO.RO_is_preimage_resistant(SORO_P1(A)) m).trans ?_
+  -- The generated globals_subset lemma carries the section's parser instance.
+  case inst => infer_instance
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
   exact le_rfl
@@ -2239,9 +2176,6 @@ theorem rw_real (m : VariableAssignment) :
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_P1Adv(A)`
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of `SHA3OIndiff`)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_preimage_resistant &m:
 (forall (F <: OIndif.ODFUNCTIONALITY) (P <: OIndif.ODPRIMITIVE),
 islossless F.f => islossless P.f => islossless P.fi => islossless A(F,P).guess) =>
@@ -2260,9 +2194,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_P1Adv(A)) &m _.
-  have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_P1Adv A)
-    ⟨by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
-    ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P1Adv(A), (R ∪ {Lens.globalVarName Log.m})) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)
@@ -2310,7 +2242,7 @@ global_var Dist_of_P2Adv.m : List Bool
 -- (F : ODFUNCTIONALITY) (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) {
+module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var hash : Option f_out, hash' : Option f_out, m' : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -2326,7 +2258,7 @@ module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : 
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) {
+module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) : (procmod (List Bool) → (List Bool)) {
   proc guess (m : List Bool) : (List Bool) {
     var mi : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -2342,14 +2274,14 @@ module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) {
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
+module Dist (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P2Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
+module Game (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -2513,46 +2445,6 @@ theorem titi (mess : List Bool) (c : ℤ) :
 `SORO.RO_is_second_preimage_resistant`; EC's types need none). -/
 instance : Countable f_out :=
   GaudisCrypt.SHA3.SHA3OSecurity.Params.to_list_inj.countable
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the adversary's oracles
-/-- `SORO_P2(A, F)` touches `A`'s variables, `Log.m`, `Counter.c`, `Dist_of_P2Adv.m` and the
-simulator's (EC reads the globals off the code). -/
-@[fp_bound] theorem fvP_SORO_P2 (A : SH.AdvSecondPreimage) :
-    FVP.fvP (SORO_P2 A) ≤ FVP.fvP A ⊔ (Log.m.footprint ⊔ (Counter.c.footprint ⊔
-      (Dist_of_P2Adv.m.footprint ⊔ (Simulator.m.footprint ⊔ (Simulator.mi.footprint ⊔
-        (Simulator.paths.footprint ⊔ Gconcl_list.BIRO2.IRO.mp.footprint)))))) := by
-  have h : FVP.fvP (SORO_P2 A) ≤ FVP.fvP A ⊔ (Lens.pair Log.m (Lens.pair Counter.c
-      (Lens.pair Dist_of_P2Adv.m (Lens.pair Simulator.m (Lens.pair Simulator.mi
-        (Lens.pair Simulator.paths Gconcl_list.BIRO2.IRO.mp)))))).footprint := by
-    fp_module (Lens.pair Log.m (Lens.pair Counter.c (Lens.pair Dist_of_P2Adv.m
-      (Lens.pair Simulator.m (Lens.pair Simulator.mi (Lens.pair Simulator.paths
-        Gconcl_list.BIRO2.IRO.mp))))))
-  simpa only [Footprint.lens_pair] using h
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the adversary's oracles
-/-- `Dist_of_P2Adv(A)` touches `A`'s variables, `Log.m` and `Dist_of_P2Adv.m` (EC reads the
-globals off the code). -/
-@[fp_bound] theorem fvP_Dist_of_P2Adv (A : SH.AdvSecondPreimage) :
-    FVP.fvP (Dist_of_P2Adv A) ≤ FVP.fvP A ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint) := by
-  have h : FVP.fvP (Dist_of_P2Adv A) ≤
-      FVP.fvP A ⊔ (Lens.pair Log.m Dist_of_P2Adv.m).footprint := by
-    fp_module (Lens.pair Log.m Dist_of_P2Adv.m)
-  simpa only [Footprint.lens_pair] using h
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob Dist_of_P2Adv(A)`: `glob A` (the region given for `A`), `Log.m` and
-`Dist_of_P2Adv.m`. -/
-instance instECGlobDist_of_P2Adv (A : SH.AdvSecondPreimage) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] :
-    Module.ECGlob (Dist_of_P2Adv A) (R ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint)) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_Dist_of_P2Adv A),
-    (fvP_Dist_of_P2Adv A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint), hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
 
 -- EC's `local module TOTO` (declared after `rw_real` in EC; here before the section, its
 -- adversary a parameter)
@@ -3427,11 +3319,8 @@ theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_second_preimage_resistant (SORO_P2(A)) &m mess)).
   --     (EC checks `SORO_P2(A)` against the restriction of `RO_is_second_preimage_resistant`)
-  have hP : Module.Declared (SORO_P2 A) (SORO.Bounder.bounder.footprint ⊔
-      SORO.RO.RO.m.footprint ⊔
-      SORO.RO.FRO.m.footprint ⊔ SORO.SecondPreimage.SecondPreimage2.m2.footprint ⊔
-      SORO.SecondPreimage.D1.m1.footprint) := ⟨by fp_disjoint⟩
-  refine (SORO.RO_is_second_preimage_resistant (SORO_P2 A) m mess).trans ?_
+  refine (SORO.RO_is_second_preimage_resistant(SORO_P2(A)) m mess).trans ?_
+  case inst => infer_instance
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
   exact le_rfl
@@ -3464,7 +3353,7 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
     --       hash1{1} = hash{2} /\ hash2{1} = hash'{2})=> //=; 1: smt().
     · equiv_conseq (: _ ==> §m1{1} = §Dist_of_P2Adv.m{2} ∧ §m2{1} = §m'{2} ∧
         §hash1{1} = §hash{2} ∧ §hash2{1} = §hash'{2})
-      · ec_progress; smt_close
+      · ec_progress; clear_decl_hyps; smt_close
       -- EC: seq 1 1 : (m1{1} = Dist_of_P2Adv.m{2} /\ m2{1} = m'{2} /\
       --       hash1{1} = hash{2} /\ ={glob Perm} /\ Bounder.bounder{1} = Counter.c{2});
       --       last first.
@@ -3539,9 +3428,6 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_P2Adv(A)`
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of `SHA3OIndiff`)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_second_preimage_resistant &m mess:
 (forall (F <: OIndif.ODFUNCTIONALITY) (P <: OIndif.ODPRIMITIVE),
 islossless F.f => islossless P.f => islossless P.fi => islossless A(F,P).guess) =>
@@ -3597,7 +3483,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       rw [rw_real A m' _ Heq.symm]
       -- EC: have := SHA3OIndiff (Dist_of_P2Adv(A)) &m _.
       have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P2Adv(A),
-        (R ⊔ (Log.m.footprint ⊔ Dist_of_P2Adv.m.footprint))) m' ?_
+        (R ∪ {Lens.globalVarName Log.m, Lens.globalVarName Dist_of_P2Adv.m})) m' ?_
       · -- EC: by have/#:=leq_ideal &m.
         have h2 := leq_ideal A m' _ Heq.symm
         rw [GaudisCrypt.SHA3.SHA3OSecurity.OGReal_eq] at h
@@ -3654,7 +3540,7 @@ open GaudisCrypt.SHA3.SHA3OSecurity (inv eq_extend_size)
 -- is not used in EC: not declared)
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) {
+module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var hash1 : Option f_out, hash2 : Option f_out, m1 : List Bool, m2 : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -3670,7 +3556,7 @@ module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODP
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) {
+module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) : (procmod () → (List Bool × List Bool)) {
   proc guess () : (List Bool × List Bool) {
     var mi : List Bool × List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -3685,14 +3571,14 @@ module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) {
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvCollision) using (F : Eager.RO_T) {
+module Dist (A : SH.AdvCollision) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_CollAdv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvCollision) using (F : Eager.RO_T) {
+module Game (A : SH.AdvCollision) using (F : Eager.RO_T) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -3703,40 +3589,6 @@ module Game (A : SH.AdvCollision) using (F : Eager.RO_T) {
     return $bo
   };
 }
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the adversary's oracles
-/-- `SORO_Coll(A, F)` touches `A`'s variables, `Log.m`, `Counter.c` and the simulator's (EC
-reads the globals off the code). -/
-@[fp_bound] theorem fvP_SORO_Coll (A : SH.AdvCollision) :
-    FVP.fvP (SORO_Coll A) ≤ FVP.fvP A ⊔ (Log.m.footprint ⊔ (Counter.c.footprint ⊔
-      (Simulator.m.footprint ⊔ (Simulator.mi.footprint ⊔ (Simulator.paths.footprint ⊔
-        Gconcl_list.BIRO2.IRO.mp.footprint))))) := by
-  have h : FVP.fvP (SORO_Coll A) ≤ FVP.fvP A ⊔ (Lens.pair Log.m (Lens.pair Counter.c
-      (Lens.pair Simulator.m (Lens.pair Simulator.mi (Lens.pair Simulator.paths
-        Gconcl_list.BIRO2.IRO.mp))))).footprint := by
-    fp_module (Lens.pair Log.m (Lens.pair Counter.c (Lens.pair Simulator.m
-      (Lens.pair Simulator.mi (Lens.pair Simulator.paths Gconcl_list.BIRO2.IRO.mp)))))
-  simpa only [Footprint.lens_pair] using h
-
-set_option maxHeartbeats 4000000 in
--- `fp_module` through the adversary's oracles
-/-- `Dist_of_CollAdv(A)` touches `A`'s variables and `Log.m` (EC reads the globals off the
-code). -/
-@[fp_bound] theorem fvP_Dist_of_CollAdv (A : SH.AdvCollision) :
-    FVP.fvP (Dist_of_CollAdv A) ≤ FVP.fvP A ⊔ Log.m.footprint := by
-  fp_module Log.m
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob Dist_of_CollAdv(A)`: `glob A` (the region given for `A`) and `Log.m`. -/
-instance instECGlobDist_of_CollAdv (A : SH.AdvCollision) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob A R] : Module.ECGlob (Dist_of_CollAdv A) (R ⊔ Log.m.footprint) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (fvP_Dist_of_CollAdv A),
-    (fvP_Dist_of_CollAdv A).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ Log.m.footprint, hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
 
 section
 
@@ -4576,9 +4428,8 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_collision_resistant (SORO_Coll(A)) &m)).
   --     (EC checks `SORO_Coll(A)` against the restriction of `RO_is_collision_resistant`)
-  have hP : Module.Declared (SORO_Coll A) (SORO.RO.RO.m.footprint ⊔ SORO.RO.FRO.m.footprint ⊔
-      SORO.Bounder.bounder.footprint) := ⟨by fp_disjoint⟩
-  refine (SORO.RO_is_collision_resistant (SORO_Coll A) m).trans ?_
+  refine (SORO.RO_is_collision_resistant(SORO_Coll(A)) m).trans ?_
+  case inst => infer_instance
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv _ ((2 : ℝ) ^ size_out), ← doutE1 default]
   exact le_rfl
@@ -4605,7 +4456,7 @@ theorem rw_real (m : VariableAssignment) :
   -- EC: conseq(:_==> ={hash1, hash2, m1, m2})=> //=; 1: smt(); sim 2 2.
   · equiv_conseq (: _ ==> §hash1{1} = §hash10{2} ∧ §hash2{1} = §hash20{2} ∧
       §m1{1} = §m10{2} ∧ §m2{1} = §m20{2})
-    · ec_progress; smt_close
+    · ec_progress; clear_decl_hyps; smt_close
     -- EC: seq 1 1 : (={m1, m2, hash1, glob Perm} /\ Bounder.bounder{1} = Counter.c{2});
     --       last first.
     equiv_seq 1 1 : (§m1{1} = §m10{2} ∧ §m2{1} = §m20{2} ∧ §hash1{1} = §hash10{2} ∧
@@ -4677,9 +4528,6 @@ theorem rw_real (m : VariableAssignment) :
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_CollAdv(A)`
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`A` against the modules of `SHA3OIndiff`)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma Sponge_collision_resistant &m :
 (forall (F <: OIndif.ODFUNCTIONALITY) (P <: OIndif.ODPRIMITIVE),
 islossless F.f => islossless P.f => islossless P.fi => islossless A(F,P).guess) =>
@@ -4698,9 +4546,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_CollAdv(A)) &m _.
-  have h := @SHA3_OIndiff.SHA3OIndiff _ _ _ (Dist_of_CollAdv A)
-    ⟨by fp_disjoint⟩ (R ⊔ Log.m.footprint) inferInstance
-    ⟨‹Footprint.Restricted R _›.finite.sup (by fp_finite), by fp_disjoint⟩ m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_CollAdv(A), (R ∪ {Lens.globalVarName Log.m})) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)

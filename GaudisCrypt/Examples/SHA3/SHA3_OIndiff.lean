@@ -65,6 +65,16 @@ open GaudisCrypt.SHA3.Sponge.BIRO GaudisCrypt.SHA3.SHA3Indiff
 -- `PRIMITIVE` is `Sponge`'s (over `Common`'s), as in `SHA3Indiff`
 export GaudisCrypt.SHA3.SHA3Indiff (state parse valid PRIMITIVE)
 
+/-- EC's `Counter.c`. -/
+global_var Counter.c : ℤ
+
+module Counter {
+  proc init () : Unit {
+    Counter.c <- 0;
+    return ()
+  };
+}
+
 variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 
 /-! ## `clone import OptionIndifferentiability as OIndif with type p <- state,
@@ -172,16 +182,6 @@ module OSimulator using (F : ODFUNCTIONALITY) : OPRIMITIVE {
   };
 }
 
-/-- EC's `Counter.c`. -/
-global_var Counter.c : ℤ
-
-module Counter {
-  proc init () : Unit {
-    Counter.c <- 0;
-    return ()
-  };
-}
-
 def increase_counter {α : Type} (c : ℤ) (l : List α) (n : ℤ) : ℤ :=
   c + ((size l + 1) / r + 1) + max ((n + r - 1) / r - 1) 0
 
@@ -228,7 +228,7 @@ module OPC using (P : ODPRIMITIVE) : OPRIMITIVE {
 
 -- EC's `ODRestr(D)(F)(P)`, with `D` a Lean parameter so that `ODRestr D` is an `ODISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module ODRestr (D : ODISTINGUISHER) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) {
+module ODRestr (D : ODISTINGUISHER) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Counter.init ();
@@ -266,7 +266,7 @@ module DPSome using (P : DPRIMITIVE) : ODPRIMITIVE {
 -- EC's local `(OD (D : ODISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY) (P : DPRIMITIVE)`,
 -- with `D` a Lean parameter so that `OD D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module OD (D : ODISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) {
+module OD (D : ODISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Counter.init ();
@@ -281,13 +281,6 @@ The option games against the bit-level games of `SHA3Indiff` for `DRestr(OD(Dist
 `Cntr.c` (written on the right only); EC's invariant `={glob Counter} /\ ={c}(Counter, Cntr)` (with
 `={glob Perm}` or `={glob IRO, glob Simulator}`) is the states equal outside `ocL` with `ocI`. -/
 
-set_option maxHeartbeats 4000000 in
--- `fp_module` through `OD`'s nest of oracles
-/-- `OD(Dist)` touches `Dist`'s variables and `Counter.c`.  Not an EC lemma. -/
-theorem fvP_OD (Dist : ODISTINGUISHER) :
-    FVP.fvP (OD Dist) ≤ FVP.fvP Dist ⊔ Counter.c.footprint := by
-  fp_module Counter.c
-
 end
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
@@ -298,20 +291,6 @@ set_option ec.strict true
 open GaudisCrypt.SHA3.Sponge.BIRO
 open GaudisCrypt.SHA3.SHA3Indiff (Simulator Cntr FC PC DRestr limit)
 open GaudisCrypt.SHA3.SHA3_OIndiff.OIndif
-
--- EC reads the globals of `OD(Dist)` off its code
-attribute [local fp_bound] GaudisCrypt.SHA3.SHA3_OIndiff.fvP_OD
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob OD(Dist)`: `glob Dist` (the region given for `Dist`) and `Counter.c`. -/
-instance instECGlobOD (D : ODISTINGUISHER) {R : Footprint VariableAssignment}
-    [h : Module.ECGlob D R] : Module.ECGlob (OD D) (R ⊔ Counter.c.footprint) := by
-  obtain ⟨GF, hGF, hRGF⟩ := h.base
-  exact ⟨(h.finite.sup (by fp_finite)).mono (GaudisCrypt.SHA3.SHA3_OIndiff.fvP_OD D),
-    (GaudisCrypt.SHA3.SHA3_OIndiff.fvP_OD D).trans (sup_le_sup_right h.le _),
-    ⟨GF ⊔ Counter.c.footprint, hGF.sup (by fp_finite),
-      sup_le (hRGF.trans (Footprint.glob_mono le_sup_left))
-        (Footprint.le_glob_of_le le_sup_right)⟩⟩
 
 section
 
@@ -332,9 +311,6 @@ include R
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` over the distinguisher's three oracles
-set_option synthInstance.maxHeartbeats 400000 in
--- EC's restriction checks by instance search (`Dist` against the modules of `security`)
-set_option synthInstance.maxSize 1024 in
 /-- EC's `lemma SHA3OIndiff (Dist <: ODISTINGUISHER{-Counter, -Perm, -IRO, -BlockSponge.BIRO.IRO,
 -Cntr, -Simulator, -Gconcl_list.SimLast(Gconcl.S), -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO,
 -SLCommon.F.FRO, -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO,
@@ -521,7 +497,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     ec_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine SHA3Indiff.security(OD(Dist), (R ⊔ Counter.c.footprint)) ?_ m
+  refine SHA3Indiff.security(OD(Dist), (R ∪ {Lens.globalVarName Counter.c})) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
   phoare_proc; phoare_inline*; stmt_sp

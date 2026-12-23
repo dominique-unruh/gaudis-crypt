@@ -221,7 +221,7 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
 -- EC's local `G3(RO).distinguish`, with `D` a Lean parameter (on purpose: `G3 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
+module G3 (D : DISTINGUISHER) using (RO : F.RO_T) : (procmod (Unit) → Bool) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     _ <- call RO.init ();
@@ -240,25 +240,6 @@ module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
 }
 
 /-! ## The oracles' steps -/
-
-section
-
-variable (D : DISTINGUISHER)
-
-set_option maxHeartbeats 8000000 in
--- `within_lens` on `G3.S`'s procedures, against a pair of nine variables, is slow
-/-- `G3 D` touches `glob D` and the variables of `C` and `G1` and `FRO.m` (not `F.RO.m`, its
-oracle's).  Not an EC lemma: EasyCrypt reads a concrete module's globals off its code (for
-`RO_LRO_D`'s side conditions, in `Real_Ideal`). -/
-theorem fvP_G3 :
-    FVP.fvP (G3 D) ≤ FVP.fvP D ⊔ (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
-      (Lens.pair G1.mi (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-        (Lens.pair G1.paths ROhandle.FRO.m)))))))).footprint := by
-  fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
-      (Lens.pair G1.mi (Lens.pair G1.mh (Lens.pair G1.mhi (Lens.pair G1.chandle
-        (Lens.pair G1.paths ROhandle.FRO.m))))))))
-
-end
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
@@ -503,7 +484,7 @@ module G4.S using (RO : F.RO_T) : DPRIMITIVE {
 -- EC's local `G4(RO).distinguish`, with `D` a Lean parameter (on purpose: `G4 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G4 (D : DISTINGUISHER) using (RO : F.RO_T) {
+module G4 (D : DISTINGUISHER) using (RO : F.RO_T) : (procmod (Unit) → Bool) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     _ <- call RO.init ();
@@ -641,22 +622,10 @@ theorem G4_Ideal : equiv[ G4(D, F.LRO).distinguish ~ IdealIndif(IF, S, DRestr(D)
 
 end
 
-set_option maxHeartbeats 2000000 in
--- `within_lens` on `G4.S`'s procedures is slow
-/-- `G4 D` touches `glob D` and the variables of `C` and `G1.m`, `G1.mi`, `G1.paths` (as
-`fvP_G3`). -/
-theorem fvP_G4 (D : DISTINGUISHER) :
-    FVP.fvP (G4 D) ≤ FVP.fvP D ⊔ (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m
-      (Lens.pair G1.mi G1.paths)))).footprint := by
-  fp_module (Lens.pair C.c (Lens.pair C.queries (Lens.pair G1.m (Lens.pair G1.mi G1.paths))))
-
 /-! ## `Real_Ideal`
 
 `D`'s restriction also names the local modules of `Gext`, `Gcol` and `ConcreteF` (fresh in EC)
 that `Real_G2` excludes. -/
-
--- EC reads the games' globals off their code (for `RO_LRO_D`'s side conditions)
-attribute [fp_bound] GaudisCrypt.SHA3.Gconcl.fvP_G3 GaudisCrypt.SHA3.Gconcl.fvP_G4
 
 section REAL
 
@@ -670,8 +639,6 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
-set_option synthInstance.maxHeartbeats 400000 in
-set_option synthInstance.maxSize 1024 in
 include D_ll in
 /-- EC's `lemma Real_Ideal &m: Pr[GReal(D).main() @ &m: res /\ C.c <= max_size] <=
 Pr[IdealIndif(IF,S,DRestr(D)).main() @ &m :res] + (max_size ^ 2 - max_size)%r / 2%r * mu dstate
@@ -684,14 +651,14 @@ theorem Real_Ideal (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G2 D D_ll &m)).
-  refine le_trans (Gext.Real_G2 D D_ll m) ?_
+  refine le_trans (Gext.Real_G2(D, R) D_ll m) ?_
   -- EC: rewrite !(ler_add2l, ler_add2r);apply lerr_eq.
   suffices e : Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] =
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] by
     rw [e]
   -- EC: apply (eq_trans _ Pr[G3(F.LRO).distinguish() @ &m : res]);1:by byequiv G2_G3.
   refine Eq.trans (b := Pr[ G3(D, F.LRO).distinguish (()) @ &m : §res ]) ?_ ?_
-  · byequiv (G2_G3 D)
+  · byequiv (G2_G3(D))
   -- EC: apply (eq_trans _ Pr[G3(F.RO ).distinguish() @ &m : res]).
   --     + byequiv (_: ={glob G3, F.RO.m} ==> _)=>//;symmetry;conseq (F.FullEager.RO_LRO_D G3 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
@@ -700,14 +667,14 @@ theorem Real_Ideal (m : VariableAssignment) :
     byequiv (F.FullEager.RO_LRO_D (G3 D) fun _ => BitWord.dunifin_ll)
   -- EC: apply (eq_trans _ Pr[G4(F.RO ).distinguish() @ &m : res]);1:by byequiv G3_G4.
   refine Eq.trans (b := Pr[ G4(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
-  · byequiv (G3_G4 D)
+  · byequiv (G3_G4(D))
   -- EC: apply (eq_trans _ Pr[G4(F.LRO).distinguish() @ &m : res]).
   --     + byequiv (F.FullEager.RO_LRO_D G4 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G4(D, F.LRO).distinguish (()) @ &m : §res ]) ?_ ?_
   · byequiv (F.FullEager.RO_LRO_D (G4 D) fun _ => BitWord.dunifin_ll)
   -- EC: by byequiv G4_Ideal.
-  byequiv (G4_Ideal D)
+  byequiv (G4_Ideal(D))
 
 end REAL
 

@@ -17,6 +17,8 @@ deviation is recorded in `Exceptions.md`.
 
 Files in this directory:
 
+* [GaudiChanges.md](GaudiChanges.md) summarizes the framework and shared library changes for
+  the migration to named globals.
 * `Mapping.md`: one row per EasyCrypt declaration, giving its Lean name and status.  It is
   generated, and the statuses are maintained by hand.
 * `Dependencies.md`: the files in dependency order, and the EasyCrypt library theories they use.

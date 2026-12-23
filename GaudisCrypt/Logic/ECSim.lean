@@ -357,13 +357,20 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
     -- the region containing the callee
     let MS ← Term.exprToSyntax M
     let mut R? : Option Lean.Expr := none
-    for R in Rs do
-      let RS ← Term.exprToSyntax R
+    -- A call such as F(P).f may need both `glob F` and `glob P`. Try the
+    -- individual regions first, then their union. The call rule splits agreement
+    -- on the union back into the original equalities via ECGlob.globSimpDecls.
+    let sets := Rs.filterMap fun r =>
+      if r.isAppOfArity ``varsFootprint 1 then some r.appArg! else none
+    let candidates ← if sets.size > 1 then do
+      let u ← sets.pop.foldrM (fun t acc => mkAppM ``Union.union #[t, acc]) sets.back!
+      pure (Rs.push (← mkAppM ``varsFootprint #[u]))
+    else pure Rs
+    for R in candidates do
       let s' ← saveState
       try
         let m ← mkFreshExprSyntheticOpaqueMVar (← mkAppM ``LE.le #[← mkAppM ``FVP.fvP #[M], R])
         let [] ← runOn m.mvarId! (← `(tactic| fp_le)) | failure
-        let _ := RS
         R? := some R
         break
       catch _ => s'.restore
