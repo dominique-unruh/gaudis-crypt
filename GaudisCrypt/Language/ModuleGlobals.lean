@@ -147,7 +147,7 @@ theorem HoleSigs.Instantiation.globals_lookup_subset :
       (n : HoleIndex holes sig) →
       (inst.lookup n).globals ⊆ inst.toList.foldr (fun p acc => p.2.globals ∪ acc) ∅
   | .cons _ .empty, _, _, .zero => by
-      simp [HoleSigs.Instantiation.lookup, HoleSigs.Instantiation.toList]
+      simp [HoleSigs.Instantiation.toList]
   | .cons _ .empty, _, _, .succ j => nomatch j
   | .cons _ (.cons ..), _, _, .zero => by
       simp only [HoleSigs.Instantiation.lookup, HoleSigs.Instantiation.toList, List.foldr_cons]
@@ -213,6 +213,23 @@ theorem ModuleExpression.globals_eq_evalMexpr (e : ModuleExpression) :
 theorem globalsOfModule_eq_eval {M : Type _} [IsModule M] (A : M) :
     globalsOfModule A = globalsInductiveFunction.eval A :=
   ModuleExpression.globals_eq_evalMexpr _
+
+/-- Reducing a terminating module expression loses globals at most (those of procedures it does
+not call): the bound `X.globals_subset` gives where an exact `X.globals_eq` keeps a `reduce`. -/
+theorem ModuleExpression.globals_reduce_subset (e : ModuleExpression) (h : e.Terminating) :
+    e.reduce.globals ⊆ e.globals := by
+  simp only [ModuleExpression.globals_eq_evalMexpr]
+  exact evalMexpr_reduce globalsInductiveFunction e h
+
+theorem ModuleExpression.globals_reduce_subset_of_eq {e : ModuleExpression}
+    {S : Finset VariableName} (h : e.Terminating) (hS : e.globals = S) :
+    e.reduce.globals ⊆ S :=
+  hS ▸ globals_reduce_subset e h
+
+theorem globalsOfModule_subset_of_eq_of_subset {M : Type _} [IsModule M] {A : M}
+    {R R' : Finset VariableName} (h : globalsOfModule A = R) (h' : R ⊆ R') :
+    globalsOfModule A ⊆ R' :=
+  h ▸ h'
 
 /-- The globals of an application are within those of the functor and of the argument (those of
 the argument the functor does not call drop out). -/

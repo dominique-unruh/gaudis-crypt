@@ -127,6 +127,9 @@ simproc ↓ Module.ecGlobStatement (Module.ECGlob _ _) := fun e =>
 
 /-! ### A region for `glob A` (`declare module … with glob R`) -/
 
+-- TODO (`ECGlob.self` instance): make this a low-priority instance, so that a region
+-- `Module.ECGlob A (globalsOfModule A)` is found without being given by hand (BR93's `Reduction`
+-- in `BR93Concrete`, GAP 13).  Not done yet: it changes instance search for every `ECGlob` goal.
 /-- A module's globals are a region for it. -/
 theorem Module.ECGlob.self {M : Type 1} [IsModule M] (A : M) :
     Module.ECGlob A (globalsOfModule A) :=

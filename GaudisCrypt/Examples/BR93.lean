@@ -99,8 +99,9 @@ Gap list (what keeps the file from reading as EC's):
   procedure alias `proc a1 = A(H).a1` in `A_CPA` is a procedure with one call (one more
   `inline` in the first bridge).
 * GAP 13 (instance): `apply/(Reduction (A_CPA(A)) _ _ &m)` states EC's restriction checks of
-  `A_CPA(A)` by hand (`⟨by fp_disjoint⟩`, `RestrictedRegion.glob_declared A`), with the
-  instance `Module.ECGlob (A_CPA A) R` (`A_CPA`'s globals are `A`'s).
+  `A_CPA(A)` by hand (`⟨by fp_disjoint⟩`, `RestrictedRegion.glob_declared A` with
+  `⟨by fp_disjoint⟩`), with `Module.ECGlob (A_CPA A) (globalsOfModule A)` (`A_CPA`'s globals are
+  `A`'s) given by hand too (see the TODO at `Module.ECGlob.self`).
 * GAP 14 (instance): the first bridge's last goals need the invariant `H.Lazy.LRO.m{1} =
   LRO.m{2}` rewritten by hand (EC's `auto=> />` substitutes it; `auto_progress` leaves an
   equation between two reads alone).
@@ -877,8 +878,11 @@ theorem Reduction (m : VariableAssignment) :
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
   --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as
   --     `glob A`: GAP 13)
-  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_disjoint⟩ _ _
-    (RestrictedRegion.glob_declared A) ?_ ?_ m
+  -- (the region `Module.ECGlob (A_CPA A) _` and `Module.Declared A _` given by hand: see the TODO
+  -- at `Module.ECGlob.self`)
+  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_disjoint⟩ _
+    (instECGlobA_CPA A (h := Module.ECGlob.self A))
+    (@RestrictedRegion.glob_declared _ _ A _ ⟨by fp_disjoint⟩) ?_ ?_ m
   -- EC: + by move=> O O_o_ll; exact/(A_a1_ll O O_o_ll).
   · intro O _ O_o_ll
     islossless; exact A_a1_ll O O_o_ll

@@ -305,16 +305,21 @@ inductive Step where
   | subset (e' hsub : Lean.Expr)
   | atom
 
-/-- A lemma `c.globals_eq : lhs = rhs` for the head constant `c` of `e`, its left side `e`: its
-right side and the proof. -/
-def globalsEqOf? (c : Name) (lhs : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) := do
-  let lem := c ++ `globals_eq
+/-- A lemma `c.globals_eq : lhs = rhs` (or `c.globals_subset : lhs ⊆ rhs`, by `lemName`) for the
+head constant `c` of `e`, its left side `e`: its right side and the proof. -/
+def globalsEqOf? (c : Name) (lhs : Lean.Expr) (lemName : Name := `globals_eq) :
+    MetaM (Option (Lean.Expr × Lean.Expr)) := do
+  let lem := c ++ lemName
   unless (← getEnv).contains lem do return none
   let st ← saveState
   try
     let pf ← mkConstWithFreshMVarLevels lem
-    let (args, _, ty) ← forallMetaTelescopeReducing (← inferType pf)
-    let_expr Eq _ l r := ty | st.restore; return none
+    -- (not reducing: a `⊆` of `Finset`s is a `∀` underneath)
+    let (args, _, ty) ← forallMetaTelescope (← inferType pf)
+    let some (l, r) := (match_expr ty with
+        | Eq _ l r => some (l, r)
+        | HasSubset.Subset _ _ l r => some (l, r)
+        | _ => none) | st.restore; return none
     unless ← isDefEq l lhs do st.restore; return none
     return some (← instantiateMVars r, ← instantiateMVars (mkAppN pf args))
   catch _ => st.restore; return none
@@ -359,8 +364,10 @@ def step (e : Lean.Expr) : MetaM Step := do
         (← mkAppM ``globalsOfModule_proc #[p])
     if M.isAppOfArity ``Module.varset 1 then
       return .rewrite (M.getArg! 0) (← mkAppM ``globalsOfModule_varset #[M.getArg! 0])
-    -- a concrete module: its `globals_eq`
+    -- a concrete module: its `globals_eq`, or its bound `globals_subset` where that keeps a
+    -- `reduce` (a module that is a Lean variable, applied)
     if let some c := M.getAppFn.constName? then
+      if let some (r, pf) ← globalsEqOf? c e `globals_subset then return .subset r pf
       if let some (r, pf) ← globalsEqOf? c e then return .rewrite r pf
     -- a definition: unfolded
     if let some M' ← unfoldDefinition? M then

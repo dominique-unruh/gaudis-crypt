@@ -86,6 +86,104 @@ right-associative.  Both are `scoped` to `GaudisCrypt`, so `open`ing that namesp
 namespace GaudisCrypt
 scoped infixr:35 " ×ₘ " => _root_.GaudisCrypt.Module.Prod
 scoped infixr:25 " →ₘ " => _root_.GaudisCrypt.Module.Arr
+
+/-- The expression of an application `F(X)` of modules: the application of their expressions,
+reduced. -/
+theorem Module.expression_app {M N : Type 1} [IsModule M] [IsModule N] (F : Module.Arr M N)
+    (X : M) :
+    (Module.cast N (Module.app F X)).expression =
+      ((Module.cast _ F).expression.app (Module.cast M X).expression).reduce := by
+  rw [Module.cast_app]; rfl
+
+open Lean Meta in
+/-- `(F(X)).expression = (F.expression.app X.expression).reduce`, its right side and proof, for
+`e` that expression; `none` if `e` is not one or the casts do not drop. -/
+def Module.expressionApp? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) :=
+  -- (at default transparency: a module type `Orc` is a definition of `Module Orc.typeRep`, which
+  -- `simp`'s transparency does not unfold)
+  withDefault do
+    let_expr Module.expression _ a := e | return none
+    let_expr Module.app M N iM iN F X := a | return none
+    try
+      let rhs ← mkAppM ``ModuleExpression.reduce #[← mkAppM ``ModuleExpression.app
+        #[← mkAppM ``Module.expression #[F], ← mkAppM ``Module.expression #[X]]]
+      let pf := mkAppN (mkConst ``Module.expression_app) #[M, N, iM, iN, F, X]
+      let ty ← mkEq e rhs
+      unless ← isDefEq (← inferType pf) ty do return none
+      return some (rhs, ← mkExpectedTypeHint pf ty)
+    catch _ => return none
+
+open Lean Meta in
+/-- `(F(X)).expression` is `(F.expression.app X.expression).reduce` (`Module.expression_app`, the
+casts along `rfl` of a module type's `IsModule` dropped): what a functor applied to a module inside
+another one's procedure (`A(Log(O))`) is normalized with, by the `X.expression_eq` the `module`
+command proves. -/
+simproc_decl Module.expressionAppSimproc (Module.expression _) := fun e => do
+  let some (rhs, pf) ← Module.expressionApp? e | return .continue
+  return .done { expr := rhs, proof? := some pf }
+
+/-- The δ-step under `reduce`: a procedure with holes applied to the tuple of the procedures
+filling them is the procedure instantiated. -/
+theorem ModuleExpression.reduce_delta {holes : HoleSigs} {sig : ProcedureSignature}
+    (ne : holes.NonEmpty) (p : ProcedureWithHoles holes sig) (inst : holes.Instantiation) :
+    ((ModuleExpression.procHoles ne p).app inst.toModuleExpr).reduce =
+      .proc (p.instantiate inst) := by
+  rw [ModuleExpression.reduce_step (.delta ne p inst), ModuleExpression.reduce_proc]
+
+open Lean Meta in
+/-- The instantiation of `holes` that the tuple `T` writes out (`(proc q₁).pair (… unit)`, as
+`HoleSigs.Instantiation.toModuleExpr` gives it), or `none`. -/
+partial def ModuleExpression.instantiationOf? (holes T : Lean.Expr) :
+    MetaM (Option Lean.Expr) := do
+  let_expr HoleSigs.cons _ rest := ← whnf holes | return none
+  let_expr ModuleExpression.pair a b := T | return none
+  let_expr ModuleExpression.proc _ q := a | return none
+  if (← whnf rest).isConstOf ``HoleSigs.empty then
+    return if b.isConstOf ``ModuleExpression.unit then some q else none
+  let some i ← instantiationOf? rest b | return none
+  return some (← mkAppM ``Prod.mk #[q, i])
+
+open Lean Meta in
+/-- `((procHoles ne p).app T).reduce = .proc (p.instantiate inst)` for `T` the tuple of the
+procedures filling `p`'s holes (`ModuleExpression.reduce_delta`): its right side and proof. -/
+def ModuleExpression.reduceDelta? (e : Lean.Expr) : MetaM (Option (Lean.Expr × Lean.Expr)) :=
+  withDefault do
+    let_expr ModuleExpression.reduce m := e | return none
+    let_expr ModuleExpression.app f T := m | return none
+    let_expr ModuleExpression.procHoles holes sig ne p := f | return none
+    try
+      let some inst ← ModuleExpression.instantiationOf? holes T | return none
+      let pf := mkAppN (mkConst ``ModuleExpression.reduce_delta) #[holes, sig, ne, p, inst]
+      let rhs ← mkAppM ``ModuleExpression.proc
+        #[mkAppN (mkConst ``ProcedureWithHoles.instantiate) #[holes, sig, p, inst]]
+      let ty ← mkEq e rhs
+      unless ← isDefEq (← inferType pf) ty do return none
+      return some (rhs, ← mkExpectedTypeHint pf ty)
+    catch _ => return none
+
+/-- The δ-step `ModuleExpression.reduceDelta?`, which `reduce_simp` does not take: what a functor
+applied to a module inside another one's procedure (`A(Log(O))`) is normalized with, by the
+`X.expression_eq` the `module` command proves. -/
+simproc_decl ModuleExpression.reduceDeltaSimproc (ModuleExpression.reduce _) := fun e => do
+  let some (rhs, pf) ← ModuleExpression.reduceDelta? e | return .continue
+  return .done { expr := rhs, proof? := some pf }
+
+open Lean Meta in
+/-- `acc (Module.pair' …)`, a module type's accessor (`Oracle.o`, one with an `acc.mk_simp`) applied
+to a record already unfolded to its pairs, unfolded to its `Module.fst'`/`snd'` chain (which
+`Module.fst_pair'`/`snd_pair'` then take apart).  `acc.mk_simp` comes too late for this: `N.mk` is
+unfolded under the accessor first (`Oracle.o LRO` with the module `LRO` unfolded).  Only for a
+record: the `apply_simp` of a functor is stated on its accessors (`Oracle.o (Log X)`). -/
+def Module.accessorOfPair? (e : Lean.Expr) : MetaM (Option Lean.Expr) := do
+  let .const c _ := e.getAppFn | return none
+  unless (← getEnv).contains (c ++ `mk_simp) do return none
+  let some arg := e.getAppArgs.back? | return none
+  unless arg.isAppOf ``Module.pair' do return none
+  withDefault (delta? e)
+
+dsimproc_decl Module.accessorPairSimproc (_) := fun e => do
+  let some e' ← Module.accessorOfPair? e | return .continue
+  return .visit e'
 end GaudisCrypt
 
 /-! ## Reporting what a command declared
@@ -2224,7 +2322,8 @@ def globalsFixedLemmas : Array Name := #[
   ``ModuleExpression.globals, ``ModuleExpression.globals_expression, ``Module.procedure_proc',
   ``ProcedureWithHoles.instantiate_empty, ``HoleSigs.Instantiation.lookup_zero_single,
   ``HoleSigs.Instantiation.lookup_zero_cons, ``HoleSigs.Instantiation.lookup_succ,
-  ``Module.fst_pair', ``Module.snd_pair', ``Finset.union_empty, ``Finset.empty_union]
+  ``Module.fst_pair', ``Module.snd_pair', ``Finset.union_empty, ``Finset.empty_union,
+  ``Module.accessorPairSimproc]
 
 /-- The framework lemmas `X.expression_eq` (the normal form of a functor `X`) rewrites with, besides
 reducing (`reduceSimp`): modules down to their expressions, substitution. -/
@@ -2235,7 +2334,24 @@ def exprFixedLemmas : Array Name := #[
   ``ModuleExpression.substituteSimultaneously, ``Function.comp_def,
   ``ModuleExpression.variableSubstitution, ``Module.substituteSimultaneously_expression,
   ``Module.rename_expression, ``Module.reduce_expression, ``ModuleExpression.reduce_proc,
-  ``Module.expression_pair']
+  ``Module.expression_pair', ``Module.expressionAppSimproc, ``ModuleExpression.reduceDeltaSimproc,
+  ``Module.fst_pair', ``Module.snd_pair', ``Module.accessorPairSimproc]
+
+/-- `c` a reducible definition of a module that `module` declared (its record, or a functor with
+`expression_eq`): the alias a clone makes of a theory's module (`H.Lazy.LRO`), unfolded to get at
+that module. -/
+def isModuleAlias (env : Environment) (c : Name) : Bool :=
+  getReducibilityStatusCore env c == .reducible &&
+    match (env.find? c).bind (·.value?) with
+    | some v =>
+      let rec body : Lean.Expr → Lean.Expr
+        | .lam _ _ b _ => body b
+        | e => e
+      match (body v).getAppFn.constName? with
+      | some d => gaudiModuleRecordAttr.hasTag env d || env.contains (d ++ `expression_eq) ||
+          env.contains (d ++ `globals_eq)
+      | none => false
+    | none => false
 
 /-- What `X.globals_eq` rewrites the constant `c` with: the lemmas generated for it — `globals_eq`
 (of a module, or of a procedure literal), `globals_instantiate` (of a procedure literal with
@@ -2250,6 +2366,9 @@ def globalsConstLemmas (c : Name) : MetaM (Array Name) := do
   let procLiteral := c.getString! == "procedure" && isModuleProc env c.getPrefix
   if !procLiteral && env.contains (c ++ `apply_simp) then out := out.push (c ++ `apply_simp)
   if gaudiModuleRecordAttr.hasTag env c then out := out.push c
+  -- (also where the clone aliased the theory module's lemmas: those do not reach its fields,
+  -- `(Oracle.init LRO).procedure`)
+  if isModuleAlias env c then out := out.push c
   return out
 
 open Tactic in
@@ -2304,7 +2423,7 @@ def exprStep (own : Array Name) : TacticM Bool := do
   let consts ← lhsConsts
   let dyn := consts.foldl (init := #[]) fun acc c =>
     if env.contains (c ++ `expression_eq) then acc.push (c ++ `expression_eq)
-    else if gaudiModuleRecordAttr.hasTag env c then acc.push c
+    else if gaudiModuleRecordAttr.hasTag env c || isModuleAlias env c then acc.push c
     else if c.getString! == "mk" && env.contains (c.getPrefix ++ `mk_destruct) then acc.push c
     else if gaudiModuleRecordAttr.hasTag env c.getPrefix && env.contains (c ++ `apply_simp) then
       acc.push (c ++ `apply_simp)
@@ -2364,6 +2483,47 @@ def rewriteToRhs (lhs : Lean.Expr) (tac : Tactic.TacticM Unit)
     -- (instantiated here: leaving the new depth forgets the assignments made under it)
     return some (← instantiateMVars rhs, ← instantiateMVars g)
 
+/-- The pieces of `p₁ ∪ (p₂ ∪ (… ∪ pₙ))`, as `globalsSetExpr` builds a right-hand side. -/
+partial def globalsPieces (e : Lean.Expr) : Array Lean.Expr :=
+  if e.isAppOfArity ``Union.union 4 then #[e.getArg! 2] ++ globalsPieces (e.getArg! 3) else #[e]
+
+/-- For a right-hand side `rhs` of `X.globals_eq` that keeps pieces `(e.reduce).globals` (an
+expression `e` that does not reduce further, as `A(H)` for a module `A` that is a Lean variable):
+a bound `rhs ⊆ B`, each such piece replaced by `e.globals` (`ModuleExpression.globals_reduce_subset`,
+`e` terminating by `term`), normalized.  `none` if there is no such piece or a step fails. -/
+def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
+    TermElabM (Option (Lean.Expr × Lean.Expr)) := do
+  let pieces := globalsPieces rhs
+  unless pieces.any (fun p => p.isAppOfArity ``ModuleExpression.globals 1 &&
+      (p.getArg! 0).isAppOfArity ``ModuleExpression.reduce 1) do return none
+  let flat (s : Lean.Expr) : MetaM Lean.Expr := do
+    let (vs, os) ← globalsFlatten s (#[], #[])
+    globalsSetExpr vs os
+  let mut bounds : Array (Lean.Expr × Lean.Expr) := #[]
+  for p in pieces do
+    if p.isAppOfArity ``ModuleExpression.globals 1 &&
+        (p.getArg! 0).isAppOfArity ``ModuleExpression.reduce 1 then
+      let e := (p.getArg! 0).getArg! 0
+      let ht ← mkFreshExprMVar (← mkAppM ``ModuleExpression.Terminating #[e])
+      -- (quietly: a typing the tactic does not find is no error, just no bound)
+      let msgs ← Core.getMessageLog
+      let ok ← Term.withoutErrToSorry do
+        try pure (← Tactic.run ht.mvarId! (Tactic.evalTactic term)).isEmpty catch _ => pure false
+      let ok := ok && !(← instantiateMVars ht).hasSorry && !(← MonadLog.hasErrors)
+      Core.setMessageLog msgs
+      unless ok do return none
+      let some (s, pf) ← rewriteToRhs (← mkAppM ``ModuleExpression.globals #[e])
+          (repeatProgress globalsStep) flat | return none
+      bounds := bounds.push
+        (s, ← mkAppM ``ModuleExpression.globals_reduce_subset_of_eq #[← instantiateMVars ht, pf])
+    else
+      bounds := bounds.push (p, ← mkAppM ``Finset.Subset.refl #[p])
+  let some (last, hlast) := bounds.back? | return none
+  let (B, h) ← bounds.pop.foldrM (fun (s, hs) (acc, hacc) => do
+      return (← mkAppM ``Union.union #[s, acc], ← mkAppM ``Finset.union_subset_union #[hs, hacc]))
+    (last, hlast)
+  return some (B, h)
+
 /-- Declare `X.globals_eq : globalsOfModule X = {…}`: the variables `X` declares, then the other
 variables its procedures use (each once, those of the callees that are not parameters included),
 then whatever else is left (the `globals` of a module that is a Lean variable, say).  For a functor
@@ -2396,12 +2556,14 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
   let declared ← varsetLit vars
   let ns ← getCurrNamespace
   let globalsId := nm.getId ++ `globals_eq
+  let subsetId := nm.getId ++ `globals_subset
   let exprId := nm.getId ++ `expression_eq
   let own ← procs.mapM fun r => do
     let id := procModId nm r
     return (← liftCoreM <| realizeGlobalConstNoOverload id)
   -- its own heartbeat budget, four times the usual: reducing a functor's record can take a while
-  let ok ← runTermElabM fun _ => Term.elabBinders P.binders fun xs => withCurrHeartbeats <|
+  -- (`none`: not proved; `some b`: proved, with `X.globals_subset` as well if `b`)
+  let ok? ← runTermElabM fun _ => Term.elabBinders P.binders fun xs => withCurrHeartbeats <|
    withTheReader Core.Context (fun ctx => { ctx with maxHeartbeats := 4 * ctx.maxHeartbeats }) <|
    tryCatchRuntimeEx (do
     let xe ← Term.elabTerm xRef none
@@ -2409,7 +2571,7 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
     Term.synthesizeSyntheticMVarsNoPostponing
     let xe ← instantiateMVars xe
     let declaredE ← instantiateMVars declaredE
-    let some xc := xe.getAppFn.constName? | return false
+    let some xc := xe.getAppFn.constName? | return none
     -- the right-hand side: the declared variables first, then the others, each once
     let finish (lhs' : Lean.Expr) : MetaM Lean.Expr := do
       let (dvs, _) ← globalsFlatten declaredE (#[], #[])
@@ -2422,11 +2584,20 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
         unless os.contains o do os := os.push o
       globalsSetExpr vs os
     let lhs ← mkAppM ``globalsOfModule #[xe]
+    -- where `rhs` keeps a `reduce` that does not go away: `X.globals_subset`, a bound
+    let addBound (rhs pf : Lean.Expr) (Δ : Term) : TermElabM Bool := do
+      let term ← `(tactic| exact GaudisCrypt.ModuleExpression.terminating_of_exists_hasType
+        (Δ := $Δ) ⟨_, by moduletyping⟩)
+      let some (B, hB) ← globalsBound? rhs term | return false
+      let ty ← mkAppM ``HasSubset.Subset #[lhs, B]
+      addGeneratedTheorem (ns ++ subsetId) xs ty
+        (← mkAppM ``globalsOfModule_subset_of_eq_of_subset #[pf, hB])
+      return true
     match paramProd? with
     | none =>
-      let some (rhs, pf) ← rewriteToRhs lhs (repeatProgress globalsStep) finish | return false
+      let some (rhs, pf) ← rewriteToRhs lhs (repeatProgress globalsStep) finish | return none
       addGeneratedTheorem (ns ++ globalsId) xs (← mkEq lhs rhs) pf
-      return true
+      return some (← addBound rhs pf (← `([])))
     | some paramProd =>
       -- the normal form of `X`'s expression
       let ex ← mkAppM ``Module.expression #[xe]
@@ -2443,29 +2614,35 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
           Tactic.evalTactic (← `(tactic| all_goals try ($term:tactic)))
           if (← Tactic.getGoals).length != 1 then throwError "a component does not terminate"
           repeatProgress (exprStep own))
-        | return false
+        | return none
       addGeneratedTheorem (ns ++ exprId) xs (← mkEq ex nf) pfE
       -- its globals
       let gnf ← mkAppM ``ModuleExpression.globals #[nf]
-      let some (rhs, pfG) ← rewriteToRhs gnf (repeatProgress globalsStep) finish | return false
+      let some (rhs, pfG) ← rewriteToRhs gnf (repeatProgress globalsStep) finish | return none
       let eq ← mkEq lhs rhs
       let pf ← mkEqTrans (← mkCongrArg (Lean.mkConst ``ModuleExpression.globals) pfE) pfG
-      addGeneratedTheorem (ns ++ globalsId) xs eq (← mkExpectedTypeHint pf eq)
-      return true)
-    (fun _ => return false)
-  unless ok do
+      let pf ← mkExpectedTypeHint pf eq
+      addGeneratedTheorem (ns ++ globalsId) xs eq pf
+      return some (← addBound rhs pf (← `([GaudisCrypt.Module.moduleTypeRep $paramProd]))))
+    (fun _ => return none)
+  let some withBound := ok? | do
     logWarningAt nm m!"could not prove `{nm.getId}.globals_eq`, `globalsOfModule {nm.getId} = …`; \
       not declared"
     return #[]
+  let bInfo : Array DeclInfo := if withBound then #[⟨subsetId, "a bound on its global variables",
+    s!"`globalsOfModule {nm.getId} ⊆ …`: where `{globalsId}` keeps the `reduce` of an expression \
+      that reduces no further (a module that is a Lean variable, applied), the globals of that \
+      expression instead."⟩] else #[]
   let gInfo : DeclInfo := ⟨globalsId, "its global variables",
     s!"`globalsOfModule {nm.getId}`, the global variables of the module: those it declares \
       (`var`), and those its procedures use (`globals`, those of the callees that are not \
       parameters included)."⟩
-  if paramProd?.isNone then return #[gInfo]
+  if paramProd?.isNone then return #[gInfo] ++ bInfo
   return #[⟨exprId, "its normal form",
     s!"The expression of `{nm.getId}`, normalized: `.abs` of the record of its procedures, each \
       applied to the parameters it uses (and of its variables).  What `{globalsId}` reads off, and \
       what `globals_eq` of a module applying `{nm.getId}` reduces that application with."⟩, gInfo]
+    ++ bInfo
 
 /-- Declare the module `X` itself: the record of its procedures (a right-nested `.pair`, as
 `moduletype` nests its fields) — each of them the constant `X.<f>` declared by `elabProcModule`,
