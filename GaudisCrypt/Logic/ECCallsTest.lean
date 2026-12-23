@@ -200,9 +200,9 @@ example (R : ℤ → ℤ → Prop) :
   all_goals sorry
 
 -- `call H`, `H` a judgment about procedure aliases of the callees (`proc get = O.get;`, EC's
--- `call (RO_LRO_D (D2(D)))`): the aliases are rewritten to their callees first.  A single-procedure
--- module without a module type (`Fw(Inc).get` is `Fw` applied), and one with a type (`FwT(Inc).get`
--- is `Orc.get` of it applied)
+-- `call (RO_LRO_D (D2(D)))`): the aliases are rewritten to their callees first.  A module without
+-- a module type (`Fw(Inc).get` is `Fw.ModuleType.get` of it applied), and one with a type
+-- (`FwT(Inc).get` is `Orc.get` of it applied)
 module Fw using (O : Orc) {
   proc get = O.get;
 }
@@ -212,7 +212,8 @@ module FwT using (O : Orc) : Orc {
 }
 
 theorem Fw_Inc_Inc2 : equiv[ Fw(Inc).get ~ Fw(Inc2).get : ={arg, cCount} ==> ={res, cCount} ] := by
-  simp only [Fw.apply_simp, Fw.get.apply_simp, Inc, Inc2, Orc.get.mk_simp]
+  simp only [Fw.apply_simp, Fw.ModuleType.get.mk_simp, Fw.get.apply_simp, Inc, Inc2,
+    Orc.get.mk_simp]
   exact Inc_Inc2
 
 theorem FwT_Inc_Inc2 :

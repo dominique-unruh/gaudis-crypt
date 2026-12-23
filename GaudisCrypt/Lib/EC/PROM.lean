@@ -256,7 +256,8 @@ noncomputable def RO.asRO : RO_T :=
       get := ROmap.get (RO)
       set := ROmap.set (RO)
       rem := ROmap.rem (RO)
-      sample := ROmap.sample (RO) }
+      sample := ROmap.sample (RO)
+      vars := ROmap.vars (RO) }
 
 -- `LRO.sample`, the one procedure of `LRO` that is not `RO`'s
 module LRO.sample_ {
@@ -272,7 +273,8 @@ noncomputable def LRO : RO_T :=
       get := ROmap.get (RO)
       set := ROmap.set (RO)
       rem := ROmap.rem (RO)
-      sample := LRO.sample_ }
+      sample := LRO.sample_.sample
+      vars := ROmap.vars (RO) }
 
 /-! The footprints of `RO` and `LRO`: their procedures touch `RO.m` only (`LRO` is not a `module`:
 `fp_disjoint` reads them here). -/
@@ -380,7 +382,8 @@ noncomputable def FRO.asRO : RO_T :=
       get := FRO_T.get (FRO)
       set := FRO_T.set (FRO)
       rem := FRO_T.rem (FRO)
-      sample := FRO_T.sample (FRO) }
+      sample := FRO_T.sample (FRO)
+      vars := FRO_T.vars (FRO) }
 
 end FRO
 
@@ -597,7 +600,7 @@ module RRO.own {
     return (oget (FMap.get $FRO.m $x)).1
   };
   proc resample () : Unit {
-    _ <- call (Module.app (IterProc.Iter in_t) (RRO.I))
+    _ <- call (Module.app (IterProc.Iter.iter in_t) (RRO.I))
       ((FMap.fdom (FMap.restr Unknown ($FRO.m : FMap in_t (out_t × flag)))).toList);
     return ()
   };
@@ -613,7 +616,8 @@ noncomputable def RRO : FRO_T :=
       rem := FRO_T.rem (FRO)
       sample := FRO_T.sample (FRO)
       queried := FRO_T.queried (FRO)
-      allKnown := FRO_T.allKnown (FRO) }
+      allKnown := FRO_T.allKnown (FRO)
+      vars := FRO_T.vars (FRO) }
 
 /-- `RRO` at the type `RO` (EasyCrypt's subtyping `FRO <: RO`: `D(RRO)` for an
 `RO_Distinguisher D`). -/
@@ -623,7 +627,8 @@ noncomputable def RRO.asRO : RO_T :=
       get := FRO_T.get (RRO)
       set := FRO_T.set (RRO)
       rem := FRO_T.rem (RRO)
-      sample := FRO_T.sample (RRO) }
+      sample := FRO_T.sample (RRO)
+      vars := FRO_T.vars (RRO) }
 
 end RRO
 
@@ -680,7 +685,8 @@ theorem RRO.I_f_denotation (t : in_t) (g : VariableAssignment) :
 theorem RRO.I_f_procedure :
     (IterProc.Orcl.f in_t (RRO.I)).procedure =
       RRO.I.f.procedure := by
-  simp only [IterProc.Orcl.f, RRO.I, RRO.I.f, Module.procedure_proc']
+  simp only [IterProc.Orcl.f, RRO.I, RRO.I.ModuleType.mk, Module.fst_pair', RRO.I.f,
+    Module.procedure_proc']
 
 /-- `equiv iter_perm2 : Iter(RRO.I).iter_12 ~ Iter(RRO.I).iter_21 : ={glob RRO.I, t1, t2} ==>
 ={glob RRO.I}`, denotationally (exception E9: the form `iter_perm` and `iter1_perm` take).  EC:

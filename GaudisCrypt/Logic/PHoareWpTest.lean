@@ -37,7 +37,7 @@ module Relay using (C : Coin) {
 }
 
 -- modular: `FairCoin.flip` is not inlined, its judgment is used
-example : phoare[ (Module.app Relay FairCoin) : True ==> §res = true ] = (1 / 2) := by
+example : phoare[ (Module.app Relay.run FairCoin) : True ==> §res = true ] = (1 / 2) := by
   phoare_proc_to_stmt
   phoare_inline 0
   phoare_wp 1
@@ -50,7 +50,7 @@ example : phoare[ (Module.app Relay FairCoin) : True ==> §res = true ] = (1 / 2
 
 -- an abstract coin, known only by an upper bound
 example (C : Coin) (hC : phoare[ C.flip : True ==> §res = true ] ≤ (1 / 3)) :
-    phoare[ (Module.app Relay C) : True ==> §res = true ] ≤ (1 / 3) := by
+    phoare[ (Module.app Relay.run C) : True ==> §res = true ] ≤ (1 / 3) := by
   phoare_proc_to_stmt
   phoare_inline 0
   phoare_wp 1
@@ -69,7 +69,7 @@ module TwoFlips using (C : Coin) {
 }
 
 -- the continuation of the second call still depends on `a`: the judgment as a rewrite rule
-example : phoare[ (Module.app TwoFlips FairCoin) : True ==> §res = true ] = (1 / 4) := by
+example : phoare[ (Module.app TwoFlips.both FairCoin) : True ==> §res = true ] = (1 / 4) := by
   phoare_proc_to_stmt
   phoare_inline 0
   phoare_wp 4

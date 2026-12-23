@@ -421,7 +421,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
       = Pr[ SecondPreimage(A, RO.LRO).main (mess1) @ &m : §res ] := by
         -- at the module type `RF`, `RO` and `LRO` are the same module (they differ in `sample`)
         simp only [RO, RO.LRO, PROM.FullRO.LRO,
-          PROM.FullRO.RO_T.init.mk_simp, PROM.FullRO.RO_T.get.mk_simp]
+          PROM.FullRO.RO_T.init.mk_simp, PROM.FullRO.RO_T.get.mk_simp,
+          PROM.FullRO.RO_T.vars.mk_simp]
     _ = Pr[ SecondPreimage.SecondPreimage2(A, RO.LRO).main (mess1) @ &m : §res ] := by
         byequiv; equiv_proc; stmt_inline*; sim
     _ = Pr[ SecondPreimage3(A, RO.LRO).main (mess1) @ &m : §res ] := by

@@ -79,14 +79,16 @@ module Indif using (F : FUNCTIONALITY, P : PRIMITIVE, D : DISTINGUISHER) {
   };
 }
 
-/-- `module GReal(C : CONSTRUCTION, P : PRIMITIVE) = Indif(C(P), P)`. -/
+/-- `module GReal(C : CONSTRUCTION, P : PRIMITIVE) = Indif(C(P), P)`,
+as its procedure `main`. -/
 noncomputable abbrev GReal (C : CONSTRUCTION) (P : PRIMITIVE) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Indif(«C»(P), P, D)
+  Indif(«C»(P), P, D).main
 
-/-- `module GIdeal(F : FUNCTIONALITY, S : SIMULATOR) = Indif(F, S(F))`. -/
+/-- `module GIdeal(F : FUNCTIONALITY, S : SIMULATOR) = Indif(F, S(F))`,
+as its procedure `main`. -/
 noncomputable abbrev GIdeal (F : FUNCTIONALITY) (S : SIMULATOR) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Indif(F, S(F), D)
+  Indif(F, S(F), D).main
 
 end GaudisCrypt.SHA3.Indifferentiability

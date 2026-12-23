@@ -52,11 +52,11 @@ module Both using (C : Coin, D : Coin) {
 
 example : Swap(FairCoin).flip = Coin.flip (Module.app Swap FairCoin) := rfl
 example : Both(FairCoin, Swap(FairCoin)).main =
-    Module.app Both (Module.pair FairCoin (Module.app Swap FairCoin)) := rfl
+    Both.ModuleType.main (Module.app Both (Module.pair FairCoin (Module.app Swap FairCoin))) := rfl
 -- an argument that is a Lean term
 example : Both((Coin.mk { flip := FairCoin.flip, neg := FairCoin.neg }), FairCoin).main =
-    Module.app Both (Module.pair (Coin.mk { flip := FairCoin.flip, neg := FairCoin.neg })
-      FairCoin) := rfl
+    Both.ModuleType.main (Module.app Both (Module.pair
+      (Coin.mk { flip := FairCoin.flip, neg := FairCoin.neg }) FairCoin)) := rfl
 
 #roundtrip Swap(FairCoin).flip
 #roundtrip Swap(Swap(FairCoin)).neg
@@ -76,7 +76,7 @@ example : Swap(FairCoin).neg.procedure = (Coin.neg (Module.app Swap FairCoin)).p
 -- EC's `M.f(x)`, without the space, is still the procedure's arguments
 noncomputable example : ℝ := Pr[ FairCoin.neg(3) @ &m : §res = -3 ]
 
-/-- error: the module `GaudisCrypt.ModuleApplicationSyntaxTest.Both` has no procedure `run` (its procedure: [main]) -/
+/-- error: the module type `GaudisCrypt.ModuleApplicationSyntaxTest.Both.ModuleType` has no procedure `run` (its procedures: [main]) -/
 #guard_msgs in
 noncomputable example := Both(FairCoin, FairCoin).run
 
@@ -129,10 +129,11 @@ module Rich {
 #guard_msgs in
 #check UseFlip(Rich).main
 
-example : UseFlip(Rich).main = Module.app UseFlip (Flip.mk { flip := Rich.flip }) := rfl
+example : UseFlip(Rich).main =
+    UseFlip.ModuleType.main (Module.app UseFlip (Flip.mk { flip := Rich.flip })) := rfl
 
 -- the same in a Lean term, by a type ascription
-example : UseFlip(Rich).main = Module.app UseFlip (Rich : Flip) := rfl
+example : UseFlip(Rich).main = UseFlip.ModuleType.main (Module.app UseFlip (Rich : Flip)) := rfl
 
 /-- info: (Rich : Flip) : Flip -/
 #guard_msgs in
@@ -142,11 +143,11 @@ example : UseFlip(Rich).main = Module.app UseFlip (Rich : Flip) := rfl
 example : (FairCoin : Flip) = Flip.mk { flip := Coin.flip FairCoin } := rfl
 
 -- the same for a Lean parameter of the head (EC's module alias as a definition)
-noncomputable def UseFlip' (F : Flip) : procmod () → Bool := Module.app UseFlip F
+noncomputable def UseFlip' (F : Flip) : UseFlip.ModuleType := Module.app UseFlip F
 
 example : UseFlip'(Rich).main = UseFlip(Rich).main := rfl
 
-/-- info: UseFlip' (Rich : Flip) : procmod () → Bool -/
+/-- info: (UseFlip' (Rich : Flip)).main : procmod () → Bool -/
 #guard_msgs in
 #check UseFlip'(Rich).main
 
@@ -157,7 +158,7 @@ class Cfg where
 
 abbrev FlipC [Cfg] := Flip
 
-noncomputable def UseFlipC [Cfg] (F : FlipC) : procmod () → Bool := Module.app UseFlip F
+noncomputable def UseFlipC [Cfg] (F : FlipC) : UseFlip.ModuleType := Module.app UseFlip F
 
 example [Cfg] : UseFlipC(Rich).main = UseFlip(Rich).main := rfl
 
@@ -261,7 +262,7 @@ module Poor {
 error: Type mismatch
   Poor
 has type
-  procmod () → Bool ×ₘ procmod () → Bool
+  Poor.ModuleType
 but is expected to have type
   Flip
 -/
@@ -310,8 +311,8 @@ noncomputable example : procmod () → Bool := Two(FairCoin, ((FairCoin : Flip))
 noncomputable example : procmod (Int) → Int := Two(FairCoin, ((FairCoin : Flip))).second
 noncomputable example : procmod (Int) → Int := Two(FairCoin, ((FairCoin : Flip))).both
 
--- procedure aliases (`proc f = c;`): the path names them as it names ordinary procedures, each
--- applied to the parameters its callee uses, and the alias then is its callee
+-- procedure aliases (`proc f = c;`): the path names them as it names ordinary procedures (the
+-- field of `Pick.ModuleType`), and the alias then is its callee
 module Pick using (C : Coin, F : Flip) {
   proc coin = C.neg;
   proc other = F.flip;
@@ -323,9 +324,9 @@ module Pick using (C : Coin, F : Flip) {
 }
 
 example : Pick(FairCoin, ((FairCoin : Flip))).coin = Coin.neg FairCoin := by
-  simp only [Pick.coin.apply_simp]
+  simp only [Pick.apply_simp, Pick.ModuleType.coin.mk_simp, Pick.coin.apply_simp]
 example : Pick(FairCoin, ((FairCoin : Flip))).other = Flip.flip (FairCoin : Flip) := by
-  simp only [Pick.other.apply_simp]
+  simp only [Pick.apply_simp, Pick.ModuleType.other.mk_simp, Pick.other.apply_simp]
 #roundtrip Pick(FairCoin, FairCoin).coin
 -- the parameter names, from the callee (`Coin.neg`'s `n`)
 #roundtrip hoare[ Pick(FairCoin, FairCoin).coin : §n = 3 ==> §res = -3 ]

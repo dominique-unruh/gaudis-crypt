@@ -711,10 +711,10 @@ theorem PRPi'_Indirect_eq_equiv [Countable D]
     [Lens.Disjoint PRP_indirect_bad_bad PRPi.m] [Lens.Disjoint PRP_indirect_bad_bad PRPi.mi]
     (Dist : Distinguisher) (hDd : FVP.fvP Dist ≤ (PRP_indirect_bad_bad.footprint)ᶜ) :
     prhlProc (fun _ g₁ _ g₂ => g₁ = g₂)
-      (Module.app IND (Module.pair (Module.app PRPi' Indirect)
-        Dist)).procedure
-      (Module.app IND (Module.pair
-        PRP_indirect_bad.asPRP Dist)).procedure
+      (Module.app (Module.app IND.main (Module.app PRPi' Indirect))
+        Dist).procedure
+      (Module.app (Module.app IND.main
+        PRP_indirect_bad.asPRP) Dist).procedure
       (fun r₁ _ r₂ _ => r₁ = r₂) := by
   have hcall := prhlProc_abstract_call_equal_outside_module PRP_indirect_bad_bad Dist
     SPRP_Oracles.ext (Distinguisher.representable Dist) hDd (fun _ _ => True)
@@ -769,9 +769,9 @@ theorem pr_PRPi'_Indirect_ARP_equiv [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless) :
     prhlProc (fun _ g₁ _ g₂ => g₁ = g₂)
-      (Module.app IND (Module.pair
-        PRP_indirect_bad.asPRP Dist)).procedure
-      (Module.app IND (Module.pair ARP Dist)).procedure
+      (Module.app (Module.app IND.main
+        PRP_indirect_bad.asPRP) Dist).procedure
+      (Module.app (Module.app IND.main ARP) Dist).procedure
       (fun r₁ g₁ r₂ g₂ => (ARP.coll.get g₂ ∧ (PRP_indirect_bad_bad.get g₁ ↔ ARP.coll.get g₂)) ∨
         (r₁ = r₂ ∧ ¬ PRP_indirect_bad_bad.get g₁ ∧ ¬ ARP.coll.get g₂)) := by
   have hll₁ : (Module.app Dist (SPRP_Oracles.mk
@@ -897,11 +897,11 @@ theorem PRPi'_Indirect_eq [Countable D]
     [Lens.Disjoint PRP_indirect_bad_bad PRPi.m] [Lens.Disjoint PRP_indirect_bad_bad PRPi.mi]
     (Dist : Distinguisher) (hDd : FVP.fvP Dist ≤ (PRP_indirect_bad_bad.footprint)ᶜ)
     (m : VariableAssignment) :
-    Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect) Dist)).procedure () m
+    Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect)) Dist).procedure () m
         (fun r _ => r = true) =
-      Procedure.Pr (Module.app IND (Module.pair
-        PRP_indirect_bad.asPRP Dist)).procedure () m
+      Procedure.Pr (Module.app (Module.app IND.main
+        PRP_indirect_bad.asPRP) Dist).procedure () m
         (fun r _ => r = true) :=
   Procedure.Pr_eq_of_prhlProc
     (PRPi'_Indirect_eq_equiv Dist hDd)
@@ -924,13 +924,13 @@ theorem pr_PRPi'_Indirect_ARP_of_region [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
-    |(Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect) Dist)).procedure () m
+    |(Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect)) Dist).procedure () m
         (fun r _ => r = true) : ℝ) -
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        Dist)).procedure () m (fun r _ => r = true)| ≤
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        Dist)).procedure () m (fun _ g => ARP.coll.get g = true) := by
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        Dist).procedure () m (fun r _ => r = true)| ≤
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        Dist).procedure () m (fun _ g => ARP.coll.get g = true) := by
   rw [PRPi'_Indirect_eq Dist
     (hDG.trans (hG.trans (Footprint.compl_antimono
       (le_sup_right.trans (le_sup_left.trans (le_sup_left.trans le_sup_left)))))) m]
@@ -960,13 +960,13 @@ theorem pr_PRPi'_Indirect_ARP [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
-    |(Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect) Dist)).procedure () m
+    |(Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect)) Dist).procedure () m
         (fun r _ => r = true) : ℝ) -
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        Dist)).procedure () m (fun r _ => r = true)| ≤
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        Dist)).procedure () m (fun _ g => ARP.coll.get g = true) :=
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        Dist).procedure () m (fun r _ => r = true)| ≤
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        Dist).procedure () m (fun _ g => ARP.coll.get g = true) :=
   pr_PRPi'_Indirect_ARP_of_region hfs Dist _ (Footprint.le_glob _) hDg D_ll m
 
 end Upto
@@ -1234,8 +1234,8 @@ theorem IND_ARP_DBounder_potential [Countable D] (hfu : is_funiform uD)
     (hDd : FVP.fvP Dist ≤ (ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔
       DBounder.FBounder.c.footprint)ᶜ) :
     phoareProc (fun _ _ => True)
-      (Module.app IND (Module.pair ARP
-        (DBounder Dist))).procedure
+      (Module.app (Module.app IND.main ARP)
+        (DBounder Dist)).procedure
       (fun _ g => indicatorE (ARP.coll.get g = true)) (· ≤ ·)
       (fun _ _ => ∑ i ∈ Finset.Ico (0 : ℤ).toNat q.toNat, (i : ENNReal) * uD.1 {default}) := by
   have hL : FVP.fvP Dist ≤
@@ -1289,8 +1289,8 @@ theorem pr_PRFi_collision [Countable D] (hfu : is_funiform uD)
     (Dist : Distinguisher)
     (hDd : FVP.fvP Dist ≤ (ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔
       DBounder.FBounder.c.footprint)ᶜ) (m : VariableAssignment) :
-    (Procedure.Pr (Module.app IND (Module.pair ARP
-        (DBounder Dist))).procedure () m (fun _ g => ARP.coll.get g = true) : ℝ) ≤
+    (Procedure.Pr (Module.app (Module.app IND.main ARP)
+        (DBounder Dist)).procedure () m (fun _ g => ARP.coll.get g = true) : ℝ) ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   have hB := IND_ARP_DBounder_potential hfu Dist hDd () m trivial
   rw [← Procedure.Pr_eq_ewp] at hB
@@ -1339,11 +1339,11 @@ theorem PartialConclusion_of_region [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
-    |(Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect)
-        (DBounder Dist))).procedure () m (fun r _ => r = true) : ℝ) -
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        (DBounder Dist))).procedure () m (fun r _ => r = true)| ≤
+    |(Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect))
+        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   have hfs : (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔ ARP.m.footprint ⊔
       ARP.mi.footprint ⊔ DBounder.FBounder.c.footprint).FinitelySupported := by fp_finite
@@ -1400,11 +1400,11 @@ theorem PartialConclusion [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless)
     (m : VariableAssignment) :
-    |(Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect)
-        (DBounder Dist))).procedure () m (fun r _ => r = true) : ℝ) -
-      Procedure.Pr (Module.app IND (Module.pair ARP
-        (DBounder Dist))).procedure () m (fun r _ => r = true)| ≤
+    |(Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect))
+        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+      Procedure.Pr (Module.app (Module.app IND.main ARP)
+        (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal :=
   PartialConclusion_of_region
     Dist hD _ _ hD.finitelySupported le_rfl (Footprint.le_glob _) hDg D_ll m
@@ -1583,9 +1583,9 @@ equality; `[Countable D]` for the rule, exception E8). -/
 theorem pr_PRPi_PRPi'_Indirect_equiv [Countable D] (Dist : Distinguisher)
     (hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint)ᶜ) :
     prhlProc (fun _ g₁ _ g₂ => g₁ = g₂)
-      (Module.app IND (Module.pair PRPi.PRPi Dist)).procedure
-      (Module.app IND (Module.pair (Module.app PRPi' Indirect)
-        Dist)).procedure
+      (Module.app (Module.app IND.main PRPi.PRPi) Dist).procedure
+      (Module.app (Module.app IND.main (Module.app PRPi' Indirect))
+        Dist).procedure
       (fun r₁ _ r₂ _ => r₁ = r₂) := by
   have hcall := prhlProc_abstract_call_equal_outside_module (Lens.pair PRPi.m PRPi.mi) Dist
     SPRP_Oracles.ext (Distinguisher.representable Dist)
@@ -1628,10 +1628,10 @@ theorem pr_PRPi_PRPi'_Indirect_equiv [Countable D] (Dist : Distinguisher)
 /-- EC's `pr_PRPi_PRPi'_Indirect &m`, for `declare module D <: Distinguisher {-PRPi}`. -/
 theorem pr_PRPi_PRPi'_Indirect [Countable D] (Dist : Distinguisher)
     (hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint)ᶜ) (m : VariableAssignment) :
-    Procedure.Pr (Module.app IND (Module.pair PRPi.PRPi Dist)).procedure
+    Procedure.Pr (Module.app (Module.app IND.main PRPi.PRPi) Dist).procedure
         () m (fun r _ => r = true) =
-      Procedure.Pr (Module.app IND (Module.pair
-        (Module.app PRPi' Indirect) Dist)).procedure () m
+      Procedure.Pr (Module.app (Module.app IND.main
+        (Module.app PRPi' Indirect)) Dist).procedure () m
         (fun r _ => r = true) :=
   Procedure.Pr_eq_of_prhlProc (pr_PRPi_PRPi'_Indirect_equiv Dist hDd)
     (E₁ := fun r _ => r = true) (E₂ := fun r _ => r = true) (fun r₁ _ r₂ _ h => by rw [h])
@@ -1651,10 +1651,10 @@ theorem Conclusion_of_region [Countable D]
     (∀ O : SPRP_Oracles, (FVP.fvP O).FinitelySupported → FVP.fvP O ≤ Gᶜ →
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless) →
-    |(Procedure.Pr (Module.app IND (Module.pair PRPi.PRPi
-        (DBounder Dist))).procedure () m (fun r _ => r = true) : ℝ) -
-      (Procedure.Pr (Module.app IND (Module.pair ARP
-        (DBounder Dist))).procedure () m (fun r _ => r = true) : ℝ)| ≤
+    |(Procedure.Pr (Module.app (Module.app IND.main PRPi.PRPi)
+        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+      (Procedure.Pr (Module.app (Module.app IND.main ARP)
+        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro D_ll
   have hDd : FVP.fvP Dist ≤ (PRPi.m.footprint ⊔ PRPi.mi.footprint ⊔ ARP.coll.footprint ⊔

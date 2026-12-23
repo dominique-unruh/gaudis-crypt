@@ -1083,15 +1083,26 @@ and is rejected.
 Finally `X` itself is the record of those procedures (a right-nested `.pair`, as `moduletype`
 nests its fields), abstracted over *all* the parameters — used or not — which it takes as one
 right-nested tuple: `X : Module.Arr (Module.Prod T₁ (… Tₙ)) M`, where `M` is the module type
-written after the `:`, or `Module.Prod (Module.Proc sig₁) (… (Module.Proc sigₙ))` — the anonymous
-record of the procedures' own types — when there is none.  With an empty parameter list that tuple
-is `Module.Unit`; with no parameter list at all `X` is not a function but an `M`.
+written after the `:` (see below for a declaration without one).  With an empty parameter list
+that tuple is `Module.Unit`; with no parameter list at all `X` is not a function but an `M`.
 
 A declaration *with* a parameter list also gets the `@[simp]` lemma `X.apply_simp` for applying
 `X`: `Module.app X (Module.pair A (… Z)) = M.mk { f₁ := Module.app X.f₁ A, … }`, i.e. the record of
-the procedures, each applied to the parameters it uses (`Module.pair` in place of `M.mk` when `M`
-is not a `moduletype` name).  So the two ways of instantiating a module — applying the record `X`
-or applying the individual `X.f` — agree, by `simp`.
+the procedures, each applied to the parameters it uses.  So the two ways of instantiating a
+module — applying the record `X` or applying the individual `X.f` — agree, by `simp`.
+
+## Without a module type
+
+`module X ‹params› { … }` with no `: M` is
+```
+moduletype X.ModuleType ‹params› { proc f (x : T, …) -> R; … }
+module X ‹params› : X.ModuleType ‹params› { … }
+```
+both elaborated by the same code as when written out (`anonModuleCommands`).  Each field is the
+procedure's signature: read off its header when it has one, otherwise (an alias `proc f = c;`, or
+a procedure with no written return type) found by elaborating the procedure first, in a sandbox
+whose declarations are discarded.  So even a one-procedure module is a record, `X(A).f` its
+procedure (`X.ModuleType.f`), as in EasyCrypt.
 
 Every procedure gets one of its own, `X.<f>.apply_simp`, which carries the application all the way
 down to a procedure: `Module.app (… (Module.app X.f A) …) Z = Module.proc
@@ -2463,11 +2474,8 @@ not, which it takes as one right-nested tuple.  So `X : Module.Arr (Module.Prod 
 `M` the declared module type, degenerating to `Module.Arr Module.Unit M` for an empty parameter list
 and to plain `M` when the declaration has no parameter list at all.
 
-A declaration without a module type (deprecated, with a warning) gets the record of the
-procedures' own types for `M`, i.e. `Module.Prod (Module.Proc sig₁) (… (Module.Proc sigₙ))`, a
-single procedure being just `Module.Proc sig₁`; if it declares variables (`var x : T;`), the record
-ends in `Module.Varset` as a `moduletype`'s does, but without, it does not (as before there were
-module variables).
+(A declaration without a module type never gets here: it is the declaration of the module type
+`X.ModuleType` followed by the declaration of `X` with it, see `anonModuleCommands`.)
 
 With no parameter list there is no `.abs`, and no procedure can call a parameter either, so the
 whole thing stays at the `Module` level: `X` is then `Module.pair X.f₁ (… X.fₙ)`, with no detour
@@ -2480,7 +2488,7 @@ With a parameter list `X` also gets the `@[simp]` lemma `X.apply_simp` for apply
 Declares nothing (and returns `#[]`) if the declaration has no procedures.  The result lists what
 was declared, for `logDeclared`. -/
 def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × Term)))
-    (mt? : Option Term) (procs : Array ProcResult) (vars : Array Ident) :
+    (mt : Term) (procs : Array ProcResult) (vars : Array Ident) :
     CommandElabM (Array DeclInfo) := do
   if procs.isEmpty && vars.isEmpty then return #[]
   let bs := P.binders
@@ -2496,25 +2504,9 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   let paramBs := params?.getD #[]
   let n := paramBs.size
   let prod := fun (a b : Term) => `(GaudisCrypt.Module.Prod $a $b)
-  let mkId? ← moduletypeMk? mt? (procs.map (·.fn.getId))
-  -- a declared module type ends in the varset of the module's variables; an anonymous one only
-  -- when the module declares some (without, it stays the plain record of its procedures, a single
-  -- procedure being that procedure itself, as before there were module variables)
-  let withVarset := mt?.isSome || !vars.isEmpty
-  if mt?.isNone then
-    logWarningAt nm m!"`module {nm.getId}` declares no module type. Modules without a module \
-      type are deprecated: declare one (`moduletype T \{ … }`) and use it \
-      (`module {nm.getId} : T \{ … }`)."
-  let mt ← match mt? with
-    | some mt => pure mt
-    | none =>
-      let fts ← procs.mapM fun r => do
-        let sig ← match r.aliasSig? with
-          | some sig => pure sig
-          | none => runTermElabM fun _ => procSig P r.declRef
-        `(GaudisCrypt.Module.Proc $sig)
-      let vsT ← `(GaudisCrypt.Module.Varset)
-      rightNest prod (if withVarset then fts.push vsT else fts)
+  let mkId? ← moduletypeMk? (some mt) (procs.map (·.fn.getId))
+  -- (the record ends in the varset of the module's variables, as every module type does)
+  let withVarset := true
   let paramProd ←
     if n == 0 then `(GaudisCrypt.Module.Unit) else rightNest prod (paramBs.map (·.2))
   let ty ← match params? with
@@ -2529,12 +2521,7 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
     if n == 0 then "its empty parameter list"
     else if n == 1 then s!"its single parameter {names}"
     else s!"its {n} parameters {names}"
-  -- `M`, the module type of the result: the one declared, or the anonymous product of the
-  -- procedures' own types when the declaration named none
-  let resultType :=
-    if mt?.isSome then "with `M` the module type it was declared with"
-    else "with `M` the anonymous product of the procedures' own types, the declaration naming no \
-      module type"
+  let resultType := "with `M` the module type it was declared with"
   if params?.isNone then
     let body ← mkRecord mkId? procs (← procs.mapM fun r => P.ref (procModId nm r)) vars
       withVarset
@@ -2587,6 +2574,141 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
         type (`N.f.mk_simp`) to get at the one procedure the goal is about, and then with \
         {applyList} to fill that procedure's holes."⟩]
 
+/-- The Lean parameters `P` of a `module X (…) using (…) …` declaration (its own binders `lps`, and
+the section variables it uses), and its module parameters (`using`; `none` without a list). -/
+def moduleParams (lps : Array (TSyntax `gaudi_param))
+    (params? : Option (Array (TSyntax `proc_binder))) :
+    CommandElabM (LeanParams × Option (Array (Ident × Term))) := do
+  let ownBs ← paramBinders "module" lps
+  -- as in `proc`, a binder may name several parameters of one module type
+  let paramBs? ← params?.mapM fun ps => return (← ps.mapM fun b => match b with
+    | `(proc_binder| $id:ident : $ty:term) => pure #[(id, ty)]
+    | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure ((#[id] ++ ids).map (·, ty))
+    | _ => throwUnsupportedSyntax).flatten
+  let paramBs := paramBs?.getD #[]
+  -- (a module parameter hides the section variable of its name)
+  let P ← nameParams
+    ((← sectionBinders (← getRef) ownBs (paramBs.map (·.1.getId))) ++ ownBs)
+  return (P, paramBs?)
+
+/-- Declare the variables of `module X` (`var x : T;`, the global variable `X.x`, with
+`module_var`).  Returns their names (`X.x.var`, in full) and what was declared. -/
+def declareModuleVars (nm : Ident) (procs : Array (TSyntax `gaudi_module_proc)) :
+    CommandElabM (Array Ident × Array DeclInfo) := do
+  let mut declared : Array DeclInfo := #[]
+  let mut vars : Array Ident := #[]
+  for p in procs do
+    if let `(gaudi_module_proc| var $bs:proc_binder,* ;) := p then
+      for b in bs.getElems do
+        let (ids, ty) ← match b with
+          | `(proc_binder| $id:ident : $ty:term) => pure (#[id], ty)
+          | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure (#[id] ++ ids, ty)
+          | _ => throwUnsupportedSyntax
+        for x in ids do
+          let xId := mkIdentFrom x (nm.getId ++ x.getId)
+          elabCommand (← `(module_var $xId : $ty))
+          -- (the full name, as `module_var` gives it, so that it compares with the others)
+          let xv := mkCIdentFrom x ((← getCurrNamespace) ++ nm.getId ++ x.getId ++ `var)
+          if vars.any (·.getId == xv.getId) then
+            throwErrorAt x "variable `{x.getId}` declared twice"
+          vars := vars.push xv
+          declared := declared.push ⟨nm.getId ++ x.getId, s!"var {x.getId}",
+            s!"The variable `{x.getId}` of `module {nm.getId}` (EasyCrypt's `var {x.getId}`): \
+              a global variable, declared with `module_var`, and one of the module's variables \
+              (its `vars`)."⟩
+  return (vars, declared)
+
+/-- The `moduletype` field `proc f (a₁, …) -> R;` of a signature `sig` (an elaborated
+`ProcedureSignature`), its arguments named `names` if there are as many of them as arguments. -/
+def sigField (fn : Ident) (sig : Lean.Expr) (names : Array Ident) :
+    TermElabM (TSyntax `moduletypeField) := do
+  let (tys, ret) ← sigSyntax fn sig
+  let args ← if names.size == tys.size then
+      (names.zip tys).mapM fun (n, t) => `(proc_arg| $n:ident : $t)
+    else tys.mapM fun t => `(proc_arg| $t:term)
+  `(moduletypeField| proc $fn:ident ( $args,* ) -> $ret ;)
+
+/-- The `moduletype` fields of the procedures of `module X { … }` (no module type) whose signature
+is not written out — an alias `proc f = c;`, a procedure without its return type — inferred by
+declaring them as `module` would (`elabAlias`/`elabProcedure`, after the variables) and reading
+their signatures off.  All of it is undone afterwards (environment and messages); a procedure that
+does not elaborate gets no field (`module` reports its errors when it declares it). -/
+def inferProcFields (nm : Ident) (lps : Array (TSyntax `gaudi_param))
+    (params? : Option (Array (TSyntax `proc_binder))) (procs : Array (TSyntax `gaudi_module_proc)) :
+    CommandElabM (Array (Name × TSyntax `moduletypeField)) := do
+  let saved ← get
+  let res ← try
+      let (P, paramBs?) ← moduleParams lps params?
+      let paramBs := paramBs?.getD #[]
+      discard <| declareModuleVars nm procs
+      let mut out : Array (Name × TSyntax `moduletypeField) := #[]
+      for p in procs do
+        let some r ← match p with
+            | `(gaudi_module_proc| proc $fn:ident = $c:term ;) => elabAlias nm P paramBs fn c
+            | `(gaudi_module_proc| proc $_:ident ( $_,* ) { $[var $_,* ;]* $_* return $_ $[;]? }
+                $[;]?) => elabProcedure nm P paramBs p
+            | _ => pure none
+          | continue
+        let field ← runTermElabM fun _ => P.withBinders do
+          let sig ← match r.aliasSig? with
+            | some sig => Term.elabTerm sig (some (Lean.mkConst ``ProcedureSignature))
+            | none => do
+                let t ← `(GaudisCrypt.ProcedureWithHoles.signature $(r.declRef))
+                Term.elabTerm t none
+          Term.synthesizeSyntheticMVarsNoPostponing
+          sigField r.fn (← instantiateMVars sig) r.paramNames
+        out := out.push (r.fn.getId, field)
+      pure (some out)
+    catch _ => pure none
+  -- (a procedure that does not elaborate gets no field: `module` reports its errors itself)
+  set saved
+  return res.getD #[]
+
+/-- `module X … { … }` without a module type is `moduletype X.ModuleType … { … }` followed by
+`module X … : X.ModuleType … { … }`: this builds the two commands.  The module type has the same
+Lean parameters `lps` (and section variables), and a `proc` field for each procedure, in order:
+`proc f (x : T, …) -> R;` from the header `proc f (x : T, …) : R { … }`, and for one whose
+signature is not written out (an alias, a procedure without return type) the signature inferred by
+`inferProcFields`.  The module type is referred to with its non-instance parameters given by name
+(`X.ModuleType (n := n)`). -/
+def anonModuleCommands (nm : Ident) (lps : Array (TSyntax `gaudi_param))
+    (params? : Option (Array (TSyntax `proc_binder))) (procs : Array (TSyntax `gaudi_module_proc)) :
+    CommandElabM (TSyntax `command × Term) := do
+  -- (a malformed parameter list is reported as `module`'s, not as the module type's)
+  discard <| paramBinders "module" lps
+  -- the procedures whose signature is written out, and those to infer
+  let written ← procs.filterMapM fun p => match p with
+    | `(gaudi_module_proc| proc $fn:ident ( $bs:proc_binder,* ) : $rty:term {
+          $[var $_,* ;]* $_* return $_ $[;]? } $[;]?) => do
+        let args ← bs.getElems.flatMapM fun b => match b with
+          | `(proc_binder| $id:ident : $ty:term) => return #[← `(proc_arg| $id:ident : $ty)]
+          | `(proc_binder| $id:ident $ids:ident* : $ty:term) =>
+              (#[id] ++ ids).mapM fun x => `(proc_arg| $x:ident : $ty)
+          | _ => throwUnsupportedSyntax
+        return some (fn.getId, ← `(moduletypeField| proc $fn:ident ( $args,* ) -> $rty ;))
+    | _ => pure none
+  let toInfer := procs.filter fun p =>
+    p.raw.getKind != ``gaudiModuleVar && !written.any fun (n, _) => n == p.raw[1].getId
+  let inferred ← if toInfer.isEmpty then pure #[] else inferProcFields nm lps params? toInfer
+  let fields ← procs.filterMapM fun p => do
+    if p.raw.getKind == ``gaudiModuleVar then return none
+    let n := p.raw[1].getId
+    return ((written ++ inferred).find? (·.1 == n)).map (·.2)
+  let mtId := mkIdentFrom nm (nm.getId ++ `ModuleType)
+  let cmd ← `(command| moduletype $mtId:ident $lps:gaudi_param* { $fields:moduletypeField* })
+  -- its parameters, as `moduletype` computes them for that command
+  let ownBs ← paramBinders "moduletype" lps
+  let bs := (← sectionBinders cmd ownBs) ++ ownBs
+  let mut named : Array Term := #[]
+  for b in bs do
+    if b.raw.getKind == ``Lean.Parser.Term.instBinder then continue
+    for x in ← getBracketedBinderIds b.raw do
+      if x.isAnonymous then continue
+      let xi := mkIdent x
+      named := named.push ⟨(← `(Lean.Parser.Term.namedArgument| ($xi:ident := $xi))).raw⟩
+  let mt ← if named.isEmpty then pure (mtId : Term) else `($mtId:ident $named*)
+  return (cmd, mt)
+
 end GaudisCrypt.ModuleDecl
 
 open Lean Elab Command GaudisCrypt.ModuleDecl in
@@ -2594,41 +2716,19 @@ elab_rules : command
   | `(module $nm:ident $lps:gaudi_param* $[using ( $params:proc_binder,* )]? $[: $mt:term]? {
         $procs:gaudi_module_proc*
       }) => do
-    let ownBs ← paramBinders "module" lps
-    -- as in `proc`, a binder may name several parameters of one module type
-    let paramBs? ← params.mapM fun ps => return (← ps.getElems.mapM fun b => match b with
-      | `(proc_binder| $id:ident : $ty:term) => pure #[(id, ty)]
-      | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure ((#[id] ++ ids).map (·, ty))
-      | _ => throwUnsupportedSyntax).flatten
+    let some mt := mt | do
+      -- no module type: `moduletype X.ModuleType … { … }`, then `module X … : X.ModuleType … { … }`
+      let (mtCmd, mtTerm) ← anonModuleCommands nm lps (params.map (·.getElems)) procs
+      elabCommand mtCmd
+      elabCommand (← `(module $nm:ident $lps:gaudi_param* $[using ( $params,* )]? : $mtTerm {
+          $procs:gaudi_module_proc* }))
+    let (P, paramBs?) ← moduleParams lps (params.map (·.getElems))
     let paramBs := paramBs?.getD #[]
-    -- (a module parameter hides the section variable of its name)
-    let P ← nameParams
-      ((← sectionBinders (← getRef) ownBs (paramBs.map (·.1.getId))) ++ ownBs)
     if params.isNone then warnModuleTypedParam P
-    let mut declared : Array DeclInfo := #[]
     let mut results : Array ProcResult := #[]
-    -- the module's variables first (a procedure may use one declared after it): `var x : T;` is
-    -- the global variable `X.x`, declared with `module_var`
-    let mut vars : Array Ident := #[]
-    for p in procs do
-      if let `(gaudi_module_proc| var $bs:proc_binder,* ;) := p then
-        for b in bs.getElems do
-          let (ids, ty) ← match b with
-            | `(proc_binder| $id:ident : $ty:term) => pure (#[id], ty)
-            | `(proc_binder| $id:ident $ids:ident* : $ty:term) => pure (#[id] ++ ids, ty)
-            | _ => throwUnsupportedSyntax
-          for x in ids do
-            let xId := mkIdentFrom x (nm.getId ++ x.getId)
-            elabCommand (← `(module_var $xId : $ty))
-            -- (the full name, as `module_var` gives it, so that it compares with the others)
-            let xv := mkCIdentFrom x ((← getCurrNamespace) ++ nm.getId ++ x.getId ++ `var)
-            if vars.any (·.getId == xv.getId) then
-              throwErrorAt x "variable `{x.getId}` declared twice"
-            vars := vars.push xv
-            declared := declared.push ⟨nm.getId ++ x.getId, s!"var {x.getId}",
-              s!"The variable `{x.getId}` of `module {nm.getId}` (EasyCrypt's `var {x.getId}`): \
-                a global variable, declared with `module_var`, and one of the module's variables \
-                (its `vars`)."⟩
+    -- the module's variables first (a procedure may use one declared after it)
+    let (vars, varDecls) ← declareModuleVars nm procs
+    let mut declared : Array DeclInfo := varDecls
     for p in procs do
       if let `(gaudi_module_proc| var $_:proc_binder,* ;) := p then continue
       if let `(gaudi_module_proc| proc $fn:ident = $c:term ;) := p then
@@ -2711,7 +2811,7 @@ elab_rules : command
     let nProcs := (procs.filter fun (p : TSyntax `gaudi_module_proc) =>
       p.raw.getKind != ``gaudiModuleVar).size
     if results.size == nProcs then
-      declared := declared ++ (← elabModule nm P paramBs? mt (← procsOfType mt results) vars)
+      declared := declared ++ (← elabModule nm P paramBs? mt (← procsOfType (some mt) results) vars)
     docDeclared declared
     logDeclared (← getRef) declared
 

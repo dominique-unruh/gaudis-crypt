@@ -103,8 +103,8 @@ theorem fvP_Zero : FVP.fvP Zero = ⊥ :=
   le_bot_iff.mp (by fp_module)
 
 theorem guess_representable :
-    Module.Representable (holes := oracleHoles) Guess fun O => (Oracle.query O).procedure :=
-  ⟨_, Module.representedBy_of_app_eq Guess _ Guess.main.procedure
-    (fun O => by simp [Guess.apply_simp, Guess.main.apply_simp]) Zero fvP_Zero⟩
+    Module.Representable (holes := oracleHoles) Guess.main fun O => (Oracle.query O).procedure :=
+  ⟨_, Module.representedBy_of_app_eq Guess.main _ Guess.main.procedure
+    (fun O => by simp [Guess.main.apply_simp]) Zero fvP_Zero⟩
 
 end GaudisCrypt.AbstractCallTest

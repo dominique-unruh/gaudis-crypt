@@ -90,11 +90,11 @@ module Indif using (F : FUNCTIONALITY, P : PRIMITIVE, D : DISTINGUISHER) {
 
 noncomputable abbrev GReal (C : CONSTRUCTION) (P : PRIMITIVE) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Indif(«C»(P), P, D)
+  Indif(«C»(P), P, D).main
 
 noncomputable abbrev GIdeal (F : FUNCTIONALITY) (S : SIMULATOR) (D : DISTINGUISHER) :
     procmod () → Bool :=
-  Indif(F, S(F), D)
+  Indif(F, S(F), D).main
 
 end Indifferentiability
 

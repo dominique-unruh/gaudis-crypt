@@ -285,7 +285,8 @@ module EmptyParams using () : M2 {
 #check EmptyParams.apply_simp
 #check (EmptyParams : Module.Arr Module.Unit M2)
 
--- the module type is optional too; without it `X` gets the anonymous record of its procedures
+-- the module type is optional too; without it `X` gets the module type `X.ModuleType`, declared
+-- with it (`moduletype X.ModuleType { proc g () -> Unit; proc h () -> Bool; }`)
 module NoType using (A : Module.Arr TestModule (procmod () → Unit)) {
   proc g() : Unit {
     _ <- call (Module.app A myMod) ();
@@ -293,13 +294,11 @@ module NoType using (A : Module.Arr TestModule (procmod () → Unit)) {
   };
   proc h() : Bool { return true; };
 }
-#check (NoType : Module.Arr (Module.Arr TestModule (procmod () → Unit))
-                   (Module.Prod (Module.Proc (procsig () -> Unit))
-                                (Module.Proc (procsig () -> Bool))))
--- and `apply_simp` then builds that record with `Module.pair`, there being no `N.mk` to build it
+#check (NoType : Module.Arr (Module.Arr TestModule (procmod () → Unit)) NoType.ModuleType)
+-- and `apply_simp` builds the record with its `mk`
 #print NoType.apply_simp
 example (a : Module.Arr TestModule (procmod () → Unit)) :
-    Module.fst (Module.app NoType a) = (Module.app NoType.g a : Module.Proc (procsig () -> Unit)) :=
+    NoType.ModuleType.g (Module.app NoType a) = Module.app NoType.g a :=
   by simp
 
 -- three parameters, so `apply_simp`'s proof has to get through the deeper projections
@@ -349,13 +348,13 @@ module SharedType using (A B : TestModule) : M2 {
 module NoTypeNoParams {
   proc g() : Unit { return (); };
 }
--- a one-procedure record is that procedure (`moduletype` nests its fields the same way)
-#check (NoTypeNoParams : Module.Proc (procsig () -> Unit))
+-- a one-procedure module is a record too, of type `NoTypeNoParams.ModuleType`
+#check (NoTypeNoParams : NoTypeNoParams.ModuleType)
 
 -- a procedure module called in a block of statements outside a `module` (EasyCrypt's
 -- `x <@ M.f(a)` in a `transitivity` block): its procedure is called, `(M).procedure` by hand
-example : (GaudiProg[ call NoTypeNoParams (); ] : Stmt) =
-    GaudiProg[ call (NoTypeNoParams).procedure (); ] :=
+example : (GaudiProg[ call NoTypeNoParams.g (); ] : Stmt) =
+    GaudiProg[ call (NoTypeNoParams.g).procedure (); ] :=
   rfl
 -- a procedure is called as it is
 example (p : Procedure (procsig () -> Unit)) :
@@ -400,7 +399,7 @@ module Twice (n : Nat) using (S : Sized n) {
     return $b
   };
 }
-#check (Twice : (n : Nat) → Module.Arr (Sized n) (Module.Proc (procsig () -> Bool)))
+#check (Twice : (n : Nat) → Module.Arr (Sized n) (Twice.ModuleType n))
 #check (Twice.main.apply_simp : ∀ (n : Nat) (S : Sized n),
   Module.app (Twice.main n) S = Module.proc ((Twice.main.procedure n).instantiate
     (Module.Proc.procedure (Sized.gen n S), Module.Proc.procedure (Sized.use n S))))
@@ -409,7 +408,7 @@ module Twice (n : Nat) using (S : Sized n) {
 module Fixed (k : Nat) {
   proc main(y : Fin (k+1)) : (Fin (k+1)) { return $y };
 }
-#check (Fixed : (k : Nat) → Module.Proc (procsig (Fin (k+1)) -> (Fin (k+1))))
+#check (Fixed : (k : Nat) → Fixed.ModuleType k)
 
 /- A Lean parameter may be named after one of the binders the commands invent for themselves —
 the module an accessor takes, the record `mk` takes, the expression a `proj` takes, a hole
@@ -430,7 +429,7 @@ module UsesThemToo (args : Nat) using (S : OneField) {
     return $b
   };
 }
-#check (UsesThemToo : (args : Nat) → Module.Arr OneField (Module.Proc (procsig () -> Bool)))
+#check (UsesThemToo : (args : Nat) → Module.Arr OneField (UsesThemToo.ModuleType args))
 
 /- ### Section variables
 
@@ -459,7 +458,7 @@ module Unbox using (S : Boxed (α := α) k) {
   };
 }
 #check (Unbox : {α : Type} → [Inhabited α] → (k : Nat) →
-  Module.Arr (Boxed (α := α) k) (Module.Proc (procsig () -> (Fin (k+1)))))
+  Module.Arr (Boxed (α := α) k) (Unbox.ModuleType k))
 
 -- a written binder wins over the section variable of the same name: one `k`, not two
 moduletype Shadow (k : Nat) {
@@ -484,7 +483,7 @@ module Hides using (S : Shadow 1) {
     return $b
   };
 }
-#check (Hides : Module.Arr (Shadow 1) (Module.Proc (procsig () -> Bool)))
+#check (Hides : Module.Arr (Shadow 1) Hides.ModuleType)
 
 end
 
@@ -565,8 +564,6 @@ warning, since it is much more likely to be a module parameter written without `
 warning: module: the Lean parameter `A` has a module type (TestModule).  If it is meant to be a module parameter, write it after `using`.
 
 Disable this warning with `set_option linter.gaudisCrypt.using false`.
----
-warning: `module Warned` declares no module type. Modules without a module type are deprecated: declare one (`moduletype T { … }`) and use it (`module Warned : T { … }`).
 -/
 #guard_msgs(warning, drop info) in
 module Warned (A : TestModule) {
@@ -880,12 +877,20 @@ example : globalsOfModule H = ∅ := H.globals_eq
 -- the per-procedure lemmas it is computed from
 example : G.incr.procedure.globals = {G.w.var} := G.incr.procedure.globals_eq
 
--- anonymous modules (deprecated): the varset only if they declare variables, so that a single
--- procedure without variables stays that procedure
+-- a module without a module type: `module X { … }` is `moduletype X.ModuleType { … }` followed by
+-- `module X : X.ModuleType { … }`
 module Anon1 { proc f () : Nat { return 1 }; }
-example : (Anon1 : procmod () → Nat) = Anon1 := rfl
+example : (Anon1 : Anon1.ModuleType) = Anon1.ModuleType.mk { f := Anon1.f } := rfl
 module Anon2 { var q : Nat; proc f () : Nat { return $Anon2.q }; }
-example : (Anon2 : (procmod () → Nat) ×ₘ Module.Varset) = Anon2 := rfl
+example : (Anon2 : Anon2.ModuleType) =
+    Anon2.ModuleType.mk { f := Anon2.f, vars := Module.varset {Anon2.q.var} } := rfl
+-- an alias, and a procedure without its return type: their signatures are inferred
+module Anon3 using (O : Counter) {
+  proc get = O.get;
+  proc three () { return 3 };
+}
+#check (Anon3.ModuleType.get : Anon3.ModuleType → procmod () → Nat)
+#check (Anon3.ModuleType.three : Anon3.ModuleType → procmod () → Nat)
 example : Anon2.vars = Module.varset {Anon2.q.var} := rfl
 example : globalsOfModule Anon2 = {Anon2.q.var} := Anon2.globals_eq
 

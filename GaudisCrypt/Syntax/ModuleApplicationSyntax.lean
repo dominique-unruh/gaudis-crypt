@@ -394,6 +394,13 @@ elab_rules : term
         let acc := C ++ fname
         if isAccessor (← getEnv) acc then
           return mkAppN (← mkConstWithFreshMVarLevels acc) (ty'.getAppArgs.push e)
+        -- a `moduletype` without that field: name the ones it has
+        let env ← getEnv
+        if isStructure env (C ++ `Structure) then
+          let fs := (getStructureFields env (C ++ `Structure)).filter
+            fun n => n != `vars && isAccessor env (C ++ n)
+          throwErrorAt f "the module type `{C}` has no procedure `{fname}` (its procedures: {
+            fs.toList.map (·.getString!)})"
     -- a procedure module: `f` names the module's procedure
     if (← whnfR ty).isAppOf ``Module.Proc then
       -- an abstract module (a variable, EC's `declare module A`): its type does not record the

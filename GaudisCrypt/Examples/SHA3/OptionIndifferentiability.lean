@@ -79,14 +79,16 @@ module OIndif using (F : OFUNCTIONALITY, P : OPRIMITIVE, D : ODISTINGUISHER) {
   };
 }
 
-/-- `module OGReal(C : OCONSTRUCTION, P : OPRIMITIVE) = OIndif(C(P), P)`. -/
+/-- `module OGReal(C : OCONSTRUCTION, P : OPRIMITIVE) = OIndif(C(P), P)`,
+as its procedure `main`. -/
 noncomputable abbrev OGReal (C : OCONSTRUCTION) (P : OPRIMITIVE) (D : ODISTINGUISHER) :
     procmod () → Bool :=
-  OIndif(«C»(P), P, D)
+  OIndif(«C»(P), P, D).main
 
-/-- `module OGIdeal(F : OFUNCTIONALITY, S : OSIMULATOR) = OIndif(F, S(F))`. -/
+/-- `module OGIdeal(F : OFUNCTIONALITY, S : OSIMULATOR) = OIndif(F, S(F))`,
+as its procedure `main`. -/
 noncomputable abbrev OGIdeal (F : OFUNCTIONALITY) (S : OSIMULATOR) (D : ODISTINGUISHER) :
     procmod () → Bool :=
-  OIndif(F, S(F), D)
+  OIndif(F, S(F), D).main
 
 end GaudisCrypt.SHA3.OptionIndifferentiability
