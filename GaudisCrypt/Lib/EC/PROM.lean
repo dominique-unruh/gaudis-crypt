@@ -685,8 +685,7 @@ theorem RRO.I_f_denotation (t : in_t) (g : VariableAssignment) :
 theorem RRO.I_f_procedure :
     (IterProc.Orcl.f in_t (RRO.I)).procedure =
       RRO.I.f.procedure := by
-  simp only [IterProc.Orcl.f, RRO.I, RRO.I.ModuleType.mk, Module.fst_pair', RRO.I.f,
-    Module.procedure_proc']
+  simp only [IterProc.Orcl.f, RRO.I, Module.fst_pair', RRO.I.f, Module.procedure_proc']
 
 /-- `equiv iter_perm2 : Iter(RRO.I).iter_12 ~ Iter(RRO.I).iter_21 : ={glob RRO.I, t1, t2} ==>
 ={glob RRO.I}`, denotationally (exception E9: the form `iter_perm` and `iter1_perm` take).  EC:
