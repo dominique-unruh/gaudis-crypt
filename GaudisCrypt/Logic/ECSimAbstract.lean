@@ -63,9 +63,9 @@ name): a declared module's, or a constant's. -/
 def globTerms (Ms : Array Lean.Expr) : TermElabM (Array Term) :=
   Ms.mapM fun M => do
     if M.isFVar then
-      `(glob $(mkIdent (← M.fvarId!.getUserName)))
+      `(glob_old $(mkIdent (← M.fvarId!.getUserName)))
     else if let some c := M.getAppFn.constName? then
-      `(glob $(mkCIdent c))
+      `(glob_old $(mkCIdent c))
     else throwError "sim: `glob` of{indentExpr M}"
 
 /-- Close the judgment `g` of an oracle (`prhlProc … p p …`) as `sim` does: `proc; sim` for a

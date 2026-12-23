@@ -311,17 +311,17 @@ def splitGlobs (I : Term) : TacticM (Term × Array Term) := do
   let mut globs : Array Term := #[]
   for x in eqs do
     match x with
-    | `(glob $a:ident) =>
+    | `(glob_old $a:ident) =>
       if (← getLCtx).findFromUserName? a.getId |>.isSome then
         globs := globs.push (← `(FVP.fvP $a))
       else
         let c ← realizeGlobalConstNoOverloadWithInfo a
         let vars := DeclareModule.globalVarsOf (← getEnv) #[c]
-        if vars.isEmpty then throwErrorAt a "equiv_call: `glob {a}` names no global variable"
+        if vars.isEmpty then throwErrorAt a "equiv_call: `glob_old {a}` names no global variable"
         for v in vars do
           let t : Term := mkCIdent v
           unless items.any (·.raw == t.raw) do items := items.push t
-    | `(glob $a) => throwErrorAt a "equiv_call: `glob` of a module name expected"
+    | `(glob_old $a) => throwErrorAt a "equiv_call: `glob_old` of a module name expected"
     | _ => items := items.push x
   let sep : Syntax.TSepArray `term "," := .ofElems items
   let eqT ← `(={ $sep,* })
@@ -816,7 +816,7 @@ elab_rules (kind := equivCallInv) : tactic
     let mut items : Array Term := #[]
     for x in xs.getElems do
       match x with
-      | `(glob $a:ident) =>
+      | `(glob_old $a:ident) =>
         match (← getLCtx).findFromUserName? a.getId with
         | some d => unless d.toExpr == D do throwUnsupportedSyntax
         | none => items := items.push x
@@ -859,7 +859,7 @@ rule.)  Any other `equiv_call (_ : ={…})` goes on to that form. -/
 elab_rules (kind := equivCallInv) : tactic
   | `(tactic| equiv_call (_ : ={ $xs,* })) => do
     let isGlob : Term → Bool := fun t => match t with
-      | `(glob $_) => true
+      | `(glob_old $_) => true
       | _ => false
     unless xs.getElems.all isGlob do throwUnsupportedSyntax
     unless ← lastCallsDeclared do throwUnsupportedSyntax

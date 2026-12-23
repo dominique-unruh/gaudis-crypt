@@ -221,7 +221,7 @@ elab_rules (kind := GaudisCrypt.equivCallConcrete) : tactic
       evalTactic (← `(tactic| equiv_call (_ : ={$argI, $xs,*} ==> ={$resI, $xs,*})))
       return
     let Rs ← xs.getElems.mapM fun (t : Term) => match t with
-      | `(glob $a) => `(glob_region $a)
+      | `(glob_old $a) => `(glob_region $a)
       | _ => `(Lens.footprint $t)
     let some last := Rs.back? | throwError "equiv_call: `=\{glob M, x₁, …}`"
     let R ← Rs.pop.foldrM (fun x acc => `($x ⊔ $acc)) last

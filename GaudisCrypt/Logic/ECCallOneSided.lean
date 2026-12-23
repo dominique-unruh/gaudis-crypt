@@ -99,7 +99,7 @@ open Lean Meta Elab Tactic PRHLWp
 /-- The frame `x₁, …, glob A` as a proof of `M.Frame _`: a lens, or the `glob` of a module. -/
 def frameTerm (xs : Array Term) : TacticM Term := do
   let parts ← xs.mapM fun t => match t with
-    | `(glob $a) => do
+    | `(glob_old $a) => do
       -- a concrete module's `glob` (its variables' tuple, `glob_region`): their frame
       let R ← Term.elabTerm (← `(glob_region $a)) none
       Term.synthesizeSyntheticMVarsNoPostponing

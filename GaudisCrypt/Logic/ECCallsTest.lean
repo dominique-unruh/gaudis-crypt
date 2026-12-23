@@ -278,7 +278,7 @@ example (R : ℤ → ℤ → Prop) :
 -- 2026-12-05 after `proc` itself; before, after `inline*`)
 /--
 trace: O : Orc
-⊢ equiv[ ={x, glob O} ==> ={r, glob O} ] {
+⊢ equiv[ ={x, glob_old O} ==> ={r, glob_old O} ] {
       var x : ℤ, r : ℤ;
       r <- call O.get.procedure (§x);
       r <- call O.get.procedure (§r);
@@ -290,7 +290,7 @@ trace: O : Orc
 -/
 #guard_msgs in
 example (O : Orc) :
-    equiv[ Twice(FwT(O)).main ~ Twice(O).main : ={arg, glob O} ==> ={res, glob O} ] := by
+    equiv[ Twice(FwT(O)).main ~ Twice(O).main : ={arg, glob_old O} ==> ={res, glob_old O} ] := by
   equiv_proc
   trace_state
   sim
@@ -425,9 +425,10 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
+      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob A, cCount})
+  equiv_call (_ : ={glob_old A, cCount})
   trace_state
   all_goals sorry
 
@@ -482,9 +483,10 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
+      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob A} ∧ §cCount{1} = §cCount{2})
+  equiv_call (_ : ={glob_old A} ∧ §cCount{1} = §cCount{2})
   trace_state
   all_goals sorry
 
@@ -532,9 +534,10 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
+      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
-  equiv_call (_ : ={glob Inc})
+  equiv_call (_ : ={glob_old Inc})
   trace_state
   all_goals sorry
 
@@ -557,14 +560,15 @@ inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
       cFlag.set true globals₁ = cFlag.set true globals₂
 -/
 #guard_msgs in
-example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main : ={glob A, cCount} ==> ={res, cCount} ] := by
+example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
+    ={glob_old A, cCount} ==> ={res, cCount} ] := by
   equiv_proc; sim
 
 -- `sim` where the callees differ: it stops there
 /--
 trace: A : ADV
 inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
-⊢ equiv[ ={glob A, cCount} ==> ={r} ] {
+⊢ equiv[ ={glob_old A, cCount} ==> ={r} ] {
       var r : ℤ;
       cFlag <- true;
       r <- call A(Inc).procedure ();
@@ -581,7 +585,7 @@ warning: 'sim' tactic does nothing
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/
 #guard_msgs in
-example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> ={res} ] := by
+example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob_old A, cCount} ==> ={res} ] := by
   equiv_proc; sim
   trace_state
   all_goals sorry
@@ -615,7 +619,7 @@ warning: declaration uses `sorry`
 -/
 #guard_msgs in
 example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
-    ={glob A, cCount} ==> ¬ (10 < §cCount{2}) → ={res} ] := by
+    ={glob_old A, cCount} ==> ¬ (10 < §cCount{2}) → ={res} ] := by
   equiv_proc
   equiv_call (_ : 10 < §cCount, ={cCount})
   · trace_state
@@ -680,7 +684,8 @@ Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
 example (R : ℤ → ℤ → Prop) :
-    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> R §res{1} §res{2} ] := by
+    equiv[ Game(Inc, A).main ~ Game(Inc2, A).main :
+      ={glob_old A, cCount} ==> R §res{1} §res{2} ] := by
   equiv_proc
   equiv_call (_ : §cCount{1} = §cCount{2})
   trace_state
@@ -785,7 +790,7 @@ declare module A <: ADV {-cCount, -cFlag}
 -- `glob A` past a write of another module's variable (`cCount`, outside `A`): the strict `auto`
 -- reads it off (`touched_set_of_le_compl` by `fp_disjoint`), as EC's `auto` reads `glob` off the
 -- code
-example : equiv[ ={glob A} ==> ={glob A} ] {
+example : equiv[ ={glob_old A} ==> ={glob_old A} ] {
       cCount <- 0;
     } ~ {
       cCount <- 1;
@@ -813,9 +818,9 @@ warning: declaration uses `sorry`
 -/
 #guard_msgs in
 example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
-    ={glob A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
+    ={glob_old A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
   equiv_proc
-  equiv_conseq (: _ ==> ={r, glob A, cCount})
+  equiv_conseq (: _ ==> ={r, glob_old A, cCount})
   case post => trace_state; sorry
   all_goals sorry
 
@@ -839,9 +844,9 @@ warning: declaration uses `sorry`
 #guard_msgs in
 set_option ec.frameWrites false in
 example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
-    ={glob A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
+    ={glob_old A, cCount} ∧ §cFlag{1} = true ==> ={res} ∧ §cFlag{1} = true ] := by
   equiv_proc
-  equiv_conseq (: _ ==> ={r, glob A, cCount})
+  equiv_conseq (: _ ==> ={r, glob_old A, cCount})
   case post => trace_state; sorry
   all_goals sorry
 

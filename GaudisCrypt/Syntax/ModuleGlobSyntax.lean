@@ -1,16 +1,16 @@
 import GaudisCrypt.Language.ModuleGlobals
 
 /-!
-# `glob_vars X`: EasyCrypt's `glob`, as EasyCrypt parses it
+# `glob X`: EasyCrypt's `glob`, as EasyCrypt parses it
 
 For a single abstract module `A` (a module parameter, a declared module, an opaque constant),
-`glob_vars A` is `Module.glob A`, the getter of the values of `A`'s global variables
-(`Language/ModuleGlobals.lean`).  (`glob_vars` is to become `glob` once the EC tactics, which read
-`glob` as a footprint region, `Logic/ECGlob.lean`, are moved over to it.)
+`glob A` is `Module.glob A`, the getter of the values of `A`'s global variables
+(`Language/ModuleGlobals.lean`).  (The EC tactics still read the old, footprint-based `glob`,
+now `glob_old`, `Logic/ECGlob.lean`.)
 
 For anything else EasyCrypt does not take the globals of the module: its parser rewrites
 `glob X` into a tuple of more elementary pieces (`EcEnv.NormMp.norm_glob`, checked against
-EasyCrypt itself), and `glob_vars` does the same, with a warning:
+EasyCrypt itself), and `glob` does the same, with a warning:
 
 * the pieces are the `glob A` of the abstract modules `A` that `X` is made of, and the variables
   that `X`'s code touches;
@@ -27,7 +27,7 @@ EasyCrypt itself), and `glob_vars` does the same, with a warning:
 This is not `glob` of the module, not even up to a bijection: `Module.glob X` is that.
 
 The result prints as the tuple (of `Module.glob A` and variables) it is, never back as
-`glob_vars X`.
+`glob X`.
 -/
 
 namespace GaudisCrypt
@@ -259,19 +259,19 @@ def ecGlobPieces (e : Lean.Expr) : MetaM (Array Lean.Expr × Array Lean.Expr) :=
 
 end ModuleGlobSyntax
 
-/-- `glob_vars X`: EasyCrypt's `glob X`, rewritten into its pieces the way EasyCrypt's parser
+/-- `glob X`: EasyCrypt's `glob X`, rewritten into its pieces the way EasyCrypt's parser
 rewrites it (with a warning) unless `X` is a single abstract module: see the module docstring.
 `Module.glob X` is the values of the globals of `X` itself. -/
-syntax (name := globVarsStx) "glob_vars " term:max : term
+syntax (name := globStx) "glob " term:max : term
 
 open Lean Elab Term Meta in
 elab_rules : term
-  | `(glob_vars $X) => do
+  | `(glob $X) => do
     let e ← instantiateMVars (← elabTerm X none)
     unless ← ModuleGlobSyntax.isModuleType (← inferType e) do
-      throwErrorAt X "`glob_vars`: `{e}` is not a module"
+      throwErrorAt X "`glob`: `{e}` is not a module"
     let (atoms, vars) ← try ModuleGlobSyntax.ecGlobPieces e
-      catch ex => throwErrorAt X "`glob_vars`: cannot work out how EasyCrypt would read \
+      catch ex => throwErrorAt X "`glob`: cannot work out how EasyCrypt would read \
         `glob` of this module ({ex.toMessageData}); write `Module.glob {X}` for its globals"
     -- a single abstract module: `glob` of it, as it stands
     if vars.isEmpty && atoms.size == 1 && atoms[0]! == e then
@@ -300,7 +300,7 @@ elab_rules : term
     -- the input as written (the formatter would break it into lines)
     let src := ((X.raw.getSubstring? false false).map (toString ·.toString.trimAscii)).getD
       (toString X)
-    logWarningAt X m!"Your input `glob_vars {src}` was rewritten to `{shown}`, since this is how \
+    logWarningAt X m!"Your input `glob {src}` was rewritten to `{shown}`, since this is how \
       EasyCrypt parses `glob`. If you actually meant the globals of `{src}`, write \
       `Module.glob {src}` instead."
     return r

@@ -307,7 +307,7 @@ elab_rules (kind := equivCallInv) : tactic
     if let some (D, O₁, O₂) := gen? then
       g.withContext do
         let isGlob : Term → Bool := fun t => match t with
-          | `(glob $_) => true
+          | `(glob_old $_) => true
           | _ => false
         let items := xs.getElems.filter (!isGlob ·)
         let some last := items.back?
@@ -320,7 +320,7 @@ elab_rules (kind := equivCallInv) : tactic
         -- the region kept equal: the `glob`s named, the callee's among them
         let DS ← Term.exprToSyntax D
         let globs ← xs.getElems.filterMapM fun (t : Term) => match t with
-          | `(glob $a) => return some (← `(glob_region $a))
+          | `(glob_old $a) => return some (← `(glob_region $a))
           | _ => return none
         let globs ← if globs.isEmpty then pure #[← `(FVP.fvP $DS)] else pure globs
         let F ← globs.pop.foldrM (fun x acc => `($x ⊔ $acc)) globs.back!
@@ -402,7 +402,7 @@ elab_rules (kind := equivCallInv) : tactic
           not kept)" (some e)
       setGoals (g :: others)
       let Rs ← xs.getElems.mapM fun (t : Term) => match t with
-        | `(glob $a) => `(glob_region $a)
+        | `(glob_old $a) => `(glob_region $a)
         | _ => `(Lens.footprint $t)
       let some last := Rs.back? | throwError "equiv_call: `=\{glob M, x₁, …}`"
       let R ← Rs.pop.foldrM (fun x acc => `($x ⊔ $acc)) last
@@ -412,7 +412,7 @@ elab_rules (kind := equivCallInv) : tactic
       closeTagged `hM (← `(tactic| fp_le))
       return
     let isGlob : Term → Bool := fun t => match t with
-      | `(glob $_) => true
+      | `(glob_old $_) => true
       | _ => false
     let items := xs.getElems.filter (!isGlob ·)
     let some last := items.back?
@@ -485,7 +485,7 @@ elab_rules (kind := equivCallTrue) : tactic
     for x in cands do
       let s ← saveState
       try
-        evalTactic (← `(tactic| equiv_call (_ : ={glob $(mkIdent x)})))
+        evalTactic (← `(tactic| equiv_call (_ : ={glob_old $(mkIdent x)})))
         return
       catch _ => s.restore
     throwError "equiv_call (_ : True): the last statements are not calls of an abstract \

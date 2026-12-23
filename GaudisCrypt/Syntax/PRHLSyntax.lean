@@ -69,9 +69,10 @@ partial def expand (states : Nat → Option Term) (param : Nat → Name → Opti
     if s.getKind == ``relEqs then
       let xs := s[1].getSepArgs.map (⟨·⟩ : Syntax → Term)
       if xs.isEmpty then return some (← `(True))
-      -- EC's `={glob A, glob B}`: the globals of `A` and `B` together, one region (`glob A ⊔
-      -- glob B`; equal on each is weaker for footprints in general), where the first `glob` is
-      let isGlob (x : Term) : Bool := x.raw.getKind == `GaudisCrypt.ecGlob
+      -- EC's `={glob A, glob B}` with the old `glob`: the globals of `A` and `B` together, one
+      -- region (`glob_old A ⊔ glob_old B`; equal on each is weaker for footprints in general),
+      -- where the first `glob_old` is.  (The new `glob`'s are just getters: no joining needed.)
+      let isGlob (x : Term) : Bool := x.raw.getKind == `GaudisCrypt.ecGlobOld
       let globs := (xs.filter isGlob).map fun x => (⟨x.raw[1]⟩ : Term)
       let xs ← if globs.size ≤ 1 then pure xs else do
         -- each `glob A`'s region, `glob_region A` (`Logic/ECGlob.lean`, not imported here: the
@@ -267,17 +268,18 @@ def unexpandRelRead : Unexpander
         #[Syntax.atom .none "§", x, Syntax.atom .none "{", i, Syntax.atom .none "}"]
   | _ => throw ()
 
-/-- The getter of the globals of the module `A` — `glob A`.  Only the printer builds it. -/
+/-- The getter of the globals of the module `A` — `glob_old A`.  Only the printer builds it. -/
 noncomputable def relGlob {M : Type 1} [IsModule M] (A : M) :=
   (FVP.fvP A).touched_getter
 
 @[app_unexpander relGlob]
 def unexpandRelGlob : Unexpander
-  | `($_ $A) => return Syntax.node .none `GaudisCrypt.ecGlob #[Syntax.atom .none "glob ", A]
+  | `($_ $A) =>
+    return Syntax.node .none `GaudisCrypt.ecGlobOld #[Syntax.atom .none "glob_old ", A]
   | _ => throw ()
 
-/-- `(FVP.fvP A).touched_getter` ↦ `relGlob A` (it prints as `glob A`) — where that is what
-`glob A` stands for: not for a concrete module with variables of its own, whose `glob` is those
+/-- `(FVP.fvP A).touched_getter` ↦ `relGlob A` (it prints as `glob_old A`) — where that is what
+`glob_old A` stands for: not for a concrete module with variables of its own, whose `glob` is those
 (`Logic/ECGlob.lean`). -/
 private def markGlob (x : Lean.Expr) : MetaM Lean.Expr := do
   unless x.isAppOfArity ``Footprint.touched_getter 2 && x.appArg!.isAppOfArity ``FVP.fvP 3 do
@@ -291,9 +293,9 @@ private def markGlob (x : Lean.Expr) : MetaM Lean.Expr := do
   catch _ => return x
 
 /-- `={x}` for `§x{1} = §x{2}`, and `={x, y}` for the conjunction of `={x}` and `={y}`: what
-the parser reads `={x, y}` as (the equations, joined to the right).  Two `glob`s are not put in
-one `={…}`: `={glob A, glob B}` is read as one equation, on the two regions joined.  On the
-syntax of a printed condition, before it is parenthesized. -/
+the parser reads `={x, y}` as (the equations, joined to the right).  Two `glob_old`s are not put
+in one `={…}`: `={glob_old A, glob_old B}` is read as one equation, on the two regions joined.  On
+the syntax of a printed condition, before it is parenthesized. -/
 partial def sugarRelEqs : Syntax → Syntax
   | .node i k args =>
     let args := args.map sugarRelEqs
@@ -313,7 +315,7 @@ partial def sugarRelEqs : Syntax → Syntax
     else if k == ``«term_∧_» && args.size == 3 then
       match eqs? args[0]!, eqs? args[2]! with
       | some xs, some ys =>
-        if ((xs ++ ys).filter (·.getKind == `GaudisCrypt.ecGlob)).size ≤ 1 then mkEqs (xs ++ ys)
+        if ((xs ++ ys).filter (·.getKind == `GaudisCrypt.ecGlobOld)).size ≤ 1 then mkEqs (xs ++ ys)
         else s
       | _, _ => s
     else s

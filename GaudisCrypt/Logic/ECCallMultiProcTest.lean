@@ -93,8 +93,8 @@ case pre
 A : Adv
 inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
 A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
-⊢ equiv[ ={glob A, O.v, G.z} ==>
-      (§x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob A, O.v}) ∧
+⊢ equiv[ ={glob_old A, O.v, G.z} ==>
+      (§x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob_old A, O.v}) ∧
         ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
           G.z.get g₁ = §G.z{1} →
             G.z.get g₂ = §G.z{2} →
@@ -130,9 +130,9 @@ Please focus on the current goal, for instance using `·` (typed as "\.").
 Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
-example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==> ={res, G.z} ] := by
+example : equiv[ G(A).main ~ G(A).main : ={glob_old A, O.v, G.z} ==> ={res, G.z} ] := by
   equiv_proc
-  equiv_call (_ : ={glob A, O.v})
+  equiv_call (_ : ={glob_old A, O.v})
   trace_state
   all_goals sorry
 
@@ -182,8 +182,8 @@ case pre
 A : Adv
 inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
 A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
-⊢ equiv[ ={glob A, O.v, G.z} ==>
-      (5 < §O.v{2} ∨ §x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob A} ∧ ={O.v} ∧ ¬5 < §O.v{2}) ∧
+⊢ equiv[ ={glob_old A, O.v, G.z} ==>
+      (5 < §O.v{2} ∨ §x{1} + §G.z{1} = §x{2} + §G.z{2} ∧ ={glob_old A} ∧ ={O.v} ∧ ¬5 < §O.v{2}) ∧
         ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
           5 < O.v.get g₂ ∨
               r₁ = r₂ ∧
@@ -219,7 +219,7 @@ Please focus on the current goal, for instance using `·` (typed as "\.").
 Note: This linter can be disabled with `set_option linter.style.multiGoal false`
 -/
 #guard_msgs in
-example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==>
+example : equiv[ G(A).main ~ G(A).main : ={glob_old A, O.v, G.z} ==>
     (§res{1} = §res{2} ∨ 5 < §O.v{2}) ] := by
   equiv_proc
   equiv_call (_ : 5 < §O.v, §O.v{1} = §O.v{2})
@@ -231,7 +231,7 @@ example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==>
 trace: A : Adv
 inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
 A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
-⊢ equiv[ ={glob A, O.v, G.z} ==> ={b, G.z} ] {
+⊢ equiv[ ={glob_old A, O.v, G.z} ==> ={b, G.z} ] {
       var x : ℕ, b : Bool;
       G.z <$ do
       let i ← SubProbability.uniform
@@ -256,7 +256,7 @@ A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.I
 warning: declaration uses `sorry`
 -/
 #guard_msgs in
-example : equiv[ G(A).main ~ G(A).main : ={glob A, O.v, G.z} ==> ={res, G.z} ] := by
+example : equiv[ G(A).main ~ G(A).main : ={glob_old A, O.v, G.z} ==> ={res, G.z} ] := by
   equiv_proc
   stmt_swap{1} 2 1
   trace_state
@@ -311,7 +311,7 @@ example : phoare[ G(A).main : True ==> §res ∨ ¬ §res ] = 1 := by
 trace: A : Adv
 inst✝ : Module.Declared A (globalsOfModule O ∪ globalsOfModule G)
 A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.IsLossless → A(X).a2.procedure.IsLossless
-⊢ equiv[ ={glob A, O.v} ∧ ={glob A} ==> ={glob A, O.v} ] {
+⊢ equiv[ ={glob_old A, O.v} ∧ ={glob_old A} ==> ={glob_old A, O.v} ] {
       skip;
 } ~
     {
@@ -321,7 +321,7 @@ A_a2_ll : ∀ (X : POr) [Module.Declared X (globalsOfModule A)], X.o.procedure.I
 warning: declaration uses `sorry`
 -/
 #guard_msgs in
-example : equiv[ (={glob A} ∧ ={O.v}) ∧ ={glob A} ==> ={glob A, O.v} ] {
+example : equiv[ (={glob_old A} ∧ ={O.v}) ∧ ={glob_old A} ==> ={glob_old A, O.v} ] {
       skip;
     } ~ {
       skip;
