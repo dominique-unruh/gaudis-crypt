@@ -756,7 +756,7 @@ theorem touched_getter_eq_iff_of_lens {β : Type} {X : Lens β VariableAssignmen
   subst hR; exact propext (Lens.footprint_touched_getter_eq_iff X a b)
 
 /-- The variables' lens of a region of variables `x₁.footprint ⊔ (x₂.footprint ⊔ …)`: their
-`Lens.pair` (EC's `glob C` of a concrete module, `glob_region`). -/
+`Lens.pair`. -/
 partial def regionLens? (R : Lean.Expr) : MetaM (Option Lean.Expr) := do
   let R ← instantiateMVars R
   if R.isAppOfArity ``Lens.footprint 3 then return some R.appArg!
@@ -780,8 +780,8 @@ footprint tactics, which come later than this file). -/
 initialize globRegionHook : IO.Ref (Lean.Expr → MetaM (Option Lean.Expr)) ←
   IO.mkRef fun _ => pure none
 
-/-- EC's `glob C` of a concrete module, a region of variables `x₁.footprint ⊔ (x₂.footprint ⊔ …)`
-(`glob_region`): its equalities `R.touched_getter.get a = R.touched_getter.get b` as the
+/-- A region of variables `x₁.footprint ⊔ (x₂.footprint ⊔ …)` (the region a call rule keeps
+equal for `={x₁, x₂, …}`, or a concrete module's): its equalities `R.touched_getter.get a = R.touched_getter.get b` as the
 variables' (`={C.c, C.queries}`: `touched_getter_eq_iff_of_lens` with their `Lens.pair`, the tuple
 taken apart), before the reads are generalized (a generalized region would be a value unrelated
 to the variables).  Nothing if no such region occurs. -/

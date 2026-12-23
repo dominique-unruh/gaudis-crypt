@@ -498,8 +498,8 @@ partial def keepsRegionOf (s F : Lean.Expr) : MetaM Lean.Expr := do
     byRule ``Stmt.KeepsRegion.«call»
   | _ => throwError "keeps region: no rule for{indentExpr s}"
 
-/-- The regions `F` whose `F.touched_getter` the conditions `es` read (EC's `glob_old A`), and
-the regions `varsFootprint (globalsOfModule A)` of the `Module.glob A` they read (EC's `glob A`). -/
+/-- The regions `F` whose `F.touched_getter` the conditions `es` read, and the regions
+`varsFootprint (globalsOfModule A)` of the `Module.glob A` they read (EC's `glob A`). -/
 def regionsOf (es : Array Lean.Expr) : MetaM (Array Lean.Expr) := do
   let out ← IO.mkRef (#[] : Array Lean.Expr)
   for e in es do

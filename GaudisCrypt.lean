@@ -179,7 +179,6 @@ import GaudisCrypt.Logic.ECModuleBindersTest
 import GaudisCrypt.Logic.ECCallOneSided
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallUpto
-import GaudisCrypt.Logic.ECGlobVars
 import GaudisCrypt.Logic.ECGlob
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ECWhileRel

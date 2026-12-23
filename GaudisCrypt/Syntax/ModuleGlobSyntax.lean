@@ -5,8 +5,7 @@ import GaudisCrypt.Language.ModuleGlobals
 
 For a single abstract module `A` (a module parameter, a declared module, an opaque constant),
 `glob A` is `Module.glob A`, the getter of the values of `A`'s global variables
-(`Language/ModuleGlobals.lean`).  (The EC tactics still read the old, footprint-based `glob`,
-now `glob_old`, `Logic/ECGlob.lean`.)
+(`Language/ModuleGlobals.lean`).
 
 For anything else EasyCrypt does not take the globals of the module: its parser rewrites
 `glob X` into a tuple of more elementary pieces (`EcEnv.NormMp.norm_glob`, checked against

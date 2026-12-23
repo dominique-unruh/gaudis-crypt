@@ -181,9 +181,6 @@ example : RO.get = X.ROmap.get RO := rfl
 -- the module and its variable are exported
 example : RO = X.RO := rfl
 example : RO.m = X.RO.m := rfl
--- EC's `glob` of a clone's module: its variables, under the clone's names (`Logic/ECGlobVars`)
-example : glob_region RO = RO.m.footprint := rfl
-example : glob_region T.RO = T.RO.m.footprint := rfl
 
 end
 
