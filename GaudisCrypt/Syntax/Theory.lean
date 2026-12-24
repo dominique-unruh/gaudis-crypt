@@ -1009,25 +1009,26 @@ def elabClone (T : Ident) (C? : Option Ident) (imp : Bool) (substs : Array (TSyn
         match e? with
         | some e => insts := insts.push (c, aliasN, e)
         | none => s.restore
-      -- the theory's declarations in the aliases' types are the clone's aliases
-      let mut folds : Array (Expr × Expr) := #[]
+      -- Rewrite theory declarations in alias types to the clone's aliases.
+      -- Each declaration occurs once and instantiation keeps its head constant,
+      -- so each application needs just one lookup before comparing arguments.
+      let mut folds : Std.HashMap Name (Expr × Expr) := {}
       for (c, aliasN, e) in insts do
         let used ← usedOf #[e]
         let info ← getConstInfo c
         let r := mkAppN (Lean.mkConst aliasN (info.levelParams.map mkLevelParam)) used
-        folds := folds.push (e, r)
+        folds := folds.insert c (e, r)
       let fold (t : Expr) : MetaM Expr := Meta.transform t (post := fun x => do
         let some f := x.getAppFn.constName? | return .continue
-        for (e, r) in folds do
-          if e.getAppFn.constName? == some f then
-            let k := e.getAppNumArgs
-            -- (the arguments up to eta: instances synthesized for the package's types come as
-            -- `fun a b => inst a b` and as `inst`)
-            if x.getAppNumArgs ≥ k then
-              let same := ((x.getAppArgs.extract 0 k).zip e.getAppArgs).all fun (a, b) =>
-                a == b || a.eta == b.eta
-              if same then
-                return .done (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs))
+        if let some (e, r) := folds[f]? then
+          let k := e.getAppNumArgs
+          -- (the arguments up to eta: instances synthesized for the package's types come as
+          -- `fun a b => inst a b` and as `inst`)
+          if x.getAppNumArgs ≥ k then
+            let same := ((x.getAppArgs.extract 0 k).zip e.getAppArgs).all fun (a, b) =>
+              a == b || a.eta == b.eta
+            if same then
+              return .done (mkAppN r (x.getAppArgs.extract k x.getAppNumArgs))
         return .continue)
       -- the lemmas the `module` and `moduletype` commands generate state code: kept as the
       -- theory spells it, as the code inside the theory's definitions is (what `inline` and

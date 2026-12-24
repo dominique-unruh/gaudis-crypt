@@ -413,9 +413,18 @@ def step (e : Lean.Expr) : MetaM Step := do
     if let some e' ← unfoldDefinition? e then return .defeq e'
   return .atom
 
-/-- `v ≠ w`, two literal variable names (`VariableName.NameNe`). -/
+/-- Prove `v ≠ w` from their keys, or compare the full names of two closed clone paths.
+The keys in a generated globals lemma can have the same literal prefix and different
+clone suffixes. Instance search may only see the common prefix. -/
 def ne (v w : Lean.Expr) : MetaM Lean.Expr := do
-  let inst ← synthInstance (mkApp2 (mkConst ``VariableName.NameNe) v w)
+  let inst ← try synthInstance (mkApp2 (mkConst ``VariableName.NameNe) v w)
+    catch err =>
+      let a ← whnfR (← mkAppM ``VariableName.name #[v])
+      let b ← whnfR (← mkAppM ``VariableName.name #[w])
+      if a.hasFVar || a.hasMVar || b.hasFVar || b.hasMVar then throw err
+      let ty ← mkAppM ``Ne #[a, b]
+      unless ← isDefEq (← mkDecide ty) (mkConst ``Bool.true) do throw err
+      mkAppOptM ``VariableName.NameNe.mk #[v, w, ← mkDecideProof ty]
   mkAppOptM ``VariableName.ne_of_nameNe #[v, w, inst]
 
 /-- `v = w` by their names, two spellings of one clone path: a clone's variable at the name its

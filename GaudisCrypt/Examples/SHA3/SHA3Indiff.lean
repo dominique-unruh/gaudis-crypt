@@ -485,9 +485,8 @@ theorem replace_simulator (m : VariableAssignment) :
     Pr[ IdealIndif(IRO, RaiseSim(Gconcl_list.SimLast(Gconcl.S)), DRestr(Dist)).main ()
         @ &m : §res ] =
       Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ] := by
-  -- At the functionality interface IRO has just one global, its map.
-  have hf := @equiv_sim_f _ _ _ (IRO : DFUNCTIONALITY) ⟨by rw [globals_IRO]; fp_disjoint⟩
-  have hfi := @equiv_sim_fi _ _ _ (IRO : DFUNCTIONALITY) ⟨by rw [globals_IRO]; fp_disjoint⟩
+  have hf := equiv_sim_f(IRO)
+  have hfi := equiv_sim_fi(IRO)
   simp only [eval_getter_global, glob_IRO_eq] at hf hfi
   -- EC: byequiv=>//=;proc;inline*;sp;wp.
   byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
@@ -535,17 +534,7 @@ theorem security (m : VariableAssignment) :
   --     (the bound as `Gconcl_list.Real_Ideal` states it: the first port's `bound_eq`)
   refine le_of_le_of_eq ?_ GaudisCrypt.SHA3.SHA3Indiff.bound_eq
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
-  -- Compare the two IRO clones by their map variables.
-  have hIRO : globalsOfModule IRO = {Lens.globalVarName IRO.mp} :=
-    Finset.Subset.antisymm (by fp_disjoint) (by fp_disjoint)
-  let simVars : Finset VariableName := {Lens.globalVarName Gconcl.S.m, Lens.globalVarName Gconcl.S.mi,
-      Lens.globalVarName Gconcl.S.paths, Lens.globalVarName Gconcl_list.BIRO2.IRO.mp}
-  have hSim : globalsOfModule (Gconcl_list.SimLast Gconcl.S) ⊆ simVars := by
-    unfold simVars; fp_disjoint
-  rw [@Sponge.conclusion _ _ (Gconcl_list.SimLast Gconcl.S)
-    ⟨Disjoint.mono_left hSim (by unfold simVars; rw [hIRO]; fp_disjoint)⟩ simVars
-    ⟨hSim⟩ ⟨by unfold simVars; rw [hIRO]; fp_disjoint⟩ (DRestr Dist)
-    ⟨by unfold simVars; fp_disjoint⟩ GaudisCrypt.SHA3.SHA3Indiff.SimLast_init m]
+  rw [Sponge.conclusion(Gconcl_list.SimLast(Gconcl.S), (_), DRestr(Dist)) SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
   have h := Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m
   -- EC: + move=>F P hp hpi hf'//=.

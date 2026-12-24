@@ -27,6 +27,13 @@ matching local hypothesis at reducible transparency, then uses the restriction
 solver before general instance search. This avoids evaluating long unions of
 variable names just to compare two declarations.
 
+**[Theory cloning](../../GaudisCrypt/Syntax/Theory.lean#L1012).**
+Each `clone` command indexes its aliases by the original declaration name.
+Rewriting a constant application now needs one lookup followed by the same
+argument checks. The persistent registry and declaration order are unchanged.
+The [SHA-3 benchmark](TacticReview.md#2026-12-24--clone-lookup-experiment)
+measured a 22-second saving across the 40 targets.
+
 **[Fresh variables](../../GaudisCrypt/Logic/FreshVariable.lean).**
 `VariableName.named` constructs a typed variable from a string.
 `VariableName.exists_fresh` produces a name outside any finite set of globals
@@ -39,6 +46,9 @@ procedure. When a bound still contains an unresolved reduction, the solver can
 bound the globals using the original typed module expression. The typing proof
 provides termination. Reduction can discard an argument, so this bound may
 include unused variables. It justifies inclusion in one direction only.
+When key comparison cannot distinguish two closed clone paths, the solver
+proves that their full names differ. This lets `SHA3Indiff.security` apply
+`Sponge.conclusion` without listing the simulator's globals by hand.
 
 ## Shared library impact
 
@@ -52,8 +62,7 @@ expression.
 
 ## Verification
 
-All 40 SHA-3 targets imported by `GaudisCrypt.lean` and seven regression targets
+All 40 SHA-3 targets imported by `GaudisCrypt.lean` and nine regression targets
 built. Lean reported only `propext`, `Classical.choice`, and `Quot.sound` for
-29 checked results, including the final security theorems. The build still
-warns that it could not generate `Gcol.globals_eq` and `G2.globals_eq`.
-The proofs of the security bounds do not require either equality.
+29 checked results, including the final security theorems. Lean also confirmed
+that the elaborator generated both `Gcol.globals_eq` and `G2.globals_eq`.

@@ -1292,3 +1292,53 @@ repository root. Substitute `SHA3OSecurity.lean` for the other file.
   -Dweak.linter.style.header=false -DmaxSynthPendingDepth=3 --profile -Dprofiler.threshold=100 \
   GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean
 ```
+
+## 2026-12-24 — Clone lookup experiment
+
+The [clone registry](../../GaudisCrypt/Syntax/CloneRegistry.lean) already indexes
+clones and aliases by name in Lean's `NameMap`. The expensive search happens in
+[`elabClone`](../../GaudisCrypt/Syntax/Theory.lean#L1012) while building a new clone.
+For each constant application in an alias type or unfolding equation, `fold`
+scans the array of candidate aliases. With A aliases and V visits to constant
+applications this takes up to A × V head comparisons.
+
+In an isolated copy I indexed the candidates by the original declaration name
+using `Std.HashMap Name (Expr × Expr)`. Each declaration is instantiated once,
+and `CloneVars.apply` preserves its head constant. The lookup still checks the
+arguments, including eta equivalence. The index lasts for one clone command.
+It leaves the persistent registry and the order of declaration generation alone.
+
+For a synthetic chain of 256, 512 and 1,024 definitions, building the candidate
+table and folding expressions took 64, 238 and 912 ms with the scan and 8, 15
+and 30 ms with the index. The following times cover the entire clone command
+in the corresponding SHA-3 file up through that command. Each entry is the mean
+of two runs in scan, index, index, scan order.
+
+| Clone | Candidates | Constant visits | Scan | Index |
+| --- | ---: | ---: | ---: | ---: |
+| `ConcreteF.Switching` | 456 | 25,920 | 3.26 s | 0.40 s |
+| `IndifRO_is_secure.SRO` | 864 | 30,348 | 7.12 s | 0.75 s |
+| `SHA3Security.S` | 1,139 | 50,746 | 14.86 s | 0.77 s |
+| `SHA3OSecurity.SORO` | 853 | 38,028 | 9.22 s | 0.58 s |
+
+These savings overlap with other proofs. In particular, Lake builds
+`SHA3Security` in parallel with `SHA3_OIndiff`, which `SHA3OSecurity` imports.
+
+For the full comparison I ran `lake build` on all 40 SHA-3 targets in two
+separate trees with Lean 4.31.0. Both had the restriction solver change,
+prebuilt framework dependencies and no cached SHA-3 artifacts. The only
+difference was the local index in `elabClone`. Neither build used profiling.
+
+| Target | Scan | Index |
+| --- | ---: | ---: |
+| `SHA3Security` | 78 s | 64 s |
+| `SHA3_OIndiff` | 86 s | 85 s |
+| `SHA3OSecurity` | 233 s | 221 s |
+| All targets, wall time | 1,104.91 s | 1,082.95 s |
+
+The index saved 21.96 s (2.0%) in this pair of builds. With one run per
+version, the exact percentage is sensitive to normal timing variation.
+The clearest benefit is faster elaboration of large individual clones.
+Across the 40 modules, all 26,685 non-internal declarations had matching
+names, types and available values, including proofs. All 29 axiom checks
+reported only `propext`, `Classical.choice` and `Quot.sound`.

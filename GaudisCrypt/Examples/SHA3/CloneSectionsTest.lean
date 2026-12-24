@@ -184,6 +184,23 @@ clone IRO as BIRO2 with type «to» <- Bool, type «from» <- List Bool,
 example : Lens.Disjoint BIRO.IRO.mp BIRO2.IRO.mp := inferInstance
 example : Lens.Disjoint BIRO2.IRO.mp BIRO.IRO.mp := inferInstance
 
+-- Generated globals lemmas keep the clone suffix separate from the shared slot prefix.
+-- Compare two such paths, then a path against a clone's variable alias.
+example : Disjoint (globalsOfModule BIRO.IRO) (globalsOfModule BIRO2.IRO) := by
+  fp_disjoint
+
+example : Module.Declared BIRO.IRO {Lens.globalVarName BIRO2.IRO.mp} := by
+  fp_disjoint
+
+example : True := by
+  fail_if_success
+    have : Module.Declared BIRO.IRO {Lens.globalVarName BIRO.IRO.mp} := by fp_disjoint
+  fail_if_success
+    have : ∀ v w : VariableName, Disjoint ({v} : Finset VariableName) {w} := by
+      intro v w
+      fp_disjoint
+  trivial
+
 -- a game calling both
 module G {
   proc main (x : List Bool) : Bool {
