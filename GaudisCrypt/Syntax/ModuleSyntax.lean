@@ -2468,9 +2468,9 @@ def globalsSetExpr (vs others : Array Lean.Expr) : MetaM Lean.Expr := do
 
 /-- Rewrite `lhs` to a right-hand side: run `tac` on the goal `lhs = ?r`, under a new metavariable
 depth so that it cannot assign `?r` (as `rw`'s closing `rfl` would), take what the left-hand side
-has become, `lhs'`, and make it the right-hand side `finish lhs'` (proved equal to `lhs'` by `rfl`,
-or else elementwise, `ext` and `tauto`).  Returns the right-hand side and the proof of
-`lhs = rhs`; `none` if a step fails. -/
+has become, `lhs'`, and make it the right-hand side `finish lhs'`. Use reflexivity when
+unchanged and compare normalized sets by membership first. Returns the right-hand side and
+the proof of `lhs = rhs`, or `none` if a step fails. -/
 def rewriteToRhs (lhs : Lean.Expr) (tac : Tactic.TacticM Unit)
     (finish : Lean.Expr → MetaM Lean.Expr := pure) :
     TermElabM (Option (Lean.Expr × Lean.Expr)) := do
@@ -2482,9 +2482,14 @@ def rewriteToRhs (lhs : Lean.Expr) (tac : Tactic.TacticM Unit)
     let some (_, lhs', _) := (← instantiateMVars (← g'.getType)).eq? | return none
     let rhs ← finish lhs'
     r.mvarId!.assign rhs
-    let cmp ← `(tactic| (ext; simp only [Finset.mem_union, Finset.mem_insert,
-      Finset.mem_singleton, Finset.notMem_empty, or_false, false_or]; try tauto))
-    let [] ← try Tactic.run g' (Tactic.evalTactic (← `(tactic| first | rfl | $cmp:tactic)))
+    -- Reordering a union or removing duplicates can make a failed `rfl` unfold
+    -- entire module expressions. The membership proof treats their globals as atoms.
+    let close ← if lhs' == rhs then `(tactic| rfl) else
+      `(tactic| first
+        | (ext; simp only [Finset.mem_union, Finset.mem_insert, Finset.mem_singleton,
+            Finset.notMem_empty, or_false, false_or]; try tauto; done)
+        | rfl)
+    let [] ← try Tactic.run g' (Tactic.evalTactic close)
         catch _ => pure [g']
       | return none
     -- (instantiated here: leaving the new depth forgets the assignments made under it)

@@ -16,7 +16,9 @@ wrapper such as `DRestr` satisfy the same procedure interface as the distinguish
 it wraps. The elaborator requires exactly one procedure and no module variables
 for this form. Inferred records still retain their variables. When a functor
 calls another functor, generation of `globals_subset` now follows nested
-reductions and composes the proved inclusions.
+reductions and composes the proved inclusions. When normalization rearranges
+a set, the elaborator tries to prove equality by membership first. This avoids
+unfolding whole modules during a failed reflexivity check.
 
 **[Lemma applications](../../GaudisCrypt/Logic/ECModuleBinders.lean).**
 The syntax `L(M)` now supplies the theory arguments that ordinary application

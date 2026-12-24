@@ -1247,3 +1247,48 @@ waits there, the proofs after them are not started.  The file as it is: 272 s; a
 four (and `inv_map`) moved up to after the clones, nothing else changed: 121 s, the same proofs
 checked, on more threads (CPU 514 → 620 s).  That is 2.5 of the 22.2 minutes.  No other SHA-3
 file waits more than a few seconds this way (`Sponge`: 17 s at a `local notation`).
+
+## 2026-12-24 — SHA-3 on `glob-definition2`
+
+I measured the two slowest files at `9c71204`, then changed the layout of the proofs
+and measured again with the original elaborator. These are single runs on a 24-core
+host. Other Lean jobs shared the machine, particularly during the second
+`SHA3OSecurity` run. CPU time includes user and system time.
+
+| File | Wall before | Wall after reorganizing proofs | CPU before | CPU after |
+| --- | ---: | ---: | ---: | ---: |
+| `SmartCounter/Gconcl_list` | 495 s | 302 s | 834 s | 868 s |
+| `SHA3OSecurity` | 331 s | 262 s | 1,016 s | 1,272 s |
+
+Moving the four inductives and `inv_map` as described above lets more proofs run
+concurrently. In each section of `SHA3OSecurity`, the first two local equivalences
+in `rw_ideal_2` are now private lemmas. They can run alongside the last equivalence.
+The isolated second-preimage proof went from 128 s to 73 s. Both changes trade more
+CPU time for less elapsed time.
+
+**Module elaboration.** The profile also showed expensive `eqRefl` and `applyRfl`
+attempts. Replaying only the `D5` and `D6` declarations under fresh names in a file
+importing `Gconcl_list` took 152 s, including 137 s in those attempts. Normalizing a
+union of globals removes duplicates and changes the order. Trying reflexivity first
+can unfold the modules even though the two expressions have different shapes.
+`rewriteToRhs` now uses reflexivity for unchanged expressions and tries membership
+extensionality first for changed sets, with reflexivity as a fallback. The same
+two declarations took 18 s, with identical `globals_subset` statements.
+
+**Combined result.** Lake reported 231 s for `Gconcl_list` and 248 s for
+`SHA3OSecurity`, compared with 505 s and 355 s in the previous builds. These
+per-file times come from unprofiled builds. All 40 SHA-3 targets and seven
+regression targets passed. Comparing the Lean expressions in the original and
+rebuilt modules found the same 1,868 and 2,847 non-internal theorem names and
+types, respectively. All 29 results checked with `#print axioms` used only
+`propext`, `Classical.choice` and `Quot.sound`.
+
+To repeat a file measurement, build its imports first and run the following from the
+repository root. Substitute `SHA3OSecurity.lean` for the other file.
+
+```sh
+/usr/bin/time -f 'wall %e user %U sys %S rss %M' lake env lean \
+  -Dpp.unicode.fun=true -DrelaxedAutoImplicit=false -Dweak.linter.mathlibStandardSet=true \
+  -Dweak.linter.style.header=false -DmaxSynthPendingDepth=3 --profile -Dprofiler.threshold=100 \
+  GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean
+```

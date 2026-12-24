@@ -266,6 +266,43 @@ on the older ones.
 open GaudisCrypt.SHA3.BlockSponge
 open GaudisCrypt.SHA3.Gconcl (IF S)
 
+/-! ## Invariants for the ideal and real games
+
+Lean waits for earlier proofs before adding an inductive declaration. Grouping these
+definitions here lets it check the independent game transitions in parallel. The proofs
+below follow the EasyCrypt order. -/
+
+inductive inv_L_L3 (m1 m2 m3 : FMap (List block) block) : Prop where
+  | INV :
+      m1 = FMap.add m2 m3 → (∀ l, FMap.dom m2 l → valid (parse l).1 = true) →
+      (∀ l, FMap.dom m3 l → valid (parse l).1 = false) → inv_L_L3 m1 m2 m3
+
+def inv_map (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block) : Prop :=
+  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m2 (p, n) ↔ FMap.dom m1 x)) ∧
+  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m1 x ↔ FMap.dom m2 (p, n))) ∧
+  (∀ p n x, parse x = (p, n + 1) → FMap.get m2 (p, n) = FMap.get m1 x) ∧
+  (∀ p n x, parse x = (p, n + 1) → FMap.get m1 x = FMap.get m2 (p, n))
+
+inductive INV_L4_ideal (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
+    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) : Prop where
+  | inv_maps :
+      inv_map m1 m2 → inv_map m3 m4 →
+      (∀ p n, FMap.dom m2 (p, n) → valid p = true ∧ 0 ≤ n) →
+      (∀ p n, FMap.dom m4 (p, n) → valid p = false ∧ 0 ≤ n) →
+      INV_L4_ideal m1 m2 m3 m4
+
+inductive m_p (m : FMap state state) (p : FMap (List block) state) : Prop where
+  | IND_M_P :
+      FMap.get p [] = some (b0, c0) →
+      (∀ l, FMap.dom p l → ∀ i, 0 ≤ i ∧ i < size l →
+        ∃ b c, FMap.get p (take i l) = some (b, c) ∧
+          FMap.get m (b +^ nth default l i, c) = FMap.get p (take (i + 1) l)) →
+      m_p m p
+
+inductive INV_Real (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
+    Prop where
+  | INV_real : c1 ≤ c2 → m_p m p → invm m mi → INV_Real c1 c2 m mi p
+
 -- the local tactic macros of the proofs below, declared before them: a syntax declaration
 -- waits for every proof before it (its parser is run at once), so declared at their first use
 -- they made the file elaborate its proofs one stretch at a time
@@ -1023,11 +1060,6 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     ec_auto; ec_close
   -- EC: by auto;smt(parse_valid parseK formatK).
   ec_auto; ec_close
-
-inductive inv_L_L3 (m1 m2 m3 : FMap (List block) block) : Prop where
-  | INV :
-      m1 = FMap.add m2 m3 → (∀ l, FMap.dom m2 l → valid (parse l).1 = true) →
-      (∀ l, FMap.dom m3 l → valid (parse l).1 = false) → inv_L_L3 m1 m2 m3
 
 module IF2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : SLCommon.FUNCTIONALITY {
   proc init () : Unit {
@@ -2053,20 +2085,6 @@ theorem equiv_L3_L4 :
   · rw [formatK]
   · exact Int.add_one_le_iff.mpr (parse_gt0 _)
 
-def inv_map (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block) : Prop :=
-  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m2 (p, n) ↔ FMap.dom m1 x)) ∧
-  (∀ p n x, parse x = (p, n + 1) → (FMap.dom m1 x ↔ FMap.dom m2 (p, n))) ∧
-  (∀ p n x, parse x = (p, n + 1) → FMap.get m2 (p, n) = FMap.get m1 x) ∧
-  (∀ p n x, parse x = (p, n + 1) → FMap.get m1 x = FMap.get m2 (p, n))
-
-inductive INV_L4_ideal (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
-    (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) : Prop where
-  | inv_maps :
-      inv_map m1 m2 → inv_map m3 m4 →
-      (∀ p n, FMap.dom m2 (p, n) → valid p = true ∧ 0 ≤ n) →
-      (∀ p n, FMap.dom m4 (p, n) → valid p = false ∧ 0 ≤ n) →
-      INV_L4_ideal m1 m2 m3 m4
-
 theorem lemma5 (m1 : FMap (List block) block) (m2 : FMap (List block × ℤ) block)
     (m3 : FMap (List block) block) (m4 : FMap (List block × ℤ) block) (p : List block) (i : ℤ)
     (r : block) :
@@ -2530,18 +2548,6 @@ end Ideal
 /-! ## The section `Real` -/
 
 section Real
-
-inductive m_p (m : FMap state state) (p : FMap (List block) state) : Prop where
-  | IND_M_P :
-      FMap.get p [] = some (b0, c0) →
-      (∀ l, FMap.dom p l → ∀ i, 0 ≤ i ∧ i < size l →
-        ∃ b c, FMap.get p (take i l) = some (b, c) ∧
-          FMap.get m (b +^ nth default l i, c) = FMap.get p (take (i + 1) l)) →
-      m_p m p
-
-inductive INV_Real (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
-    Prop where
-  | INV_real : c1 ≤ c2 → m_p m p → invm m mi → INV_Real c1 c2 m mi p
 
 theorem INV_Real_incr (c1 c2 : ℤ) (m mi : FMap state state) (p : FMap (List block) state) :
     INV_Real c1 c2 m mi p → INV_Real (c1 + 1) (c2 + 1) m mi p := by
