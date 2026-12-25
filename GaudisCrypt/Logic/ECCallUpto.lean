@@ -374,6 +374,15 @@ def llStatement (D G : Lean.Expr) (Cs : Array Lean.Expr) (order : Array Nat)
       prems.foldrM (fun p acc => mkArrow p acc) concl
   go 0 #[]
 
+/-- The oracles can frame the caller's globals for a single entry point, whether
+it is a procedure or the only procedure of a record. Keep the region rule for
+multi-procedure callers, whose oracles can call back into the same module. -/
+private def singleEntry (acc? : Option (Lean.Expr × Name)) : MetaM Bool := do
+  let some (_, u) := acc? | return true
+  let some fields := getStructureFields? (← getEnv) (u.getPrefix.getPrefix ++ `Structure)
+    | return false
+  return (fields.filter (· != `vars)).size == 1
+
 end GaudisCrypt.ECCallUpto
 
 namespace GaudisCrypt
@@ -416,8 +425,7 @@ elab_rules (kind := equivCallUpto) : tactic
       let IS ← Term.exprToSyntax preds[1]!
       let QS ← Term.exprToSyntax preds[2]!
       let D := callee.getArg! 4
-      -- a declared module with several procedures: the callee is an accessor of `D(O)`, and
-      -- the rule is the one at a region (`glob D`), about the accessor composed with `D`
+      -- A record's procedure is the accessor composed with `D`.
       let acc? ← accessorOfCall? last callee
       -- the region kept equal: `glob D`, and the other `glob`s named
       let atoms := #[D] ++ (← globs.filterM fun a => return !(← isDefEq a D))
@@ -425,11 +433,11 @@ elab_rules (kind := equivCallUpto) : tactic
       let FS ← Term.exprToSyntax F
       let fple ← ECGlob.fvPLeGlobsRegion atoms
       let (wrap, repr, fple) ← accPieces acc? extS fple
-      if globs.isEmpty && acc?.isNone then
-        evalTactic (← `(tactic| refine prhlStmt_seq_call
-            (prhlProc_abstract_call_upto_ec (L := $LS) _ $extS
-              (Module.Declared.ecModule _ $extS).representable $FS $fple ?hdisj ?hc $badS $IS
-              $QS _ _ ?ll₁ ?ll₂ ?wk₁ ?wk₂ ?oracle ?left ?right) ?pre))
+      if globs.isEmpty && (← singleEntry acc?) then
+        let inner ← wrap (← `(prhlProc_abstract_call_upto_ec (L := $LS) _ $extS
+              $repr $FS $fple ?hdisj ?hc $badS $IS
+              $QS _ _ ?ll₁ ?ll₂ ?wk₁ ?wk₂ ?oracle ?left ?right))
+        evalTactic (← `(tactic| refine prhlStmt_seq_call $inner ?pre))
       else
         -- `={glob X, …}` in `I`: the region `glob D, glob X, …` kept equal, by the oracles
         -- (for a procedure of a module with several: EC's precondition in full, the bad event
@@ -693,13 +701,12 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
         let IS ← Term.exprToSyntax preds[0]!
         -- no other `glob`s: EC's oracle judgments (`={glob D}` framed by their writes), else the
         -- region kept by them (also for an accessor of `D(O)`: the rule at the region `glob D`)
-        if ec && acc?.isNone then
-          evalTactic (← `(tactic| refine prhlStmt_seq_call
-              (prhlProc_abstract_call_module_ec (L := $LS) _ $extS
-                (Module.Declared.ecModule _ $extS).representable $FS $fpleD ?hdisj $IS ?hc _ _
-                ?wk₁ ?wk₂ ?oracle) ?pre))
+        let (wrap, repr, fple) ← accPieces acc? extS fpleD
+        if ec && (← singleEntry acc?) then
+          let inner ← wrap (← `(prhlProc_abstract_call_module_ec (L := $LS) _ $extS
+                $repr $FS $fple ?hdisj $IS ?hc _ _ ?wk₁ ?wk₂ ?oracle))
+          evalTactic (← `(tactic| refine prhlStmt_seq_call $inner ?pre))
         else
-          let (wrap, repr, fple) ← accPieces acc? extS fpleD
           let inner ← wrap (← `(prhlProc_abstract_call_moduleF (L := $LS) _ $extS
                 $repr $FS $fple ?hdisj $IS ?hc _ _ ?oracle))
           evalTactic (← seqCallTactic acc? inner ty)

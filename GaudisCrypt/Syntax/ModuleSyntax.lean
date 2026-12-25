@@ -1189,13 +1189,6 @@ A declaration *with* a parameter list also gets the `@[simp]` lemma `X.apply_sim
 the procedures, each applied to the parameters it uses.  So the two ways of instantiating a
 module — applying the record `X` or applying the individual `X.f` — agree, by `simp`.
 
-## Explicit procedure results
-
-A functor whose interface is `T →ₘ procmod (…) → R` declares its result as
-`: procmod (…) → R`. Its sole procedure is the result itself, with all the module parameters
-packed in the usual tuple. Its globals come from that procedure. A module that declares
-variables needs a record to retain them, including the ones no procedure uses.
-
 ## Without a module type
 
 `module X ‹params› { … }` with no `: M` is
@@ -2706,15 +2699,8 @@ def elabModule (nm : Ident) (P : LeanParams) (params? : Option (Array (Ident × 
   let n := paramBs.size
   let prod := fun (a b : Term) => `(GaudisCrypt.Module.Prod $a $b)
   let mkId? ← moduletypeMk? (some mt) (procs.map (·.fn.getId))
-  -- A procedure type has no record fields. Keep the varset on all module records,
-  -- including inferred records with just one procedure.
-  let isProc ← if mkId?.isSome then pure false else runTermElabM fun _ => P.withBinders do
-    let ty ← Term.elabType mt
-    Term.synthesizeSyntheticMVarsNoPostponing
-    return (← whnfR (← instantiateMVars ty)).isAppOf ``Module.Proc
-  if isProc && (procs.size != 1 || !vars.isEmpty) then
-    throwErrorAt mt "a `procmod` result requires exactly one procedure and no module variables"
-  let withVarset := !isProc
+  -- (the record ends in the varset of the module's variables, as every module type does)
+  let withVarset := true
   let paramProd ←
     if n == 0 then `(GaudisCrypt.Module.Unit) else rightNest prod (paramBs.map (·.2))
   let ty ← match params? with

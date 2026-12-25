@@ -94,9 +94,13 @@ module PBounder using (P : OPRIMITIVE) : OPRIMITIVE {
   };
 }
 
+moduletype AdvPreimageResult {
+  proc guess («to») → «from»;
+}
+
 /-- EC's `module type AdvPreimage (F : ODFUNCTIONALITY) (P : ODPRIMITIVE) =
 { proc guess(h : to) : from }`. -/
-abbrev AdvPreimage := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ procmod («to») → «from»
+abbrev AdvPreimage := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ AdvPreimageResult
 
 set_option maxHeartbeats 400000 in
 -- the `module` command's `apply_simp` proof normalises the adversary's callee
@@ -116,9 +120,13 @@ module Preimage using (A : AdvPreimage, F : OCONSTRUCTION, P : OPRIMITIVE) {
 
 /-! ### Second preimage -/
 
+moduletype AdvSecondPreimageResult {
+  proc guess («from») → «from»;
+}
+
 /-- EC's `module type AdvSecondPreimage (F : ODFUNCTIONALITY) (P : ODPRIMITIVE) =
 { proc guess(m : from) : from }`. -/
-abbrev AdvSecondPreimage := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ procmod («from») → «from»
+abbrev AdvSecondPreimage := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ AdvSecondPreimageResult
 
 set_option maxHeartbeats 400000 in
 -- the `module` command's `apply_simp` proof normalises the adversary's callee
@@ -138,9 +146,13 @@ module SecondPreimage using (A : AdvSecondPreimage, F : OCONSTRUCTION, P : OPRIM
 
 /-! ### Collision -/
 
+moduletype AdvCollisionResult {
+  proc guess () → («from» × «from»);
+}
+
 /-- EC's `module type AdvCollision (F : ODFUNCTIONALITY) (P : ODPRIMITIVE) =
 { proc guess() : from * from }`. -/
-abbrev AdvCollision := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ procmod () → («from» × «from»)
+abbrev AdvCollision := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ AdvCollisionResult
 
 set_option maxHeartbeats 400000 in
 -- the `module` command's `apply_simp` proof normalises the adversary's callee

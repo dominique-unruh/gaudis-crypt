@@ -52,6 +52,46 @@ module O : POr {
 
 @[fp_bound] theorem fvP_O : FVP.fvP O ≤ O.v.footprint := by fp_module O.v
 
+-- With just one procedure the oracle judgment has the same shape as for a
+-- procedure callback. The call rule proves preservation of glob A from O's writes.
+moduletype OneProc {
+  proc run (x : ℕ) → ℕ;
+}
+
+abbrev OneAdv := POr →ₘ OneProc
+
+module Once using (A : OneAdv) {
+  proc main () : ℕ {
+    var x : ℕ;
+    x <- call A(O).run ($O.v);
+    return $x
+  };
+}
+
+section
+declare module A <: OneAdv {-O}
+
+example : equiv[ Once(A).main ~ Once(A).main : ={glob A, O.v} ==> ={res} ] := by
+  equiv_proc
+  equiv_call (_ : ={O.v} ∧ True)
+  · change prhlProc (fun x _ y _ => x = y ∧ _ = _ ∧ True) _ _ _
+    equiv_proc; equiv_auto; auto_close
+  · equiv_auto; auto_close
+
+example (h : ∀ (X <: POr {-A}), islossless X.o → islossless A(X).run) :
+    equiv[ Once(A).main ~ Once(A).main : ={glob A, O.v} ==> ={res} ] := by
+  equiv_proc
+  equiv_call (_ : False, §O.v{1} = §O.v{2})
+  · exact h
+  · change prhlProc (fun x _ y _ => ¬False ∧ x = y ∧ _ = _) _ _ _
+    equiv_proc; equiv_auto; auto_close
+  · phoare_proc; phoare_auto
+  · phoare_proc; phoare_auto; phoare_skip; simp
+  · phoare_proc; phoare_auto
+  · equiv_auto; auto_close
+
+end
+
 moduletype AdvProcs {
   proc a1 (p : ℕ) -> ℕ;
   proc a2 (c : ℕ) -> Bool;

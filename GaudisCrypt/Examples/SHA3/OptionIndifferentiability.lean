@@ -65,9 +65,13 @@ abbrev OCONSTRUCTION := ODPRIMITIVE →ₘ OFUNCTIONALITY
 proc f(x : p) : p option { F.f } proc fi(x : p) : p option { F.f } }`. -/
 abbrev OSIMULATOR := ODFUNCTIONALITY →ₘ OPRIMITIVE
 
+moduletype ODistResult {
+  proc distinguish () → Bool;
+}
+
 /-- EC's `module type ODISTINGUISHER (F : ODFUNCTIONALITY, P : ODPRIMITIVE) =
 { proc distinguish(): bool }`. -/
-abbrev ODISTINGUISHER := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ procmod () → Bool
+abbrev ODISTINGUISHER := ODFUNCTIONALITY ×ₘ ODPRIMITIVE →ₘ ODistResult
 
 module OIndif using (F : OFUNCTIONALITY, P : OPRIMITIVE, D : ODISTINGUISHER) {
   proc main () : Bool {

@@ -237,7 +237,7 @@ module FRestr using (F : FUNCTIONALITY) : FUNCTIONALITY {
 -- EC's `DRestr(D : DISTINGUISHER, F : DFUNCTIONALITY, P : DPRIMITIVE)`, with `D` a Lean parameter
 -- so that `DRestr D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call C.init ();

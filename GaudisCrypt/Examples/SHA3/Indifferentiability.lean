@@ -65,9 +65,13 @@ abbrev CONSTRUCTION := DPRIMITIVE →ₘ FUNCTIONALITY
 proc f(x : p) : p { F.f } proc fi(x : p) : p { F.f } }`. -/
 abbrev SIMULATOR := DFUNCTIONALITY →ₘ PRIMITIVE
 
+moduletype DistResult {
+  proc distinguish () → Bool;
+}
+
 /-- EC's `module type DISTINGUISHER (F : DFUNCTIONALITY, P : DPRIMITIVE) =
 { proc distinguish(): bool }`. -/
-abbrev DISTINGUISHER := DFUNCTIONALITY ×ₘ DPRIMITIVE →ₘ procmod () → Bool
+abbrev DISTINGUISHER := DFUNCTIONALITY ×ₘ DPRIMITIVE →ₘ DistResult
 
 module Indif using (F : FUNCTIONALITY, P : PRIMITIVE, D : DISTINGUISHER) {
   proc main () : Bool {

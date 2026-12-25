@@ -986,9 +986,9 @@ module DBounder.FBounder using (F : SPRP_Oracles) : SPRP_Oracles {
 }
 
 -- EC's `DBounder(D : Distinguisher, F : SPRP_Oracles)`, with `D` a Lean parameter so that
--- `DBounder Dist` is a `Distinguisher`
+-- `DBounder.distinguish Dist` is a `Distinguisher`
 set_option linter.gaudisCrypt.using false in
-module DBounder (Dist : Distinguisher) using (F : SPRP_Oracles) : (procmod () → Bool) {
+module DBounder (Dist : Distinguisher) using (F : SPRP_Oracles) {
   proc distinguish () : Bool {
     var b : Bool;
     DBounder.FBounder.c <- 0;
@@ -999,7 +999,7 @@ module DBounder (Dist : Distinguisher) using (F : SPRP_Oracles) : (procmod () �
 
 /-- `DBounder(D)` touches `D`'s variables and its counter. -/
 theorem fvP_DBounder (Dist : Distinguisher) :
-    FVP.fvP (DBounder Dist) ≤ FVP.fvP Dist ⊔ DBounder.FBounder.c.footprint := by
+    FVP.fvP (DBounder.distinguish Dist) ≤ FVP.fvP Dist ⊔ DBounder.FBounder.c.footprint := by
   fp_module DBounder.FBounder.c
 
 /-- `DBounder.FBounder` touches its counter only. -/
@@ -1035,7 +1035,7 @@ theorem FBounder_fi_ll (O : SPRP_Oracles) (hO : (SPRP_Oracles.fi O).procedure.Is
 `call (D_ll (<: DBounder(D,O).FBounder) _ _)` in `PartialConclusion`). -/
 theorem DBounder_ll (Dist : Distinguisher) (O : SPRP_Oracles)
     (hll : (Module.app Dist (Module.app DBounder.FBounder O)).procedure.IsLossless) :
-    (Module.app (DBounder Dist) O).procedure.IsLossless := by
+    (Module.app (DBounder.distinguish Dist) O).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
   phoare_inline 0
@@ -1219,7 +1219,7 @@ theorem IND_ARP_DBounder_potential [Countable D] (hfu : is_funiform uD)
       DBounder.FBounder.c.footprint)ᶜ) :
     phoareProc (fun _ _ => True)
       (Module.app (Module.app IND.main ARP)
-        (DBounder Dist)).procedure
+        (DBounder.distinguish Dist)).procedure
       (fun _ g => indicatorE (ARP.coll.get g = true)) (· ≤ ·)
       (fun _ _ => ∑ i ∈ Finset.Ico (0 : ℤ).toNat q.toNat, (i : ENNReal) * uD.1 {default}) := by
   have hL : FVP.fvP Dist ≤
@@ -1274,7 +1274,7 @@ theorem pr_PRFi_collision [Countable D] (hfu : is_funiform uD)
     (hDd : FVP.fvP Dist ≤ (ARP.coll.footprint ⊔ ARP.m.footprint ⊔ ARP.mi.footprint ⊔
       DBounder.FBounder.c.footprint)ᶜ) (m : VariableAssignment) :
     (Procedure.Pr (Module.app (Module.app IND.main ARP)
-        (DBounder Dist)).procedure () m (fun _ g => ARP.coll.get g = true) : ℝ) ≤
+        (DBounder.distinguish Dist)).procedure () m (fun _ g => ARP.coll.get g = true) : ℝ) ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   have hB := IND_ARP_DBounder_potential hfu Dist hDd () m trivial
   rw [← Procedure.Pr_eq_ewp] at hB
@@ -1321,9 +1321,9 @@ theorem PartialConclusion_of_region [Countable D]
     (m : VariableAssignment) :
     |(Procedure.Pr (Module.app (Module.app IND.main
         (Module.app PRPi' Indirect))
-        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true) : ℝ) -
       Procedure.Pr (Module.app (Module.app IND.main ARP)
-        (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   -- Choose the local flag outside the region of DBounder(D) and both oracles.
   obtain ⟨badName, hb⟩ := VariableName.exists_fresh Bool
@@ -1344,7 +1344,7 @@ theorem PartialConclusion_of_region [Countable D]
   haveI : Lens.Disjoint PRP_indirect_bad_bad ARP.mi :=
     fresh ARP.mi (by simp [oracleVars, Lens.globalVarName])
   haveI : Module.ECGlob Dist G := ⟨hDG⟩
-  have hupto := pr_PRPi'_Indirect_ARP_of_region (DBounder Dist)
+  have hupto := pr_PRPi'_Indirect_ARP_of_region (DBounder.distinguish Dist)
     (G ∪ {Lens.globalVarName DBounder.FBounder.c}) (by fp_disjoint)
     (Finset.disjoint_union_right.mpr ⟨by fp_disjoint, hbc⟩)
     (fun O hO hf hfi => DBounder_ll Dist O (D_ll _ (by fp_disjoint)
@@ -1365,9 +1365,9 @@ theorem PartialConclusion [Countable D]
     (m : VariableAssignment) :
     |(Procedure.Pr (Module.app (Module.app IND.main
         (Module.app PRPi' Indirect))
-        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true) : ℝ) -
       Procedure.Pr (Module.app (Module.app IND.main ARP)
-        (DBounder Dist)).procedure () m (fun r _ => r = true)| ≤
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal :=
   PartialConclusion_of_region Dist _ (Finset.Subset.refl _) hDg D_ll m
 end
@@ -1607,13 +1607,13 @@ theorem Conclusion_of_region [Countable D]
       (SPRP_Oracles.f O).procedure.IsLossless → (SPRP_Oracles.fi O).procedure.IsLossless →
       (Module.app Dist O).procedure.IsLossless) →
     |(Procedure.Pr (Module.app (Module.app IND.main PRPi.PRPi)
-        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ) -
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true) : ℝ) -
       (Procedure.Pr (Module.app (Module.app IND.main ARP)
-        (DBounder Dist)).procedure () m (fun r _ => r = true) : ℝ)| ≤
+        (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true) : ℝ)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro D_ll
   haveI : Module.ECGlob Dist G := ⟨hDG⟩
-  rw [pr_PRPi_PRPi'_Indirect (DBounder Dist) (by fp_disjoint) m]
+  rw [pr_PRPi_PRPi'_Indirect (DBounder.distinguish Dist) (by fp_disjoint) m]
   exact PartialConclusion_of_region Dist G hDG hG D_ll m
 
 /-- EC's `lemma Conclusion (D <: Distinguisher {-PRPi, -ARP, -DBounder}) &m:
@@ -1629,8 +1629,8 @@ theorem Conclusion [Countable D] (Dist : Distinguisher) {R : Finset VariableName
     (m : VariableAssignment) :
     (∀ (O : SPRP_Oracles) [Module.Declared O R], islossless O.f → islossless O.fi →
       islossless (Module.app Dist O)) →
-    |Pr[ IND(PRPi.PRPi, DBounder(Dist)).main () @ &m : §res ] -
-      Pr[ IND(ARP, DBounder(Dist)).main () @ &m : §res ]| ≤
+    |Pr[ IND(PRPi.PRPi, DBounder.distinguish(Dist)).main () @ &m : §res ] -
+      Pr[ IND(ARP, DBounder.distinguish(Dist)).main () @ &m : §res ]| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro hll
   simp only [IND.apply_simp, IND.ModuleType.main.mk_simp]

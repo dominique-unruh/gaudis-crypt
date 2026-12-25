@@ -45,24 +45,27 @@ example (C : Coin) (h : ∀ (F <: Flip), islossless F.flip → islossless UseFli
 
 -- A distinguisher wrapped twice. Reducing the outer call can leave a
 -- substitution under a binder, but both wrappers have typed source expressions.
-abbrev Observer := Coin ×ₘ Coin →ₘ procmod () → Bool
+moduletype Observation {
+  proc run () → Bool;
+}
+abbrev Observer := Coin ×ₘ Coin →ₘ Observation
 global_var seen : Bool
 
 set_option linter.gaudisCrypt.using false in
-module Observe (A : Observer) using (C : Coin, D : Coin) : (procmod () → Bool) {
+module Observe (A : Observer) using (C : Coin, D : Coin) : Observation {
   proc run () : Bool {
     var b : Bool;
-    b <- call (Module.app A (Module.pair C D)) ();
+    b <- call A(C, D).run ();
     seen <- $b;
     return $b
   };
 }
 
 set_option linter.gaudisCrypt.using false in
-module Twice (A : Observer) using (C : Coin) : (procmod () → Bool) {
+module Twice (A : Observer) using (C : Coin) : Observation {
   proc run () : Bool {
     var b : Bool;
-    b <- call (Module.app (Observe A) (Module.pair (Module.app Wrap C) C)) ();
+    b <- call Observe(A, Wrap(C), C).run ();
     return $b
   };
 }

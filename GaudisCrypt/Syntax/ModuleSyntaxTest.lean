@@ -894,8 +894,12 @@ module Anon3 using (O : Counter) {
 example : Anon2.vars = Module.varset {Anon2.q.var} := rfl
 example : globalsOfModule Anon2 = {Anon2.q.var} := Anon2.globals_eq
 
--- An explicit procedure result keeps the interface of a higher-order caller.
-module ReadBoth using (O : Counter, P : Counter) : (procmod () → Nat) {
+-- A single-procedure functor returns a record, including its variable set.
+moduletype Runner {
+  proc run () → Nat;
+}
+
+module ReadBoth using (O : Counter, P : Counter) : Runner {
   proc run () : Nat {
     var n : Nat;
     _ <- call O.incr ();
@@ -903,20 +907,20 @@ module ReadBoth using (O : Counter, P : Counter) : (procmod () → Nat) {
     return $n + $other
   };
 }
-#check (ReadBoth : Counter ×ₘ Counter →ₘ procmod () → Nat)
+#check (ReadBoth : Counter ×ₘ Counter →ₘ Runner)
 example : globalsOfModule ReadBoth = {other.var} := ReadBoth.globals_eq
 
 -- A hole filled with an abstract functor applied to another functor leaves nested
 -- reductions. Its globals are bounded by those of the functor and its argument.
 set_option linter.gaudisCrypt.using false in
-module Wrap (A : Counter →ₘ procmod () → Nat) using (O : Counter) : (procmod () → Nat) {
+module Wrap (A : Counter →ₘ Runner) using (O : Counter) : Runner {
   proc run () : Nat {
     var n : Nat;
-    n <- call (Module.app A (Module.app G O)) ();
+    n <- call (Runner.run (Module.app A (Module.app G O))) ();
     return $n
   };
 }
-example (A : Counter →ₘ procmod () → Nat) :
+example (A : Counter →ₘ Runner) :
     globalsOfModule (Wrap A) ⊆ {G.w.var, C.x.var, other.var} ∪ globalsOfModule A :=
   Wrap.globals_subset A
 

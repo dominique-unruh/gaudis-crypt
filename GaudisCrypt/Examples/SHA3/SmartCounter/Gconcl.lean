@@ -26,7 +26,7 @@ Translation:
   for `D` is the hypothesis `Gext0Fresh D` (exception E13).
 * `G3(RO : F.RO)` and `G4(RO : F.RO)` take the module type `F.RO` (`F.RO_T`, exception E3).  Their
   inner modules depend on `RO` only: they are functors of `RO` (`G3.M`, `G3.S`, `G4.C`, `G4.S`);
-  `G3 D`, `G4 D` are the games' `distinguish`, with `D` a Lean parameter, and take EasyCrypt's
+  `G3.distinguish D`, `G4.distinguish D` are the games' `distinguish`, with `D` a Lean parameter, and take EasyCrypt's
   `d_in_t = unit` argument, so that they are `F.RO_Distinguisher`s (for `RO_LRO_D`).
 -/
 
@@ -221,7 +221,7 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
 -- EC's local `G3(RO).distinguish`, with `D` a Lean parameter (on purpose: `G3 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G3 (D : DISTINGUISHER) using (RO : F.RO_T) : (procmod (Unit) → Bool) {
+module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     _ <- call RO.init ();
@@ -272,7 +272,7 @@ declare module D <: DISTINGUISHER {-C, -Perm, -F.RO, -F.FRO, -S.m, -S.mi, -S.pat
 set_option maxHeartbeats 8000000 in
 /-- EC's `local equiv G2_G3: Eager(G2(DRestr(D))).main2 ~ G3(F.LRO).distinguish : ={glob D} ==>
 ={res}`. -/
-theorem G2_G3 : equiv[ Eager(G2(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
+theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
     ={glob D} ==> ={res} ] := by
   -- EC: proc;wp;call{1} RRO_resample_ll;inline *;wp.
   equiv_proc; stmt_wp
@@ -484,7 +484,7 @@ module G4.S using (RO : F.RO_T) : DPRIMITIVE {
 -- EC's local `G4(RO).distinguish`, with `D` a Lean parameter (on purpose: `G4 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G4 (D : DISTINGUISHER) using (RO : F.RO_T) : (procmod (Unit) → Bool) {
+module G4 (D : DISTINGUISHER) using (RO : F.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     _ <- call RO.init ();
@@ -653,7 +653,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   -- EC: apply (ler_trans _ _ _ (Real_G2 D D_ll &m)).
   refine le_trans (Gext.Real_G2(D, R) D_ll m) ?_
   -- EC: rewrite !(ler_add2l, ler_add2r);apply lerr_eq.
-  suffices e : Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] =
+  suffices e : Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m : §res ] =
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] by
     rw [e]
   -- EC: apply (eq_trans _ Pr[G3(F.LRO).distinguish() @ &m : res]);1:by byequiv G2_G3.
@@ -664,7 +664,8 @@ theorem Real_Ideal (m : VariableAssignment) :
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G3(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
   · symm
-    byequiv (F.FullEager.RO_LRO_D (G3 D) fun _ => BitWord.dunifin_ll)
+    simp only [G3.apply_simp, G3.ModuleType.distinguish.mk_simp]
+    byequiv (F.FullEager.RO_LRO_D (G3.distinguish D) fun _ => BitWord.dunifin_ll)
   -- EC: apply (eq_trans _ Pr[G4(F.RO ).distinguish() @ &m : res]);1:by byequiv G3_G4.
   refine Eq.trans (b := Pr[ G4(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
   · byequiv (G3_G4(D))
@@ -672,7 +673,8 @@ theorem Real_Ideal (m : VariableAssignment) :
   --     + byequiv (F.FullEager.RO_LRO_D G4 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G4(D, F.LRO).distinguish (()) @ &m : §res ]) ?_ ?_
-  · byequiv (F.FullEager.RO_LRO_D (G4 D) fun _ => BitWord.dunifin_ll)
+  · simp only [G4.apply_simp, G4.ModuleType.distinguish.mk_simp]
+    byequiv (F.FullEager.RO_LRO_D (G4.distinguish D) fun _ => BitWord.dunifin_ll)
   -- EC: by byequiv G4_Ideal.
   byequiv (G4_Ideal(D))
 

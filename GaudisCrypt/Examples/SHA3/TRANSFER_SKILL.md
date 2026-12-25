@@ -111,7 +111,7 @@ do better, deviate — and **document the deviation in the theorem's docstring**
 | `module M = { var x : t … }` | `global_var M.x : t` before `module M { … }` | Disjoint from every other variable by instance search. |
 | module variable whose type mentions only theory types | `module_var M.x : T` (`Syntax/ModuleVar.lean`) | It takes the theory's instance; `global_var` (in `Language/`, off-limits) does not. |
 | `module type T = { proc f(x : a) : b … }` | `moduletype T { proc f (x : a) -> b; … }` | A module type named like a module: suffix `_T` (E3). |
-| `module type A (F : Oracle) = { proc guess … }` | `abbrev A := Oracle →ₘ procmod (a) → b` | Implement this result with `module X using (F : Oracle) : (procmod (a) → b) { … }`. An unannotated module yields a record with a `vars` field, even for one procedure. |
+| `module type A (F : Oracle) = { proc guess … }` | `moduletype GuessResult { proc guess (x : a) → b; }` and `abbrev A := Oracle →ₘ GuessResult` | Declare `module X using (F : Oracle) : GuessResult { … }`. Every module returns a record with a `vars` field. If a library expects a procedure callback of type `Oracle →ₘ procmod (a) → b`, pass `X.guess`. |
 | `module type Adv (O : POracle) = { proc a1 … proc a2 … }` (several procedures, with an oracle) | `moduletype AdvProcs { proc a1 …; proc a2 …; }` + `abbrev Adv := POracle →ₘ AdvProcs` | Calls are `A(O).a1`, `A(O).a2`.  All call rules take them (2026-11-15, `br93.ec`): `equiv_call (_ : ={glob A, x, …})`, `(_ : ={…} ∧ I)`, `(_ : bad, I)`, pHL's `phoare_call`; see section 4. |
 | `local module G1 = M(A) with { var r … proc main [ … ] }` (module update) | the module written out: `module_var G1.r : T`, `module G1 using (A : Adv) { proc main … }` | No module-update syntax.  `A` is a parameter, the lemmas say `G1(A).main`. |
 | `module M (A : T, F : U) : V = { … }` | `module M using (A : T, F : U) : V { … }` | Procedures: `proc f (x : a) : b { var y : c; …; return e };` Reads are `$x`, writes `x <- e`, samplings `x <$ d`, calls `x <- call F.f ($a)`; booleans of props via `decide`; `open Classical in` before the module if needed. |
@@ -262,7 +262,7 @@ call to them).
 * Paths: `M(A, B(C)).f` is a term (`Syntax/ModuleApplicationSyntax.lean`); a head's explicit Lean
   parameters are filled first, so `D1(A, F)` = `Module.app (D1 A) F` (EC's partial application).
   A module without a module type (EC's `module Eager(D) = { proc main1 …; proc main2 … }`):
-  `Eager(G2(DRestr(D))).main1` is the procedure module `Eager.main1 (G2 (DRestr D))`; its
+  `Eager(G2.distinguish(DRestr(D))).main1` is the procedure module `Eager.main1 (G2.distinguish (DRestr D))`; its
   parameter names are found through abbreviations (a pilot's `abbrev Eager.main1 := PROM.…`).
   Mathlib's token `C(` breaks `C(P)`: write `«C»(P)`.
 * Calls: EC's `x <@ M.f(a)` is `x <- call M.f (a)` also in a block of statements outside a

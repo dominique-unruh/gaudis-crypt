@@ -25,7 +25,7 @@ Translation:
 
 * `clone export Gcol as Gcol0` clones a theory without parameters: it is `Gcol`, opened.
 * `G2(D, HS)`: its inner modules `M`, `S` depend on `HS` only: they are the functors `G2.M`, `G2.S`
-  of `HS`.  `G2 D` is the `FRO` distinguisher, with `D` a Lean parameter.
+  of `HS`.  `G2.distinguish D` is the `FRO` distinguisher, with `D` a Lean parameter.
 * `clone include EagerCore` is an `export` of the names `Eager`, `RRO` of the clone `ROhandle`'s
   `FullEager`.
 * The local module `ReSample`'s variable `count` is the lens parameter `ReSample_count` of the
@@ -181,7 +181,7 @@ module G2.S using (HS : HFRO) : DPRIMITIVE {
 -- EC's `G2(D, HS).distinguish`, with `D` a Lean parameter (on purpose: `G2 D` is an `FRO`
 -- distinguisher); its argument is EasyCrypt's `d_in_t = unit`
 set_option linter.gaudisCrypt.using false in
-module G2 (D : DISTINGUISHER) using (HS : HFRO) : (procmod (Unit) → Bool) {
+module G2 (D : DISTINGUISHER) using (HS : HFRO) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     F.RO.m <- (FMap.empty : FMap (List block) block);
@@ -362,7 +362,7 @@ set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, the eleven-variable invariant
 /-- EC's `equiv G1_G2 : G1(DRestr(D)).main ~ Eager(G2(DRestr(D))).main1 : ={glob D} ==> ={res} /\
 inv_ext1 G1.bext{1} G1.bext{2} G1.m{2} G1.mi{2} FRO.m{2}`. -/
-theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2(DRestr(D))).main1 :
+theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).main1 :
     ={glob D} ==> ={res} ∧ inv_ext1 §G1.bext{1} §G1.bext{2} §G1.m{2} §G1.mi{2} §FRO.m{2} ] := by
   -- EC: proc;inline{2} FRO.init G2(D, FRO).distinguish;wp.
   --     inline*;wp.
@@ -622,8 +622,8 @@ module ReSample {
 }
 
 -- EC's `Gext.resample`
-module Gext.resample : (procmod () → Unit) {
-  proc resample () : Unit {
+module Gext.resample {
+  proc main () : Unit {
     _ <- call Iter(ReSample).iter
       ((FMap.fdom (FMap.restr Unknown ($FRO.m : FMap handle (capacity × flag)))).toList);
     return ()
@@ -767,7 +767,7 @@ module Gext (D : DISTINGUISHER) {
     G1.paths <- FMap.set (FMap.empty : FMap capacity (List block × block)) c0 ([], b0);
     G1.chandle <- 1;
     b <- call DRestr(D, Gext.M, Gext.S).distinguish ();
-    _ <- call Gext.resample ();
+    _ <- call Gext.resample.main ();
     return $b
   };
 }
@@ -1042,7 +1042,7 @@ set_option maxHeartbeats 8000000 in
 /-- EC's `local equiv EG2_Gext : Eager(G2(DRestr(D))).main2 ~ Gext.distinguish : ={glob D} ==>
 ReSample.count{2} <= max_size /\ ((G1.bext{1} \/ inv_ext G1.m{1} G1.mi{1} FRO.m{1}) =>
 G1.bext{2})`. -/
-theorem EG2_Gext : equiv[ Eager(G2(DRestr(D))).main2 ~ Gext(D).distinguish :
+theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).distinguish :
     ={glob D} ==> §ReSample.count{2} ≤ max_size ∧
       ((§G1.bext{1} ∨ inv_ext §G1.m{1} §G1.mi{1} §FRO.m{1}) → §G1.bext{2}) ] := by
   -- EC: proc;inline *;wp.
@@ -1387,28 +1387,28 @@ Pr[Eager(G2(DRestr(D))).main2() @ &m: res] + (max_size ^ 2 - max_size)%r / 2%r *
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Real_G2 (m : VariableAssignment) :
     Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
-      Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] +
+      Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
   refine le_trans (Handle.Real_G1(D, R) D_ll m) ?_
   -- The equality underlying EC's two uses of `Eager_1_2 (G2(DRestr(D)))`.
-  have e12 : procedureDenotation (Eager(G2(DRestr(D))).main2).procedure () =
-      procedureDenotation (Eager(G2(DRestr(D))).main1).procedure () := by
+  have e12 : procedureDenotation (Eager(G2.distinguish(DRestr(D))).main2).procedure () =
+      procedureDenotation (Eager(G2.distinguish(DRestr(D))).main1).procedure () := by
     simp only [Eager, FullRO.FullEager.Eager, FullRO.FullEager.Eager.ModuleType.main1.mk_simp,
       FullRO.FullEager.Eager.ModuleType.main2.mk_simp]
     exact ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll)
-      (G2 (DRestr D)) (by ec_module) (by fp_disjoint) ()
+      (G2.distinguish (DRestr D)) (by ec_module) (by fp_disjoint) ()
   -- EC: do !apply ler_add => //.
   --     + have ->: Pr[G1(DRestr(D)).main() @ &m : res] =
   --                Pr[Eager(G2(DRestr(D))).main1() @ &m : res].
   --       + by byequiv (G1_G2 D).
   --       by apply lerr_eq;byequiv (Eager_1_2 (G2(DRestr(D)))).
   have h1 : Pr[ G1(DRestr(D)).main () @ &m : §res ] =
-      Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m : §res ] := by
+      Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m : §res ] := by
     have : Pr[ G1(DRestr(D)).main () @ &m : §res ] =
-        Pr[ Eager(G2(DRestr(D))).main1 (()) @ &m : §res ] := by
+        Pr[ Eager(G2.distinguish(DRestr(D))).main1 (()) @ &m : §res ] := by
       byequiv (G1_G2(D))
     rw [this]
     unfold Procedure.Pr
@@ -1425,12 +1425,12 @@ theorem Real_G2 (m : VariableAssignment) :
   --     byequiv EG2_Gext=>//#.
   have h3 : Pr[ G1(DRestr(D)).main () @ &m : §G1.bext ] ≤
       (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
-    refine le_trans (b := Pr[ Eager(G2(DRestr(D))).main1 (()) @ &m :
+    refine le_trans (b := Pr[ Eager(G2.distinguish(DRestr(D))).main1 (()) @ &m :
       §G1.bext ∨ inv_ext §G1.m §G1.mi §FRO.m ]) ?_ ?_
     · byequiv (G1_G2(D))
       --     (EC's `//#`: `inv_ext1` is the implication)
       exact fun _ _ _ _ h hb => h.2 hb
-    refine le_trans (b := Pr[ Eager(G2(DRestr(D))).main2 (()) @ &m :
+    refine le_trans (b := Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m :
       §G1.bext ∨ inv_ext §G1.m §G1.mi §FRO.m ]) ?_ ?_
     · apply le_of_eq
       unfold Procedure.Pr

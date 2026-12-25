@@ -442,7 +442,7 @@ module_subtype Switching.PRPSec.SPRP_Oracles <: DPRIMITIVE
 -- EC's `local module (D' : PRPSec.Distinguisher) (P' : PRPSec.SPRP_Oracles)`, `D` a Lean
 -- parameter (as `DRestr`)
 set_option linter.gaudisCrypt.using false in
-module D' (D : DISTINGUISHER) using (P' : Switching.PRPSec.SPRP_Oracles) : (procmod () → Bool) {
+module D' (D : DISTINGUISHER) using (P' : Switching.PRPSec.SPRP_Oracles) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Redo.init ();
@@ -466,8 +466,8 @@ set_option maxHeartbeats 8000000 in
 Pr[PRPSec.IND(P,D').main() @ &m: res] = Pr[PRPSec.IND(P,DBounder(D')).main() @ &m: res]`. -/
 theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Redo}),
     ∀ m : VariableAssignment,
-    Pr[ Switching.PRPSec.IND(P, D'(D)).main () @ &m : §res ] =
-      Pr[ Switching.PRPSec.IND(P, DBounder(D'(D))).main () @ &m : §res ] := by
+    Pr[ Switching.PRPSec.IND(P, D'.distinguish(D)).main () @ &m : §res ] =
+      Pr[ Switching.PRPSec.IND(P, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
   intro P _ m
   byequiv; equiv_proc; stmt_inline*; stmt_wp
   equiv_call (_ : ={glob C, glob P, glob Redo} ∧ all_prefixes §Redo.prefixes{2} ∧
@@ -808,7 +808,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     · phoare_auto
   apply le_trans (Pr_restr(Perm, SqueezelessSponge, D, R) p_ll pi_ll f_ll D_ll m)
   have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, DRestr(D)).main () @ &m : §res ] =
-      Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder(D'(D))).main () @ &m : §res ] := by
+      Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
     rw [← DoubleBounding(D, PRPi.PRPi) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §Perm.m{1} = §PRPi.PRPi.m{2} ∧
@@ -818,7 +818,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     all_goals auto_close
   simp only [e1]
   have e2 : Pr[ (CF (DRestr D)) () @ &m : §res ] =
-      Pr[ Switching.PRPSec.IND(ARP, DBounder(D'(D))).main () @ &m : §res ] := by
+      Pr[ Switching.PRPSec.IND(ARP, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
     rw [← DoubleBounding(D, ARP) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §PF.m{1} = §ARP.m{2} ∧
@@ -826,7 +826,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     all_goals try (equiv_proc; stmt_inline*)
     all_goals sim (_ : §PF.m{1} = §ARP.m{2} ∧ §PF.mi{1} = §ARP.mi{2})
   simp only [e2]
-  have := Switching.Conclusion(D'(D),
+  have := Switching.Conclusion(D'.distinguish(D),
     (R ∪ {Lens.globalVarName C.c, Lens.globalVarName C.queries, Lens.globalVarName Redo.prefixes}))
     m ?D'_ll
   -- EC's `smt()`

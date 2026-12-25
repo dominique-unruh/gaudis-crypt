@@ -120,7 +120,7 @@ module Squeeze using (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY {
 
 -- EC's `A(D : DISTINGUISHER) : SLCommon.DISTINGUISHER`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module A (D : DISTINGUISHER) using (F : SLCommon.DFUNCTIONALITY, P : SLCommon.DPRIMITIVE) : (procmod () → Bool) {
+module A (D : DISTINGUISHER) using (F : SLCommon.DFUNCTIONALITY, P : SLCommon.DPRIMITIVE) : SLCommon.DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call BlockSponge.C.init ();
@@ -1612,7 +1612,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
 --   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
 set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
+module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish;
 }
 
@@ -1620,7 +1620,7 @@ module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool
 --   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish }`
 set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
+module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
 }
 
@@ -1679,7 +1679,7 @@ module FValid using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
 -- EC's local `DValid(D)(F)(P) = D(FValid(F), P)`, with `D` a Lean parameter; used as a
 -- `DISTINGUISHER`: its procedure is the alias `proc distinguish = D(FValid(F), P).distinguish`
 set_option linter.gaudisCrypt.using false in
-module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish = D(FValid(F), P).distinguish;
 }
 
@@ -2429,7 +2429,7 @@ theorem equiv_L4_ideal :
 -- its own (exception E5), and `L4`'s simulator is `S2`
 set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool) {
+module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(FValid(DSqueeze2(F, F2.RO))),
     PC(S2(DSqueeze2(F, F2.RO)))).distinguish;
 }
@@ -2438,7 +2438,7 @@ module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) : (procmod () → Bool
 --   D(FC(FValid(DSqueeze2(F.LRO, F2))), PC(S(Last(DSqueeze2(F.LRO, F2)))))` (as `D5`)
 set_option maxHeartbeats 2000000 in
 set_option linter.gaudisCrypt.using false in
-module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) : (procmod () → Bool) {
+module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) {
   proc distinguish = D(FC(FValid(DSqueeze2(SLCommon.F.LRO, F2'))),
     PC(S2(DSqueeze2(SLCommon.F.LRO, F2')))).distinguish;
 }
@@ -2483,7 +2483,7 @@ theorem equiv_ideal :
       Pr[ L2(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D2 D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D2.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: have->:Pr[IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res] =
   --       Pr[L4(D,F.LRO,F2.LRO).distinguish() @ &m : res].
   --     + by rewrite eq_sym;byequiv(equiv_L4_ideal D)=>//=.
@@ -2507,11 +2507,11 @@ theorem equiv_ideal :
         Pr[ L4(D, SLCommon.F.LRO, F2.RO).distinguish () @ &m : §res ] := by
       --     (EC's first `sp`: nothing to do here)
       byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-      equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5 D) fun _ => BitWord.dunifin_ll); ec_auto
+      equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
     refine e5a.trans ?_
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (F2.FullEager.RO_LRO_D (D6 D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (F2.FullEager.RO_LRO_D (D6.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: have<-:Pr[L3(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L4(D, F.RO, F2.RO).distinguish() @ &m : res].
   --     + by byequiv(equiv_L3_L4 D)=>//=.
@@ -2533,7 +2533,7 @@ theorem equiv_ideal :
       Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D3 D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D3.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
   -- EC: rewrite eq_sym.
   --     by byequiv(Ideal_equiv_valid D).
   have e9 : Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] =
@@ -4401,7 +4401,7 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
 
 -- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call D(F, P).distinguish ();
@@ -4805,7 +4805,7 @@ module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
 -- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
 -- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
 set_option linter.gaudisCrypt.using false in
-module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) : (procmod (Unit) → Bool) {
+module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
     b <- call BlockSponge.Experiment(BlockSponge.BIRO.IRO,
@@ -5133,7 +5133,8 @@ theorem Simplify_simulator : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO
     byequiv; equiv_proc; stmt_inline*; sim
   rw [b1, b2]
   -- EC: by byequiv(RO_LRO_D L _)=> //=; exact/dunifin_ll.
-  byequiv (IRO2.FullEager.RO_LRO_D (LF D) fun _ => BitWord.dunifin_ll)
+  simp only [LF.apply_simp, LF.ModuleType.distinguish.mk_simp]
+  byequiv (IRO2.FullEager.RO_LRO_D (LF.distinguish D) fun _ => BitWord.dunifin_ll)
 
 end Simplify_Simulator
 

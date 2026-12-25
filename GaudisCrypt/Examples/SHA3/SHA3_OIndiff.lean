@@ -228,7 +228,7 @@ module OPC using (P : ODPRIMITIVE) : OPRIMITIVE {
 
 -- EC's `ODRestr(D)(F)(P)`, with `D` a Lean parameter so that `ODRestr D` is an `ODISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module ODRestr (D : ODISTINGUISHER) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
+module ODRestr (D : ODISTINGUISHER) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Counter.init ();
@@ -266,7 +266,7 @@ module DPSome using (P : DPRIMITIVE) : ODPRIMITIVE {
 -- EC's local `(OD (D : ODISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY) (P : DPRIMITIVE)`,
 -- with `D` a Lean parameter so that `OD D` is a `DISTINGUISHER`
 set_option linter.gaudisCrypt.using false in
-module OD (D : ODISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module OD (D : ODISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call Counter.init ();

@@ -10,13 +10,12 @@ unchanged.
 
 ## Framework changes
 
-**[Module syntax](../../GaudisCrypt/Syntax/ModuleSyntax.lean).** A module with
-an explicit `procmod` result can return its one procedure directly. This lets a
-wrapper such as `DRestr` satisfy the same procedure interface as the distinguisher
-it wraps. The elaborator requires exactly one procedure and no module variables
-for this form. Inferred records still retain their variables. When a functor
-calls another functor, generation of `globals_subset` now follows nested
-reductions and composes the proved inclusions. When normalization rearranges
+**[Module syntax](../../GaudisCrypt/Syntax/ModuleSyntax.lean).**
+Single-procedure modules follow Dominique’s record convention, including the
+`vars` field. SHA-3 uses named result types such as `DistResult` and passes
+`.distinguish` or `.guess` to libraries that expect a procedure callback.
+When a functor calls another functor, generation of `globals_subset` now follows
+nested reductions and composes the proved inclusions. When normalization rearranges
 a set, the elaborator tries to prove equality by membership first. This avoids
 unfolding whole modules during a failed reflexivity check.
 
@@ -62,7 +61,7 @@ expression.
 
 ## Verification
 
-All 40 SHA-3 targets imported by `GaudisCrypt.lean` and nine regression targets
+All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 14 regression targets
 built. Lean reported only `propext`, `Classical.choice`, and `Quot.sound` for
 29 checked results, including the final security theorems. Lean also confirmed
 that the elaborator generated both `Gcol.globals_eq` and `G2.globals_eq`.

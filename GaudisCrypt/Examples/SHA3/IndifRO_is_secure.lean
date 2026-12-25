@@ -128,7 +128,7 @@ module FM using (C : CONSTRUCTION, P : PRIMITIVE) : SRO.RO.RO_T {
   };
 }
 
-module DColl (A : AdvCollision) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module DColl (A : AdvCollision) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish = Collision(A, FInit(F)).main;
 }
 
@@ -180,7 +180,7 @@ end Collision
 
 module_var DPre.h : f_out
 
-module DPre (A : AdvPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module DPre (A : AdvPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call Preimage(A, FInit(F)).main ($DPre.h);
@@ -238,7 +238,7 @@ end Preimage
 
 module_var D2Pre.m2 : f_in
 
-module D2Pre (A : AdvSecondPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module D2Pre (A : AdvSecondPreimage) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
     b <- call SecondPreimage(A, FInit(F)).main ($D2Pre.m2);

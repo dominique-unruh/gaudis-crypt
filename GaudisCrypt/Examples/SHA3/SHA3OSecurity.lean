@@ -560,7 +560,7 @@ module ExtendOutput using (F : SORO.RF_T) {
 -- (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
+module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash : f_out, hash' : Option f_out, m : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -576,7 +576,7 @@ module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIM
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_P1 (A : SH.AdvPreimage) using (F : SORO.Oracle) : (procmod (f_out) → (List Bool)) {
+module SORO_P1 (A : SH.AdvPreimage) using (F : SORO.Oracle) {
   proc guess (h : f_out) : (List Bool) {
     var mi : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -1284,14 +1284,14 @@ theorem eq_eager_ideal2 :
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Dist (A : SH.AdvPreimage) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P1Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -1491,7 +1491,8 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
+  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -1500,8 +1501,8 @@ theorem eager_ideal (m : VariableAssignment) :
 set_option maxHeartbeats 40000000 in
 -- The equivalence runs through the adversary's oracle calls and the RF sampling loop.
 private theorem rfList_eq_rfWhile (m : VariableAssignment) :
-    Pr[ SORO.Preimage(SORO_P1(A), RFList).main () @ &m : §res ] =
-    Pr[ SORO.Preimage(SORO_P1(A), RFWhile).main () @ &m : §res ] := by
+    Pr[ SORO.Preimage(SORO_P1.guess(A), RFList).main () @ &m : §res ] =
+    Pr[ SORO.Preimage(SORO_P1.guess(A), RFWhile).main () @ &m : §res ] := by
   -- EC: + byequiv(: ={glob A} ==> _)=>//=; proc.
   byequiv; equiv_proc
   -- EC: swap 1.
@@ -1740,7 +1741,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal_2 (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Preimage(SORO_P1(A), RFList).main () @ &m : §res ] := by
+    Pr[ SORO.Preimage(SORO_P1.guess(A), RFList).main () @ &m : §res ] := by
   rw [rfList_eq_rfWhile A m, eager_ideal A m, extendSample_eq_extendOutputSize A m]
   -- EC: byequiv=> //=; proc.
   byequiv
@@ -1945,7 +1946,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P1Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Preimage(SORO_P1(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
+    Pr[ SORO.Preimage(SORO_P1.guess(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
   refine (rw_ideal_2 A m).trans ?_
   -- EC: byequiv(: ={glob A} ==> _) => //=; proc; inline*; sp; wp.
@@ -2107,9 +2108,7 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_preimage_resistant (SORO_P1(A)) &m)).
   --     (EC checks `SORO_P1(A)` against the restriction of `RO_is_preimage_resistant`)
-  refine (SORO.RO_is_preimage_resistant(SORO_P1(A)) m).trans ?_
-  -- The generated globals_subset lemma carries the section's parser instance.
-  case inst => infer_instance
+  refine (SORO.RO_is_preimage_resistant(SORO_P1.guess(A)) m).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
   exact le_rfl
@@ -2252,7 +2251,7 @@ global_var Dist_of_P2Adv.m : List Bool
 -- (F : ODFUNCTIONALITY) (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
+module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash : Option f_out, hash' : Option f_out, m' : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -2268,7 +2267,7 @@ module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : 
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) : (procmod (List Bool) → (List Bool)) {
+module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) {
   proc guess (m : List Bool) : (List Bool) {
     var mi : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -2284,14 +2283,14 @@ module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) : (procmod (Li
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Dist (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P2Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Game (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -2680,7 +2679,8 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
+  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -2689,8 +2689,8 @@ theorem eager_ideal (m : VariableAssignment) :
 set_option maxHeartbeats 40000000 in
 -- The equivalence runs through the adversary's oracle calls and the RF sampling loop.
 private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
-    Pr[ SORO.SecondPreimage(SORO_P2(A), RFList).main (mess) @ &m : §res ] =
-    Pr[ SORO.SecondPreimage(SORO_P2(A), RFWhile).main (mess) @ &m : §res ] := by
+    Pr[ SORO.SecondPreimage(SORO_P2.guess(A), RFList).main (mess) @ &m : §res ] =
+    Pr[ SORO.SecondPreimage(SORO_P2.guess(A), RFWhile).main (mess) @ &m : §res ] := by
   -- EC: + byequiv(: ={glob A, arg} /\ arg{1} = mess ==> _)=>//=; proc.
   --       inline{1} 1; inline{2} 1; sp.  (five times)
   byequiv; equiv_proc
@@ -2886,7 +2886,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.SecondPreimage(SORO_P2(A), RFList).main (mess) @ &m : §res ] := by
+    Pr[ SORO.SecondPreimage(SORO_P2.guess(A), RFList).main (mess) @ &m : §res ] := by
   -- EC: move=> Heq.
   intro Heq
   rw [rfList_eq_rfWhile A m mess, eager_ideal A m, extendSample_eq_extendOutputSize A m]
@@ -2894,7 +2894,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
   --     (the fact `Heq` about `&m` is in the precondition; the right game's parameter is named)
   byequiv (?last : equiv[ OIndif(ExtendSample(FSome(IRO)),
       OSimulator(ExtendOutputSize(FSetSize(FSome(IRO)))),
-      ODRestr(Dist_of_P2Adv(A))).main () ~ SORO.SecondPreimage(SORO_P2(A), RFWhile).main (m1) :
+      ODRestr(Dist_of_P2Adv(A))).main () ~ SORO.SecondPreimage(SORO_P2.guess(A), RFWhile).main (m1) :
     §allGlobals{1} = §allGlobals{2} ∧ §Dist_of_P2Adv.m{1} = mess ∧ §m1{2} = mess ==>
     (§res{1} → §res{2}) ])
   case last =>
@@ -3158,7 +3158,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     Dist_of_P2Adv.m.get m = mess →
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_P2Adv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.SecondPreimage(SORO_P2(A), SORO.RF(SORO.RO.RO)).main (mess) @ &m : §res ] := by
+    Pr[ SORO.SecondPreimage(SORO_P2.guess(A), SORO.RF(SORO.RO.RO)).main (mess) @ &m : §res ] := by
   -- EC: move=> Heq.
   intro Heq
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m mess Heq)).
@@ -3335,8 +3335,7 @@ theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_second_preimage_resistant (SORO_P2(A)) &m mess)).
   --     (EC checks `SORO_P2(A)` against the restriction of `RO_is_second_preimage_resistant`)
-  refine (SORO.RO_is_second_preimage_resistant(SORO_P2(A)) m mess).trans ?_
-  case inst => infer_instance
+  refine (SORO.RO_is_second_preimage_resistant(SORO_P2.guess(A)) m mess).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv, ← doutE1 default]
   exact le_rfl
@@ -3556,7 +3555,7 @@ open GaudisCrypt.SHA3.SHA3OSecurity (inv eq_extend_size)
 -- is not used in EC: not declared)
 open Classical in
 set_option linter.gaudisCrypt.using false in
-module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : (procmod () → Bool) {
+module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash1 : Option f_out, hash2 : Option f_out, m1 : List Bool, m2 : List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -3572,7 +3571,7 @@ module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODP
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
 set_option linter.gaudisCrypt.using false in
-module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) : (procmod () → (List Bool × List Bool)) {
+module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) {
   proc guess () : (List Bool × List Bool) {
     var mi : List Bool × List Bool;
     Log.m <- (FMap.empty : FMap (List Bool × ℤ) Bool);
@@ -3587,14 +3586,14 @@ module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) : (procmod () →
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Dist (A : SH.AdvCollision) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Dist (A : SH.AdvCollision) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_CollAdv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module Game (A : SH.AdvCollision) using (F : Eager.RO_T) : (procmod () → Bool) {
+module Game (A : SH.AdvCollision) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
     _ <- call OSimulator(FSome(Fill_In(F))).init ();
@@ -3817,7 +3816,8 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  equiv_call (Eager.FullEager.RO_LRO_D (Dist A) fun _ => dbool_ll)
+  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
+  equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
 
@@ -3826,8 +3826,8 @@ theorem eager_ideal (m : VariableAssignment) :
 set_option maxHeartbeats 40000000 in
 -- The equivalence runs through the adversary's oracle calls and the RF sampling loop.
 private theorem rfList_eq_rfWhile (m : VariableAssignment) :
-    Pr[ SORO.Collision(SORO_Coll(A), RFList).main () @ &m : §res ] =
-    Pr[ SORO.Collision(SORO_Coll(A), RFWhile).main () @ &m : §res ] := by
+    Pr[ SORO.Collision(SORO_Coll.guess(A), RFList).main () @ &m : §res ] =
+    Pr[ SORO.Collision(SORO_Coll.guess(A), RFWhile).main () @ &m : §res ] := by
   -- EC: + byequiv(: ={glob A, arg} ==> _)=>//=; proc.
   --       inline{1} 1; inline{2} 1; sp.  (five times)
   byequiv; equiv_proc
@@ -4020,7 +4020,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal_2 (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Collision(SORO_Coll(A), RFList).main () @ &m : §res ] := by
+    Pr[ SORO.Collision(SORO_Coll.guess(A), RFList).main () @ &m : §res ] := by
   rw [rfList_eq_rfWhile A m, eager_ideal A m, extendSample_eq_extendOutputSize A m]
   -- EC: byequiv=> //=; proc.
   byequiv
@@ -4278,7 +4278,7 @@ set_option maxHeartbeats 40000000 in
 theorem rw_ideal (m : VariableAssignment) :
     Pr[ OIndif(FSome(IRO), OSimulator(FSome(IRO)),
         ODRestr(Dist_of_CollAdv(A))).main () @ &m : §res ] ≤
-    Pr[ SORO.Collision(SORO_Coll(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
+    Pr[ SORO.Collision(SORO_Coll.guess(A), SORO.RF(SORO.RO.RO)).main () @ &m : §res ] := by
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _ (rw_ideal_2 &m)).
   refine (rw_ideal_2 A m).trans ?_
   -- EC: byequiv(: ={glob A} ==> _) => //=; proc; inline*; sp; wp.
@@ -4450,8 +4450,7 @@ theorem leq_ideal (m : VariableAssignment) :
   -- EC: rewrite (StdOrder.RealOrder.ler_trans _ _ _
   --       (RO_is_collision_resistant (SORO_Coll(A)) &m)).
   --     (EC checks `SORO_Coll(A)` against the restriction of `RO_is_collision_resistant`)
-  refine (SORO.RO_is_collision_resistant(SORO_Coll(A)) m).trans ?_
-  case inst => infer_instance
+  refine (SORO.RO_is_collision_resistant(SORO_Coll.guess(A)) m).trans ?_
   -- EC: by rewrite doutE1.
   rw [div_eq_mul_inv _ ((2 : ℝ) ^ size_out), ← doutE1 default]
   exact le_rfl

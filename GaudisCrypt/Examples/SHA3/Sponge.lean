@@ -173,7 +173,7 @@ Deviations, all from the old declarations or the closers:
 * Variables of *local* clones (`ERO` in `HybridIRO`, `HIRO` in the last section) are fresh for
   the section's modules in EC; here the restrictions of the declared modules name them.
 * A local module that uses its section's declared module (`RODist`, `HybridIRODist`) takes it as
-  a Lean parameter: `RODist(D)`, `HybridIRODist(BlockSim, Dist)`.
+  a Lean parameter: `RODist.distinguish(D)`, `HybridIRODist.distinguish(BlockSim, Dist)`.
 * EasyCrypt's `proc distinguish()` is a `RO_Distinguisher`, whose procedure takes `unit`; here
   `RODist`'s `distinguish` takes that `Unit` parameter.
 -/
@@ -395,7 +395,7 @@ module RaiseFun using (F : BlockSponge.DFUNCTIONALITY) : DFUNCTIONALITY {
 -- alias (since 2026-12-05; before, it called `D`, exception E5)
 set_option linter.gaudisCrypt.using false in
 module LowerDist (D : DISTINGUISHER)
-    using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) : (procmod () → Bool) {
+    using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish = D(RaiseFun(F), P).distinguish;
 }
 
@@ -734,7 +734,7 @@ theorem HIRO_RO_HybridIROEager_f :
 -- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
 -- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
 set_option linter.gaudisCrypt.using false in
-module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) : (procmod (Unit) → Bool) {
+module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
   proc distinguish (_x : Unit) : Bool {
     var b : Bool;
     b <- call D(HIRO(RO)).distinguish ();
@@ -747,7 +747,7 @@ Pr[HybridIROExper(HybridIROLazy, D).main() @ &m : res] =
 Pr[EROExper(LRO, RODist).main() @ &m : res]`. -/
 theorem Exper_HybridIROLazy_LRO (m : VariableAssignment) :
     Pr[ HybridIROExper(HybridIROLazy, D).main () @ &m : §res ] =
-      Pr[ EROExper(ERO.LRO, RODist(D)).main () @ &m : §res ] := by
+      Pr[ EROExper(ERO.LRO, RODist.distinguish(D)).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc; inline*; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp
   -- EC: seq 1 1 : (={glob D} /\ HybridIROLazy.mp{1} = ERO.RO.m{2}); first auto.
@@ -765,7 +765,7 @@ theorem Exper_HybridIROLazy_LRO (m : VariableAssignment) :
 Pr[EROExper(ERO.RO, RODist).main() @ &m : res] =
 Pr[HybridIROExper(HybridIROEager, D).main() @ &m : res]`. -/
 theorem Exper_RO_HybridIROEager (m : VariableAssignment) :
-    Pr[ EROExper(ERO.RO, RODist(D)).main () @ &m : §res ] =
+    Pr[ EROExper(ERO.RO, RODist.distinguish(D)).main () @ &m : §res ] =
       Pr[ HybridIROExper(HybridIROEager, D).main () @ &m : §res ] := by
   -- EC: byequiv=> //; proc; inline*; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp
@@ -785,7 +785,7 @@ theorem HybridIROExper_Lazy_Eager' (m : VariableAssignment) :
     Pr[ HybridIROExper(HybridIROLazy, D).main () @ &m : §res ] =
       Pr[ HybridIROExper(HybridIROEager, D).main () @ &m : §res ] := by
   -- EC: by rewrite (Exper_HybridIROLazy_LRO &m) (LRO_RO RODist &m) (Exper_RO_HybridIROEager &m).
-  rw [Exper_HybridIROLazy_LRO D m, LRO_RO(RODist(D)) m,
+  rw [Exper_HybridIROLazy_LRO D m, LRO_RO(RODist.distinguish(D)) m,
     Exper_RO_HybridIROEager D m]
 
 end
@@ -3307,7 +3307,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
 omit R in
 set_option linter.gaudisCrypt.using false in
 module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
-    using (HI : HybridIRO.HYBRID_IRO) : (procmod () → Bool) {
+    using (HI : HybridIRO.HYBRID_IRO) {
   proc distinguish () : Bool {
     var b : Bool;
     _ <- call BlockSim(HybridIRO.LowerHybridIRO(HI)).init ();
@@ -3326,7 +3326,7 @@ Pr[HIRO.HybridIROExper(HIRO.HybridIROLazy, HybridIRODist).main() @ &m : res]`. -
 theorem Experiment_HybridIROExper_Lazy (m : VariableAssignment) :
     Pr[ Experiment(RaiseHybridIRO(HybridIRO.HybridIROLazy),
         BlockSim(LowerHybridIRO(HybridIRO.HybridIROLazy)), Dist).main () @ &m : §res ] =
-      Pr[ HybridIROExper(HybridIRO.HybridIROLazy, HybridIRODist(BlockSim, Dist)).main ()
+      Pr[ HybridIROExper(HybridIRO.HybridIROLazy, HybridIRODist.distinguish(BlockSim, Dist)).main ()
         @ &m : §res ] := by
   -- EC: byequiv=> //; proc; inline*.
   byequiv; equiv_proc; stmt_inline*
@@ -3348,7 +3348,7 @@ Pr[HIRO.HybridIROExper(HIRO.HybridIROEager, HybridIRODist).main() @ &m : res] =
 Pr[Experiment(HIRO.RaiseHybridIRO(HIRO.HybridIROEager),
 BlockSim(HIRO.LowerHybridIRO(HIRO.HybridIROEager)), Dist).main() @ &m : res]`. -/
 theorem HybridIROExper_Experiment_Eager (m : VariableAssignment) :
-    Pr[ HybridIROExper(HybridIRO.HybridIROEager, HybridIRODist(BlockSim, Dist)).main ()
+    Pr[ HybridIROExper(HybridIRO.HybridIROEager, HybridIRODist.distinguish(BlockSim, Dist)).main ()
         @ &m : §res ] =
       Pr[ Experiment(RaiseHybridIRO(HybridIRO.HybridIROEager),
         BlockSim(LowerHybridIRO(HybridIRO.HybridIROEager)), Dist).main () @ &m : §res ] := by
@@ -3383,7 +3383,7 @@ theorem Experiment_Hybrid_Lazy_Eager (m : VariableAssignment) :
   --       (HIRO.HybridIROExper_Lazy_Eager HybridIRODist &m)
   --       (HybridIROExper_Experiment_Eager &m).
   rw [Experiment_HybridIROExper_Lazy BlockSim Dist BlockSim_init m,
-    HybridIRO.HybridIROExper_Lazy_Eager(HybridIRODist(BlockSim, Dist)) m,
+    HybridIRO.HybridIROExper_Lazy_Eager(HybridIRODist.distinguish(BlockSim, Dist)) m,
     HybridIROExper_Experiment_Eager BlockSim Dist BlockSim_init m]
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO (RaiseHybridIRO LowerHybridIRO eager_invar) in

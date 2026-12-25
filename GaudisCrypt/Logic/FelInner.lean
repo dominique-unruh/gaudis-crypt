@@ -348,20 +348,25 @@ elab_rules (kind := felInner) : tactic
       procGoals := procGoals.push fo.mvarId!
       let st ← g.withContext do mkAppM ``FelProc.ewp_le #[fo]
       steps := steps.push (st, ← g.withContext (inferType st))
-    -- the rule
+    -- For A(O).f, apply the same rule to the composite of the accessor and A.
+    -- The accessor is pure, so only A needs a disjointness proof.
+    let acc? ← accessorOfCall? ty callee
+    let extS ← Term.exprToSyntax ext
+    let (_, repr, disj) ← accPieces acc? extS (← `(?hdisj))
+    if let some (U, _) := acc? then
+      let US ← Term.exprToSyntax U
+      evalTactic (← `(tactic| rw [← ($US).apply_simp, ← Module.app_comp]))
     let stx ← if k == 1 then
       `(tactic| refine phoareStmt_fel_inner (L := $(← Term.exprToSyntax L))
         (cntr := $(← Term.exprToSyntax cntr')) (step := $(← Term.exprToSyntax stepE))
         (q := $(← Term.exprToSyntax qE)) (bad := $(← Term.exprToSyntax bad'))
-        (inv := $(← Term.exprToSyntax inv')) _ $(← Term.exprToSyntax ext)
-        (Module.Declared.ecModule _ $(← Term.exprToSyntax ext)).representable ?hdisj ?hc _
+        (inv := $(← Term.exprToSyntax inv')) _ $extS $repr $disj ?hc _
         ?horacle ?hx ?hE ?init ?sum)
       else
       `(tactic| refine phoareStmt_fel_inner_rest (L := $(← Term.exprToSyntax L))
         (cntr := $(← Term.exprToSyntax cntr')) (step := $(← Term.exprToSyntax stepE))
         (q := $(← Term.exprToSyntax qE)) (bad := $(← Term.exprToSyntax bad'))
-        (inv := $(← Term.exprToSyntax inv')) _ $(← Term.exprToSyntax ext)
-        (Module.Declared.ecModule _ $(← Term.exprToSyntax ext)).representable ?hdisj ?hc _
+        (inv := $(← Term.exprToSyntax inv')) _ $extS $repr $disj ?hc _
         ?horacle ?hx ?hrest ?hE ?init ?sum)
     evalTactic stx
     untagGoals

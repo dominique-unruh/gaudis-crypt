@@ -89,8 +89,8 @@ set_option ec.strict true
 /-- EC's `Gcol.count`. -/
 global_var Gcol.count : ℤ
 
-module Gcol.sample_c : (procmod () → capacity) {
-  proc sample_c () : capacity {
+module Gcol.sample_c {
+  proc main () : capacity {
     var c : capacity;
     c <- c0;
     if (decide (((Finset.image Prod.fst
@@ -119,7 +119,7 @@ module Gcol.M : DFUNCTIONALITY {
       } else {
         if (decide ($counter < size $p - «prefix» $p (get_max_prefix $p
             (elems (FMap.fdom ($C.queries : FMap (List block) block)))))) {
-          sc <- call Gcol.sample_c ();
+          sc <- call Gcol.sample_c.main ();
           sa' <- call F.RO.get (take ($i + 1) $p);
           sa <- $sa +^ nth default $p $i;
           G1.mh <- FMap.set $G1.mh ($sa, $h) ($sa', $G1.chandle);
@@ -152,10 +152,10 @@ module Gcol.S : DPRIMITIVE {
       if (decide (FMap.dom ($G1.paths : FMap capacity (List block × block)) ($x).2)) {
         p, v <- oget (FMap.get ($G1.paths : FMap capacity (List block × block)) ($x).2);
         y1 <- call F.RO.get (rcons $p ($v +^ ($x).1));
-        y2 <- call Gcol.sample_c ();
+        y2 <- call Gcol.sample_c.main ();
       } else {
         y1 <$ bdistr;
-        y2 <- call Gcol.sample_c ();
+        y2 <- call Gcol.sample_c.main ();
       }
       y <- ($y1, $y2);
       if (decide (FMap.dom ($G1.mh : hsmap) (($x).1, $hx2) ∧
@@ -194,7 +194,7 @@ module Gcol.S : DPRIMITIVE {
       }
       hx2 <- oget (hinvK $FRO.m ($x).2);
       y1 <$ bdistr;
-      y2 <- call Gcol.sample_c ();
+      y2 <- call Gcol.sample_c.main ();
       y <- ($y1, $y2);
       if (decide (FMap.dom ($G1.mhi : hsmap) (($x).1, $hx2) ∧
           FMap.in_dom_with ($FRO.m : FMap handle (capacity × flag))
@@ -306,7 +306,7 @@ theorem Pr_col (m : VariableAssignment) :
     phoare_inline*
     fel §Gcol.count (fun _ => ((2 * max_size).toNat : ENNReal) / (2 ^ c.toNat : ENNReal))
       max_size (§G1.bcol = true)
-      [Gcol.sample_c : (((Finset.image Prod.fst (FMap.frng §FRO.m)).card : ℤ) ≤ 2 * max_size ∧
+      [Gcol.sample_c.main : (((Finset.image Prod.fst (FMap.frng §FRO.m)).card : ℤ) ≤ 2 * max_size ∧
         §Gcol.count < max_size)]
     -- EC: + rewrite /felsum Bigreal.sumr_const count_predT size_range.
     --       apply ler_wpmul2r;1:by apply eps_ge0.
@@ -407,7 +407,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
       --       * auto;inline*;auto;progress.
       --         + by have/#:=fcard_image_leq (fun (p : capacity * flag) => p.`1) (frng FRO.m{hr}).
       --         rewrite/#.
-      · stmt_inline (Gcol.sample_c)
+      · stmt_inline (Gcol.sample_c.main)
         stmt_rcondt{2} 4
         · hoare_auto; stmt_inline*; hoare_auto; auto_prep
           exact ⟨(Nat.cast_le.2 Finset.card_image_le).trans (by omega), by omega⟩
@@ -438,7 +438,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
       --     * auto;progress.
       --       + by have/#:=fcard_image_leq (fun (p : capacity * flag) => p.`1) (frng FRO.m{hr}).
       --       rewrite/#.
-      · stmt_inline (Gcol.sample_c)
+      · stmt_inline (Gcol.sample_c.main)
         stmt_rcondt{2} 3
         · ec_auto; auto_prep
           exact ⟨(Nat.cast_le.2 Finset.card_image_le).trans (by omega), by omega⟩
@@ -503,7 +503,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
           §Gcol.count{2} ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
       on_goals 2 => (equiv_auto; smt_close [card_rng_set])
       -- EC: inline Gcol.sample_c.
-      stmt_inline (Gcol.sample_c)
+      stmt_inline (Gcol.sample_c.main)
       -- EC: rcondt{2}3.
       --     + by auto;progress;have /#:= fcard_image_leq fst (frng FRO.m{hr}).
       stmt_rcondt{2} 3

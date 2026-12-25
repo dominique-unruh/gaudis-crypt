@@ -336,7 +336,7 @@ module DFSetSize using (F : DFUNCTIONALITY) : Indiff0.DFUNCTIONALITY {
 -- EC's `module (DSetSize (D : Indiff0.DISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY)
 -- (P : DPRIMITIVE) = D(DFSetSize(F),P)`, with `D` a Lean parameter
 set_option linter.gaudisCrypt.using false in
-module DSetSize (D : Indiff0.DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : (procmod () → Bool) {
+module DSetSize (D : Indiff0.DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish = D(DFSetSize(F), P).distinguish;
 }
 
@@ -1797,9 +1797,9 @@ module X using (F : SRO.Oracle) : SRO.Oracle {
 }
 
 -- EC's `module AdvCollisionSHA3 (A : SRO.AdvCollision) (F : SRO.Oracle)`, with `A` a Lean
--- parameter so that `AdvCollisionSHA3 A` is an `SRO.AdvCollision`
+-- parameter so that `AdvCollisionSHA3.guess A` is an `SRO.AdvCollision`
 set_option linter.gaudisCrypt.using false in
-module AdvCollisionSHA3 (A : SRO.AdvCollision) using (F : SRO.Oracle) : (procmod () → (List Bool × List Bool)) {
+module AdvCollisionSHA3 (A : SRO.AdvCollision) using (F : SRO.Oracle) {
   proc guess () : (List Bool × List Bool) {
     var m1 : List Bool, m2 : List Bool;
     m1, m2 <- call A(X(F)).guess ();
@@ -1839,13 +1839,13 @@ Pr[SRO.Collision(AdvCollisionSHA3(A), FM(CSetSize(Sponge), Perm)).main() @ &m : 
 (limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r +
 (sigma * (sigma - 1) + 2)%r / 2%r / (2%r ^ size_out)`. -/
 theorem SHA3_coll_resistant (m : VariableAssignment) :
-    Pr[ SRO.Collision(AdvCollisionSHA3(A), FM(CSetSize(Sponge), Perm)).main () @ &m : §res ] ≤
+    Pr[ SRO.Collision(AdvCollisionSHA3.guess(A), FM(CSetSize(Sponge), Perm)).main () @ &m : §res ] ≤
       ((GaudisCrypt.SHA3.SHA3Indiff.limit ^ 2 - GaudisCrypt.SHA3.SHA3Indiff.limit : ℤ) : ℝ) /
           ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
         ((4 * GaudisCrypt.SHA3.SHA3Indiff.limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
       ((sigma * (sigma - 1) + 2 : ℤ) : ℝ) / 2 / (2 : ℝ) ^ size_out := by
   -- EC: apply (Sponge_coll_resistant (AdvCollisionSHA3(A)) _ &m).
-  refine Collision.Sponge_coll_resistant(AdvCollisionSHA3(A), R) ?_ m
+  refine Collision.Sponge_coll_resistant(AdvCollisionSHA3.guess(A), R) ?_ m
   -- EC: by move=> F F_ll; proc; inline*; call(A_ll (X(F)) _); auto; proc; call F_ll; auto.
   intro F _ F_ll
   phoare_proc
