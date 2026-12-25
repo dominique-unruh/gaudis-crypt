@@ -5,7 +5,7 @@ Scope: `GaudisCrypt/Logic/` as used by the pilots (the EC-fidelity port of SHA-3
 the file paths below are the promoted ones)
 (about 28k lines, 96 files, about 100 commits since 1 November).
 
-Method: three independent reviewers read the code, the manual (`Examples/SHA3/TRANSFER_SKILL.md`), the
+Method: three independent reviewers read the code, the original [transfer guide](../../.agents/skills/ec-transfer/SKILL.md), the
 pilots and the git history, one area each, without being given any conclusions. Nothing was
 built or run; claims are from reading, with inferences marked in the per-area notes below.
 Section 5 is the first-hand list from the porting sessions, kept separate.
@@ -966,7 +966,7 @@ all.  The time is our tactics' failure paths:
   `instance`, `global_var`, `declare module` do not (measured with sleeping theorems).
   `Gconcl_list`'s six local tactic macros, declared at their first use, made it elaborate in
   stretches (181% CPU): declared after the namespace's header now, `Gconcl_list` 578 → 340 s;
-  `Handle`'s `pf_bad_leaf` likewise, 268 → 179 s.  The proofs are unchanged (TRANSFER_SKILL §6).
+  `Handle`'s `pf_bad_leaf` likewise, 268 → 179 s.  The proofs are unchanged (see the [profiling guide](../../.agents/skills/ec-transfer/references/validation.md#localize-a-slowdown)).
 * Parallelism: `SHA3OSecurity` is 2389 s of work on one thread (`lean -j1`), 570 s by default
   (~590% CPU: 4.2× faster, ~40% overhead).  `LEAN_NUM_THREADS` does not limit the elaboration
   inside a file (588% CPU with it set to 1); `lean -j N` does.  The file's time is now its longest

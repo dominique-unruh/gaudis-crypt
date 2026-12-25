@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleAgreement
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
 import GaudisCrypt.Examples.SHA3.Sponge
 import GaudisCrypt.Logic.EqualOutside
@@ -9,12 +10,10 @@ import GaudisCrypt.Logic.ConcreteFootprint
 /-!
 # Indifferentiability of the sponge (EasyCrypt `proof/SHA3Indiff.ec`) — EC-fidelity port, complete
 
-The lemmas of `SHA3Indiff.ec` in EC's scripts, over the old port's declarations of `Simulator`,
-`Cntr`, `FC`, `PC`, `DRestr`, as `SmartCounter/Gconcl.lean` over the
-old `Gconcl`.
+The proof first applies the block-sponge result and then replaces its simulator.
+`SimLast_init` discharges the empty oracle list for initialization. In `replace_simulator`,
+`ec_glob` checks that agreement on the functionality is agreement on its sole map.
 
-Translation:
-* `require import Common Sponge. import BIRO.` is the `open` below.
 * EC's section `declare module Dist <: DISTINGUISHER {-…}` and `declare axiom Dist_lossless` are a
   `declare module` and a variable; the restriction also names the modules of the files whose
   lemmas the proofs use (fresh in EC).  `Dist` has a region for its `glob` (`with glob R`,
@@ -31,9 +30,9 @@ Translation:
   and `op limit = SLCommon.max_size` are abbreviations.
 * `Simulator` and `FC`, `PC` have no type in EasyCrypt; they are used as a `SIMULATOR`, a
   `FUNCTIONALITY` and a `PRIMITIVE`, and declared at those types.
-* The section's `declare module Dist` and its restrictions are hypotheses (`DistRestrictions`);
-  `declare axiom Dist_lossless` is the hypothesis `Dist_lossless` of the lemmas whose proofs use it
-  (`security`).
+* `declare module Dist` supplies the module and its restriction. The lemmas using
+  the losslessness assumption include `Dist_lossless`.
+
 -/
 
 -- EasyCrypt names the final lemma like its file (`SHA3Indiff.SHA3Indiff`); kept (exception E1)
@@ -46,17 +45,6 @@ open GaudisCrypt.SHA3.Sponge.BIRO
 
 -- `PRIMITIVE` also names `Common`'s (the `PRP` clone); here it is `Sponge`'s, imported last
 export GaudisCrypt.SHA3.Sponge (PRIMITIVE)
-
-private theorem globals_IRO :
-    globalsOfModule (IRO : DFUNCTIONALITY) = {Lens.globalVarName IRO.mp} :=
-  Finset.Subset.antisymm (by fp_disjoint) (by fp_disjoint)
-
-private theorem glob_IRO_eq {g g' : VariableAssignment} :
-    (Module.glob (IRO : DFUNCTIONALITY)).get g =
-    (Module.glob (IRO : DFUNCTIONALITY)).get g' ↔ IRO.mp.get g = IRO.mp.get g' := by
-  rw [Module.glob_get_eq_iff]
-  simp only [globals_IRO, Finset.mem_singleton, forall_eq]
-  rfl
 
 /-! ## Functionality counter
 
@@ -209,15 +197,14 @@ section
 /-- EC's `={c}(Cntr, BlockSponge.C)`: `Cntr.c{1} = BlockSponge.C.c{2}`. -/
 def cI (x y : ℤ × ℤ) : Prop := x.1 = y.2
 
-
-/-- `SimLast(Gconcl.S)`'s `init` calls no oracle (`Gconcl.S.init` calls nothing): EC's
-`proc init() : unit { }` of the module type `SIMULATOR`, by unfolding.  Not an EC lemma
-(EasyCrypt's module typing). -/
+/-- Discharge the empty oracle list on the simulator's `init` entry point.
+The initializer can set up its own state independently of the supplied functionality.
+EasyCrypt checks this restriction when the module is applied. -/
 theorem SimLast_init :
-    Module.CallsNoOracle Indifferentiability.PRIMITIVE.init (Gconcl_list.SimLast Gconcl.S) :=
-  Module.callsNoOracle_of_procedure fun F F' => by
-    simp only [Gconcl_list.SimLast.apply_simp, Gconcl_list.SimLast.init.apply_simp,
-      Gconcl.S.apply_simp, Gconcl.S.init.apply_simp, Indifferentiability.PRIMITIVE.init.mk_simp]
+    Module.DependsOnlyOn
+      (Module.comp BlockSponge.PRIMITIVE.init.utilities.accessorModule
+        (Gconcl_list.SimLast Gconcl.S)) (Module.toUnit _) := by
+  ec_depends [Gconcl_list.SimLast, Gconcl.S]
 
 /-- The bound `(limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r` of
 `security` and `SHA3Indiff` (an abbreviation). -/
@@ -242,7 +229,8 @@ end
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * (GAP 3, fixed: `glob IRO` read off its code as `={IRO.mp}`, `Logic/GlobWrites.lean`; the call's
   frame through `RaiseSim(…)(IRO)`.)
 * GAP 4 (closed 2026-11-23): after `byequiv` (all globals equal) and `sp` over the
@@ -480,7 +468,7 @@ theorem replace_simulator (m : VariableAssignment) :
       Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ] := by
   have hf := equiv_sim_f(IRO)
   have hfi := equiv_sim_fi(IRO)
-  simp only [eval_getter_global, glob_IRO_eq] at hf hfi
+  ec_glob (IRO : DFUNCTIONALITY) = IRO.mp at hf, hfi
   -- EC: byequiv=>//=;proc;inline*;sp;wp.
   byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob IRO, glob DRestr, glob Gconcl_list.BIRO2.IRO}

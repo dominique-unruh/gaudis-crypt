@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
 import GaudisCrypt.Lib.EC.Strong_RP_RF
 import GaudisCrypt.Logic.ECLoop
@@ -826,7 +827,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     all_goals sim (_ : §PF.m{1} = §ARP.m{2} ∧ §PF.mi{1} = §ARP.mi{2})
   simp only [e2]
   have := Switching.Conclusion(D'.distinguish(D),
-    (R ∪ {Lens.globalVarName C.c, Lens.globalVarName C.queries, Lens.globalVarName Redo.prefixes}))
+    (by ec_region R, C.c, C.queries, Redo.prefixes))
     m ?D'_ll
   -- EC's `smt()`
   · linarith [(abs_le.1 this).2]

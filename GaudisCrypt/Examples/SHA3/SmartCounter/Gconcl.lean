@@ -5,8 +5,7 @@ import GaudisCrypt.Logic.StmtSwapCall
 # Conclusion of the squeezeless sponge proof (EasyCrypt `proof/smart_counter/Gconcl.ec`) —
 EC-fidelity port
 
-The equivalences `G2_G3`, `G3_G4`, `G4_Ideal` in EC's scripts, over the old port's declarations of
-`IF`, `S`, `G3`, `G4`, as `SmartCounter/Gext.lean`.
+The equivalences `G2_G3`, `G3_G4` and `G4_Ideal` connect the eager game to the ideal game.
 
 Translation:
 * EC's local `G3(RO)`, `G4(RO)` take `D` as a Lean parameter (the section's `D`): `G3(D, F.LRO)`
@@ -21,9 +20,8 @@ Translation:
 
 * `module IF = { proc init = F.RO.init  proc f = F.RO.get }` is that module, of two aliases
   (since 2026-12-05; the first port had a definition assembling the procedures).
-* The section's `local clone import Gext as Gext0` is `Gext`, opened.  The clone's module
-  variables (`G1.m`, `PF.m`, `ROhandle.FRO.m` …) are fixed `global_var`s here, so their freshness
-  for `D` is the hypothesis `Gext0Fresh D` (exception E13).
+* The section opens `Gext` for EC's local clone `Gext0`. The restrictions on `D` exclude
+  the globals of `G1`, `PF` and the other local games (exception E13).
 * `G3(RO : F.RO)` and `G4(RO : F.RO)` take the module type `F.RO` (`F.RO_T`, exception E3).  Their
   inner modules depend on `RO` only: they are functors of `RO` (`G3.M`, `G3.S`, `G4.C`, `G4.S`);
   `G3.distinguish D`, `G4.distinguish D` are the games' `distinguish`, with `D` a Lean parameter, and take EasyCrypt's
@@ -243,7 +241,8 @@ module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * (GAP 1, fixed: EC's `sim` goes into calls of different concrete procedures, `G4.S(F.LRO).f`
   against `S(IF).f`: where ours makes no progress, it inlines the callees and closes what is left
   by `auto_close`.)

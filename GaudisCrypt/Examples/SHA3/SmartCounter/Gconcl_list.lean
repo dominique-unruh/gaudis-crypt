@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl
 import GaudisCrypt.Lib.EC.AdvAbsVal
 import GaudisCrypt.Logic.ECProgress
@@ -186,7 +187,8 @@ clone SLCommon.F as F2
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * GAP 1 (closed 2026-11-22): `ideal_equiv`'s F.f guard `valid p{1} = valid p{2}` after `sp` over
   `p, n <- x0` and `x0 <- (bl, nb)`; EC's `auto` closes it, and so does ours now.
 * GAP 2: EC's `auto` takes a one-sided sampling of a lossless distribution (`r <$ dout`) as
@@ -196,10 +198,10 @@ set_option ec.strict true
   places).
 * (GAP 3, fixed: after `sp`, `hoare_auto`'s `skip` simplifies the reads through writes before it
   generalizes the reads, so a test's reads and the precondition's are the same values.)
-* EC's `have := prefix_le1 …` side goals (`move=> /> &hr …`): by hand, the hypotheses by
-  `rename_i` on the context's tail or by type (`‹(0:ℤ) ≤ _›`); a hypothesis picked by a typed
-  pattern of a read (`‹(localVarLens "p" _).get _ = _›`) may be spelled differently from the
-  context's, and `omega` then sees two atoms: name it instead.
+* In the side goals of `prefix_le1`, name the values introduced by `ec_prep` or
+  use a hypothesis by type. Reconstructing reads can give `omega` distinct atoms
+  for the same program value.
+
 * EC's `smt` selects its lemmas (`domE`, `mem_set`, `valid_spec`, the definition of `<=`) itself:
   our `smt_close` lists them (deviation, not a gap).
 * GAP 3 (closed 2026-12-06 for `glob IF`): `glob M` of a concrete module with no variable of
@@ -4309,7 +4311,7 @@ theorem concl (m : VariableAssignment) :
   --     (EC's `glob A(D)` written out, `glob D` and `glob C`, exception E14;
   --     here EC's two restriction checks, `A(D)` against `Real_Ideal`'s modules and the region
   --     against them)
-  have := Gconcl.Real_Ideal(A(D), (R ∪ globalsOfModule C))
+  have := Gconcl.Real_Ideal(A(D), (by ec_region R, C))
     (A_lossless D D_lossless) m
   -- EC: pose x:=witness;elim:x=>a b.
   --     rewrite/dstate dprod1E DBlock.dunifin1E DCapacity.dunifin1E/=

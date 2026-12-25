@@ -40,4 +40,29 @@ example : equiv[ True ==> (§b{1} = true ↔ §b{2} = 1) ] {
   · equiv_auto
   · equiv_auto
 
+-- The middle program receives a value independent of either initial memory.
+example : equiv[ True ==> ={y} ] {
+      var y : ℕ;
+      y <- 1;
+    } ~ {
+      var y : ℕ;
+      y <- 1;
+    } := by
+  equiv_trans{1} { y <- 1; } (§y{2} = 7 ==> ={y}) (True ==> ={y})
+  · intro σ₁ σ₂
+    fail_if_success ec_witness σ₁ with missing := 7
+    ec_witness σ₁ with y := 7
+    auto_close
+  · auto_close
+  · equiv_auto
+  · equiv_auto
+
+global_var mark : ℕ
+global_var keep : ℕ
+
+example (a b : VariableAssignment) :
+    ∃ c, mark.get c = mark.get b ∧ keep.get c = keep.get a := by
+  ec_witness a with mark from b
+  auto_close
+
 end GaudisCrypt.ECTransTest

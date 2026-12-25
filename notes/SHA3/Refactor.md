@@ -793,9 +793,9 @@ pilots promoted.
    at the top of the same file (the section keeps its `open`s, `variable`s and options from the
    port's part; `set_option ec.strict true` comes after it).  Namespaces are unchanged:
    `GaudisCrypt.SHA3.X` for the first port's declarations, `GaudisCrypt.SHA3.Pilot.X` for the
-   port's, so no statement or proof changed.  `Pilot/TRANSFER_SKILL.md` is
-   `Examples/SHA3/TRANSFER_SKILL.md`; the day-to-day check keeps its name
-   (`GaudisCrypt.PilotCheck`).
+   port's, so no statement or proof changed.  The pilot manual moved with the examples and was later
+   rewritten as the [repository transfer skill](../../.agents/skills/ec-transfer/SKILL.md).
+   At that point the day-to-day check kept its name (`GaudisCrypt.PilotCheck`).
 
 ## Aligning the first port's remainder (2026-11-15)
 

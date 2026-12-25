@@ -9,8 +9,7 @@ import GaudisCrypt.Logic.ExpectationFrame
 # The collision event of `G1` (EasyCrypt `proof/smart_counter/Gcol.eca`) — EC-fidelity port
 
 `Pr_G1col` bounds the probability of `G1.bcol` by `max_size · (2 max_size / 2^c)`, through the
-local game `Gcol` that counts the capacity samples.  Over the old port's `Handle` declarations
-(as `SmartCounter/Handle.lean`).
+local game `Gcol` that counts the capacity samples.
 
 Translation:
 * the local module `Gcol` is declared here as in EC, its variable `count` a `global_var`
@@ -62,7 +61,8 @@ theorem cdistr1E (x : capacity) : cdistr.1 {x} = 1 / (2 ^ c.toNat : ENNReal) := 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * (GAP 1, fixed: EC's abstract `call (_: ={…} /\ inv)` asks the oracles `={arg} /\ inv ==>
   ={res} /\ inv`; so does ours when it names no other `glob`, `={glob D}` framed by the oracles'
   writes, `prhlProc_abstract_call_module_ec`.)
@@ -598,7 +598,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     auto_prep
     refine ⟨⟨by omega, by omega⟩, ?_, by omega, by omega, (card_rng_set _ _ _).trans (by omega),
       by omega, ‹_›⟩
-    rw [‹G1.bcol.get g₁ = _›, ‹G1.bcol.get g₂ = _›]
+    generalize_reads_all; subst_vars
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     exact Or.imp ‹_› (hinv_image _ _)
   -- EC: auto;progress;3:by smt ml=0.

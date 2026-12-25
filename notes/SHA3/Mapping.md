@@ -8,18 +8,29 @@ substitutions skipped): one row per top-level declaration, in file order.  Conve
 Status: `—` not started · `def` definition ported · `stated` statement ported, proof `sorry` ·
 `done` proven · `exc` deviation (see `Exceptions.md`).
 
-Port status (2026-11-06): all 21 files proven, no `sorry`.
+## Reading the tables on `glob-definition2`
 
-Layout (2026-11-15): one Lean file per EC file.  The EC-fidelity port of a file (namespace
-`GaudisCrypt.SHA3.Pilot.<File>`, formerly `Examples/SHA3/Pilot/<File>.lean`) is the file's main
-content.  Of the first port (namespace `GaudisCrypt.SHA3.<File>`) the file keeps, in its section
-`FirstPort`, what the EC-fidelity port uses (modules, definitions, plain lemmas) and EC's plain
-lemmas that have no twin there; its program-logic proofs and their scaffolding were removed
-(commit `b1a6959`).  `Common`, `BlockSponge` and `SmartCounter/SLCommonCore` are the first
-port's, whole.  The first-port tables below list the first port as it was when completed
-(2026-11-06): a `done` row whose Lean name no longer exists is a removed proof, and its EC lemma
-is in the file's EC-fidelity table.  `SecureRO`, `SecureHash`, `IndifRO_is_secure` have no
-first-port declarations left.
+The Lean files use the namespace `GaudisCrypt.SHA3.<File>`, with nested namespaces
+for theories and repeated local names. `SmartCounter` is a directory. The old
+`Pilot` and `FirstPort` split was removed. Look up a theorem in the current Lean
+file before relying on a historical helper name.
+
+The inventory and detailed tables below record multiple stages of the port.
+Where two tables cover the same source declaration, consult the later proof
+entry. The original tables include removed declarations, including hand-written
+footprint bounds and freshness predicates. Their status describes the proof at
+that stage. Avoid summing duplicated rows as independent source lemmas.
+
+| Current proof | How to locate the source step |
+| --- | --- |
+| `ConcreteF.Real_Concrete` | `Switching.Conclusion` uses `D'.distinguish(D)` with `ec_region R, C.c, C.queries, Redo.prefixes` |
+| `Gext.Real_G2` | `pr_rewrite` applies `Eager.main2_eq_main1` to both probabilities |
+| `Gconcl_list.concl` | The application of `Gconcl.Real_Ideal` extends the region with `C` |
+| `Sponge.HybridIRO.HybridIROExper_Lazy_Eager` | The access hypothesis on `D` keeps only `HI.f`. The client proves it for `HybridIRODist.distinguish` |
+| `SHA3Indiff.replace_simulator` | `ec_glob` specializes `equiv_sim_f` and `equiv_sim_fi` to the sole IRO map |
+| `SHA3Indiff.security` | `SimLast_init` discharges the restriction on the concrete simulator's initialization |
+| `SHA3_OIndiff.SHA3OIndiff` | `OD(Dist)` carries the extra global `Counter.c` |
+| `SHA3Security` and `SHA3OSecurity` | The three security reductions in each file name the additional wrapper state with `ec_region` |
 
 | EC file | lines | lemmas | Lean file |
 |---|---:|---:|---|
@@ -162,7 +173,7 @@ Lean: `GaudisCrypt/Examples/SHA3/Indifferentiability.lean`, namespace `GaudisCry
 | 60 | module | `GReal` |  | `GReal` | def |
 | 61 | module | `GIdeal` |  | `GIdeal` | def |
 
-Lean: `GaudisCrypt/Examples/SHA3/Indifferentiability.lean`, namespace `GaudisCrypt.SHA3.Pilot.Indifferentiability`.
+Lean: `GaudisCrypt/Examples/SHA3/Indifferentiability.lean`, namespace `GaudisCrypt.SHA3.Indifferentiability`.
 
 The EC-fidelity port.  The types are the `outParam`s of the field-less class `Params` (a clone is
 `clone … Indifferentiability as Indiff0 with type p <- …`); EC's subtyping `PRIMITIVE <:
@@ -202,7 +213,7 @@ Lean: `GaudisCrypt/Examples/SHA3/OptionIndifferentiability.lean`, namespace `Gau
 | 60 | module | `OGReal` |  | `OGReal` | def |
 | 61 | module | `OGIdeal` |  | `OGIdeal` | def |
 
-Lean: `GaudisCrypt/Examples/SHA3/OptionIndifferentiability.lean`, namespace `GaudisCrypt.SHA3.Pilot.OptionIndifferentiability`.
+Lean: `GaudisCrypt/Examples/SHA3/OptionIndifferentiability.lean`, namespace `GaudisCrypt.SHA3.OptionIndifferentiability`.
 
 The EC-fidelity port, as `Indifferentiability.lean`'s.
 
@@ -237,7 +248,7 @@ Lean: `GaudisCrypt/Examples/SHA3/IRO.lean`, namespace `GaudisCrypt.SHA3.IRO`.
 | 37 | module | `IRO` |  | `IRO` | def |
 | 73 | module | `IRO'` |  | `IRO'` | def |
 
-Lean: `GaudisCrypt/Examples/SHA3/IRO.lean`, namespace `GaudisCrypt.SHA3.Pilot.IRO`.
+Lean: `GaudisCrypt/Examples/SHA3/IRO.lean`, namespace `GaudisCrypt.SHA3.IRO`.
 
 The EC-fidelity port.  The operators are the class `Params` (types `outParam`s); module variables
 `module_var IRO.mp`, `IRO'.mp`, `IRO'.visible`; calls `IRO.fill_in` as in EC.  `f`'s `(x, n)` is
@@ -392,7 +403,7 @@ glob P, C.c, C.queries})` with `sim` per oracle; `Pr_restr` is EC's
 `glob D ⊔ glob P ⊔ glob CO` kept by the oracles), its thirteen goals in EC's order (E11: the
 right oracles' `islossless`).  EC's `={glob A, glob B}` is one region `glob A ⊔ glob B`.
 
-Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/SLCommon.lean`, namespace `GaudisCrypt.SHA3.Pilot.SLCommon`.
+Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/SLCommon.lean`, namespace `GaudisCrypt.SHA3.SLCommon`.
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
@@ -551,7 +562,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gcol.lean`, namespace `GaudisCrypt
 | 348 | lemma | `Pr_G1col` | section PROOF. | `Pr_G1col` | done |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SmartCounter/Gcol.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.Gcol`, over the old `Handle` declarations):
+`GaudisCrypt.SHA3.Gcol`, over the old `Handle` declarations):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
@@ -601,7 +612,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gext.lean`, namespace `GaudisCrypt
 | 702 | lemma | `Real_G2` | section EXT. | `Real_G2` (`ReSample.count` chosen fresh; `Eager_1_2` by `Eager.main2_eq_main1`, side conditions from `fvP_G2`) | done |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SmartCounter/Gext.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.Gext`, over the old `Handle`/`Gext` declarations):
+`GaudisCrypt.SHA3.Gext`, over the old `Handle`/`Gext` declarations):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
@@ -611,7 +622,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gext.lean`, namespace `GaudisCrypt
 | 345 | local module | `Gext` | `Gext.resample`, `Gext.M`, `Gext.S`, `Gext (D)` | def |
 | 546 | local lemma | `Pr_ext` | `Pr_ext` (EC's `fel`) | done |
 | 585 | local equiv | `EG2_Gext` | `EG2_Gext` (EC's script, 8M) | done |
-| 702 | lemma | `Real_G2` | `Real_G2` (own section; `Eager_1_2` step on the `inv_ext` event by `Eager.main2_eq_main1`, GAP 8) | done |
+| 702 | lemma | `Real_G2` | `Real_G2` (both events by `pr_rewrite` with `Eager.main2_eq_main1`) | done |
 
 ## `proof/smart_counter/Gconcl.ec`
 
@@ -636,7 +647,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl.lean`, namespace `GaudisCry
 | 369 | lemma | `Real_Ideal` | section . | `Real_Ideal` (+ `Gext0Fresh D`; `D_ll` over `G`, E14; `fvP_G3`, `fvP_G4` for `RO_LRO_D`) | exc |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.Gconcl`, over the old `IF`, `S`, `G3`, `G4`; sorry-free, in the barrel):
+`GaudisCrypt.SHA3.Gconcl`, over the old `IF`, `S`, `G3`, `G4`; sorry-free, in the barrel):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
@@ -780,7 +791,7 @@ EC's judgments in EC's scripts, over the old port's declarations.  Section `Idea
 (`abbrev`) in the pilot's namespace, so that `proc` opens them.  Gap list in the file's header.
 
 Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.Gconcl_list`.
+`GaudisCrypt.SHA3.Gconcl_list`.
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
@@ -919,7 +930,7 @@ Lean: `GaudisCrypt/Examples/SHA3/Sponge.lean`, namespace `GaudisCrypt.SHA3.Spong
 | 2153 | lemma | `conclusion` |  | `conclusion` | done |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/Sponge.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.Sponge`, over the first port's modules; complete, EC's order):
+`GaudisCrypt.SHA3.Sponge`, over the first port's modules; complete, EC's order):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
@@ -931,8 +942,8 @@ Lean: `GaudisCrypt/Examples/SHA3/Sponge.lean`, namespace `GaudisCrypt.SHA3.Spong
 | 378, 398, 503 | local modules | `EROExper`, `HIRO`, `RODist` | the first port's | def |
 | 387 | local lemma | `LRO_RO` | `HybridIRO.LRO_RO` (EC's script) | done |
 | 424–487 | local lemmas | `HybridIROLazy_HIRO_LRO_init`, `HybridIROLazy_fill_in_LRO_get`, `HybridIROLazy_HIRO_LRO_f`, `HIRO_RO_HybridIROEager_init`, `RO_get_HybridIROEager_fill_in`, `RO_sample_HybridIROEager_fill_in`, `HIRO_RO_HybridIROEager_f` | same names in `HybridIRO` (EC's scripts; GAP 2, 3) | done |
-| 511, 522 | local lemmas | `Exper_HybridIROLazy_LRO`, `Exper_RO_HybridIROEager` | same names (EC's `call (_ : I)`, the new form of `equiv_call`; GAP 4, 5, 14) | done |
-| 533, 544 | lemmas | `HybridIROExper_Lazy_Eager'`, `HybridIROExper_Lazy_Eager` | same names (EC's lines; `ERO`'s variables in `D`'s restriction) | done |
+| 511, 522 | local lemmas | `Exper_HybridIROLazy_LRO`, `Exper_RO_HybridIROEager` | same names (`D_f` restricts `equiv_call` to `HI.f` as in EC) | done |
+| 533, 544 | lemmas | `HybridIROExper_Lazy_Eager'`, `HybridIROExper_Lazy_Eager` | same names (explicit `DependsOnlyOn` for `{HI.f}` and `ERO`'s variables in `D`'s restriction) | done |
 | 553, 568 | modules | `RaiseHybridIRO`, `LowerHybridIRO` | the first port's | def |
 | 579–662 | pred, lemmas | `lazy_invar`, `lazy_invar0` … `lazy_invar_upd_lu_eq` | the first port's (plain lemmas) | done |
 | 685 | lemma | `LowerFun_IRO_HybridIROLazy_f` | same name (EC's script; `sp` for `seq 0 1`; inline fact `pad2blocks_unpad_blocks`) | done |
@@ -951,11 +962,11 @@ Lean: `GaudisCrypt/Examples/SHA3/Sponge.lean`, namespace `GaudisCrypt.SHA3.Spong
 | 1922 | local lemma | `Sponge_Raise_BlockSponge_f` | `Sponge_Raise_BlockSponge_f` (EC's script; `call (_ : ={glob Perm}); sim` with the views of `Perm` opened by `sim_perm_f`, GAP 11) | done |
 | 1913–1918 | section | `declare module BlockSim`, `Dist`; `local clone HybridIRO as HIRO` | `declare module BlockSim <: BlockSponge.SIMULATOR {…} with glob R`, `declare module Dist <: DISTINGUISHER {-Perm, -R, …}`; the clone's variables are `HybridIRO`'s, named in the restrictions | def |
 | 1953 | local lemma | `RealIndif_Sponge_BlockSponge` | same name (EC's script; `LowerDist(Dist)`'s wrapping call inlined, E5; `glob Perm` spelled out in the cut and as the call's invariant; `sim_perm`) | done |
-| 1970 | local lemma | `Ideal_IRO_Experiment_HybridLazy` | same name (EC's script; the simulator's oracle lists as the section hypothesis `BlockSim_init`, E2; `call (_ : true)` by `BlockSim_init_call`; EC's `call (_ : P ==> Q). proc (I)` as `equiv_call (_ : ={glob BlockSim} ∧ I)`; `proc (I)` on `BlockSim(F).f` by the new `equiv_proc (I)`; `by conseq H` by the new `equiv_conseq_frame H`) | done |
+| 1970 | local lemma | `Ideal_IRO_Experiment_HybridLazy` | same name (EC's script; the simulator's oracle lists as the section hypothesis `BlockSim_init`, E2; `call (_ : true)` by `equiv_call` with `BlockSim_init` in scope; EC's `call (_ : P ==> Q). proc (I)` as `equiv_call (_ : ={glob BlockSim} ∧ I)`; `proc (I)` on `BlockSim(F).f` by the new `equiv_proc (I)`; `by conseq H` by the new `equiv_conseq_frame H`) | done |
 | 2008 | local module | `HybridIRODist` | the first port's `HybridIRODist`, at the section's modules: `HybridIRODist(BlockSim, Dist)` | def |
 | 2021 | local lemma | `Experiment_HybridIROExper_Lazy` | same name (EC's script, except: no `swap{2} 1 1` past `BlockSim(F).init`, the call's invariant instead, GAP 14; `sim` on the call of `Dist` spelled out, GAP 15) | done |
 | 2036 | local lemma | `HybridIROExper_Experiment_Eager` | same name (as `Experiment_HybridIROExper_Lazy`) | done |
-| 2053 | local lemma | `Experiment_Hybrid_Lazy_Eager` | same name (EC's three rewrites; `HybridIRODist`'s restriction as an instance first) | done |
+| 2053 | local lemma | `Experiment_Hybrid_Lazy_Eager` | same name (EC's three rewrites; the oracle restriction proved by `HybridIRODist_dependsOnlyOn_f`) | done |
 | 2059 | local lemma | `RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f` | same name (EC's script; `={bs, n}` is `={x}`, the one parameter; `call (HIRO.HybridIROEager_f_BlockIRO_f n' xs2)` framed by the `@[fp_bound]` lemmas; EC's case analysis by hand) | done |
 | 2085 | local lemma | `Experiment_HybridEager_Ideal_BlockIRO` | same name (as `Ideal_IRO_Experiment_HybridLazy`; `LowerDist(Dist)`'s wrapping call inlined, E5) | done |
 | 2127 | local lemma | `IdealIndif_IRO_BlockIRO` | same name (EC's three rewrites) | done |
@@ -989,7 +1000,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3Indiff.lean`, namespace `GaudisCrypt.SHA3.S
 | 309 | lemma | `SHA3Indiff` |  | `SHA3Indiff` (+ `Gext0Fresh`, E13; from `security`); `SHA3Indiff_at` over a region (E14), used by `SHA3Security` | exc |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SHA3Indiff.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.SHA3Indiff`, over the old `Simulator`, `Cntr`, `FC`, `PC`, `DRestr`;
+`GaudisCrypt.SHA3.SHA3Indiff`, over the old `Simulator`, `Cntr`, `FC`, `PC`, `DRestr`;
 complete):
 
 | EC line | kind | EC name | Lean name | status |
@@ -1000,7 +1011,7 @@ complete):
 | 185 | lemma | `drestr_commute2` | `drestr_commute2` (EC's script) | done |
 | 225 | local equiv | `equiv_sim_f` | `equiv_sim_f` (EC's script; GAP 2: the IRO loops by `while` with renamed variables) | done |
 | 245 | local equiv | `equiv_sim_fi` | `equiv_sim_fi` (EC's script) | done |
-| 255 | local lemma | `replace_simulator` | `replace_simulator` (EC's script) | done |
+| 255 | local lemma | `replace_simulator` | `replace_simulator` (specialize the two oracle lemmas with `ec_glob`) | done |
 | 270 | lemma | `security` | `security` (EC's script; the bound's arithmetic by the first port's `bound_eq`; `conclusion` and `Real_Ideal` at `DRestr(Dist)`, `LowerDist(Dist)` with EC's restriction checks as instances, E14; `Dist_lossless` at the record `LowerDist` passes on, GAP 6) | done |
 | 309 | lemma | `SHA3Indiff` | `SHA3Indiff` (its own section; `intro h; exact security Dist h m`) | done |
 
@@ -1028,7 +1039,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3_OIndiff.lean`, namespace `GaudisCrypt.SHA3
 | 205 | lemma | `SHA3OIndiff` | section . | `SHA3OIndiff` (+ `OGext0Fresh`, E13). The two `have … byequiv` are `real_equiv`, `ideal_equiv`: equal-outside abstract calls over `ocL = (Counter.c, Cntr.c)` with `ocI`. Oracle steps: the counters `opc_f`, `opc_fi`, `ofc_f` (EC's `rcondt{2}` as `equiv_if{2}` + `prhlStmt_false`), and below them `SomeEquiv`: `real_F` (`Sponge_f_equiv`, `poget_psome_f`), `psome_f(i)`, `fsome_f`, `osim_f`, `osim_fi`. Then `security (OD(Dist))`: `fvP_OD`, `Counter_DistRestrictions`; `OD(Dist)` lossless by `h` and `OPC_DPSome_f(i)_ll`, `OFC_DFSome_f_ll` (pHL) | exc |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SHA3_OIndiff.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.SHA3_OIndiff`, over the first port's modules of the file; complete):
+`GaudisCrypt.SHA3.SHA3_OIndiff`, over the first port's modules of the file; complete):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
@@ -1060,7 +1071,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureHash.lean`, namespace `GaudisCrypt.SHA3.S
 | 131 | module type | `AdvCollision` |  | `AdvCollision` | def |
 | 135 | module | `Collision` |  | `Collision` | def |
 
-Lean: `GaudisCrypt/Examples/SHA3/SecureHash.lean`, namespace `GaudisCrypt.SHA3.Pilot.SecureHash`.
+Lean: `GaudisCrypt/Examples/SHA3/SecureHash.lean`, namespace `GaudisCrypt.SHA3.SecureHash`.
 
 The EC-fidelity port.  The operators and axioms are the class `Params` (types `outParam`s);
 `clone import OptionIndifferentiability as OIndif with …` is `clone`; `global_var
@@ -1144,7 +1155,7 @@ tactic `fel` (`Logic/FelTactic.lean`), EC's five-bound `seq` is `phoare_seq`
 (`Logic/PHoareSeq.lean`), EC's `call (: P ==> Q)`/`byphoare (: P ==> _)` are
 `Logic/CallSpec.lean`'s; each lemma is one proof, as EC's.
 
-Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Pilot.SecureRO`.
+Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.SecureRO`.
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
@@ -1157,14 +1168,14 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Pil
 | 89 | declare module | `A` | section Preimage. | `declare module A <: AdvPreimage «from» «to» {-RO, -Preimage}` | def |
 | 112 | lemma | `RO_is_preimage_resistant` | section Preimage. | `RO_is_preimage_resistant` | done |
 
-Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Pilot.SecureRO`.
+Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.SecureRO`.
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
 | 215 | declare module | `A` | section SecondPreimage. | `declare module A <: AdvSecondPreimage «from» «to» {-Bounder, -RO, -FRO, -SecondPreimage.SecondPreimage2, -SecondPreimage.D1}` (the local modules: EC's freshness) | def |
 | 267 | lemma | `RO_is_second_preimage_resistant` | section SecondPreimage. | `RO_is_second_preimage_resistant` | done |
 
-Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Pilot.SecureRO`.
+Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.SecureRO`.
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
@@ -1213,7 +1224,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureORO.lean`, namespace `GaudisCrypt.SHA3.Se
 | 387 | op | `collision` | section Collision. | `collision` | def |
 | 390 | lemma | `RO_is_collision_resistant` | section Collision. | `RO_is_collision_resistant` | done (exc E8) |
 
-Lean: `GaudisCrypt/Examples/SHA3/SecureORO.lean`, namespace `GaudisCrypt.SHA3.Pilot.SecureORO`.
+Lean: `GaudisCrypt/Examples/SHA3/SecureORO.lean`, namespace `GaudisCrypt.SHA3.SecureORO`.
 
 The EC-fidelity port, as the pilot `SecureRO`: the operators and axioms are the class `Params`;
 `clone import PROM.FullRO as RO` the clone's `RO.m`, `FRO.m`, `RO`, `RO.LRO`, `FRO`, `RO_LRO_D`;
@@ -1282,7 +1293,7 @@ Lean: `GaudisCrypt/Examples/SHA3/IndifRO_is_secure.lean`, namespace `GaudisCrypt
 | 187 | declare axiom | `D_ll` | section SecondPreimage. | `D_ll` (hypothesis `_D_ll`) | def |
 | 190 | lemma | `second_preimage_resistant_if_indifferentiable` | section SecondPreimage. | `second_preimage_resistant_if_indifferentiable` | done (exc E6, E7, E8) |
 
-Lean: `GaudisCrypt/Examples/SHA3/IndifRO_is_secure.lean`, namespace `GaudisCrypt.SHA3.Pilot.IndifRO_is_secure`.
+Lean: `GaudisCrypt/Examples/SHA3/IndifRO_is_secure.lean`, namespace `GaudisCrypt.SHA3.IndifRO_is_secure`.
 
 The EC-fidelity port.  The operators and axioms are the class `Params`;
 EC's two `clone import`s are `clone` (`Syntax/Clone.lean`): `SRO.params`, `Indiff0.params` and
@@ -1380,7 +1391,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3Security.lean`, namespace `GaudisCrypt.SHA3
 | 1263 | lemma | `SHA3_coll_resistant` | section SHA3_Collision. | `SHA3_coll_resistant` (+ `AGext0Fresh A`, E13; `Sponge_coll_resistant_at (AdvCollisionSHA3 A)` over `glob A`, E14: `glob AdvCollisionSHA3(A) = glob A` is syntactic in EC) | done (exc E13, E14) |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SHA3Security.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.SHA3Security`; complete).  The clone `S` is `clone` over the *pilot*
+`GaudisCrypt.SHA3.SHA3Security`; complete).  The clone `S` is `clone` over the *pilot*
 `IndifRO_is_secure`; the sponge-level modules (`Sponge`, `Perm`, `Simulator`, `FC`, …) are the
 first port's, which fit the clone's module types by definition; the file's own modules are
 declared at the clone's types.
@@ -1399,7 +1410,7 @@ declared at the clone's types.
 | 168 | local equiv | `equiv_sponge_perm` | `Preimage.equiv_sponge_perm` (EC's script; GAP 1–3 of the file) | done |
 | 199–211 | ops, clone | `same_ro`, `same_ro2`, `Program as Prog` | the first port's `same_ro`, `same_ro2`, `Preimage.Prog` | first port |
 | — | (EC: `Sample_LoopSnoc_eq` of theory `Program`, under `rnd to_list (…)`) | — | `Preimage.dout_LoopSnoc`: `dout` against the call of `LoopSnoc.sample` (E12; first port's rule) | exc |
-| 213 | local equiv | `equiv_ro_iro` | `Preimage.equiv_ro_iro` (EC's script; EC's two `transitivity` steps through `Sample`, `LoopSnoc` are one; GAP 4, 5 of the file) | done |
+| 213 | local equiv | `equiv_ro_iro` | `Preimage.equiv_ro_iro` (two transitivity steps through `Sample.sample` and `LoopSnoc.sample`, E12) | done |
 | 392 | declare | `A`, `A_ll` | `declare module A <: SRO.AdvPreimage {…} with glob R`, `A_ll` over `{-R}` (E14) | def |
 | 397 | lemma | `Sponge_preimage_resistant` | `Preimage.Sponge_preimage_resistant` (EC's script; GAP 3, 6–8 of the file; `phoare_seq_lossless`, `equiv_call (H)` aligned) | done |
 | 479–735 | section `SecondPreimage` | `A`, `A_ll`; local `invm_dom_rng`, …, `equiv_sponge_perm`, `equiv_ro_iro` (as in `Preimage`, word for word) | declarations as in `Preimage` (E14); the local lemmas are `Preimage`'s, opened | def |
@@ -1537,7 +1548,7 @@ Status (2026-11-06): complete, no `sorry`.
 
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SHA3OSecurity.lean`, namespace
-`GaudisCrypt.SHA3.Pilot.SHA3OSecurity`; complete, 2026-11-15).  The clones `SORO`, `SH` are `clone` over
+`GaudisCrypt.SHA3.SHA3OSecurity`; complete, 2026-11-15).  The clones `SORO`, `SH` are `clone` over
 the pilot `SecureORO`, `SecureHash`; the sponge-level module types and modules (`OSimulator`,
 `OFC`, `CSome`, …) are the first port's `SHA3_OIndiff`.
 

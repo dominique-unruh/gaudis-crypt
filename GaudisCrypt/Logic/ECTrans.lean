@@ -109,4 +109,21 @@ elab_rules (kind := equivTrans) : tactic
         if r.expr == t then pure g else applySimpResultToTarget g t r
     setGoals gs
 
+open Lean Meta Elab Tactic in
+/-- Supply the intermediate memory of `equiv_trans` by changing one local of a given
+memory. Look up the variable in the goal so the write uses its actual program type. -/
+elab "ec_witness " base:term:max " with " x:ident " := " v:term : tactic => withMainContext do
+  let target ← instantiateMVars (← getMainTarget)
+  let vars ← ProgramSyntax.frameVars #[target] #[]
+  let some item := vars.find? (·.name == x.getId.eraseMacroScopes.toString)
+    | throwErrorAt x "ec_witness: unknown local variable"
+  if item.typeClash then throwErrorAt x "ec_witness: ambiguous type for this variable"
+  let some slot := item.slots[0]? | throwErrorAt x "ec_witness: expected a program local"
+  let slot ← Term.exprToSyntax slot
+  evalTactic (← `(tactic| (refine ⟨($slot).set $v $base, ?_⟩; simp_reads)))
+
+/-- Copy a global from another memory when supplying a transitivity witness. -/
+macro "ec_witness " base:term:max " with " x:ident " from " src:term:max : tactic =>
+  `(tactic| (refine ⟨($x).set (($x).get $src) $base, ?_⟩; simp_reads))
+
 end GaudisCrypt

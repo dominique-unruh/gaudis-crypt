@@ -1609,3 +1609,29 @@ Same outline as `Gext.G1_G2` (oracle steps for `DFRestr`/`DPRestr`, then
 * **`fp_module` takes an optional term**: a following `open X in` (term-level `open … in`) is
   parsed as its argument.  Put a declaration without `open … in` after a lemma ending in
   `fp_module`.
+
+## 2026-12-25 — Oracle access and proof steps on program values
+
+The current proofs use the module rules and named globals described in
+[Gaudí changes](GaudiChanges.md). This round changes tactics, examples and tests.
+The definitions of `glob`, procedure semantics and the proof rules stay the same.
+
+| Source obligation | Gaudí step | Where it is used |
+| --- | --- | --- |
+| Limit the procedures available to an adversary | Put `Module.DependsOnlyOn` in scope for the exact entry point. `equiv_call (_ : I)` and `equiv_proc (I)` generate judgments for the permitted projection | `Sponge.HybridIRO`, `Sponge.conclusion` |
+| Verify the restriction for a concrete module | `ec_depends [M, …]` with the implementing modules | `HybridIRODist_dependsOnlyOn_f`, `SimLast_init` |
+| Instantiate a module quantifier with extra state | `ec_region R, Counter.c` builds the finite set of names. `ec_exists_module M` supplies an existential witness and checks its restriction | `ConcreteF.Real_Concrete`, `Gconcl_list.concl`, `SHA3Security` |
+| Use agreement on a module's globals | `ec_globs` for the framed modules or `ec_glob (IRO : DFUNCTIONALITY) = IRO.mp at hf, hfi` for a checked singleton | `Sponge`, `SHA3Indiff.replace_simulator` |
+| Apply a composed functor | `ec_unfold RaiseSim` | `Sponge.Ideal_IRO_Experiment_HybridLazy` |
+| Choose an intermediate local or copy a global | `ec_witness σ₁ with n := n'` or `ec_witness g₁ with M.x from g₂` | The transitivity proofs in `Sponge.HybridIRO` |
+| Use an equality of runs for several events | `pr_rewrite h` | Both event equalities in `Gext.Real_G2` |
+| Read loop guards and invariants as values | `ec_values`, `ec_intros` or `ec_prep` | `SpongeFun`, `Handle.PFf_Cf`, `Gext.EG2_Gext` |
+
+The access tactic recognizes the empty list and a single generated procedure
+projection. The full list remains the default. The restriction on an initializer
+does not transfer to its siblings. See [E2](Exceptions.md#e2-procedure-specific-oracle-restrictions)
+and [the paired example](../../.agents/skills/ec-transfer/references/proofs.md#worked-example-with-a-restricted-oracle).
+
+Regression examples live in `Logic/ECProcInvTest.lean`, `Logic/ECModuleTacticsTest.lean`
+and `Logic/ECTransTest.lean`. The maintained [tactic index](../../.agents/skills/ec-transfer/references/tactics.md)
+covers the translation of ordinary proof steps.

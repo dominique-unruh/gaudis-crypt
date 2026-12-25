@@ -1,0 +1,3 @@
+interface:
+  display_name: "EasyCrypt to Gaudí"
+  short_description: "Port EasyCrypt developments to Gaudí in Lean 4"

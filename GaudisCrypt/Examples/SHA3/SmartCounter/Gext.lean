@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gcol
 import GaudisCrypt.Logic.FelInner
 import GaudisCrypt.Logic.CallSpec
@@ -8,9 +9,8 @@ import GaudisCrypt.Logic.ECAutoStrict
 # The extension event (EasyCrypt `proof/smart_counter/Gext.eca`) — EC-fidelity port
 
 `Real_G2` bounds the real game by the eager `G2` plus the switching bound and the probabilities of
-collisions (`Pr_G1col`) and extensions (`Pr_ext`, through the resampling game `Gext`).  Over the
-old port's declarations of `G2`, `Eager`, `RRO`, as
-`SmartCounter/Handle.lean` and `SmartCounter/Gcol.lean`.
+collisions (`Pr_G1col`) and extensions (`Pr_ext`, through the resampling game `Gext`).
+The same equality of runs justifies both event rewrites in `Real_G2`.
 
 Translation:
 * the local modules `ReSample`, `Gext` are declared here as in EC, `ReSample`'s variable `count` a
@@ -330,7 +330,8 @@ set_option ec.strict true
 
 -- EasyCrypt names the local module after the file (`Gext.Gext`); kept (exception E1)
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * (GAP 1, fixed as Gcol's: the oracles' judgments without `={glob D}`.)
 * (GAP 2, closed 2026-12-05, as Gcol's: the `inline`s are by EC's paths.)
 * GAP 3 (fixed): `sp` through an inlined call left whole-state existentials; now EC's
@@ -342,9 +343,8 @@ set_option ec.strict true
 * (GAP 7, fixed: the local `h` in `G1_G2`'s `M.f` is a name of the conditions — as GAP 4.)
 * (GAP 6, fixed: `smt_close [size_ge0]` closes `0 ≤ size p` — when `grind` fails, the lemmas'
   instances at the goal's terms are added, `ec_instances`.)
-* For both applications of EC's `Eager_1_2`, use the equality of the runs
-  `Eager.main2_eq_main1` that proves the library's equivalence. This works for the result
-  and for the event that reads `G1.bext`, the maps and `FRO.m`.
+* EC's two uses of `Eager_1_2` use `pr_rewrite` with the library's stronger equality
+  `Eager.main2_eq_main1`. It applies to both the result and the event on the maps.
 * EC's `x` (the wrapper `DRestr`'s parameter) is not a program variable after our `sp`
   (it is substituted): `x{1} = x0{1}` dropped, `x` read as `x0`.
 -/
@@ -1301,7 +1301,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
       --     case(G1.chandle{mr} \in FRO.m{mr})=>//=[/#|]H_handle_in_dom.
       --     progress;..-3,-1: rewrite/#; by rewrite restr_set_eq size_set/=/#.
       obtain ⟨h1, h2, h3, -⟩ := ‹inv_le _ _ _ _ _›
-      rw [‹FRO.m.get g₁ = _›, ‹FRO.m.get g₂ = _›]
+      generalize_reads_all; subst_vars
       split_ifs
       · exact ⟨rfl, ⟨by omega, by omega⟩, ⟨by omega, by omega⟩, ‹_›,
           Gext.inv_le.mono ‹_› (by omega) (by omega)⟩
@@ -1321,8 +1321,9 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
       · simp [inv_le, FMap.restr_set, FMap.restr0, max_ge0]
       · intro r₁ g₁ r₂ g₂ h; auto_prep
         obtain ⟨h1, h2, h3, h4⟩ := ‹inv_le _ _ _ _ _›
-        have hs : size (FMap.fdom (FMap.restr Unknown (FRO.m.get g₁))).toList =
-            ((FMap.fdom (FMap.restr Unknown (FRO.m.get g₁))).card : ℤ) := by simp [size]
+        have hs (m : handles) : size (FMap.fdom (FMap.restr Unknown m)).toList =
+            ((FMap.fdom (FMap.restr Unknown m)).card : ℤ) := by simp [size]
+        simp only [hs]
         refine ⟨⟨⟨by omega, by omega, by omega, ?_⟩, by simp⟩, ?_⟩
         -- EC: + by elim H7=>// [[x h] [#]];rewrite -memE mem_fdom dom_restr /in_dom_with domE=> _ ->.
         · rintro (hb | ⟨x, h, -, hh, hn⟩)
@@ -1330,12 +1331,11 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
           · refine absurd (Finset.mem_toList.mpr ((FMap.mem_fdom _ _).mpr
               ((FMap.dom_restr _ _ _).mpr ⟨(FMap.domE _ _).mpr ?_, ?_⟩))) hn
             · rw [hh]; simp
-            · show ((FMap.get (FRO.m.get g₁) h).getD default).2 = Unknown
-              rw [hh]; rfl
+            · simp [hh]
         -- EC: by apply H10.  (the loops' exit: `l` empty)
-        · rintro τ₁ τ₂ - - ⟨-, -, -, hcnt, hI⟩ hl₁ -
-          have hl : (localVarLens "l" (List handle)).get τ₁ = [] :=
-            List.isEmpty_iff.mp (by simpa using hl₁)
+        · ec_values
+          rintro _ _ _ _ l₁ _ _ _ _ _ _ _ - - ⟨-, -, -, hcnt, hI⟩ hl₁ -
+          have hl : l₁ = [] := by simpa using hl₁
           exact ⟨(le_add_of_nonneg_right (EC.size_ge0 _)).trans hcnt,
             fun hb => hI (hb.imp_right fun ⟨x, h, hx, hh⟩ => ⟨x, h, hx, hh, by simp [hl]⟩)⟩
 
@@ -1371,13 +1371,8 @@ theorem Real_G2 (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
   refine le_trans (Handle.Real_G1(D, R) D_ll m) ?_
-  -- The equality underlying EC's two uses of `Eager_1_2 (G2(DRestr(D)))`.
-  have e12 : procedureDenotation (Eager(G2.distinguish(DRestr(D))).main2).procedure () =
-      procedureDenotation (Eager(G2.distinguish(DRestr(D))).main1).procedure () := by
-    simp only [Eager, FullRO.FullEager.Eager, FullRO.FullEager.Eager.ModuleType.main1.mk_simp,
-      FullRO.FullEager.Eager.ModuleType.main2.mk_simp]
-    exact ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll)
-      (G2.distinguish (DRestr D)) (by ec_module) (by fp_disjoint) ()
+  have e12 := ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll)
+    (G2.distinguish (DRestr D))
   -- EC: do !apply ler_add => //.
   --     + have ->: Pr[G1(DRestr(D)).main() @ &m : res] =
   --                Pr[Eager(G2(DRestr(D))).main1() @ &m : res].
@@ -1389,8 +1384,7 @@ theorem Real_G2 (m : VariableAssignment) :
         Pr[ Eager(G2.distinguish(DRestr(D))).main1 (()) @ &m : §res ] := by
       byequiv (G1_G2(D))
     rw [this]
-    unfold Procedure.Pr
-    rw [e12]
+    pr_rewrite e12
   --     + by apply (Pr_G1col D D_ll &m).
   have h2 := Gcol.Pr_G1col(D) m
   --     apply (ler_trans Pr[Eager(G2(DRestr(D))).main1()@&m:
@@ -1411,8 +1405,7 @@ theorem Real_G2 (m : VariableAssignment) :
     refine le_trans (b := Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m :
       §G1.bext ∨ inv_ext §G1.m §G1.mi §FRO.m ]) ?_ ?_
     · apply le_of_eq
-      unfold Procedure.Pr
-      rw [e12]
+      pr_rewrite e12
     refine le_trans ?_ (Pr_ext(D) m)
     byequiv (EG2_Gext(D))
   linarith

@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 
@@ -5,10 +6,8 @@ import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 # Indifferentiability of the sponge with failing oracles (EasyCrypt `proof/SHA3_OIndiff.ec`) —
 EC-fidelity port
 
-`SHA3OIndiff`, the one lemma of `SHA3_OIndiff.ec`, in EC's script, over the first port's
-declarations of the file's modules (below: `FSome`, `PSome`, `Poget`,
-`CSome`, `OSimulator`, `Counter`, `OFC`, `OPC`, `ODRestr`, `DFSome`, `DPSome`, `OD`), as
-`SHA3Indiff.lean` over the first port's.
+`SHA3OIndiff` applies `SHA3Indiff.security` to `OD(Dist)`. Its region includes the
+counter used by the wrapper. The underlying adversary retains its original region.
 
 Translation:
 * the lemma quantifies its own `Dist` (the section's `declare module Dist` is used by none of its
@@ -17,7 +16,8 @@ Translation:
   (`with glob R`, exception E14), since `security` is applied to `OD(Dist)`;
 * EC's hypothesis on `Dist` has no restriction on `F` and `P`; `security`'s has (`{-OD(Dist)}`).
 
-Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+Porting notes and resolved issues
+
 * GAP 1 (closed): `PSome(Perm).init` behind the first port's record was not opened by `inline*`;
   it is since 2026-11-17 (procedures across clones' module types), and the hand unfolding left
   over from before went on 2026-11-21.
@@ -472,7 +472,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     ec_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine SHA3Indiff.security(OD(Dist), (R ∪ {Lens.globalVarName Counter.c})) ?_ m
+  refine SHA3Indiff.security(OD(Dist), (by ec_region R, Counter.c)) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
   phoare_proc; phoare_inline*; stmt_sp

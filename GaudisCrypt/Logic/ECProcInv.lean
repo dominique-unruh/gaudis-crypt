@@ -23,9 +23,10 @@ The abstract procedure is one of
 * a procedure of a declared functor with several procedures (a simulator's `S(F₁).f ~ S(F₂).f`)
   that may call all of its oracles: the same rule through the module type's accessor, at the
   region the goal keeps equal (the `glob`s of its precondition), the oracles' goals as EC's;
-* a procedure of a declared functor that calls no oracle (a simulator's `S(F).init`, EC's
-  `proc init() : unit { }`), the promise `Module.CallsNoOracle T.init S` in the context
-  (`Logic/CallsNoOracle.lean`): no goal for an oracle;
+* a procedure restricted by an explicit `Module.DependsOnlyOn` hypothesis on that
+  entry point. The shared call tactic recognizes a single procedure projection or
+  `Module.toUnit` for an empty list. Other entry points keep their own oracle lists.
+  The older `Module.CallsNoOracle T.init S` form remains available for initialization.
 * a procedure that a rule tagged `@[proc_inv]` is about (the rules come first).  A rule has the
   form
 

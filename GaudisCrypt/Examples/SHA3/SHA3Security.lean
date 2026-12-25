@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.IndifRO_is_secure
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
 import GaudisCrypt.Lib.EC.PROM
@@ -23,14 +24,13 @@ sections `Preimage` (`Sponge_preimage_resistant`), `SecondPreimage`
 (`SHA3_coll_resistant`).
 
 Translation:
-* the file-level type `f_out`, the operators `size_out`, `sigma`, `dout`, `to_list`, `of_list` and
-  their axioms are the first port's class `SHA3Security.Params`; `doutE1` is the first port's;
-* `clone import IndifRO_is_secure as S with …` is `clone` over the pilot `IndifRO_is_secure`
-  (`Syntax/Clone.lean`), its `realize`s the clone's `proof *`.  The clone's module types
-  (`Indiff0.FUNCTIONALITY`, …) are the pilot's; the sponge's (`CONSTRUCTION`, `DPRIMITIVE`, …)
-  are the first port's, which EC's `Sponge`, `Perm`, `Simulator` are declared at.  A module of a
-  first-port module type is one of the pilot's with the same procedures, by definition
-  (`CSetSize(Sponge)` is an `Indiff0.CONSTRUCTION`, `Perm` an `Indiff0.PRIMITIVE`);
+* `SHA3Security.Params` packages the output type, its distribution, the list encoding
+  and their assumptions. The security theorems are conditional on this instance.
+* Clone `IndifRO_is_secure` as `S`. The module views of `CSetSize(Sponge)` and `Perm`
+  supply the construction and primitive expected by `Indiff0`.
+* `ec_exists_module` supplies the simulator and checks its restriction. Each application
+  of `SHA3Indiff` names the wrapper's extra globals with `ec_region`.
+
 * `CSetSize(F)(P)`, `FSetSize(F)` alias `init` and `DSetSize(D)(F)(P)` is
   `D(DFSetSize(F), P)`: EC's aliases (`proc f = c;`, since 2026-11-20; before, wrapped in a call,
   exception E5); `CSetSize`'s `F` and `DSetSize`'s `D` are Lean parameters;
@@ -45,7 +45,8 @@ Translation:
   steps (since 2026-12-06; the first relation is over all globals where EC's is `={glob
   SRO.RO.RO, x}`).
 
-Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+Porting notes and resolved issues
+
 * GAP 1 (closed 2026-11-17): `inline*` opens `Perm.f` behind the first port's views.
 * GAP 2 (closed 2026-11-21): the closers split `={sa, sc}` at `x <- (sa, sc)` into components and
   did not put the pair's equation back; `ec_prep` does now (`pair_ext_hyps`).
@@ -562,8 +563,9 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     --       (={glob SRO.RO.RO, x} ==> ={glob SRO.RO.RO, r}) (… ==> …); progress.
     --     + smt().
     equiv_trans{1} {
+        var r : f_out;
         l <- call Prog.Sample.sample (size_out);
-        (localVarLens "r" f_out) <- oget (of_list §l); }
+        r <- oget (of_list §l); }
       (§allGlobals{1} = §allGlobals{2} ==>
         §allGlobals{1} = §allGlobals{2} ∧
           §r{1} = §r{2})
@@ -784,7 +786,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   --       init_ha).
   refine S.preimage_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m ha init_ha ?_
   -- EC: exists (SimSetSize(Simulator))=>//=; split.
-  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
+  ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -941,8 +943,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(DPre(A)),
-    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder,
-      Lens.globalVarName DPre.h})) m ?_
+    (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder, DPre.h)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp; auto.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1028,7 +1029,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   refine S.second_preimage_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m mess
     init_mess ?_
   -- EC: exists (SimSetSize(Simulator)); split.
-  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
+  ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -1342,8 +1343,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(D2Pre(A)),
-    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder,
-      Lens.globalVarName D2Pre.m2})) m ?_
+    (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder, D2Pre.m2)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp; stmt_wp
@@ -1427,7 +1427,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   -- EC: rewrite (coll_resistant_if_indifferentiable A A_ll (CSetSize(Sponge)) Perm &m).
   refine S.coll_resistant_if_indifferentiable(A, CSetSize(Sponge), Perm) m ?_
   -- EC: exists (SimSetSize(Simulator)); split.
-  refine ⟨SimSetSize Simulator, by fp_disjoint, ?_, ?_⟩
+  ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
     phoare_proc; phoare_inline*; phoare_auto
@@ -1720,7 +1720,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(DColl(A)),
-    (R ∪ {Lens.globalVarName SRO.Counter.c, Lens.globalVarName SRO.Bounder.bounder})) m ?_
+    (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; phoare_inline*; stmt_sp

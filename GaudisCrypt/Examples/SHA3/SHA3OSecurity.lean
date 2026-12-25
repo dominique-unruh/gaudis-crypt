@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SecureORO
 import GaudisCrypt.Examples.SHA3.SecureHash
 import GaudisCrypt.Examples.SHA3.SHA3_OIndiff
@@ -16,31 +17,21 @@ import GaudisCrypt.Logic.ECConseqAuto
 # Top-level proof of SHA-3 security, with failing oracles (EasyCrypt `proof/SHA3OSecurity.ec`) —
 EC-fidelity port
 
-Ported so far: the clones `SORO`, `SH`, the file's modules (EC l. 1–175), and the local modules
-of section `Preimage` (EC l. 194–300) with its first lemmas, `rw_RF_List_While` (EC l. 301),
-`eq_IRO_RFWhile` (EC l. 337), `eq_extend` (EC l. 430), `of_listK`, `Fill_In`, `eq_eager_ideal`
-(EC l. 492), `eq_eager_ideal2` (EC l. 512), `Dist`, `Game`, `eager_ideal` (EC l. 574),
-`rw_ideal_2` (EC l. 652), `rw_ideal` (EC l. 792), `leq_ideal` (EC l. 870), `rw_real`
-(EC l. 881) and `Sponge_preimage_resistant` (EC l. 898): section `Preimage` is complete.
-Section `SecondPreimage` is complete too: its local modules `Dist_of_P2Adv`, `SORO_P2`, `Dist`,
-`Game`, `eager_ideal` (EC l. 1298), `toto` (EC l. 1427), `titi` (EC l. 1442), `rw_ideal_2`
-(EC l. 1476), `rw_ideal` (EC l. 1638), `leq_ideal` (EC l. 1727), `rw_real` (EC l. 1738), `TOTO`
-and `Sponge_second_preimage_resistant` (EC l. 1781).  Section `Collision` (EC l. 1808–2651) is
-complete: `Dist_of_CollAdv`, `SORO_Coll`, `Dist`, `Game`, `eager_ideal`, `rw_ideal_2`, `rw_ideal`,
-`leq_ideal`, `rw_real` and `Sponge_collision_resistant`.  The file is ported in full.
+The sections `Preimage`, `SecondPreimage` and `Collision` reduce each property to
+the corresponding ideal game. Each application of `SHA3OIndiff` extends the adversary's
+region by the globals of the wrapper, using `ec_region`. The second-preimage wrapper
+also records the challenge message.
 
 In each section, `rw_ideal_2` follows EC's rewrite order. Its two local equalities are
 private lemmas, `rfList_eq_rfWhile` and `extendSample_eq_extendOutputSize`, so Lean can
 check them in parallel with the final equivalence proof.
 
 Translation:
-* the file-level type `f_out`, the operators `size_out`, `sigma`, `dout`, `to_list`, `of_list`
-  and their axioms are the first port's class `SHA3OSecurity.Params`; `doutE1` is the first
-  port's;
-* `clone import SecureORO as SORO with …`, `clone import SecureHash as SH with …` are `clone`
-  over the pilot theories (`Syntax/Clone.lean`), their `realize`s the clones' `proof *`.  Both
-  are imported, as in EC; where a name is in both (`Bounder`, `Preimage`, `AdvPreimage`, …) it is
-  written with its clone (`SH.AdvPreimage`), as EC does where it matters;
+* `SHA3OSecurity.Params` packages the output type, its distribution, the list encoding
+  and their assumptions. The security theorems are conditional on this instance.
+* The clones `SORO` and `SH` specialize `SecureORO` and `SecureHash` with `proof *`
+  for their obligations. Qualify names shared by both clones, for example `SH.AdvPreimage`.
+
 * EC's `import OIndif` (the clone of `SHA3_OIndiff`): the sponge's module types
   (`OFUNCTIONALITY`, `ODPRIMITIVE`, …) are the first port's `SHA3_OIndiff.OIndif`; `SH`'s own are
   `SH.OIndif.…`, as EC's `OIndif.OFUNCTIONALITY` after the clone;
@@ -358,8 +349,7 @@ end Preimage
 theorem OGReal_eq (D : ODISTINGUISHER) :
     OGReal(CSome(Sponge.Sponge), PSome(Perm), D) =
       OIndif.OIndif(FSome(Sponge.Sponge(Poget(PSome(Perm)))), PSome(Perm), D).main := by
-  unfold OIndif.OGReal CSome
-  erw [Module.app_comp, Module.app_comp]
+  ec_unfold OIndif.OGReal, CSome
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
@@ -654,7 +644,7 @@ theorem rw_RF_List_While :
   equiv_trans{1} {
       z <- call PBool.LoopSnoc.sample (size_out); }
     (True ==> §z{1} = §z{2}) (True ==> §z{1} = §l{2})
-  · intros; exact ⟨‹ProgramState›, trivial⟩
+  · intro σ₁ _; exact ⟨σ₁, trivial⟩
   · intro τ₁ τ τ₂ h₁ h₂
     exact h₁.trans h₂
   rotate_left
@@ -812,7 +802,7 @@ theorem eq_IRO_RFWhile :
       · intro σ₂
         hoare_auto; ec_prep
         exact fun h => lt_irrefl _
-          ((‹∀ j, mp.dom (x0, j) → 0 ≤ j ∧ j < (localVarLens "i" ℤ).get σ₂› _ h).2)
+          ((‹∀ j, mp.dom (x0, j) → 0 ≤ j ∧ j < _› _ h).2)
       --       move=> &l &r H0 H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 rL _.
       --       rewrite get_setE /= size_rcons /=; do!split; 1,2: smt(size_ge0).
       ec_auto; ec_progress
@@ -1889,13 +1879,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   -- EC: + by inline*; auto; smt(mem_empty).
   --     (`inv` of the empty maps)
   ec_auto; ec_progress
-  all_goals first
-    | (have hd := ‹(IRO.mp.get globals₁).dom (l, i)›
-       rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-       exact absurd hd (FMap.mem_empty _))
-    | (have hd := ‹(RFList.m.get globals₂).dom l›
-       rw [‹RFList.m.get globals₂ = FMap.empty›] at hd
-       exact absurd hd (FMap.mem_empty _))
+  all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles
@@ -2140,7 +2124,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_P1Adv(A)) &m _.
-  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P1Adv(A), (R ∪ {Lens.globalVarName Log.m})) m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P1Adv(A), (by ec_region R, Log.m)) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)
@@ -2320,8 +2304,7 @@ theorem titi (mess : List Bool) (c : ℤ) :
   -- EC: proc; sp.
   --     inline{1} 1; sp; auto.
   --     (`Bounder(RFWhile).get` behind the module type's record: opened first)
-  simp only [SORO.Bounder.apply_simp, SORO.RF_T.get.mk_simp]
-  equiv_proc
+  module_norm; equiv_proc
   stmt_sp
   stmt_inline{1} 0; stmt_sp; stmt_wp
   -- EC: if{1}; sp; last first.
@@ -3040,13 +3023,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
     -- EC: + by move=> |>; smt(mem_empty).
     --     (`inv` of the empty maps)
     ec_auto; ec_progress
-    all_goals first
-      | (have hd := ‹(IRO.mp.get globals₁).dom (l, i)›
-         rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-         exact absurd hd (FMap.mem_empty _))
-      | (have hd := ‹(RFList.m.get globals₂).dom l›
-         rw [‹RFList.m.get globals₂ = FMap.empty›] at hd
-         exact absurd hd (FMap.mem_empty _))
+    all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles and the two queries
@@ -3358,7 +3335,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       rw [rw_real A m' _ Heq.symm]
       -- EC: have := SHA3OIndiff (Dist_of_P2Adv(A)) &m _.
       have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P2Adv(A),
-        (R ∪ {Lens.globalVarName Log.m, Lens.globalVarName Dist_of_P2Adv.m})) m' ?_
+        (by ec_region R, Log.m, Dist_of_P2Adv.m)) m' ?_
       · -- EC: by have/#:=leq_ideal &m.
         have h2 := leq_ideal A m' _ Heq.symm
         rw [GaudisCrypt.SHA3.SHA3OSecurity.OGReal_eq] at h
@@ -4085,13 +4062,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   -- EC: + by move=> |>; smt(mem_empty).
   --     (`inv` of the empty maps)
   ec_auto; ec_progress
-  all_goals first
-    | (have hd := ‹(IRO.mp.get globals₁).dom (l, i)›
-       rw [‹IRO.mp.get globals₁ = FMap.empty›] at hd
-       exact absurd hd (FMap.mem_empty _))
-    | (have hd := ‹(RFList.m.get globals₂).dom l›
-       rw [‹RFList.m.get globals₂ = FMap.empty›] at hd
-       exact absurd hd (FMap.mem_empty _))
+  all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: the adversary's three oracles and the two queries
@@ -4366,7 +4337,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_CollAdv(A)) &m _.
-  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_CollAdv(A), (R ∪ {Lens.globalVarName Log.m})) m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_CollAdv(A), (by ec_region R, Log.m)) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)

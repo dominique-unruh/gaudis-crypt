@@ -186,6 +186,109 @@ example : equiv[ A(Inc).run ~ A(Inc2).run :
 
 end
 
+/-! ## Procedure-specific oracle restrictions in `equiv_call` and `equiv_proc` -/
+
+namespace Restricted
+
+set_option ec.strict true
+
+global_var cCount : ℤ
+moduletype Oracle {
+  proc init () → Unit;
+  proc get (x : ℤ) → ℤ;
+}
+abbrev ADV := Oracle →ₘ procmod () → Bool
+
+module Game using (O : Oracle, A : ADV) {
+  proc main () : Bool {
+    var r : Bool;
+    r <- call A(O).run ();
+    return $r
+  };
+}
+
+module Left : Oracle {
+  proc init () : Unit { cCount <- 1; return () };
+  proc get (x : ℤ) : ℤ { return $x };
+}
+
+module Right : Oracle {
+  proc init () : Unit { cCount <- 2; return () };
+  proc get (x : ℤ) : ℤ { return $x };
+}
+
+section
+declare module D <: ADV {-cCount}
+
+-- Without a restriction both procedures must preserve the invariant.
+example :
+    equiv[ Game(Left, D).main ~ Game(Left, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
+  equiv_proc
+  equiv_call (_ : §cCount{1} = §cCount{2})
+  · equiv_proc; ec_auto
+  · equiv_proc; ec_auto
+  ec_auto
+
+example (D_init : Module.DependsOnlyOn D Oracle.init.utilities.accessorModule) :
+    equiv[ Game(Left, D).main ~ Game(Left, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
+  equiv_proc
+  equiv_call (_ : §cCount{1} = §cCount{2})
+  · equiv_proc; ec_auto
+  ec_auto
+
+-- The initializers disagree on cCount. Only the get calls can be equivalent.
+variable (D_get : Module.DependsOnlyOn D Oracle.get.utilities.accessorModule)
+include D_get in
+example :
+    equiv[ Game(Left, D).main ~ Game(Right, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
+  equiv_proc
+  equiv_call (_ : §cCount{1} = §cCount{2})
+  · equiv_proc; ec_auto
+  ec_auto
+end
+
+moduletype Entries {
+  proc start () → Unit;
+  proc query (x : ℤ) → ℤ;
+}
+abbrev Sim := Oracle →ₘ Entries
+
+-- Clones can name the same accessor through a different declaration.
+noncomputable abbrev startView := Entries.start.utilities
+
+section
+declare module S <: Sim {-cCount}
+variable (noCalls : Module.DependsOnlyOn (Module.comp startView.accessorModule S)
+    (Module.toUnit _))
+
+include noCalls in
+example : equiv[ S(Left).start ~ S(Right).start :
+    ={glob S, cCount} ==> ={res, glob S, cCount} ] := by
+  equiv_proc (§cCount{1} = §cCount{2})
+
+include noCalls in
+example : equiv[ S(Left).start ~ S(Right).start : ={glob S} ==> ={res, glob S} ] := by
+  equiv_proc (True)
+
+include noCalls in
+example (getOnly : Module.DependsOnlyOn (Module.comp Entries.query.utilities.accessorModule S)
+    Oracle.get.utilities.accessorModule) :
+    equiv[ S(Left).query ~ S(Right).query :
+      ={x, glob S, cCount} ==> ={res, glob S, cCount} ] := by
+  equiv_proc (§cCount{1} = §cCount{2})
+  · equiv_proc; ec_auto
+
+-- A promise about start alone leaves both obligations for query.
+include noCalls in
+example : equiv[ S(Left).query ~ S(Left).query :
+    ={x, glob S, cCount} ==> ={res, glob S, cCount} ] := by
+  equiv_proc (§cCount{1} = §cCount{2})
+  · equiv_proc; ec_auto
+  · equiv_proc; ec_auto
+end
+
+end Restricted
+
 /-! ## `equiv_proc (I)` by a rule (`@[proc_inv]`) -/
 
 abbrev orcHoles : HoleSigs := .cons (procsig (ℤ) -> ℤ) .empty

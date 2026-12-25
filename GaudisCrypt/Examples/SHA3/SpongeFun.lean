@@ -93,10 +93,10 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
     · hoare_auto
       rintro x rfl
       refine ⟨⟨rfl, rfl⟩, ?_⟩
-      rintro τ - ⟨hn, hz, hi, hinv⟩ hxs
+      ec_values
+      rintro _ _ _ _ _ _ xs - ⟨hn, hz, hi, hinv⟩ hxs
       refine ⟨hn, hz, hi, ?_⟩
-      have hnil : (localVarLens "xs" (List block)).get τ = [] := by
-        simpa using hxs
+      have hnil : xs = [] := by simpa using hxs
       rw [hnil] at hinv
       simpa [absorbFun] using hinv
   · hoare_while (§n = n0 ∧ 0 ≤ §i ∧
@@ -124,11 +124,12 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
     · hoare_auto
       rintro n z i sa sc ⟨rfl, rfl, rfl, hs⟩
       refine ⟨⟨rfl, le_refl _, by simp [hs]⟩, ?_⟩
-      rintro τ hn ⟨-, hi, hinv⟩ hlt
+      ec_values
+      rintro _ i' _ _ _ hn ⟨-, hi, hinv⟩ hlt
       rw [hn]
       have hlt' := of_decide_eq_false hlt
       rw [hn] at hlt'
-      have hle : ((n + r - 1) / r).toNat - ((localVarLens "i" ℤ).get τ).toNat = 0 := by omega
+      have hle : ((n + r - 1) / r).toNat - i'.toNat = 0 := by omega
       rw [hle] at hinv
       simp only [squeezeFun, List.append_nil] at hinv
       rw [hinv]

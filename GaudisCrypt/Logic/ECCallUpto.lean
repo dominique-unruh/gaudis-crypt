@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.CallsNoOracle
 import GaudisCrypt.Logic.SyntacticFrame
 import GaudisCrypt.Logic.PRHLStmt
 import GaudisCrypt.Logic.ECCallAbstract
@@ -637,11 +638,87 @@ namespace GaudisCrypt
 
 open Lean Meta Elab Tactic PRHLWp FelTactic ECCallUpto ECCall
 
+/-- The oracle map and its representability proof must select exactly the procedures
+for which the abstract call will generate goals. -/
+private structure RestrictedOracles where
+  ext : Term
+  repr : Term
+  accessors : Array Lean.Expr
+
+/-- Look for the oracle list of this particular entry point. A hypothesis about
+`T.p ∘ D` cannot be used for `T.q ∘ D`. The two EC forms are `{}` (keep nothing)
+and `{O.f}` (a projection supplied by `moduletype`). -/
+private def restrictedOracles? (D T : Lean.Expr) (result? : Option (Lean.Expr × Name)) :
+    TacticM (Option RestrictedOracles) := do
+  for decl in ← getLCtx do
+    let ty := decl.type.consumeMData
+    unless ty.isAppOfArity ``GaudisCrypt.Module.DependsOnlyOn 5 do continue
+    let entry := ty.getArg! 3
+    match result? with
+    | none => unless entry == D do continue
+    | some (u, _) =>
+      unless entry.isAppOfArity ``GaudisCrypt.Module.comp 8 && entry.appArg! == D do continue
+      let f := entry.getArg! 6
+      unless f.isAppOf ``ModuleTypeUtilities.accessorModule && (← isDefEq f.appArg! u) do continue
+    let proj := ty.appArg!
+    -- Use the accessor of the call throughout. A cloned hypothesis can use a
+    -- definitionally equal name that the footprint proof in accPieces cannot unfold.
+    let DS ← Term.exprToSyntax D
+    let callee ← match result? with
+      | none => pure DS
+      | some (u, _) => `(Module.comp ($(← Term.exprToSyntax u)).accessorModule $DS)
+    let h ← Term.exprToSyntax decl.toExpr
+    if proj.isAppOf ``GaudisCrypt.Module.toUnit then
+      let ext ← `(_)
+      let repr ← `(Module.DependsOnlyOn.representable_toUnit (D := $callee) $h
+        (ModuleTypeRep.trivial _ (by results_nonempty)) (ModuleTypeRep.fvP_trivial_le _ _ _))
+      return some { ext, repr, accessors := #[] }
+    unless proj.isAppOfArity ``ModuleTypeUtilities.accessorModule 6 do continue
+    let u := proj.appArg!
+    let acc := proj.getArg! 4
+    let some name := acc.getAppFn.constName? | continue
+    let some fields := getStructureFields? (← getEnv) (name.getPrefix ++ `Structure) | continue
+    let some i := fields.findIdx? (· == Name.mkSimple name.getString!) | continue
+    unless (← whnf (ty.getArg! 1)).isAppOf ``ModuleTypeRep.proc do continue
+    -- A module type is a right-nested product ending in the declared variables.
+    -- Reinsert the selected field, filling its siblings with modules that touch nothing.
+    -- The kernel checks both the projection equation and the footprint bound.
+    let mut sectionTerm ← `(Module.withSnd (ModuleTypeRep.trivial _ (by results_nonempty)))
+    let mut sectionEq ← `(tactic| erw [Module.app'_withSnd, Module.fst_pair'])
+    let mut sectionFp ← `(tactic| exact (Module.fvP_withSnd_le _).trans
+      (ModuleTypeRep.fvP_trivial_le _ _ _))
+    for _ in [:i] do
+      sectionTerm ← `(Module.comp' (Module.withFst (ModuleTypeRep.trivial _
+        (by results_nonempty))) $sectionTerm)
+      sectionEq ← `(tactic| (erw [Module.app'_comp', Module.app'_withFst, Module.snd_pair']
+                             $sectionEq:tactic))
+      sectionFp ← `(tactic| (
+        refine (Module.fvP_comp'_le _ _).trans (sup_le ?_ ?_)
+        · exact (Module.fvP_withFst_le _).trans (ModuleTypeRep.fvP_trivial_le _ _ _)
+        $sectionFp:tactic))
+    let TS ← Term.exprToSyntax T
+    let US ← Term.exprToSyntax (ty.getArg! 1)
+    let accS ← Term.exprToSyntax acc
+    let uS ← Term.exprToSyntax u
+    let ext ← `(fun O : $TS => ModuleTypeRep.extOf $US ($accS O))
+    let repr ← `((by
+      have he : ∀ X : $TS, Module.app' ($uS).accessorModule X = $accS X := ($uS).apply_simp
+      have rep := Module.DependsOnlyOn.representable (D := $callee) $h $sectionTerm
+        (by intro X; rw [he, he]; unfold $(mkIdent name):ident; $sectionEq:tactic)
+        (by $sectionFp:tactic) (by module_first_order)
+        (HoleSigs.AllNonempty.index (by holes_nonempty))
+      simp only [he] at rep
+      exact rep))
+    return some { ext, repr, accessors := #[acc] }
+  return none
+
 /-- **EC's `call (_: ={glob A, x, …} /\ I)`** on an abstract procedure `D(O₁) ~ D(O₂)` (`D`
 declared): the declared modules' `glob`s (and `glob D`) a region kept equal, the other items and
 the variables `I` reads a view `L` on which the whole invariant is a relation
-(`prhlProc_abstract_call_moduleF`).  Goals: per oracle procedure (EC's order: the last
-component's first) its judgment, then the code before the call. -/
+(`prhlProc_abstract_call_moduleF`). A matching `Module.DependsOnlyOn` hypothesis
+can restrict the list to a single procedure or the empty list. Otherwise the tactic
+uses the full list. Goals follow EC order, with the last component first, followed by
+the code before the call. -/
 syntax (name := equivCallInvAnd) "equiv_call" " (" "_" " : " "={" term,+ "}" " ∧ " term ")" :
   tactic
 
@@ -696,12 +773,16 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
           | none => ECGlob.fvPLeGlobsRegion atoms
         let T ← inferType O₁
         let TS ← Term.exprToSyntax T
-        let extS ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
+        let restricted ← restrictedOracles? D T acc?
+        let extS ← match restricted with
+          | some r => pure r.ext
+          | none => `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
         let LS ← Term.exprToSyntax L
         let IS ← Term.exprToSyntax preds[0]!
         -- no other `glob`s: EC's oracle judgments (`={glob D}` framed by their writes), else the
         -- region kept by them (also for an accessor of `D(O)`: the rule at the region `glob D`)
         let (wrap, repr, fple) ← accPieces acc? extS fpleD
+        let repr := (restricted.map (·.repr)).getD repr
         if ec && (← singleEntry acc?) then
           let inner ← wrap (← `(prhlProc_abstract_call_module_ec (L := $LS) _ $extS
                 $repr $FS $fple ?hdisj $IS ?hc _ _ ?wk₁ ?wk₂ ?oracle))
@@ -713,11 +794,17 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
         accGoalsBack acc?
         untagGoals
         let splitSup ← `(tactic| repeat' apply sup_le)
-        closeTagged `hdisj
-          (← `(tactic| ((try simp only [Footprint.lens_pair]); $splitSup; all_goals fp_disjoint)))
+        -- A constant invariant reads no state, just as in ECProcInv.byRule.
+        if L.isAppOf ``Lens.punit then
+          closeTagged `hdisj (← `(tactic|
+            rw [Footprint.le_compl_comm, Lens.footprint_eq_bot_of_subsingleton] <;> exact bot_le))
+        else
+          closeTagged `hdisj (← `(tactic|
+            ((try simp only [Footprint.lens_pair]); $splitSup; all_goals fp_disjoint)))
         -- the oracles' procedures, and EC's order of them (the last component first)
-        let comps ← components T O₁
-        let nprocs ← comps.mapM fun (C, X) => return (← procsOf C X).size
+        let nprocs ← match restricted with
+          | some r => pure #[r.accessors.size]
+          | none => (← components T O₁).mapM fun (C, X) => return (← procsOf C X).size
         let k := nprocs.foldl (· + ·) 0
         let mut start := 0
         let mut groups : Array (Array Nat) := #[]
@@ -726,6 +813,9 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
           start := start + n
         let ecOrder := groups.reverse.flatten
         let procsFS (O : Lean.Expr) : MetaM (Array Lean.Expr) := do
+          if let some r := restricted then
+            return ← r.accessors.mapM fun acc =>
+              mkAppM ``GaudisCrypt.Module.Proc.procedure #[mkApp acc O]
           return (← (← components T O false).mapM fun (C, X) => procsOf C X).flatten
         let fs₁ ← procsFS O₁
         let fs₂ ← procsFS O₂

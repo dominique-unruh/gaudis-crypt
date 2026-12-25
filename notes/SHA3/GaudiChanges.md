@@ -61,7 +61,7 @@ expression.
 
 ## Verification
 
-All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 14 regression targets
+All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 60 regression targets
 built. Lean reported only `propext`, `Classical.choice`, and `Quot.sound` for
 29 checked results, including the final security theorems. Lean also confirmed
 that the elaborator generated both `Gcol.globals_eq` and `G2.globals_eq`.

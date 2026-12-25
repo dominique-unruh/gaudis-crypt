@@ -14,18 +14,18 @@ The Lean file names follow the EasyCrypt file names in the same way.
 **Why.** The mapping must be mechanical: from an EasyCrypt name you find the Lean declaration
 by `grep`, and the reverse.  It also keeps `Mapping.md` checkable.
 
-## E2: abstract modules carry a representability hypothesis (temporary)
+## E2: procedure-specific oracle restrictions
 
-**Rule broken.** EasyCrypt's `declare module D <: DISTINGUISHER {-O}` is mapped to a module
-variable plus a footprint hypothesis, as the conventions say:
+**Current convention.** Express a restricted oracle list as a `Module.DependsOnlyOn`
+hypothesis on the relevant procedure. For the full list the invariant call tactics derive
+representability directly. The original port used an explicit representation as described below.
 
-```
-variable (D : Module.Arr (oracle module type) (procmod …)) (hdisj : FVP.fvP D ≤ (L.footprint)ᶜ)
-```
-
-There is one extra hypothesis, `hD : Module.Representable D ext`: applied to any oracles `O`, `D`
-has the same denotation as some procedure with holes filled with `ext O`, and touches nothing more
-than `D` (`Logic/AbstractCall.lean`).  `ext` lists the oracle procedures `D` may call.
+**Original port.** Besides the restriction on the globals of `D`, the abstract call
+required `hD : Module.Representable D ext` (`Logic/AbstractCall.lean`). For any oracle
+`O`, applying `D` to `O` has the same denotation as filling a procedure's holes with
+`ext O`, using no more state than `D`. The list `ext O` gives the procedures `D` may
+call. The original `Module.ECModule D ext` bundled this representation with finite
+support (E6).
 
 **EasyCrypt counterpart.** None is needed: `hD` holds in EasyCrypt by construction.
 * An EasyCrypt module is program code.  Its module type lists the oracle procedures each
@@ -42,15 +42,7 @@ nested applications), so the representation must be proven.  Gaudí proves the a
 as a theorem, by induction over the adversary's code, so it needs that code
 (`prhlProc_abstract_call_module`).
 
-**How to remove it.** Either:
-* prove that every module of a functor type is representable; or
-* prove the abstract call rule by induction over the normal form of a module expression.  This
-  route avoids flattening nested applications into one procedure with holes, which a call's
-  closed callee body does not allow.
-
-`hD` then disappears from every statement mechanically.
-
-**Status (2026-11-01): the first route is done for full oracle lists.**
+**Full oracle lists (2026-11-01).**
 `Module.representable_of_firstOrder` (`Logic/Representation.lean`) proves `Module.Representable D
 ext` for every functor module `D` over a first-order module type (a tree of products of
 procedures, as `moduletype` builds them) whose `ext` is the full list of the type's procedures,
@@ -59,10 +51,8 @@ the extracted code).  The representation is extracted from `D`'s own normal form
 applications are flattened by `ProcedureWithHoles.substHoles`, with the inliner's term-level
 lemmas.  Instances: `PROM.FullRO.RO_Distinguisher.representable`,
 `FRO_Distinguisher.representable` (so `RO_Distinguisher.ecModule` needs only finite support).
-Where `ext` is a restricted list (EasyCrypt's `{HI.f}`, `OI.allowed`, e.g. `HYBRID_IRO_DIST.ext`),
-`hD` stays: our module types do not restrict which oracle procedures a functor calls.
 
-**Restricted lists as a promise next to the type (2026-12-04, branch `depends-only-on`).**
+**Restricted lists (2026-12-04, branch `depends-only-on`).**
 `Logic/DependsOnlyOn.lean`: for a functor `D : A → B` and a functor `ext : A → U` that keeps the
 allowed part of the oracle, `Module.DependsOnlyOn D ext` says that two oracles which `ext` does
 not tell apart give equivalent modules (`Module.Equiv`, `Logic/ModuleEquiv.lean`: equality of
@@ -76,40 +66,25 @@ back, and strictly weaker without one (`Logic/DependsOnlyOnTest.lean`).  Why not
 with one procedure with holes: `Logic/RepresentationTest.lean` (nested applications, a functor
 that returns an oracle procedure).
 
-First use: the simulator.  `SIMULATOR.Representable` (a structure of three procedures with holes,
-written by hand) is gone.  `f`, `fi` may call all of the oracle and need neither a hypothesis
-nor a rule of their own (`equiv_proc (I)` on a procedure of a declared functor,
-`Logic/ECProcInv.lean`); EC's `init { }` is `Module.CallsNoOracle PRIMITIVE.init S`
-(`Logic/CallsNoOracle.lean`, for any accessor of any module type): `init` is the same procedure
-at every oracle, which is `DependsOnlyOn` with "keep nothing".  Its call rule
-(`prhlProc_abstract_call_noOracle`) needs no flattening: the procedure is closed code, taken at
-an oracle that touches nothing (`ModuleTypeRep.trivial`).  The call tactics find the promise in
-the context.  `Sponge`'s final section assumes it (`BlockSim_init`), `SHA3Indiff.SimLast_init`
-proves it for the concrete simulator by unfolding.  `SimulatorRepresentable.lean` and
-`IndifferentiabilityCalls.lean` are gone, and so are the first port's views of EC's subtyping
-(`FUNCTIONALITY.view`, `PRIMITIVE.view`): the coercions of `module_subtype` in
-`Indifferentiability.lean` are used in their place.  Not done: restricted lists of a functor with one
-procedure (`HYBRID_IRO_DIST`'s `{HI.f}`, where the port proves one goal more than EC), which
-needs `declare module` to take the promise and a way back for any choice of procedures.
+**SHA-3 applications.** `equiv_call (_ : I)` and `equiv_proc (I)` use the hypothesis
+for the matching entry point. The tactic in `Logic/ECCallUpto.lean` supports the two
+restricted lists used in `Sponge.lean`.
 
-**The hypothesis is not vacuous.** Every functor module written with the `module` command satisfies
-it, by `Module.representedBy_of_app_eq` (`notes/SHA3/Tooling.md`, test `guess_representable`).  So
-a theorem assuming `hD` applies to every distinguisher one can actually write.  What is not yet
-proven is that the hypothesis holds for every module of the type: that is the representation
-lemma.
+* For `HYBRID_IRO_DIST`, EasyCrypt's `{HI.f}` becomes
+  `Module.DependsOnlyOn D HYBRID_IRO.f.utilities.accessorModule`. The tactic fills the
+  other fields with trivial modules, proves that projecting back preserves `f`, and uses
+  `DependsOnlyOn.representable`. Only the judgment for `f` remains. The experiment itself
+  still initializes the oracle. `HybridIRODist_dependsOnlyOn_f` proves the restriction
+  for the concrete distinguisher.
+* For `SIMULATOR`, `BlockSim_init` expresses EasyCrypt's `init { }` as
+  `Module.DependsOnlyOn (Module.comp BlockSponge.PRIMITIVE.init.utilities.accessorModule BlockSim)
+  (Module.toUnit _)`. The call uses `DependsOnlyOn.representable_toUnit` and has no oracle
+  premise. `SHA3Indiff.SimLast_init` proves the restriction for the concrete simulator.
+  The other two entry points may use the entire oracle.
 
-**Constructions are not covered yet.** The representation is defined for a functor returning one
-procedure (a distinguisher).  A construction `CO : CONSTRUCTION` returns a functionality with
-several procedures, so `SLCommon.Pr_restr` has no `hD` for it.  This will be extended when a
-proof needs the abstract call rule on a construction.
-
-**Affects** every `declare module` whose module type takes oracles: the distinguishers and
-adversaries of `Indifferentiability`, `SecureRO`, `SecureORO`, `SecureHash`, `SHA3Security` and
-`SHA3OSecurity`.
-
-**Bundled with finite support (2026-11-01).** Statements carry `Module.ECModule D ext`, which is
-`Module.Representable D ext` together with `(FVP.fvP D).FinitelySupported` (E6): EasyCrypt's modules
-are both representable and have finitely many global variables.
+The older `Module.CallsNoOracle` shorthand remains supported. The regression examples
+in `Logic/ECProcInvTest.lean` check that a restriction on one procedure leaves the
+obligations for its siblings intact.
 
 ## E3: a module type that shares its name with a module gets the suffix `_T`
 
@@ -176,7 +151,7 @@ then not recognised as `D5(D)`'s (`equiv_call (F.FullEager.RO_LRO_D (D5(D)) _)` 
 are equal only through `S2`'s three procedure aliases.  So `S2` stays in `D5`, `D6` until `S2` is
 the module expression itself.
 
-## E6: variables of local clones and local modules are lens parameters, fresh by hypothesis
+## E6 — Freshness of local modules and clone variables
 
 **Current formulation on `glob-definition2`** (2026-12-23)
 
@@ -256,7 +231,14 @@ whose own local modules do not survive the clone.  `Gconcl`'s `local clone impor
 the exception: its (non-local) module variables are fixed `global_var`s (E13).
 
 
-## E7: a restriction against a module is stated against its `glob` (variable level)
+## E7 — Restrictions on named global variables
+
+The current declaration `X <: T {-M}` excludes the variable names associated with
+`M`. A wrapper's upper bound may contain names that disappear during reduction.
+See [E14](#e14--losslessness-for-a-wrapper-around-a-declared-module). The logic can
+still use footprints internally to justify frames.
+
+### Historical footprint formulation
 
 **Rule changed** (2026-11-01, Denis's decision; evaluation in `GlobGranularity.md`).  EasyCrypt's
 `X <: T {-M}` for a module `M`, and a restriction like it in a lemma's or an axiom's premise
@@ -402,13 +384,13 @@ over every oracle behaviour (`A` lossless for *all* lossless oracles, applied to
 replay the run's history), which the Gaudí rule does not formalize.  The oracles of the SHA-3 uses
 (`SLCommon.Pr_restr`, `Handle.eca`) are lossless everywhere, so nothing is lost there.
 
-## E12: EC's steps through `Sample.sample` and `LoopSnoc.sample` are one sampling against a call
+## E12 — Sampling and loops in the two security proofs
 
 **EasyCrypt.** `equiv_ro_iro` (`SHA3Security.ec`) and `rw_RF_List_While` (`SHA3OSecurity.ec`) go
 from a sampling of `dlist` to a loop by two `transitivity` steps, through `Sample.sample` and
 `LoopSnoc.sample` (theory `Program`, `Sample_LoopSnoc_eq`).
 
-**Gaudí.** EC's module `Sample` was not ported: the two steps were one, through
+**First version.** The original port omitted `Sample`, so the two steps were one, through
 `LoopSnoc.sample`, its first leg a sampling against the call of `LoopSnoc.sample`
 (`dout_LoopSnoc`, `dlist_LoopSnoc`: `prhlStmt_seq_sample_run_map_right`, `prhlStmt_dlist_left`,
 from `LoopSnoc.sample_denotation`).
@@ -431,7 +413,15 @@ equivalences through an auxiliary module `BlockGenCall` for want of a `bypr` rul
 with EC's `seq 2 2` and `while` for `BlockGen.loop` against `LoopSnoc.sample`, then
 `PrLoopSnoc_sample` and `dlist1E`.
 
-## E13: `Gconcl`'s `Gext0` variables are fresh for `D` by hypothesis (`Gext0Fresh`)
+## E13 — Freshness of the local clone in `Gconcl`
+
+The current `declare module D` in `Gconcl.lean` lists the additional globals
+to exclude. The callers carry the corresponding exclusions through their module
+binders. This preserves a source-level freshness requirement while making the
+exclusions visible in the Lean theorem type. The older predicates below no
+longer occur in the public statements.
+
+### Historical formulation with `Gext0Fresh`
 
 **Rule broken.** A Lean statement has the EasyCrypt statement's hypotheses, no more (as E6).
 
@@ -486,7 +476,8 @@ variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
 `Module.ECGlob D R` proves `globalsOfModule D ⊆ R`. The `RestrictedRegion` instance proves
 that `R` is disjoint from the excluded globals. Taking `R = globalsOfModule D` recovers
 the restriction on the declared distinguisher. A wrapper that adds state passes a
-larger set, as in `Gconcl.Real_Ideal(A(D), (R ∪ globalsOfModule C))`.
+larger set, as in `Gconcl.Real_Ideal(A(D), (by ec_region R, C))`.
+Here `ec_region` constructs `R ∪ globalsOfModule C` using the existing restriction syntax.
 The restriction solver checks the inclusion and disjointness at that application.
 The switching proof chooses its local flag outside the finite set using
 `VariableName.exists_fresh`.
@@ -618,5 +609,4 @@ on the calls to the permutation).  The numeric classes (`SLCommon.Params`,
 `Impl.Jasmin.Sponge1600.Params`) have a witness in `Realization.lean`.
 
 **What is left.** The classes `SHA3Security.Params` and `SHA3OSecurity.Params` (the output type
-`f_out` with `dout`, `to_list`, `of_list`) have no instance in the development yet.  The rule for
-further ports is in `TRANSFER_SKILL.md` §2.
+`f_out` with `dout`, `to_list`, `of_list`) have no instance in the development yet.  See the [guide to theory assumptions and models](../../.agents/skills/ec-transfer/references/declarations.md#check-the-assumptions-can-be-met).

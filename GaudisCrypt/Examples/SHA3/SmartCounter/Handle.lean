@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Examples.SHA3.SmartCounter.ConcreteF
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.ECModuleBinders
@@ -3439,7 +3440,7 @@ theorem PJ2_fresh (hs : handles) (ch : handle) (Pm Pmi Gm Gmi : smap) (mh mhi : 
   · rw [if_neg (by omega)]
     exact FMap.get_set_sameE _ _ _
 
-/-! ## `CF_G1`: the oracles' losslessness, footprints, and EC's invariant -/
+/-! ## `CF_G1`: the oracles' losslessness and EC's invariant -/
 
 /-- The invariant holds of the initial states.  Not an EC lemma: EC proves it inline in `CF_G1`
 (`smt (get_setE emptyE build_hpath_map0)`). -/
@@ -3503,7 +3504,8 @@ theorem PFf_Cf_dom_next (hs : handles) (ch : handle) (Pm Pmi Gm Gmi : smap) (mh 
   obtain ⟨c, hc⟩ := Iq _ hmem
   exact all_prefixes_of_m_p _ _ _ hmp _ ((FMap.domE _ _).2 (by simp [hc])) _
 
-/-! Gap list (batch-fix later, see TRANSFER_SKILL.md §1.6):
+/-! Porting notes and resolved issues
+
 * GAP 2 (closed 2026-11-23): the second loop used the older `equiv_while_raw` (four goals, no
   frame); both loops are now EC's `while I` (`equiv_while`) with EC's `auto; progress`.
 * GAP 5 (closed, found stale 2026-12-06): `conseq (eq_f D)`, `conseq (eq_fi D)`,
@@ -3866,26 +3868,14 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       exact ⟨hI2, hb, hmp, fun _ _ => rfl, fun _ hl => Or.inl hl, rfl, by omega, ⟨f, hh⟩, hb', hif,
         hnext⟩
     -- the exit (`rewrite/#`, `smt(take_size)`)
-    intro τ₁ τ₂
-    auto_prep
-    glob_tuples
-    have hip := le_antisymm ‹(localVarLens "i" ℤ).get τ₁ ≤ _› ‹_ ≤ (localVarLens "i" ℤ).get τ₁›
-    have hpb := ‹(localVarLens "p" (List block)).get τ₁ = (localVarLens "bs" (List block)).get τ₁›
-    refine ⟨⟨trivial, trivial, ?_⟩, hip, hpb, fun hb => ?_⟩
-    · exact ⟨‹_›, ‹_›⟩
-    obtain ⟨hI, -, hmp, -, -, hsa, -, -, -, hif, -⟩ :=
-      ‹¬(G1.bcol.get τ₂.globals = true ∨ G1.bext.get τ₂.globals = true) → _› hb
-    obtain ⟨-, hq0, -, -, -⟩ := hmp
-    rw [← hpb, hip, take_size] at hI
-    rw [hip, take_size] at hif
-    rw [← hpb, hip, take_size]
-    refine ⟨hI, hsa, ?_⟩
-    split_ifs at hif with h0
-    · exfalso
-      apply ‹¬(C.queries.get τ₁.globals).dom _›
-      rw [List.eq_nil_of_length_eq_zero (Int.ofNat_eq_zero.mp h0)]
-      exact (FMap.domE _ _).2 (by simp [hq0])
-    · exact hif
+    ec_intros; auto_prep; glob_tuples
+    have hip : i₂ = size bs₂ := by omega
+    refine ⟨hip, fun hb => ?_⟩
+    obtain ⟨hI, -, -, -, -, hsa, -, -, -, hif, -⟩ :=
+      ‹¬(bcol₂ = true ∨ bext₂ = true) → _› hb
+    rw [hip, take_size] at hI hif ⊢
+    rw [if_neg hsz.ne'] at hif
+    exact ⟨hI, hsa, hif⟩
   case body =>
     -- EC: case : (! (G1.bcol{2} \/ G1.bext{2}));last first.
     equiv_case (¬(§G1.bcol{2} ∨ §G1.bext{2}))
