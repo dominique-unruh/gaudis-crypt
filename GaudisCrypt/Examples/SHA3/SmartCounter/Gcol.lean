@@ -2,7 +2,7 @@ import GaudisCrypt.Examples.SHA3.SmartCounter.Handle
 import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.FelInner
 import GaudisCrypt.Logic.CallSpec
-import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ExpectationFrame
 
 /-!
@@ -372,8 +372,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
       ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} + 1 ∧ §Gcol.count{2} ≤ §C.c{2} ∧
       §C.c{2} ≤ max_size)
   -- EC: + proc;sp 1 1;if=>//;inline G1(DRestr(D)).S.f Gcol.S.f;swap -3.
-  · equiv_proc; stmt_sp 1 1; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp 1 1; stmt_if!
     · stmt_inline (G1(DRestr(D)).S.f) (Gcol.S.f); stmt_swap -3
       -- EC: sp;if;1,3:auto=>/#;swap{1}[1..2]3;sp 1 1.
       stmt_sp; stmt_if
@@ -462,8 +461,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     · equiv_auto
   -- EC: + proc;sp 1 1;if=>//.
   --       inline G1(DRestr(D)).S.fi Gcol.S.fi;swap-3.
-  · equiv_proc; stmt_sp 1 1; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp 1 1; stmt_if!
     · stmt_inline (G1(DRestr(D)).S.fi) (Gcol.S.fi); stmt_swap -3
       -- EC: seq 2 2 : (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --                 C.c,C.queries,x0} /\
@@ -476,8 +474,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
           §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
       · equiv_auto; auto_close
       -- EC: if=>//;last by auto=>/#.
-      stmt_if
-      · auto_close
+      stmt_if!
       on_goals -1 => (equiv_auto; auto_close)
       -- EC: seq 3 3:(={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --               C.c,C.queries,x0,hx2} /\
@@ -512,11 +509,9 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
       equiv_auto; smt_close [hinv_image]
     · equiv_auto
   -- EC: + proc;sp 1 1;if=>//;2:auto;sp;if=>//;swap 1;wp.
-  · equiv_proc; stmt_sp 1 1; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp 1 1; stmt_if!
     on_goals 2 => equiv_auto
-    stmt_if
-    · auto_close
+    stmt_if!
     on_goals 2 => equiv_auto
     stmt_swap 1; stmt_wp
     -- EC: inline G1(DRestr(D)).M.f Gcol.M.f;sp;wp.
@@ -582,8 +577,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     on_goals 1 => (equiv_auto; auto_close)
     equiv_auto
     -- EC: if=>//;2:auto;2:smt(size_ge0 prefix_sizel).
-    stmt_if
-    · auto_close
+    stmt_if!
     on_goals 2 => (equiv_auto; auto_close)
     -- EC: auto;call (_: ={F.RO.m})=>/=;1:by sim.
     equiv_auto

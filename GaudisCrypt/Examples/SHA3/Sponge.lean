@@ -393,7 +393,6 @@ module RaiseFun using (F : BlockSponge.DFUNCTIONALITY) : DFUNCTIONALITY {
 -- EC's `LowerDist(D : DISTINGUISHER, F : BlockSponge.DFUNCTIONALITY) = D(RaiseFun(F))`, with `D`
 -- a Lean parameter so that `LowerDist D` is a `BlockSponge.DISTINGUISHER`: its procedure is the
 -- alias (since 2026-12-05; before, it called `D`, exception E5)
-set_option linter.gaudisCrypt.using false in
 module LowerDist (D : DISTINGUISHER)
     using (F : BlockSponge.DFUNCTIONALITY, P : BlockSponge.DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish = D(RaiseFun(F), P).distinguish;
@@ -623,8 +622,7 @@ theorem HybridIROLazy_HIRO_LRO_f :
   -- EC: proc; inline LRO.sample; sp=> /=.
   equiv_proc; stmt_inline{2} (ERO.LRO.sample); stmt_sp
   -- EC: if=> //.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: while{2} (true) (m{2} - i{2}).
@@ -715,8 +713,7 @@ theorem HIRO_RO_HybridIROEager_f :
   -- EC: proc; first sp=> /=.
   --     if=> //.
   equiv_proc; stmt_sp
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: while (={i, m, xs} /\ ERO.RO.m{1} = HybridIROEager.mp{2}).
@@ -733,7 +730,6 @@ theorem HIRO_RO_HybridIROEager_f :
 
 -- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
 -- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
-set_option linter.gaudisCrypt.using false in
 module RODist (D : HYBRID_IRO_DIST) using (RO : ERO.RO_T) {
   proc distinguish (_x : Unit) : Bool {
     var b : Bool;
@@ -1169,8 +1165,7 @@ theorem Lower_HybridIROEager_f :
     rw [needed_blocks_prod_r]
     exact ⟨rfl, rfl⟩
   -- EC: if=> //; wp.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   stmt_wp
@@ -1181,8 +1176,7 @@ theorem Lower_HybridIROEager_f :
   --     sp; wp; if=> //; wp; rnd; auto.
   equiv_while (={i, HybridIROEager.mp} ∧ §xs0{1} = §xs{2} ∧ §bs0{1} = §bs{2} ∧
     §n0{1} = §n{2} ∧ §m{1} = §n0{1} ∧ §m{2} = §n{2})
-  · stmt_sp; stmt_if
-    · ec_close
+  · stmt_sp; stmt_if!
     all_goals ec_auto
   -- EC: while
   --       (={i, HybridIROEager.mp} /\ xs0{1} = xs{2} /\
@@ -1191,8 +1185,7 @@ theorem Lower_HybridIROEager_f :
   --     sp; wp; if=> //; wp; rnd; auto.
   equiv_while (={i, HybridIROEager.mp} ∧ §xs0{1} = §xs{2} ∧ §bs0{1} = §bs{2} ∧
     §n0{1} = §n{2} ∧ §m{1} = §n0{1} ∧ §m{2} = §n{2})
-  · stmt_sp; stmt_if
-    · ec_close
+  · stmt_sp; stmt_if!
     all_goals ec_auto
   -- EC: auto.
   ec_auto
@@ -2448,8 +2441,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
     eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   · ec_auto
   -- EC: if=> //.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: case (n1 < 0).
@@ -3305,7 +3297,6 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
 -- `(HybridIRODist : HIRO.HYBRID_IRO_DIST) (HI : HIRO.HYBRID_IRO)`, with the section's `BlockSim`,
 -- `Dist` Lean parameters.
 omit R in
-set_option linter.gaudisCrypt.using false in
 module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
     using (HI : HybridIRO.HYBRID_IRO) {
   proc distinguish () : Bool {

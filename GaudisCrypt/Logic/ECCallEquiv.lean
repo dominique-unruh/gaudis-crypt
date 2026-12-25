@@ -154,6 +154,7 @@ elab_rules (kind := GaudisCrypt.PRHLWp.tacticEquiv_call___) : tactic
             return some (ms, concl)
           s.restore
           return none
+        let hJ ← alignProjections hJ M₁ M₂
         let r? ← match ← attempt hJ with
           | some r => pure (some r)
           | none => do

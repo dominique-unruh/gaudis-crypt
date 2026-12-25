@@ -180,7 +180,6 @@ module G2.S using (HS : HFRO) : DPRIMITIVE {
 
 -- EC's `G2(D, HS).distinguish`, with `D` a Lean parameter (on purpose: `G2 D` is an `FRO`
 -- distinguisher); its argument is EasyCrypt's `d_in_t = unit`
-set_option linter.gaudisCrypt.using false in
 module G2 (D : DISTINGUISHER) using (HS : HFRO) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
@@ -375,12 +374,10 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
       ∀ h, FMap.dom §FRO.m{1} h → h < §G1.chandle{1})
   -- EC: + proc.
   --       sp;if;auto;inline G1(DRestr(D)).S.f G2(DRestr(D), FRO).S.f;sp;wp.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline (G1(DRestr(D)).S.f) (G2(DRestr(D), FRO).S.f); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
-      stmt_if
-      · auto_close
+      stmt_if!
       on_goals -1 => equiv_auto
       -- EC: seq 2 2: (={F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.paths,G1.chandle,FRO.m,x,x0,y0,
       --                 C.queries,C.c} /\
@@ -394,8 +391,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
           x0, y0, C.queries, C.c} ∧
           inv_ext1 §G1.bext{1} §G1.bext{2} §G1.m{2} §G1.mi{2} §FRO.m{2} ∧
           (∀ h, FMap.dom §FRO.m{1} h → h < §G1.chandle{1}) ∧ ¬ FMap.dom §G1.m{1} §x0{1})
-      · stmt_if
-        · auto_close
+      · stmt_if!
         · equiv_auto; equiv_call (_ : ={F.RO.m}); equiv_auto
         · equiv_auto
       -- EC: seq 3 5:
@@ -434,8 +430,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
           ∀ h, FMap.dom §FRO.m{1} h → h < §G1.chandle{1})
       on_goals 2 => equiv_auto
       -- EC: if=>//.
-      stmt_if
-      · auto_close
+      stmt_if!
       -- EC: + inline *;rcondt{2} 4.
       --       + by move=> &m;auto;rewrite /in_dom_with.
       · stmt_inline*; stmt_rcondt{2} 4
@@ -466,12 +461,10 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
         tauto
     · equiv_auto
   -- EC: + proc;sp;if;auto;inline G1(DRestr(D)).S.fi G2(DRestr(D), FRO).S.fi;sp;wp.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline (G1(DRestr(D)).S.fi) (G2(DRestr(D), FRO).S.fi); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
-      stmt_if
-      · auto_close
+      stmt_if!
       on_goals -1 => equiv_auto
       -- EC: seq 6 8:
       --       (={F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.paths,G1.chandle,FRO.m,hx2,x,x0,y0,hx2,C.queries,
@@ -501,8 +494,7 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
             GaudisCrypt.SHA3.Gext.bext_pre ‹_› (GaudisCrypt.SHA3.Gext.get_set_fresh ‹_› _),
             GaudisCrypt.SHA3.Gext.fresh_set ‹_› _, ‹_›⟩
       -- EC: if=>//.
-      stmt_if
-      · auto_close
+      stmt_if!
       -- EC: + inline *;rcondt{2} 4.
       --       + by move=> &m;auto;rewrite /in_dom_with.
       · stmt_inline*; stmt_rcondt{2} 4
@@ -531,11 +523,9 @@ theorem G1_G2 : equiv[ G1(DRestr(D)).main ~ Eager(G2.distinguish(DRestr(D))).mai
     · equiv_auto
   -- EC: + proc;sp;if;auto;sp;if;auto;sp.
   --       inline G1(DRestr(D)).M.f G2(DRestr(D), FRO).M.f;sp;wp.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals -1 => equiv_auto
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     on_goals -1 => equiv_auto
     --     (EC's third `sp` has nothing to do here)
     stmt_inline (G1(DRestr(D)).M.f) (G2(DRestr(D), FRO).M.f); stmt_sp; stmt_wp
@@ -1085,8 +1075,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
     --                ={res,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,C.c,
     --                  C.queries} /\
     --                inv_le  G1.m{2} G1.mi{2} C.c{1} FRO.m{2}  ReSample.count{2});last by auto=>/#.
-    · equiv_proc; stmt_sp; stmt_if
-      · auto_close
+    · equiv_proc; stmt_sp; stmt_if!
       · stmt_swap -1
         equiv_call (_ : ={x, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
             G1.bext, C.c, C.queries} ∧
@@ -1096,8 +1085,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
             inv_le §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
         on_goals 2 => (equiv_auto; simp only [inv_lt, inv_le] at *; auto_close)
         -- EC: proc;if=>//;last by auto=>/#.
-        equiv_proc; stmt_if
-        · auto_close
+        equiv_proc; stmt_if!
         on_goals -1 => (equiv_auto; simp only [inv_lt, inv_le] at *; auto_close)
         -- EC: seq 8 9 : (={x, y, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
         --                  G1.bext, C.c, C.queries} /\
@@ -1114,8 +1102,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
         equiv_seq 2 3 : (={y, x, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
             G1.bext, C.c, C.queries} ∧
             inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
-        · stmt_if
-          · auto_close
+        · stmt_if!
           · equiv_auto; equiv_call (_ : ={F.RO.m}); equiv_auto
           · equiv_auto
         -- EC: seq 5 5 :
@@ -1133,8 +1120,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
         --       inline RRO.allKnown;sp 1 1;if=>//.
         --       by wp;call RROset_inv_lt;auto.
         · stmt_inline (RRO.queried); stmt_wp; equiv_call (_ : ={FRO.m})
-          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if
-          · auto_close
+          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if!
           --     (`in_dom_with` and `RRO.queried`'s `is_` unfolded: EC's `auto` sees through them)
           · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
@@ -1143,8 +1129,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             auto_close
         -- EC: if=>//;wp.
-        stmt_if
-        · auto_close
+        stmt_if!
         -- EC: + inline *;rcondt{1} 4;1:by auto=>/#.
         --       rcondt{2} 5;1:by auto;smt w=(size_ge0).
         --       rcondt{2} 10. by auto;progress;rewrite mem_set.
@@ -1181,8 +1166,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
     --                inv_lt  G1.m{2} G1.mi{2} C.c{1} FRO.m{2}  ReSample.count{2} ==>
     --                ={res,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,C.c} /\
     --                inv_le  G1.m{2} G1.mi{2} C.c{1} FRO.m{2}  ReSample.count{2});last by auto=> /#.
-    · equiv_proc; stmt_sp; stmt_if
-      · auto_close
+    · equiv_proc; stmt_sp; stmt_if!
       · stmt_swap -1
         equiv_call (_ : ={x, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
             G1.bext, C.c} ∧
@@ -1191,8 +1175,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
             inv_le §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
         on_goals 2 => (equiv_auto; simp only [inv_lt, inv_le] at *; auto_close)
         -- EC: proc;if=>//;last by auto=>/#.
-        equiv_proc; stmt_if
-        · auto_close
+        equiv_proc; stmt_if!
         on_goals -1 => (equiv_auto; simp only [inv_lt, inv_le] at *; auto_close)
         -- EC: seq 8 8 :
         --       (={t,y,x,hx2,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,
@@ -1209,8 +1192,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
         --       inline RRO.allKnown;sp 1 1;if=>//.
         --       by wp;call RROset_inv_lt;auto.
         · stmt_inline (RRO.queried); equiv_auto; equiv_call (_ : ={FRO.m})
-          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if
-          · auto_close
+          stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if!
           · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             auto_close
@@ -1218,8 +1200,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             auto_close
         -- EC: if=>//;wp.
-        stmt_if
-        · auto_close
+        stmt_if!
         -- EC: + inline *;rcondt{1} 4;1:by auto=>/#.
         --       rcondt{2} 5;1:by auto;smt w=(size_ge0).
         --       rcondt{2} 10. by auto;progress;rewrite mem_set.
@@ -1254,11 +1235,9 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
     --       inline G2(DRestr(D), RRO).M.f Gext.M.f.
     --       sp 6 6;elim *=> c0L c0R.
     --       wp;call (_: ={F.RO.m});1:by sim.
-    · equiv_proc; stmt_sp 1 1; stmt_if
-      · auto_close
+    · equiv_proc; stmt_sp 1 1; stmt_if!
       on_goals -1 => equiv_auto
-      stmt_if
-      · auto_close
+      stmt_if!
       on_goals -1 => equiv_auto
       stmt_inline (G2(DRestr(D), RRO).M.f) (Gext.M.f)
       stmt_sp 6 6; equiv_elim* => c0L c0R
@@ -1308,8 +1287,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ Gext(D).disti
       stmt_if; on_goals 1 => auto_close
       on_goals 1 => (equiv_auto; auto_close)
       -- EC: if=> //;2:by auto=>/#.
-      stmt_if
-      · auto_close
+      stmt_if!
       on_goals 2 => (equiv_auto; auto_close)
       -- EC: auto;call (_: ={F.RO.m});1:by sim.
       equiv_auto; equiv_call (_ : ={F.RO.m})

@@ -119,7 +119,6 @@ module Squeeze using (F : SLCommon.FUNCTIONALITY) : FUNCTIONALITY {
 }
 
 -- EC's `A(D : DISTINGUISHER) : SLCommon.DISTINGUISHER`, with `D` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module A (D : DISTINGUISHER) using (F : SLCommon.DFUNCTIONALITY, P : SLCommon.DPRIMITIVE) : SLCommon.DistResult {
   proc distinguish () : Bool {
     var b : Bool;
@@ -170,7 +169,6 @@ module Valid using (F : DFUNCTIONALITY) : FUNCTIONALITY {
 
 -- EC's `SimLast(S : SLCommon.SIMULATOR)(F : DFUNCTIONALITY)`, with `S` a Lean parameter, and its
 -- aliases `proc f = S(Last(Valid(F))).f` and `proc fi = …`
-set_option linter.gaudisCrypt.using false in
 module SimLast (S : SLCommon.SIMULATOR) using (F : DFUNCTIONALITY) : PRIMITIVE {
   proc init () : Unit {
     _ <- call BIRO2.IRO.init ();
@@ -525,13 +523,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     «<=» §SLCommon.C.queries{1} §SLCommon.F.RO.m{2})
   --     (EC's `last first`: the precondition is our last goal)
   -- EC: + proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if=>//=;2:auto=>/#.
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     equiv_auto; stmt_sp; stmt_rcondt{1} 1
     · hoare_auto; auto_close
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     -- EC: wp 7 6;conseq(:_==> ={y} /\ ={F.RO.m} /\ ={S.paths, S.mi, S.m}
     --     /\ SLCommon.C.queries{1} <= F.RO.m{2});1:smt().
@@ -540,20 +536,17 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       «<=» §SLCommon.C.queries{1} §SLCommon.F.RO.m{2})
     case post => auto_close
     -- EC: if;auto;smt(leq_add_nin).
-    stmt_if
-    · auto_close
+    stmt_if!
     all_goals equiv_auto
     -- Only the map equations matter here. Keep the module's restriction out of grind.
     clear_decl_hyps
     smt_close [leq_add_nin]
   -- EC: + by proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if;auto;smt().
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     equiv_auto; stmt_sp; stmt_rcondt{1} 1
     · hoare_auto; auto_close
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     --     (EC's `smt()`: nothing left after `auto`)
     all_goals equiv_auto
   -- EC: proc;inline*;sp;if;auto;swap 6;auto;sp;if;auto;2:smt(size_ge0).
@@ -876,8 +869,7 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO})
   on_goals 4 => ec_auto
   -- EC: + proc;sp;if;auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     -- EC: call(: ={glob S,glob F.RO});auto.
@@ -887,11 +879,9 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     equiv_proc
     -- EC: sp;if;auto;if;auto;sp.
     --     (EC's first `sp`: nothing to do here)
-    stmt_if
-    · ec_close
+    stmt_if!
     on_goals 2 => ec_auto
-    ec_auto; stmt_if
-    · ec_close
+    ec_auto; stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto` on the branch: nothing to do here)
     stmt_sp
@@ -915,8 +905,7 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   -- EC: + by proc;sim.
   · equiv_proc; sim
   -- EC: proc;sp;if;auto;sp;call(: ={glob IF,glob S});auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto` on the branch: nothing to do here)
   stmt_sp
@@ -925,15 +914,13 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: sp;if;auto.
-  stmt_sp; stmt_if
-  · ec_close
+  stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto` on the branch: nothing to do here)
   -- EC: while(={glob S,glob IF,lres,i,n,p,b}).
   equiv_while (={glob S, glob IF, lres, i, n, p, b})
   -- EC: + sp;if;auto.
-  · stmt_sp; stmt_if
-    · ec_close
+  · stmt_sp; stmt_if!
     on_goals 2 => (ec_auto; ec_close)
     --     (EC's `auto` on the branch: nothing to do here)
     -- EC: call(: ={glob IF});auto.
@@ -996,8 +983,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_call (_ : ={glob SLCommon.F.RO, glob S, glob C})
   on_goals 4 => ec_auto
   -- EC: + proc;auto;sp;if;auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     -- EC: call(: ={glob F.RO, glob S});auto.
@@ -1006,12 +992,10 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: if; [1,3:by auto]; sim 2 2;if; auto.
-    stmt_if
-    · ec_close
+    stmt_if!
     on_goals 2 => ec_auto
     sim 2 2
-    stmt_if
-    · ec_close
+    stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     -- EC: call(: ={glob F.RO});2:auto.
@@ -1025,8 +1009,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   -- EC: + by proc;sim.
   · equiv_proc; sim
   -- EC: proc;sp;if;auto;sp.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto` on the branch: nothing to do here)
   stmt_sp
@@ -1035,8 +1018,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   on_goals 2 => (ec_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
-  stmt_sp; stmt_if
-  · ec_close
+  stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (EC's two `auto`s on the branch: nothing to do here)
   stmt_inline*; stmt_sp
@@ -1052,8 +1034,7 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   -- EC: while(={lres,F.RO.m,i,n,p,b} /\ valid p{1} /\ 0 <= i{1} <= n{1}).
   equiv_while (={lres, SLCommon.F.RO.m, i, n, p, b} ∧ valid §p{1} ∧ 0 ≤ §i{1} ∧ §i{1} ≤ §n{1})
   -- EC: + sp;if;1:auto.
-  · stmt_sp; stmt_if
-    · ec_close
+  · stmt_sp; stmt_if!
     --     - by auto;smt(parse_valid parseK formatK).
     · ec_auto; ec_close
     --     by auto;smt(parse_valid parseK formatK).
@@ -1233,8 +1214,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   rotate_left
   -- EC: + proc;sp;if;auto.
   --       by call(: ={glob S});auto;sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     equiv_call (_ : ={S.m, S.mi, S.paths})
@@ -1242,8 +1222,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --     (EC's `call (: I)` opens the callees)
     equiv_proc; sim
   -- EC: + proc;sp;if;auto;call(: inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto;sp.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={arg} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2} ==>
@@ -1252,8 +1231,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --     (EC's `call (: I)` opens the callees)
     equiv_proc; stmt_sp
     -- EC: inline*;if;auto;sp.
-    stmt_inline*; stmt_if
-    · ec_close
+    stmt_inline*; stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto`: nothing to do here)
     stmt_sp
@@ -1301,8 +1279,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     equiv_while (={i, n, p, lres, b} ∧ valid §p{1} ∧ 0 ≤ §i{1} ∧ §i{1} ≤ §n{1} ∧
       inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
     -- EC: - sp;if;1,3:auto=>/#.
-    · stmt_sp; stmt_if
-      · ec_close
+    · stmt_sp; stmt_if!
       on_goals 2 => (ec_auto; ec_close)
       -- EC: sp;rcondt{2}1;1:auto;1:smt(parse_valid parseK formatK).
       stmt_sp; stmt_rcondt{2} 1
@@ -1426,8 +1403,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   · ec_auto; ec_progress
     exact inv_L_L3_empty
   -- EC: proc;sp;if;auto;call(: ={glob S} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   ec_auto
   equiv_call (_ : ={S.m, S.mi, S.paths} ∧
@@ -1436,8 +1412,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: if;1,3:auto.
-  stmt_if
-  · ec_close
+  stmt_if!
   on_goals 2 => ec_auto
   -- EC: seq 1 1 : (={x, y1, S.paths, S.mi, S.m} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});
   --     last first.
@@ -1449,8 +1424,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     case post => ec_progress
     sim
   -- EC: if;auto.
-  stmt_if
-  · ec_close
+  stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto`: nothing to do here)
   -- EC: call(: inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto;sp;inline*.
@@ -1611,7 +1585,6 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
 -- EC's `local module D2 (D : DISTINGUISHER) (F : F.RO) = {
 --   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish }`
 set_option maxHeartbeats 2000000 in
-set_option linter.gaudisCrypt.using false in
 module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(DSqueeze(Valid2(F))), PC(S(Valid2(F)))).distinguish;
 }
@@ -1619,7 +1592,6 @@ module D2 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
 -- EC's `local module D3 (D : DISTINGUISHER) (F : F.RO) = {
 --   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish }`
 set_option maxHeartbeats 2000000 in
-set_option linter.gaudisCrypt.using false in
 module D3 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(DSqueeze(IF'(F))), PC(S(IF'(F)))).distinguish;
 }
@@ -1678,7 +1650,6 @@ module FValid using (F : DFUNCTIONALITY) : DFUNCTIONALITY {
 
 -- EC's local `DValid(D)(F)(P) = D(FValid(F), P)`, with `D` a Lean parameter; used as a
 -- `DISTINGUISHER`: its procedure is the alias `proc distinguish = D(FValid(F), P).distinguish`
-set_option linter.gaudisCrypt.using false in
 module DValid (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish = D(FValid(F), P).distinguish;
 }
@@ -1725,15 +1696,13 @@ theorem equiv_L3_L4 :
   -- EC: + by proc; sim.
   · equiv_proc; sim
   -- EC: + proc; sp; if; auto; call(: ={glob F.RO, glob F2.RO}); auto; sp; if; auto; inline*; sp.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={SLCommon.F.RO.m, F2.RO.m})
     on_goals 2 => (ec_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
-    equiv_proc; stmt_sp; stmt_if
-    · ec_close
+    equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto`: nothing to do here)
     stmt_inline*; stmt_sp
@@ -1938,8 +1907,7 @@ theorem equiv_L3_L4 :
       | omega
       | (apply_assumption; constructor <;> omega)
   -- EC: proc; sp; if; auto; call(: ={glob S, glob F.RO, glob F2.RO}); auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   ec_auto
   equiv_call (_ : ={S.m, S.mi, S.paths, SLCommon.F.RO.m, F2.RO.m})
@@ -1947,12 +1915,10 @@ theorem equiv_L3_L4 :
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: if; [1,3:by auto]; sim 1 1; if; auto; sim 2 2; sp.
-  stmt_if
-  · ec_close
+  stmt_if!
   on_goals 2 => ec_auto
   sim 1 1
-  stmt_if
-  · ec_close
+  stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto`: nothing to do here)
   stmt_sp
@@ -2219,8 +2185,7 @@ theorem equiv_L4_ideal :
     exact INV_L4_ideal_empty
   -- EC: + proc;sp;if;auto;call(: ={glob S}
   --         /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2}); auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     equiv_call (_ : ={S.m, S.mi, S.paths} ∧
@@ -2229,8 +2194,7 @@ theorem equiv_L4_ideal :
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: if;1,3:auto.
-    stmt_if
-    · ec_close
+    stmt_if!
     on_goals 2 => ec_auto
     -- EC: seq 1 1 : (={y1, x, glob S}
     --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});
@@ -2242,8 +2206,7 @@ theorem equiv_L4_ideal :
       case post => ec_progress
       sim
     -- EC: if;auto;call(: INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});auto.
-    stmt_if
-    · ec_close
+    stmt_if!
     on_goals 2 => ec_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={arg} ∧
@@ -2362,8 +2325,7 @@ theorem equiv_L4_ideal :
     sim
   -- EC: proc;sp;if;auto;call(: INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2}
   --       F2.RO.m{1} BIRO2.IRO.mp{2});auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (EC's `auto`: nothing to do here)
   equiv_call (_ : ={arg} ∧
@@ -2373,8 +2335,7 @@ theorem equiv_L4_ideal :
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: inline*;sp;if;auto;sp.
-  stmt_inline*; stmt_sp; stmt_if
-  · ec_close
+  stmt_inline*; stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   ec_auto; stmt_sp
   -- EC: rcondt{1}1;1:auto;if{1};sp.
@@ -2428,7 +2389,6 @@ theorem equiv_L4_ideal :
 -- `S(Last(…))`: EC's `S2` is that by definition (`module S2 (F) = S(Last(F))`), ours a module of
 -- its own (exception E5), and `L4`'s simulator is `S2`
 set_option maxHeartbeats 2000000 in
-set_option linter.gaudisCrypt.using false in
 module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
   proc distinguish = D(FC(FValid(DSqueeze2(F, F2.RO))),
     PC(S2(DSqueeze2(F, F2.RO)))).distinguish;
@@ -2437,7 +2397,6 @@ module D5 (D : DISTINGUISHER) using (F : SLCommon.F.RO_T) {
 -- EC's `local module D6 (D : DISTINGUISHER) (F2 : F2.RO) =
 --   D(FC(FValid(DSqueeze2(F.LRO, F2))), PC(S(Last(DSqueeze2(F.LRO, F2)))))` (as `D5`)
 set_option maxHeartbeats 2000000 in
-set_option linter.gaudisCrypt.using false in
 module D6 (D : DISTINGUISHER) using (F2' : F2.RO_T) {
   proc distinguish = D(FC(FValid(DSqueeze2(SLCommon.F.LRO, F2'))),
     PC(S2(DSqueeze2(SLCommon.F.LRO, F2')))).distinguish;
@@ -2932,22 +2891,18 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       exact h
   -- EC: + by proc;inline*;auto;sp;if;auto;sp;if;auto;
   --         smt(INV_Real_addm_mi INV_Real_incr supp_dexcepted).
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if
-    · ec_close
+    ec_auto; stmt_sp; stmt_if!
     all_goals ec_auto
     all_goals ec_progress
     · exact INV_Real_incr _ _ _ _ _ (INV_Real_addm_mi _ _ _ _ _ _ _ ‹INV_Real _ _ _ _ _› ‹¬ _›
         (not_of_mem_support_dexcepted ‹_›))
     · exact INV_Real_incr _ _ _ _ _ ‹_›
   -- EC: + proc;inline*;auto;sp;if;auto;sp;if;auto;progress.
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if
-    · ec_close
+    ec_auto; stmt_sp; stmt_if!
     all_goals ec_auto
     all_goals ec_progress
     --     + apply INV_Real_incr=>//=.
@@ -2966,13 +2921,11 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --     + exact INV_Real_incr.
     · exact INV_Real_incr _ _ _ _ _ ‹_›
   -- EC: + proc;inline*;sp;if;auto.
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
     ec_auto
     -- EC: swap 6;wp;sp=>/=;if;auto;last by progress;split;case:H0=>//=;smt(size_ge0).
-    stmt_swap 6; stmt_wp; stmt_sp; stmt_if
-    · ec_close
+    stmt_swap 6; stmt_wp; stmt_sp; stmt_if!
     on_goals 2 =>
       ec_auto; ec_progress
       obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
@@ -3161,8 +3114,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --     - smt().
       --     - smt(all_prefixes_of_INV_real domE take_take size_take).
       --     (two left after `progress`: the known prefix's entry, and the step at `i0`)
-      stmt_if
-      · ec_close
+      stmt_if!
       · ec_auto; ec_progress
         · exact FMap.get_some _ _ ‹_›
         --     - case(j < i0{2})=>hj;1:smt().
@@ -3412,8 +3364,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
         §SLCommon.Redo.prefixes{1})
     rotate_left
     -- EC: + if;auto;progress.
-    · stmt_if
-      · ec_close
+    · stmt_if!
       · ec_auto; ec_progress
         --     - by split;case:H3=>//=;smt().
         · obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
@@ -3752,11 +3703,9 @@ theorem squeeze_squeezeless :
   -- EC: + proc;inline*;auto;sp;if;auto;sp;if;auto;progress.
   --       - by rewrite INV_Real_addm_mi;2..:smt(supp_dexcepted);split;case:H0=>//=;smt().
   --       - by split;case:H0=>//=;smt().
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if
-    · ec_close
+    ec_auto; stmt_sp; stmt_if!
     all_goals ec_auto
     all_goals ec_progress
     · exact INV_Real_addm_mi _ _ _ _ _ _ _ (INV_Real_mono ‹_› (by omega)) ‹¬ _›
@@ -3767,11 +3716,9 @@ theorem squeeze_squeezeless :
   --         * case:H0;smt(invm_dom_rng invmC supp_dexcepted).
   --         case:H0;smt(invm_dom_rng invmC supp_dexcepted).
   --       - by split;case:H0=>//=;smt().
-  · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_close
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if
-    · ec_close
+    ec_auto; stmt_sp; stmt_if!
     all_goals ec_auto
     all_goals ec_progress
     · obtain ⟨H_c, H_m_p, H_invm⟩ := ‹INV_Real _ _ _ _ _›
@@ -3784,12 +3731,10 @@ theorem squeeze_squeezeless :
   -- EC: proc;inline*;sp;auto;if;auto;sp;if;auto;
   --       last by progress;split;case:H0=>//=;smt(size_ge0).
   equiv_proc; stmt_inline*
-  stmt_sp; stmt_if
-  · ec_close
+  stmt_sp; stmt_if!
   on_goals 2 => ec_auto
   --     (the guard: EC's `valid` is `valid_block` by definition, ours its test)
-  ec_auto; stmt_sp; stmt_if
-  · ec_close
+  ec_auto; stmt_sp; stmt_if!
   on_goals 2 =>
     ec_auto; ec_progress
     exact INV_Real_mono ‹_› (by have := size_ge0 x0₂.1; omega)
@@ -4032,8 +3977,7 @@ theorem squeeze_squeezeless :
     assumption
   -- EC: sp;if;auto;sp.
   --     (the branch `!(i < n)` contradicts the split loop's guard)
-  stmt_sp; stmt_if
-  · ec_close
+  stmt_sp; stmt_if!
   on_goals 2 => (ec_auto; ec_close)
   ec_auto; stmt_sp
   -- EC: splitwhile{1}1: i1 < size p1 - 1.
@@ -4400,7 +4344,6 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
 
 -- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
   proc distinguish () : Bool {
     var b : Bool;
@@ -4804,7 +4747,6 @@ module Simu using (FRO : IRO2.RO_T, F : DFUNCTIONALITY) : PRIMITIVE {
 -- of the game's `main`, is the abbreviation `L` below): its `distinguish` calls the game's
 -- `main` and takes EasyCrypt's `d_in_t = unit` (exception E5), for the section's `D` (a Lean
 -- parameter), so that `LF D` is an `IRO2.RO_Distinguisher`, for `RO_LRO_D`
-set_option linter.gaudisCrypt.using false in
 module LF (D : DISTINGUISHER) using (FRO : IRO2.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
@@ -4861,8 +4803,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: + by auto.
   · ec_auto; ec_close
   -- EC: proc; sp; if; auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   rotate_left
   · ec_auto
   ec_auto
@@ -4876,8 +4817,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   · ec_auto
   equiv_proc
   -- EC: if; 1,3: by auto.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: seq 1 1: (={BIRO.IRO.mp,y1,x} /\ ={m,mi,paths}(S,Simulator) /\
@@ -4891,8 +4831,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: - by conseq=>/>; auto.
   · equiv_conseq />; ec_auto
   -- EC: if; 1,3: by auto.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: inline*; sp; if; 1,2: auto.
@@ -5048,8 +4987,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: + by auto=> />.
   · ec_auto
   -- EC: proc; sp; if; auto.
-  equiv_proc; stmt_sp; stmt_if
-  · ec_close
+  equiv_proc; stmt_sp; stmt_if!
   rotate_left
   · ec_auto
   ec_auto
@@ -5061,8 +4999,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   · ec_auto
   equiv_proc
   -- EC: if; 1,3: auto.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   -- EC: seq 1 1: (={y1,x, BIRO.IRO.mp, Simulator.m, Simulator.mi, Simulator.paths} /\
@@ -5072,8 +5009,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   rotate_left
   · equiv_conseq />; sim
   -- EC: if; 1,3: auto; sp.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   stmt_sp
@@ -5087,8 +5023,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   stmt_inline*; stmt_if; on_goals 1 => ec_close
   on_goals 1 => sim
   -- EC: if; 1,3: auto; sp.
-  stmt_if
-  · ec_close
+  stmt_if!
   rotate_left
   · ec_auto
   stmt_sp
@@ -5133,7 +5068,6 @@ theorem Simplify_simulator : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO
     byequiv; equiv_proc; stmt_inline*; sim
   rw [b1, b2]
   -- EC: by byequiv(RO_LRO_D L _)=> //=; exact/dunifin_ll.
-  simp only [LF.apply_simp, LF.ModuleType.distinguish.mk_simp]
   byequiv (IRO2.FullEager.RO_LRO_D (LF.distinguish D) fun _ => BitWord.dunifin_ll)
 
 end Simplify_Simulator

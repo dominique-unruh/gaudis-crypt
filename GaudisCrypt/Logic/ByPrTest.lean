@@ -129,6 +129,23 @@ example (m : VariableAssignment) (x : ℝ) (hx : 0 ≤ x)
   intro a m ha
   exact ha ▸ h m
 
+-- A parameter used without `§` is a getter. Report the type error without trying
+-- to extract a precondition from the failed judgment.
+/--
+error: Type mismatch
+  b0
+has type
+  Getter Bool ProgramState
+of sort `Type 1` but is expected to have type
+  Bool
+of sort `Type`
+---
+error: byphoare: could not elaborate the precondition
+-/
+#guard_msgs in
+example (m : VariableAssignment) : Pr[ FairCoin.flip (true) @ &m : §res ] ≤ 1 := by
+  byphoare (: §params = b0 ==> _)
+
 -- not a judgment about an event
 /--
 error: bypr: expected a procedure judgment `phoare[ p : P ==> E ] ≤ r` (or `=`, `≥`), `E` an event and `r` a real bound (`ENNReal.ofReal x`)

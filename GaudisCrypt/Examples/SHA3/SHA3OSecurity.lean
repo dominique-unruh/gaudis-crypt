@@ -85,15 +85,10 @@ Translation:
 * `byequiv` with a fact about `&m` where one game takes a parameter: the judgment is written
   out, `byequiv (?last : equiv[ … ~ ….main (m1) : … ∧ §Dist_of_P2Adv.m{1} = mess ∧ §m1{2} = mess
   ==> (§res{1} → §res{2}) ])`;
-* GAP 9: the parameter names of a clone's game (`SH.SecondPreimage(A, …).main`) and of a module
-  with a Lean parameter (`TOTO(A).main`) are not known: EC's `byphoare(: arg = mess ==> _)` and
-  `call(: arg = mess /\ … ==> res)` are `byphoare (?j : phoare[ ….main (m) : … ] ≤ …)` and
-  `phoare_call (?spec : phoare[ ….main (m1) : … ] ≤ …)`, the judgments written out with their
-  bound (which also gives the relation the form `phoare_call` reads; plain `byphoare`'s is a
-  lambda);
-* GAP 10: `sim / Dist_of_P2Adv.m` (EC's `sim` between the game and `TOTO`, which sets
-  `Dist_of_P2Adv.m` first) leaves the last implication, the reads through the calls' writes:
-  one `simp` by hand;
+* GAP 9 (closed): `byphoare` and `phoare_call` read EC's `arg` as `§params` and inherit the
+  probability bound for both `TOTO(A).main` and the cloned game `SH.SecondPreimage(A, …).main`;
+* GAP 10 (closed): `sim / Dist_of_P2Adv.m` simplifies the global state after calls whose
+  results are discarded;
 * GAP 11 (closed 2026-11-22): `sp` over `Dist_of_P2Adv.m <- m` stated its fact at a spelling the
   closers did not identify with the later read; EC's `sp` and `auto` go through now;
 * EC's `bypr` (pHL) is the new `bypr` (`Logic/ByPr.lean`); `byphoare`'s bound is a real, whose
@@ -559,7 +554,6 @@ module ExtendOutput using (F : SORO.RF_T) {
 -- EC's local `module (Dist_of_P1Adv (A : SH.AdvPreimage) : ODISTINGUISHER) (F : ODFUNCTIONALITY)
 -- (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
-set_option linter.gaudisCrypt.using false in
 module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash : f_out, hash' : Option f_out, m : List Bool;
@@ -575,7 +569,6 @@ module Dist_of_P1Adv (A : SH.AdvPreimage) using (F : ODFUNCTIONALITY, P : ODPRIM
 -- Lean parameter
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
-set_option linter.gaudisCrypt.using false in
 module SORO_P1 (A : SH.AdvPreimage) using (F : SORO.Oracle) {
   proc guess (h : f_out) : (List Bool) {
     var mi : List Bool;
@@ -1283,14 +1276,12 @@ theorem eq_eager_ideal2 :
 
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Dist (A : SH.AdvPreimage) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P1Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Game (A : SH.AdvPreimage) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
@@ -1363,8 +1354,7 @@ theorem eager_ideal (m : VariableAssignment) :
     --       by call eq_eager_ideal; auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
         ec_auto
@@ -1374,21 +1364,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
@@ -1439,8 +1426,7 @@ theorem eager_ideal (m : VariableAssignment) :
     --       by if; auto; call eq_eager_ideal2; auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
         ec_auto
@@ -1450,21 +1436,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
@@ -1491,7 +1474,6 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
@@ -1526,8 +1508,7 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
   swap
   -- EC: - sp; if; auto; call(rw_RF_List_While); auto.
   · stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · equiv_call rw_RF_List_While; ec_auto
     · ec_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log}); auto.
@@ -1535,27 +1516,23 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     Simulator.paths, Gconcl_list.BIRO2.IRO.mp, Counter.c, Log.m})
   -- EC: - proc; sp; if; auto.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; if; [1,3:by auto]; sim 1 1.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
         stmt_if; on_goals 1, 3 => ec_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 3 3
           -- EC: + inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       inline{1} 1; inline{2} 1; sp; if; auto=> />.
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
           · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
@@ -1570,15 +1547,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
   --     inline{1} 1; inline{2} 1; sp; if; auto.
   · equiv_proc; sim 1 1
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
     --     inline{1} 1; inline{2} 1; sp; if; auto; sim 2 2.
     --     by call(rw_RF_List_While); auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 2 2; equiv_call rw_RF_List_While; ec_auto
       · ec_auto
     · ec_auto
@@ -1607,11 +1582,9 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
     Gconcl_list.BIRO2.IRO.mp, Counter.c} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
   swap
   · stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         stmt_rcondt{1} 1
         · hoare_auto
@@ -1667,16 +1640,12 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
     Counter.c} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_if
-        · ec_close
+      stmt_if!
+      · stmt_if!
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
             equiv_call eq_extend; ec_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> &1 &2 <- /> <- />.
@@ -1685,18 +1654,13 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
       · ec_auto
     · ec_auto
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+      stmt_if <;> ec_auto
     · ec_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
       · hoare_auto
@@ -1824,20 +1788,16 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     §SORO.Bounder.bounder{2} ≤ §Counter.c{1})
   -- EC: + proc; sp; if; auto=> />; 1: smt().
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; auto.
     --     if; 1, 3: auto; -1: smt().
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: if; 1,3:auto=> /> + + + + + + + + + + + _ + _ /#.
-      · stmt_if
-        · ec_close
+      · stmt_if!
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <-]; last first.
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: inline{1} 1; inline{2} 1; sp.
           --     inline{1} 1; inline{2} 1; sp.
           --     rcondt{2} 1; 1: by auto; smt().
@@ -1876,10 +1836,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     · ec_auto
   -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
+    stmt_if!
+    · stmt_sp; stmt_if!
       · ec_auto; ec_close
       · ec_auto; ec_close
     · ec_auto
@@ -1887,8 +1845,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp.
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
@@ -1971,8 +1928,7 @@ theorem rw_ideal (m : VariableAssignment) :
   swap
   -- EC: sp; if; 1, 3: auto; sp; wp 1 2.
   · stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp; stmt_wp
       -- EC: if{1}.
       --     + wp=> />.
@@ -1998,8 +1954,7 @@ theorem rw_ideal (m : VariableAssignment) :
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; 1: auto; sim.
       stmt_if; on_goals 1 => ec_close
@@ -2009,8 +1964,7 @@ theorem rw_ideal (m : VariableAssignment) :
         · sim 4 4
           -- EC: sp; if; [2,3:sim]; [1,3:by auto=> /> &1 &2 <- /> <- />].
           stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: sp; if; 1: auto; sim; -1: smt().
           --     (EC's `sim` over what follows the bounder's conditional — the loop on `Log.m` —
           --     with `RFList.m{1} = RO.m{2}` kept: `seq` at the conditional, `conseq` to the
@@ -2026,8 +1980,7 @@ theorem rw_ideal (m : VariableAssignment) :
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
               · ec_close
               sim
-            stmt_if
-            · ec_close
+            stmt_if!
             -- EC: sp; if{1}.
             --     * rcondt{2} 2.
             --       + by auto=> /> + + <- /> <- />.
@@ -2057,12 +2010,8 @@ theorem rw_ideal (m : VariableAssignment) :
     · ec_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
@@ -2070,8 +2019,7 @@ theorem rw_ideal (m : VariableAssignment) :
   --         rnd (fun l => oget (of_list l)) to_list; auto=> />. …
   --     (as in the first oracle)
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
@@ -2080,8 +2028,7 @@ theorem rw_ideal (m : VariableAssignment) :
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
         sim
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
@@ -2136,8 +2083,7 @@ theorem rw_real (m : VariableAssignment) :
   --     (the last query opened down to the sponge's loops; `sim` after `conseq` to the
   --     equalities the event reads)
   · stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
       stmt_inline{2} 0; stmt_inline{2} 0
       stmt_sp; stmt_wp
@@ -2151,28 +2097,19 @@ theorem rw_real (m : VariableAssignment) :
   equiv_call (_ : ={glob Perm} ∧ §SH.Bounder.bounder{1} = §Counter.c{2})
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - proc; inline*; sp; if; auto; sp=> />.
   --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
       stmt_inline{2} 0; stmt_inline{2} 0
       stmt_sp; stmt_wp
@@ -2250,7 +2187,6 @@ global_var Dist_of_P2Adv.m : List Bool
 -- EC's local `module (Dist_of_P2Adv (A : SH.AdvSecondPreimage) : ODISTINGUISHER)
 -- (F : ODFUNCTIONALITY) (P : ODPRIMITIVE)`, with `A` a Lean parameter
 open Classical in
-set_option linter.gaudisCrypt.using false in
 module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash : Option f_out, hash' : Option f_out, m' : List Bool;
@@ -2266,7 +2202,6 @@ module Dist_of_P2Adv (A : SH.AdvSecondPreimage) using (F : ODFUNCTIONALITY, P : 
 -- with `A` a Lean parameter
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
-set_option linter.gaudisCrypt.using false in
 module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) {
   proc guess (m : List Bool) : (List Bool) {
     var mi : List Bool;
@@ -2282,14 +2217,12 @@ module SORO_P2 (A : SH.AdvSecondPreimage) using (F : SORO.Oracle) {
 
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Dist (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_P2Adv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Game (A : SH.AdvSecondPreimage) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
@@ -2326,8 +2259,7 @@ theorem toto :
   --     from that)
   equiv_proc
   stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-  stmt_if
-  · ec_close
+  stmt_if!
   · stmt_inline*; stmt_sp
     stmt_rcondt{1} 1
     · hoare_auto
@@ -2529,16 +2461,14 @@ theorem eager_ideal (m : VariableAssignment) :
       swap
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
           equiv_call eq_eager_ideal
           ec_auto
         · ec_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
         ec_auto
@@ -2549,21 +2479,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp, Dist_of_P2Adv.m} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
@@ -2618,16 +2545,14 @@ theorem eager_ideal (m : VariableAssignment) :
       swap
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_wp
           equiv_call eq_eager_ideal2
           ec_auto
         · ec_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
         ec_auto
@@ -2638,21 +2563,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp, Dist_of_P2Adv.m} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
@@ -2679,7 +2601,6 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
@@ -2712,13 +2633,11 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
     equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder, RFList.m})
     swap
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · equiv_call rw_RF_List_While; ec_auto
       · ec_auto
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-    stmt_if
-    · ec_close
+    stmt_if!
     · equiv_call rw_RF_List_While; ec_auto
     · ec_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log,
@@ -2727,27 +2646,23 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
     Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp, Counter.c, Log.m})
   -- EC: - proc; sp; if; auto.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; if; [1,3:by auto]; sim 1 1.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
         stmt_if; on_goals 1, 3 => ec_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 3 3
           -- EC: + inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       inline{1} 1; inline{2} 1; sp; if; auto=> />.
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
           · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
@@ -2762,15 +2677,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
   --     inline{1} 1; inline{2} 1; sp; if; auto.
   · equiv_proc; sim 1 1
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
     --     inline{1} 1; inline{2} 1; sp; if; auto; sim 2 2.
     --     by call(rw_RF_List_While); auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 2 2; equiv_call rw_RF_List_While; ec_auto
       · ec_auto
     · ec_auto
@@ -2810,16 +2723,12 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
     Counter.c, Dist_of_P2Adv.m} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_if
-        · ec_close
+      stmt_if!
+      · stmt_if!
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
             equiv_call eq_extend; ec_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
@@ -2828,18 +2737,13 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
       · ec_auto
     · ec_auto
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+      stmt_if <;> ec_auto
     · ec_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
       · hoare_auto
@@ -3035,20 +2939,16 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       §SORO.Bounder.bounder{2} ≤ §Counter.c{1})
     -- EC: + proc; sp; if; auto=> />; 1: smt().
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; auto.
       --     if; 1, 3: auto; -1: smt().
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-        stmt_if
-        · ec_close
+        stmt_if!
         -- EC: if; 1,3:auto=> /> + + + + + + + + + + + _ + _ /#.
-        · stmt_if
-          · ec_close
+        · stmt_if!
           -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <-]; last first.
           · stmt_sp
-            stmt_if
-            · ec_close
+            stmt_if!
             -- EC: inline{1} 1; inline{2} 1; sp.
             --     inline{1} 1; inline{2} 1; sp.
             --     rcondt{2} 1; 1: by auto; smt().
@@ -3087,10 +2987,8 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       · ec_auto
     -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_sp; stmt_if
-        · ec_close
+      stmt_if!
+      · stmt_sp; stmt_if!
         · ec_auto; ec_close
         · ec_auto; ec_close
       · ec_auto
@@ -3098,8 +2996,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
     --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
     · equiv_proc
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp.
       --     rcondt{1} 1; 1: auto.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
@@ -3186,8 +3083,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
     swap
     · stmt_inline*; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp; stmt_wp
         stmt_if{1}
         · stmt_wp
@@ -3201,8 +3097,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
             rw [hv]; rfl
       · ec_auto
     stmt_inline*; stmt_sp; stmt_wp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp; stmt_wp
       stmt_if{1}
       · stmt_wp
@@ -3222,8 +3117,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; 1: auto; sim.
       stmt_if; on_goals 1 => ec_close
@@ -3233,8 +3127,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
         · sim 4 4
           -- EC: sp; if; [2,3:sim]; [1,3:by auto=> /> &1 &2 <- /> <- />].
           stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: sp; if; 1: auto; sim; -1: smt().
           --     (EC's `sim` over what follows the bounder's conditional — the loop on `Log.m` —
           --     with `RFList.m{1} = RO.m{2}` kept: `seq` at the conditional, `conseq` to the
@@ -3250,8 +3143,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
               · ec_close
               sim
-            stmt_if
-            · ec_close
+            stmt_if!
             -- EC: sp; if{1}.
             --     * rcondt{2} 2.
             --       + by auto=> /> + + <- /> <- />.
@@ -3281,12 +3173,8 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
     · ec_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
@@ -3294,8 +3182,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
   --         rnd (fun l => oget (of_list l)) to_list; auto=> />. …
   --     (as in the first oracle)
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
@@ -3304,8 +3191,7 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
         sim
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
@@ -3377,8 +3263,7 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
       swap
       -- EC: + inline*; sp; if; auto; sp=> /=; sim.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
           stmt_inline{2} 0; stmt_inline{2} 0
           stmt_sp; stmt_wp
@@ -3393,8 +3278,7 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
       --     (EC's postcondition as the equalities the loops need, `={z0, glob Perm}`; the rest
       --     follows before them, `ec_close`)
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
           stmt_inline{2} 0; stmt_inline{2} 0
           stmt_sp; stmt_wp
@@ -3409,28 +3293,19 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
       §Dist_of_P2Adv.m{2} = mess)
     -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_sp; stmt_if
-        · ec_close
-        · ec_auto
-        · ec_auto
+      stmt_if!
+      · stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_sp; stmt_if
-        · ec_close
-        · ec_auto
-        · ec_auto
+      stmt_if!
+      · stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: - proc; inline*; sp; if; auto; sp=> />.
     --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
     · equiv_proc
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
         stmt_inline{2} 0; stmt_inline{2} 0
         stmt_sp; stmt_wp
@@ -3465,29 +3340,14 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       Pr[ TOTO(A).main (mess) @ &m : §res ] := by
     byequiv; equiv_proc
     stmt_inline{2} 0
-    --     (EC's `sim` with the memories equal but for `Dist_of_P2Adv.m`, which `TOTO` writes;
-    --     GAP 10: what `sim` leaves, the reads through the calls' writes, by hand)
     sim / Dist_of_P2Adv.m
-    intro σ₁ σ₂ h
-    simp only [Lens.equal_outside_iff_set] at *
-    simp_all [Lens.set_get, Lens.get_of_disjoint_set, ECSim.lensWriteNorm, Setter.throwaway,
-      globals_globalL_set]
   rw [h]; clear h
   -- EC: byphoare(: arg = mess ==>_)=>//=; proc; sp.
-  --     (GAP 9: the parameter's name is not known for `TOTO(A).main`, nor for the clone's game
-  --     below: the judgments written out, with their bound)
-  byphoare (?j : phoare[ TOTO(A).main (m) : §m = mess ==> §res ] ≤ (ENNReal.ofReal
-      (((SHA3Indiff.limit ^ 2 - SHA3Indiff.limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
-        ((4 * SHA3Indiff.limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
-      ((sigma + 1 : ℤ) : ℝ) / (2 : ℝ) ^ size_out)))
-  case j =>
+  byphoare (: §params = mess ==> _)
+  case judgment =>
     phoare_proc; stmt_sp
     -- EC: call(: arg = mess /\ mess = Dist_of_P2Adv.m ==> res); auto.
-    phoare_call (?spec : phoare[ SH.SecondPreimage(A, OSponge, PSome(Perm)).main (m1) :
-      §m1 = mess ∧ mess = §Dist_of_P2Adv.m ==> §res ] ≤ (ENNReal.ofReal
-        (((SHA3Indiff.limit ^ 2 - SHA3Indiff.limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
-        ((4 * SHA3Indiff.limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
-      ((sigma + 1 : ℤ) : ℝ) / (2 : ℝ) ^ size_out)))
+    phoare_call (: §params = mess ∧ mess = §Dist_of_P2Adv.m ==> §res)
     case spec =>
       -- EC: bypr=> {&m} &m [#]->; rewrite eq_sym=> Heq.
       bypr
@@ -3554,7 +3414,6 @@ open GaudisCrypt.SHA3.SHA3OSecurity (inv eq_extend_size)
 -- (F : ODFUNCTIONALITY) (P : ODPRIMITIVE)`, with `A` a Lean parameter (its `var m : bool list`
 -- is not used in EC: not declared)
 open Classical in
-set_option linter.gaudisCrypt.using false in
 module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var hash1 : Option f_out, hash2 : Option f_out, m1 : List Bool, m2 : List Bool;
@@ -3570,7 +3429,6 @@ module Dist_of_CollAdv (A : SH.AdvCollision) using (F : ODFUNCTIONALITY, P : ODP
 -- with `A` a Lean parameter
 set_option maxHeartbeats 10000000 in
 -- the `module` command's typing proof of this nest of oracles
-set_option linter.gaudisCrypt.using false in
 module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) {
   proc guess () : (List Bool × List Bool) {
     var mi : List Bool × List Bool;
@@ -3585,14 +3443,12 @@ module SORO_Coll (A : SH.AdvCollision) using (F : SORO.Oracle) {
 
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Dist (A : SH.AdvCollision) using (F : Eager.RO_T) {
   proc distinguish = OIndif(FSome(Fill_In(F)), OSimulator(FSome(Fill_In(F))),
       ODRestr(Dist_of_CollAdv(A))).main;
 }
 
 -- EC's local `module Game (F : RO)`, with the section's `A` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module Game (A : SH.AdvCollision) using (F : Eager.RO_T) {
   proc distinguish () : Bool {
     var bo : Bool;
@@ -3666,16 +3522,14 @@ theorem eager_ideal (m : VariableAssignment) :
       swap
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
           equiv_call eq_eager_ideal
           ec_auto
         · ec_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
         ec_auto
@@ -3686,21 +3540,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
@@ -3755,16 +3606,14 @@ theorem eager_ideal (m : VariableAssignment) :
       swap
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_wp
           equiv_call eq_eager_ideal2
           ec_auto
         · ec_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
         ec_auto
@@ -3775,21 +3624,18 @@ theorem eager_ideal (m : VariableAssignment) :
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
     -- EC: - proc; sp; if; auto.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
         stmt_if; on_goals 1, 3 => ec_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 4 4
           stmt_sp
           -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 1 1|3:sim].
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
@@ -3816,7 +3662,6 @@ theorem eager_ideal (m : VariableAssignment) :
   symm
   byequiv; equiv_proc
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
-  simp only [Dist.apply_simp, Dist.ModuleType.distinguish.mk_simp]
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
   stmt_inline*; ec_auto
@@ -3848,13 +3693,11 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder, RFList.m})
     swap
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · equiv_call rw_RF_List_While; ec_auto
       · ec_auto
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-    stmt_if
-    · ec_close
+    stmt_if!
     · equiv_call rw_RF_List_While; ec_auto
     · ec_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log}); auto.
@@ -3862,27 +3705,23 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp, Counter.c, Log.m})
   -- EC: - proc; sp; if; auto.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; if; [1,3:by auto]; sim 1 1.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
         stmt_if; on_goals 1, 3 => ec_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 3 3
           -- EC: + inline{1} 1; inline{2} 1; sp; sim 1 1.
           --       inline{1} 1; inline{2} 1; sp; if; auto=> />.
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
           · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
@@ -3897,15 +3736,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
   --     inline{1} 1; inline{2} 1; sp; if; auto.
   · equiv_proc; sim 1 1
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
     --     inline{1} 1; inline{2} 1; sp; if; auto; sim 2 2.
     --     by call(rw_RF_List_While); auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · sim 2 2; equiv_call rw_RF_List_While; ec_auto
       · ec_auto
     · ec_auto
@@ -3945,16 +3782,12 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
     Counter.c} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · stmt_if
-        · ec_close
+      stmt_if!
+      · stmt_if!
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
             equiv_call eq_extend; ec_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
@@ -3963,18 +3796,13 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
       · ec_auto
     · ec_auto
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+      stmt_if <;> ec_auto
     · ec_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
       · hoare_auto
@@ -4156,20 +3984,16 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     §SORO.Bounder.bounder{2} ≤ §Counter.c{1})
   -- EC: + proc; sp; if; auto=> />; 1: smt().
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp; auto.
     --     if; 1, 3: auto; -1: smt().
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       -- EC: if; 1,3:auto=> /> + + + + + + + + + + + _ + _ /#.
-      · stmt_if
-        · ec_close
+      · stmt_if!
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <-]; last first.
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: inline{1} 1; inline{2} 1; sp.
           --     inline{1} 1; inline{2} 1; sp.
           --     rcondt{2} 1; 1: by auto; smt().
@@ -4208,10 +4032,8 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     · ec_auto
   -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
+    stmt_if!
+    · stmt_sp; stmt_if!
       · ec_auto; ec_close
       · ec_auto; ec_close
     · ec_auto
@@ -4219,8 +4041,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
   --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     -- EC: inline{1} 1; inline{2} 1; sp.
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
@@ -4304,8 +4125,7 @@ theorem rw_ideal (m : VariableAssignment) :
     equiv_seq 1 1 : (={m1, m2, hash1, SORO.Bounder.bounder} ∧ §RFList.m{1} = §SORO.RO.RO.m{2})
     swap
     · stmt_inline*; stmt_sp; stmt_wp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp; stmt_wp
         stmt_if{1}
         · stmt_wp
@@ -4319,8 +4139,7 @@ theorem rw_ideal (m : VariableAssignment) :
             rw [hv]; rfl
       · ec_auto
     stmt_inline*; stmt_sp; stmt_wp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp; stmt_wp
       stmt_if{1}
       · stmt_wp
@@ -4340,8 +4159,7 @@ theorem rw_ideal (m : VariableAssignment) :
   -- EC: - proc; sp; if; 1, 3: auto; sp.
   --       inline *; sp; sim.
   · equiv_proc; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; 1: auto; sim.
       stmt_if; on_goals 1 => ec_close
@@ -4351,8 +4169,7 @@ theorem rw_ideal (m : VariableAssignment) :
         · sim 4 4
           -- EC: sp; if; [2,3:sim]; [1,3:by auto=> /> &1 &2 <- /> <- />].
           stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           -- EC: sp; if; 1: auto; sim; -1: smt().
           --     (EC's `sim` over what follows the bounder's conditional — the loop on `Log.m` —
           --     with `RFList.m{1} = RO.m{2}` kept: `seq` at the conditional, `conseq` to the
@@ -4368,8 +4185,7 @@ theorem rw_ideal (m : VariableAssignment) :
                 Gconcl_list.BIRO2.IRO.mp, Log.m})
               · ec_close
               sim
-            stmt_if
-            · ec_close
+            stmt_if!
             -- EC: sp; if{1}.
             --     * rcondt{2} 2.
             --       + by auto=> /> + + <- /> <- />.
@@ -4399,12 +4215,8 @@ theorem rw_ideal (m : VariableAssignment) :
     · ec_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
@@ -4412,8 +4224,7 @@ theorem rw_ideal (m : VariableAssignment) :
   --         rnd (fun l => oget (of_list l)) to_list; auto=> />. …
   --     (as in the first oracle)
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_sp
       equiv_seq 1 1 : (={y0, x1, k0, suffix, l, k, Simulator.m, Simulator.mi, Simulator.paths,
         Gconcl_list.BIRO2.IRO.mp, SORO.Bounder.bounder, Counter.c, Log.m} ∧
@@ -4422,8 +4233,7 @@ theorem rw_ideal (m : VariableAssignment) :
       · equiv_conseq (: _ ==> ={r, Counter.c, Log.m})
         · ec_close
         sim
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
@@ -4485,8 +4295,7 @@ theorem rw_real (m : VariableAssignment) :
     swap
     -- EC: + inline*; sp; if; auto; sp=> /=; sim.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
         stmt_inline{2} 0; stmt_inline{2} 0
         stmt_sp; stmt_wp
@@ -4500,8 +4309,7 @@ theorem rw_real (m : VariableAssignment) :
     --     (EC's postcondition as the equalities the loops need, `={z0, glob Perm}`; the rest
     --     follows before them, `ec_close`)
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
         stmt_inline{2} 0; stmt_inline{2} 0
         stmt_sp; stmt_wp
@@ -4515,28 +4323,19 @@ theorem rw_real (m : VariableAssignment) :
   equiv_call (_ : ={glob Perm} ∧ §SH.Bounder.bounder{1} = §Counter.c{2})
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
-    stmt_if
-    · ec_close
-    · stmt_sp; stmt_if
-      · ec_close
-      · ec_auto
-      · ec_auto
+    stmt_if!
+    · stmt_sp; stmt_if <;> ec_auto
     · ec_auto
   -- EC: - proc; inline*; sp; if; auto; sp=> />.
   --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_inline{2} 0; stmt_sp
-    stmt_if
-    · ec_close
+    stmt_if!
     · stmt_inline{1} 0; stmt_inline{1} 0; stmt_inline{1} 0
       stmt_inline{2} 0; stmt_inline{2} 0
       stmt_sp; stmt_wp

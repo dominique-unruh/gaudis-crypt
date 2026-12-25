@@ -227,7 +227,6 @@ module OPC using (P : ODPRIMITIVE) : OPRIMITIVE {
 }
 
 -- EC's `ODRestr(D)(F)(P)`, with `D` a Lean parameter so that `ODRestr D` is an `ODISTINGUISHER`
-set_option linter.gaudisCrypt.using false in
 module ODRestr (D : ODISTINGUISHER) using (F : ODFUNCTIONALITY, P : ODPRIMITIVE) : ODistResult {
   proc distinguish () : Bool {
     var b : Bool;
@@ -265,7 +264,6 @@ module DPSome using (P : DPRIMITIVE) : ODPRIMITIVE {
 
 -- EC's local `(OD (D : ODISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY) (P : DPRIMITIVE)`,
 -- with `D` a Lean parameter so that `OD D` is a `DISTINGUISHER`
-set_option linter.gaudisCrypt.using false in
 module OD (D : ODISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
@@ -344,36 +342,27 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     -- EC: - proc; inline*; sp; auto; if; 1, 3: auto; sp.
     --       by rcondt{2} 1; 1: auto; sp; if; auto.
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
         · hoare_auto
-        stmt_sp; stmt_if
-        · ec_close
-        · ec_auto
-        · ec_auto
+        stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: - proc; inline*; sp; auto; if; auto; sp.
     --       by rcondt{2} 1; 1: auto; sp; if; auto.
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
         · hoare_auto
-        stmt_sp; stmt_if
-        · ec_close
-        · ec_auto
-        · ec_auto
+        stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: proc; inline*; sp; auto; sp; if; auto; sp.
     --     (EC's `auto` unfolds the operator `increase_counter`)
     · equiv_proc; stmt_inline*
       simp only [SHA3_OIndiff.increase_counter]
       stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp=>/>.
         stmt_rcondt{2} 1
@@ -387,10 +376,8 @@ theorem SHA3OIndiff (m : VariableAssignment) :
         equiv_while (={Perm.m, Perm.mi, sa, sc, i} ∧ §n{1} = §n0{2} ∧
           §z0{1} = §z1{2})
         -- EC: - by sp; if; auto; sp; if; auto.
-        · stmt_sp; stmt_if
-          · ec_close
-          · stmt_sp; stmt_if
-            · ec_close
+        · stmt_sp; stmt_if!
+          · stmt_sp; stmt_if!
             · ec_auto; ec_prep
               ec_close
             · ec_auto; ec_prep
@@ -401,8 +388,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
         · ec_close
         -- EC: by while(={glob Perm, sa, sc, xs}); auto; sp; if; auto=> />.
         equiv_while (={Perm.m, Perm.mi, sa, sc, xs})
-        · stmt_sp; stmt_if
-          · ec_close
+        · stmt_sp; stmt_if!
           · ec_auto; ec_close
           · ec_auto; ec_close
         ec_auto
@@ -423,19 +409,16 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     equiv_call (_ : ={glob IRO, glob Simulator, glob Counter} ∧ §Counter.c{1} = §Cntr.c{2})
     -- EC: - proc; inline*; auto; sp; if; auto; sp.
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp; if; 1, 3: auto; sim; if; 1, 3: auto; sp; sim.
         stmt_rcondt{2} 1
         · hoare_auto
         stmt_wp; stmt_sp
         --     (EC's `sim` before a conditional: `sim 1 1`, the code after it, and `wp`)
-        stmt_if
-        · ec_close
+        stmt_if!
         · sim 1 1
-          stmt_if
-          · ec_close
+          stmt_if!
           · stmt_sp; stmt_wp
             -- EC: if; [1:by auto=> /> &1 &2 <- /> <- />|3:auto=> />]; sp.
             stmt_if; on_goals 1 => ec_close
@@ -443,8 +426,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
             --       conseq(:_==> ={IRO.mp} /\ bs0{1} = bs{2})=> />; sim=> />.
             --       by move=> &1 &2 <- /> <- />.
             · stmt_sp
-              stmt_if
-              · ec_close
+              stmt_if!
               · stmt_wp
                 equiv_conseq (: _ ==> ={IRO.mp} ∧ §bs{1} = §bs{2})
                 · ec_close
@@ -452,8 +434,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
               · ec_auto; ec_close
             -- EC: by if; auto=> />; sim=> &1 &2 /> <- /> <- /= ->.
             · stmt_sp
-              stmt_if
-              · ec_close
+              stmt_if!
               · stmt_wp
                 sim; ec_close
               · ec_auto
@@ -463,30 +444,24 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     -- EC: - proc; inline*; sp; auto; if; auto; sp.
     --       by rcondt{2} 1; auto; sp; if; auto.
     · equiv_proc; stmt_inline*; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
         · hoare_auto
-        stmt_sp; stmt_if
-        · ec_close
-        · ec_auto
-        · ec_auto
+        stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: proc; inline*; sp; auto; if; auto; sp.
     --     (EC's `auto` unfolds the operator `increase_counter`)
     · equiv_proc; stmt_inline*
       simp only [SHA3_OIndiff.increase_counter]
       stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp; if; auto=> />.
         stmt_rcondt{2} 1
         · hoare_auto
         stmt_wp; stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         -- EC: by conseq(:_==> bs{1} = bs0{2} /\ ={IRO.mp, glob Simulator})=> />; sim.
         · equiv_conseq (: _ ==> §bs{1} = §bs0{2} ∧ ={IRO.mp, glob Simulator})
           · ec_close

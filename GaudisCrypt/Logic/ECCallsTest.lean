@@ -11,6 +11,10 @@ import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.DeclareModule
 import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.FootprintUpper
+import GaudisCrypt.Logic.PrTactics
+import GaudisCrypt.Logic.ByPr
+import GaudisCrypt.Logic.CallSpec
+import GaudisCrypt.Syntax.PrSyntax
 import GaudisCrypt.Syntax.Syntax
 
 /-!
@@ -858,5 +862,86 @@ example : equiv[ ={n, s, cCount} ==> ={s, cCount} ] {
       s <- §s + 1;
     } := by
   sim
+
+/-! ## Procedure callbacks and record projections -/
+
+-- A procedure variable has no projection to inspect, with or without a judgment.
+example {sig : ProcedureSignature} (p q : Procedure sig)
+    (a : sig.ParamType) (m : VariableAssignment)
+    (h : prhlProc (fun _ _ _ _ => True) p q (fun x _ y _ => x = y))
+    (E : sig.ret → Prop) :
+    (p.Pr a m (fun x _ => E x) : ℝ) = (q.Pr a m (fun x _ => E x) : ℝ) := by
+  byequiv h
+
+example {sig : ProcedureSignature} (p q : Procedure sig)
+    (a : sig.ParamType) (m : VariableAssignment)
+    (h : prhlProc (fun x s y t => x = y ∧ s = t) p q (fun _ _ _ _ => True ↔ True)) :
+    (p.Pr a m (fun _ _ => True) : ℝ) = (q.Pr a m (fun _ _ => True) : ℝ) := by
+  byequiv
+  exact h
+
+section
+variable (h : equiv[ (Module.app Twice.main Inc) ~ (Module.app Twice.main Inc2) :
+    ={arg, cCount} ==> ={res, cCount} ])
+include h
+
+example (m : VariableAssignment) (x : ℤ) :
+    Pr[ Twice(Inc).main (x) @ &m : §res = 0 ] =
+    Pr[ Twice(Inc2).main (x) @ &m : §res = 0 ] := by
+  byequiv h
+
+example : equiv[ ={x, cCount} ==> ={y, cCount} ] {
+      var x : ℤ, y : ℤ;
+      y <- call Twice(Inc).main ($x);
+    } ~ {
+      var x : ℤ, y : ℤ;
+      y <- call Twice(Inc2).main ($x);
+    } := by
+  equiv_call h
+  ec_auto
+
+end
+
+/-! ## A wrapper that writes a global outside the callee's footprint -/
+
+module DiscardFirst {
+  proc main (x : ℤ) : ℤ {
+    var r : ℤ;
+    _ <- call Inc.get ($x);
+    r <- call Inc.get ($x);
+    return $r
+  };
+}
+
+module SetFlag {
+  proc main (x : ℤ) : ℤ {
+    var r : ℤ;
+    cFlag <- true;
+    r <- call DiscardFirst.main ($x);
+    return $r
+  };
+}
+
+-- The second call uses the updated globals even though the first result is discarded.
+example (m : VariableAssignment) (x : ℤ) :
+    Pr[ DiscardFirst.main (x) @ &m : §res = 0 ] = Pr[ SetFlag.main (x) @ &m : §res = 0 ] := by
+  byequiv; equiv_proc
+  stmt_inline{2} 0
+  sim / cFlag
+
+-- Both inline specifications take the whole argument and inherit the same real bound.
+example (m : VariableAssignment) (input : ℤ) (b : ℝ) (hb : 0 ≤ b)
+    (h : ∀ m, cFlag.get m = true → Pr[ DiscardFirst.main (input) @ &m : §res = 0 ] ≤ b) :
+    Pr[ SetFlag.main (input) @ &m : §res = 0 ] ≤ b := by
+  byphoare (: §params = input ==> _)
+  phoare_proc; stmt_sp
+  phoare_call (: §params = input ∧ §cFlag = true ==> §res = 0)
+  case spec =>
+    bypr
+    intro a m ⟨ha, hf⟩
+    change a = input at ha
+    subst a
+    exact h m hf
+  phoare_auto; ec_close
 
 end GaudisCrypt.ECCallsTest

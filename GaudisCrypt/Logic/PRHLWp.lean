@@ -552,6 +552,39 @@ elab "equiv_seq_last " k₁:num ppSpace k₂:num " : " M:term : tactic => withMa
     let #[g₂, g₁] := gs | throwError "equiv_seq_last: `prhlStmt_seq` left {gs.size} goals"
     replaceMainGoal [g₁, g₂]
 
+/-- A field of a concrete functor application that has a record equation. -/
+def projectedCallee (M : Lean.Expr) : MetaM Bool := do
+  unless M.isApp && M.appArg!.isAppOfArity ``Module.app 6 do return false
+  let some acc := M.getAppFn.constName? | return false
+  let some c := (Flatten.moduleAppHead M.appArg!).getAppFn.constName? | return false
+  return (← getEnv).contains (c ++ `apply_simp) && (← Flatten.isAccessor acc)
+
+/-- Use a judgment about a procedure callback `M.f` at a call to `M(O).f`.
+Apply only the record equation and its projection. Keep the arguments and
+the procedure body opaque, and leave unrelated callees alone. -/
+def alignProjections (h M₁ M₂ : Lean.Expr) : MetaM Lean.Expr := do
+  unless (← projectedCallee M₁) || (← projectedCallee M₂) do return h
+  let mut ty := (← instantiateMVars (← inferType h)).cleanupAnnotations
+  unless ty.isAppOfArity ``prhlProc 6 do return h
+  let mut proof := h
+  for (i, M) in [(3, M₁), (4, M₂)] do
+    let p := ty.getArg! i
+    unless p.isAppOfArity ``Module.Proc.procedure 2 && M.isApp &&
+        M.appArg!.isAppOfArity ``Module.app 6 && p.appArg! != M do continue
+    unless ← projectedCallee M do continue
+    let some r ← Flatten.moduleStep? M | continue
+    let some field ← Flatten.moduleStep? r.expr | continue
+    -- A view and the corresponding coercion may agree at default transparency.
+    -- Check the callback first, so different procedures never unfold here.
+    unless ← withReducible (isDefEq (Flatten.moduleAppHead field.expr)
+        (Flatten.moduleAppHead p.appArg!)) do continue
+    unless ← isDefEq field.expr p.appArg! do continue
+    let eq ← (← r.mkEqTrans field).getProof
+    let eqProc ← Flatten.congrArgAt p 1 (← mkEqSymm eq)
+    proof ← mkEqMP (← Flatten.congrArgAt ty i eqProc) proof
+    ty := Flatten.setArg ty i (Flatten.setArg p 1 M)
+  return proof
+
 /-- A procedure judgment `h` with the procedure aliases of `module`s in its type (`proc f = c;`,
 `@[gaudiModuleAlias]`) rewritten to their callees by their `X.f.apply_simp` lemmas: EC's
 `call (RO_LRO_D (D2(D)))` names the alias, the program calls the callee.  A module made of
@@ -649,6 +682,9 @@ def equivCallFrameless (h? : Option Term) : TacticM Unit := withMainContext do
             let gPre := ms.back!.mvarId!
             gPre.setKind .syntheticOpaque
             return some gPre
+          let hE ← match ← CalleeNorm.lastCallees? ty with
+            | some (M₁, M₂) => alignProjections hE M₁ M₂
+            | none => pure hE
           if let some gPre ← attempt hE then pure gPre
           else
             let hE' ← unfoldAliasesIn hE

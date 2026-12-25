@@ -441,7 +441,6 @@ module_subtype Switching.PRPSec.SPRP_Oracles <: DPRIMITIVE
 
 -- EC's `local module (D' : PRPSec.Distinguisher) (P' : PRPSec.SPRP_Oracles)`, `D` a Lean
 -- parameter (as `DRestr`)
-set_option linter.gaudisCrypt.using false in
 module D' (D : DISTINGUISHER) using (P' : Switching.PRPSec.SPRP_Oracles) {
   proc distinguish () : Bool {
     var b : Bool;

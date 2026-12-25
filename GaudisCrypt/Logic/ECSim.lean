@@ -181,6 +181,10 @@ def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: clos
   let reads : Array Ident := (HoareWp.simpReadsDecls.map mkIdent).toArray ++
     #[mkIdent ``Setter.throwaway, mkIdent ``lensWriteNorm]
   let readsTac ← `(tactic| simp_all (config := { decide := true }) [$[$reads:ident],*])
+  -- Between framed calls, discard unused results and read the updated globals
+  -- before comparing the two chains of writes.
+  let frameTac ← `(tactic| simp_all [Lens.set_get, Lens.get_of_disjoint_set, lensWriteNorm,
+    Setter.throwaway_set, globals_globalL_set])
   -- the attempts through `glob A` only when the goal has a region (`glob A`, `globInvF`): they
   -- keep the restrictions, and a contextual `simp_all` over them fails slowly (half a minute)
   let ty ← instantiateMVars (← g.getType)
@@ -215,13 +219,13 @@ def closeImp (g : MVarId) : TacticM (List MVarId) := StepProfile.step "sim: clos
       | (clear_decl_hyps; intros
          -- states equal outside a frame: an equation of chains of writes
          simp only [Lens.equal_outside_iff_set] at *
-         simp_all [Lens.set_get, Lens.get_of_disjoint_set, lensWriteNorm]; done)
+         $frameTac:tactic; done)
       | (clear_decl_hyps; intros
          -- … with the same conditional writes on both sides, once the hypotheses are substituted
          simp only [Lens.equal_outside_iff_set] at *
          casesm* _ ∧ _
          subst_vars
-         split_ifs <;> simp_all [Lens.set_get, Lens.get_of_disjoint_set, lensWriteNorm]; done)
+         split_ifs <;> $frameTac:tactic; done)
       | (clear_decl_hyps; intros; simp_all [Setter.throwaway, ProgramState.globalL, lensWriteNorm]
          done)
       | (clear_decl_hyps; intros; subst_vars; $readsTac:tactic; done)

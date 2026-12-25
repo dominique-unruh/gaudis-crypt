@@ -248,6 +248,9 @@ enclosing namespace, for the files that open it (Lean's `export`): `Handle`'s `F
 * EC's `F.RO` passed as a module of type `RO` (`EROExper(ERO.RO, D)`) is written `ERO.RO`: the
   coercion builds the view `RO.asRO` that `RO_LRO_D` is stated on, and `equiv_call
   (ERO.FullEager.RO_LRO_D D …)` takes the lemma to the goal's spelling.
+* When a lemma takes the callback `M.f` and the game calls `M(O).f`, pass the lemma directly
+  to `equiv_call` or `byequiv`. Both tactics use the concrete record's `apply_simp` and the
+  field's `mk_simp` to match the callback. See `RO_LRO_D` in `SecureRO` and `SmartCounter/Gconcl`.
 * `equiv_call (_ : ={…})` on two calls of one concrete procedure leaves no goal about the
   callees, however the two sides spell it: EC's `call (_ : ={glob Perm}); first sim` is the
   one line, without a `· equiv_proc; sim`.
@@ -341,7 +344,7 @@ the `while` row.
 | EC | Gaudí |
 |---|---|
 | `byequiv` / `byequiv (_ : P ==> Q)` / `byequiv (H)` | `byequiv` / `byequiv (_ : P ==> Q)` / `byequiv (H)` |
-| `byphoare (: P ==> _)` / `byphoare (H)` | `byphoare (: P ==> _)` / `byphoare (H)`.  Where `P` names a parameter of a game whose parameter names are not known (a clone's game, a module with a Lean parameter): `byphoare (?j : phoare[ M.main (m) : §m = a ==> §res ] ≤ (ENNReal.ofReal x))`, the judgment written out with its bound (§7) |
+| `byphoare (: P ==> _)` / `byphoare (H)` | `byphoare (: P ==> _)` / `byphoare (H)`. Write `§params` for EC's `arg`, the whole argument tuple. |
 | `have ->: Pr[…] = Pr[…] by …` (rewrite chain) | `calc` steps, or `have e : … := by …` then `simp only [e]` (`rw` on `Pr[ ]` goals often fails its instances-transparency check) |
 | `proc` | `equiv_proc` / `hoare_proc` / `phoare_proc` (to the body, params as locals; EC's counts) |
 | `inline*` | `stmt_inline*` (`hoare_inline*`, `phoare_inline*`) |
@@ -353,6 +356,8 @@ the `while` row.
 | `auto`, `skip` (new proofs) | `ec_auto`, `ec_skip`: the same on every judgment, every read a value or an error; then `ec_intro` puts the values in the context under their names (`RO_m`, `bounder`, `x`), and the hand step names values, never `X.get σ.globals` |
 | `skip` | `equiv_skip` / `hoare_skip` / `phoare_skip`; if a read under `decide` or an inlined call's renamed state blocks the closer, `equiv_skip_ec` (what `equiv_auto` uses) |
 | `if` / `if{i}` | `stmt_if` (goals EC's: `guard, then, else`; each branch with the code after it, flattened: EC's positions inside a branch) / `stmt_if{i}` |
+| `if=>//` | `stmt_if!` (import `GaudisCrypt.Logic.ECProgress`) proves guard agreement with `ec_close` and leaves the then and else branches in order. Use plain `stmt_if` when agreement needs a proof. |
+| `if; auto` | `stmt_if <;> ec_auto` applies automation to the guard and both branches. |
 | `rcondt{i} n` / `rcondf{i} n` | `stmt_rcondt{i} n` / `stmt_rcondf{i} n`, EC's positions; side goal first: `· hoare_auto; …` |
 | `seq n m : P` (pRHL) | `equiv_seq n m : (P)` (leading counts, resets not counted). The old from-the-end cut is `equiv_seq_last` |
 | pHL `seq n : E p₁ p₂ p₃ p₄ I` (upper bound) | `phoare_seq n : (E) p₁ p₂ p₃ p₄ (I)`; goals tagged `invariant, first_E, second_E, first_notE, second_notE, bound` (bounds `1` closed on the spot), `_` bound allowed. `≤` goals only |
@@ -1069,14 +1074,11 @@ Document each in the docstring when it applies.
   §X{1} = mess ∧ §m1{2} = mess ==> (§res{1} → §res{2}) ])` (`↔` for `=`, which leaves the
   judgment only), then `case last => …` (the events' condition `hE` is closed by `byequiv`).  A fresh goal name: `?judgment`
   clashes with the earlier `byequiv`s of the proof.
-* **Parameter names of a clone's game, or of a module with a Lean parameter, are not known**
-  (`SH.SecondPreimage(A, …).main`, `TOTO(A).main`; "no parameter names are known for this
-  procedure"): `byequiv (_ : P ==> Q)`, `byphoare (: P ==> _)` and `phoare_call (: P ==> Q)`
-  cannot read `§m1` in `P`.  Write the judgment, `phoare[ M.main (m1) : … ==> … ] ≤
-  (ENNReal.ofReal x)`, as the term of `byphoare (?j : …)`, `phoare_call (?spec : …)`
-  (`SHA3OSecurity` GAP 9).  The written judgment also has `≤` in the form `phoare_call`
-  reads: plain `byphoare`'s judgment has it as `fun x1 x2 ↦ x1 ≤ x2`, on which `phoare_call`
-  fails ("the goal's relation is not `=`, `≤` or `≥`") unless a `phoare_seq` came between.
+* **The whole procedure argument** in an inline probability judgment is `§params`.
+  In `SHA3OSecurity.SecondPreimage.Sponge_second_preimage_resistant`, write
+  `byphoare (: §params = mess ==> _)` for the wrapper. After `phoare_proc; stmt_sp`, use
+  `phoare_call (: §params = mess ∧ mess = §Dist_of_P2Adv.m ==> §res)` for the cloned game.
+  Both inherit the constant bound. The goals are tagged `judgment` and `spec`, respectively.
 * **`byphoare`'s side goal `hx : 0 ≤ x`** (the bound is a real; EC does not ask): by hand
   where `positivity` does not see it (`(n ^ 2 - n : ℤ)` cast: `Int.le_self_sq`).
 * **Two queries after the adversary's call** (EC opens both and cases on the first one's
@@ -1089,15 +1091,11 @@ Document each in the docstring when it applies.
   [SORO.Bounder.apply_simp, SORO.RF_T.get.mk_simp]` before `equiv_proc`.
 * **`sim` where one side writes a variable the other does not** (`TOTO.main` sets
   `Dist_of_P2Adv.m`, then calls the game): `sim / Dist_of_P2Adv.m` (EC's `sim` with
-  `={glob A}`), after inlining the wrapper's call only.  It may leave the last implication
-  (reads through the calls' writes, states equal outside the variable): `intro σ₁ σ₂ h;
-  simp only [Lens.equal_outside_iff_set] at *; simp_all [Lens.set_get,
-  Lens.get_of_disjoint_set, ECSim.lensWriteNorm, Setter.throwaway, globals_globalL_set]`
-  (`SHA3OSecurity` GAP 10).  A plain `sim` does not read equalities off an event's `↔`.
-* **`sp` over a write to a global, then a call's precondition about that global** (pHL): `sp`
-  states the fact as `§X.intoGlobal = …`, which the closers do not identify with `§X` (two
-  values after `auto`, the goal then false).  Leave the assignment to the `auto` after the
-  call (`SHA3OSecurity` GAP 11).
+  `={glob A}`), after inlining the wrapper's call only. The tactic simplifies reads of
+  updated globals between calls, including calls whose return values are discarded.
+* **A global written before a call** can appear in the call's precondition. In `TOTO`,
+  `stmt_sp` handles the assignment to `Dist_of_P2Adv.m` before `phoare_call`. After the
+  callee's proof, `phoare_auto; ec_close` checks the precondition.
 * **A local module that only wraps a game applied to the section's adversary** (`TOTO`):
   the adversary as a Lean parameter, `module TOTO (A : …) { … }` (with `using (A : …)` the
   `module` command's `apply_simp` proof is left unsolved on the clone's game).

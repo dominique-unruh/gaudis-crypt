@@ -190,7 +190,6 @@ module PC using (P : DPRIMITIVE) : PRIMITIVE {
 }
 
 -- EC's `DRestr(D)(F)(P)`, with `D` a Lean parameter so that `DRestr D` is a `DISTINGUISHER`
-set_option linter.gaudisCrypt.using false in
 module DRestr (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish () : Bool {
     var b : Bool;
@@ -305,12 +304,10 @@ theorem drestr_commute1 (m : VariableAssignment) :
   -- EC: call (_ : ={c}(Cntr, BlockSponge.C) /\ ={glob Perm}).
   equiv_call (_ : ={glob Perm} ∧ §Cntr.c{1} = §BlockSponge.C.c{2})
   -- EC: proc; sp; if=> //; sp; sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     all_goals (stmt_sp; sim)
   -- EC: proc; sp; if=> //; sp; sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     all_goals (stmt_sp; sim)
   -- EC: proc=> /=.
   --     inline BlockSponge.FC(BlockSponge.Sponge(Perm)).f.
@@ -369,12 +366,10 @@ theorem drestr_commute2 (m : VariableAssignment) :
   equiv_call (_ : ={BlockSponge.BIRO.IRO.mp, Gconcl_list.BIRO2.IRO.mp, Gconcl.S.m, Gconcl.S.mi,
       Gconcl.S.paths} ∧ §Cntr.c{1} = §BlockSponge.C.c{2})
   -- EC: proc; sp; if=> //; sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     all_goals stmt_inline*; sim
   -- EC: proc; sp; if=> //; sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     all_goals stmt_inline*; sim
   -- EC: proc=> /=.
   --     inline BlockSponge.FC(BlockSponge.BIRO.IRO).f.
@@ -427,8 +422,7 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
         §Gconcl.S.mi{1} = §Simulator.mi{2} ∧ §Gconcl.S.paths{1} = §Simulator.paths{2} ] := by
   intro F _
   -- EC: proc;inline*;if;1,3:auto=>/#.
-  equiv_proc; stmt_inline*; stmt_if
-  · auto_close
+  equiv_proc; stmt_inline*; stmt_if!
   on_goals 2 => equiv_auto
   -- EC: wp;conseq(:_==> ={y1, y2, glob F, glob Gconcl_list.BIRO2.IRO}
   --   /\ ={m, mi, paths}(Gconcl.S,Simulator));progress;sim.
@@ -440,8 +434,7 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   sim
   -- EC: if;1,3:auto=>/#;wp;sp;if;1:(auto;smt(BlockSponge.parseK BlockSponge.formatK));
   --   last sim;smt(BlockSponge.parseK BlockSponge.formatK).
-  stmt_if
-  · auto_close
+  stmt_if!
   on_goals 2 => equiv_auto
   stmt_wp; stmt_sp
   stmt_if
@@ -495,15 +488,13 @@ theorem replace_simulator (m : VariableAssignment) :
   equiv_call (_ : ={IRO.mp, Cntr.c, Gconcl_list.BIRO2.IRO.mp} ∧ §Gconcl.S.m{1} = §Simulator.m{2} ∧
       §Gconcl.S.mi{1} = §Simulator.mi{2} ∧ §Gconcl.S.paths{1} = §Simulator.paths{2})
   -- EC: + by proc;sp;if;auto;call(equiv_sim_f IRO);auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_wp
       equiv_call (hf)
       equiv_auto
     · equiv_auto
   -- EC: + by proc;sp;if;auto;call(equiv_sim_fi IRO);auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_wp
       equiv_call (hfi)
       equiv_auto

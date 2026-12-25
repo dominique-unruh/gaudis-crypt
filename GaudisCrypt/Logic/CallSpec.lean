@@ -124,6 +124,9 @@ elab_rules : tactic
     -- EC's `byphoare (: _ ==> _)`: no precondition
     let P ← if P.raw.isOfKind ``Lean.Parser.Term.hole then `(True) else pure P
     let spec ← elabSpec (← `(phoare[ $(← Term.exprToSyntax Pr[1]!) : $P ==> True ] = 0))
+    -- Elaboration can report an error and return a placeholder instead of a judgment.
+    unless spec.isAppOfArity ``phoareProc 6 do
+      throwErrorAt P "byphoare: could not elaborate the precondition"
     let preT ← Term.exprToSyntax (spec.getArg! 1)
     let sigT ← Term.exprToSyntax Pr[0]!
     let xT ← Term.exprToSyntax x

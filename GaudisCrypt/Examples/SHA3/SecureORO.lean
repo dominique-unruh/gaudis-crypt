@@ -428,7 +428,6 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
         -- EC's `rewrite eq_sym; byequiv; proc; call (RO_LRO_D (D1(A)) _); inline*; auto`
         symm
         byequiv; equiv_proc
-        simp only [D1.apply_simp, D1.ModuleType.distinguish.mk_simp]
         equiv_call (RO_LRO_D (D1.distinguish A) fun _ => sampleto_ll)
         stmt_inline*; sim
     _ = Pr[ SecondPreimage2(A, RF(RO)).main (mess1) @ &m : §res ] := by

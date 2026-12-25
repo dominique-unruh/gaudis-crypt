@@ -349,4 +349,27 @@ example (i n : ℤ) (h : (decide (i < n) && decide (i < n - 1)) = false) (h' : i
 example (i n : ℤ) (h : decide (i < n) = !false) : i < n := by
   ec_close
 
+-- The synchronized split proves the guard and keeps both branch goals.
+example : equiv[ ={b} ==> ={y} ] {
+      var b : Bool, y : ℕ;
+      if ($b) { y <- 0; } else { y <- 2; }
+    } ~ {
+      var b : Bool, y : ℕ;
+      if ($b) { y <- 0; } else { y <- 2; }
+    } := by
+  stmt_if!
+  case «then» => ec_auto
+  case «else» => ec_auto
+
+-- A common postcondition does not imply that the two tests agree.
+example : equiv[ True ==> ={y} ] {
+      var b : Bool, y : ℕ;
+      if ($b) { y <- 1; } else { y <- 1; }
+    } ~ {
+      var b : Bool, y : ℕ;
+      if ($b) { y <- 1; } else { y <- 1; }
+    } := by
+  fail_if_success stmt_if!
+  stmt_if{1} <;> stmt_if{2} <;> ec_auto
+
 end GaudisCrypt.ECProgressTest

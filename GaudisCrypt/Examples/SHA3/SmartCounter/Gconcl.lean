@@ -220,7 +220,6 @@ module G3.S using (RO : F.RO_T) : DPRIMITIVE {
 
 -- EC's local `G3(RO).distinguish`, with `D` a Lean parameter (on purpose: `G3 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
-set_option linter.gaudisCrypt.using false in
 module G3 (D : DISTINGUISHER) using (RO : F.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
@@ -285,16 +284,14 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).dis
   -- EC: + proc;sp;if=> //;sim 1 1.
   --       call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
       C.queries})
     on_goals 2 => equiv_auto
     -- EC: if=> //;2:by sim.
-    equiv_proc; stmt_if
-    · auto_close
+    equiv_proc; stmt_if!
     on_goals 2 => sim
     -- EC: swap{1} [3..7] -2;swap{2} [4..8] -3.
     stmt_swap{1} [3..7] -2; stmt_swap{2} [4..8] -3
@@ -312,8 +309,7 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).dis
       G1.mhi, G1.chandle, G1.paths, C.c, C.queries})
     on_goals 2 => sim
     -- EC: if=>//.
-    stmt_if
-    · auto_close
+    stmt_if!
     -- EC: + seq 2 2:(={y1,hx2,t,x,FRO.m,…} /\ (t = in_dom_with FRO.m (oget G1.mh.[(x.`1, hx2)]).`2
     --                Unknown){1}).
     --       + by inline *;auto=> /> ? _;rewrite Block.DWord.bdistr_ll.
@@ -367,16 +363,14 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).dis
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
       C.queries})
     on_goals 2 => equiv_auto
     -- EC: if=> //;2:sim.
-    equiv_proc; stmt_if
-    · auto_close
+    equiv_proc; stmt_if!
     on_goals 2 => sim
     -- EC: swap{1} 8 -3.
     stmt_swap{1} 8 -3
@@ -412,11 +406,9 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).dis
   --     call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
   --     by inline*;sim.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 2 2
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
@@ -483,7 +475,6 @@ module G4.S using (RO : F.RO_T) : DPRIMITIVE {
 
 -- EC's local `G4(RO).distinguish`, with `D` a Lean parameter (on purpose: `G4 D` is an
 -- `F.RO_Distinguisher`); its argument is EasyCrypt's `d_in_t = unit`
-set_option linter.gaudisCrypt.using false in
 module G4 (D : DISTINGUISHER) using (RO : F.RO_T) {
   proc distinguish (_u : Unit) : Bool {
     var b : Bool;
@@ -508,15 +499,13 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
   equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
     on_goals 2 => equiv_auto
     -- EC: if => //;2:sim.
-    equiv_proc; stmt_if
-    · auto_close
+    equiv_proc; stmt_if!
     on_goals 2 => sim
     -- EC: seq 3 3: (={x,y1,y2,y,G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});1:by sim.
     equiv_seq 3 3 : (={x, y1, y2, y, G1.m, G1.mi, G1.paths,
@@ -534,15 +523,13 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
     stmt_inline*; equiv_auto
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
     on_goals 2 => equiv_auto
     -- EC: if => //;2:sim.
-    equiv_proc; stmt_if
-    · auto_close
+    equiv_proc; stmt_if!
     on_goals 2 => sim
     -- EC: seq 5 0: (={x,G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});1:by inline *;auto.
     equiv_seq 5 0 : (={x, G1.m, G1.mi, G1.paths, F.RO.m, C.c,
@@ -558,11 +545,9 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
     stmt_inline*; equiv_auto
   -- EC: proc;sp;if=>//;auto;if=>//;sim 2 2.
   --     call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     on_goals 2 => equiv_auto
     sim 2 2
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
@@ -598,11 +583,9 @@ theorem G4_Ideal : equiv[ G4(D, F.LRO).distinguish ~ IdealIndif(IF, S, DRestr(D)
   · equiv_proc; sim
   · equiv_proc; sim
   -- EC: + proc;sp;if=>//;auto;if=>//;auto.
-  · equiv_proc; stmt_sp; stmt_if
-    · auto_close
+  · equiv_proc; stmt_sp; stmt_if!
     on_goals -1 => equiv_auto
-    stmt_sp; stmt_if
-    · auto_close
+    stmt_sp; stmt_if!
     on_goals -1 => equiv_auto
     -- EC: call (_: ={F.RO.m});2:by auto.
     stmt_wp; equiv_call (_ : ={F.RO.m})
@@ -664,7 +647,6 @@ theorem Real_Ideal (m : VariableAssignment) :
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G3(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
   · symm
-    simp only [G3.apply_simp, G3.ModuleType.distinguish.mk_simp]
     byequiv (F.FullEager.RO_LRO_D (G3.distinguish D) fun _ => BitWord.dunifin_ll)
   -- EC: apply (eq_trans _ Pr[G4(F.RO ).distinguish() @ &m : res]);1:by byequiv G3_G4.
   refine Eq.trans (b := Pr[ G4(D, F.RO).distinguish (()) @ &m : §res ]) ?_ ?_
@@ -673,8 +655,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   --     + byequiv (F.FullEager.RO_LRO_D G4 _)=> //.
   --       by move=> _; exact/Block.DBlock.dunifin_ll.
   refine Eq.trans (b := Pr[ G4(D, F.LRO).distinguish (()) @ &m : §res ]) ?_ ?_
-  · simp only [G4.apply_simp, G4.ModuleType.distinguish.mk_simp]
-    byequiv (F.FullEager.RO_LRO_D (G4.distinguish D) fun _ => BitWord.dunifin_ll)
+  · byequiv (F.FullEager.RO_LRO_D (G4.distinguish D) fun _ => BitWord.dunifin_ll)
   -- EC: by byequiv G4_Ideal.
   byequiv (G4_Ideal(D))
 

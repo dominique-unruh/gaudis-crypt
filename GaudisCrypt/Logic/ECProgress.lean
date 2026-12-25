@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECIf
 import GaudisCrypt.Logic.ECAutoStrict
 import GaudisCrypt.Logic.ECTrivial
 
@@ -395,3 +396,7 @@ macro "ec_close" : tactic => `(tactic| focus (
   first
     | done
     | fail "ec_close: a goal is left (state the lemmas EC's `smt` is given, or close it by hand)"))
+
+/-- Two-sided `stmt_if` with agreement of the tests proved by `ec_close`.
+Leaves the then and else branches in order. Use plain `stmt_if` to prove the guard by hand. -/
+macro "stmt_if!" : tactic => `(tactic| focus (stmt_if; case guard => ec_close))

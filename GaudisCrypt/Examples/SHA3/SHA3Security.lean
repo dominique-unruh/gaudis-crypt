@@ -289,7 +289,6 @@ open S
 
 -- EC's `CSetSize(F : CONSTRUCTION)(P : DPRIMITIVE)`, with `F` a Lean parameter so that
 -- `CSetSize F` is a construction of the clone, and its alias `proc init = F(P).init`
-set_option linter.gaudisCrypt.using false in
 module CSetSize (F : CONSTRUCTION) using (P : DPRIMITIVE) : Indiff0.FUNCTIONALITY {
   proc init = F(P).init;
   proc f (x : List Bool) : f_out {
@@ -335,7 +334,6 @@ module DFSetSize using (F : DFUNCTIONALITY) : Indiff0.DFUNCTIONALITY {
 
 -- EC's `module (DSetSize (D : Indiff0.DISTINGUISHER) : DISTINGUISHER) (F : DFUNCTIONALITY)
 -- (P : DPRIMITIVE) = D(DFSetSize(F),P)`, with `D` a Lean parameter
-set_option linter.gaudisCrypt.using false in
 module DSetSize (D : Indiff0.DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : DistResult {
   proc distinguish = D(DFSetSize(F), P).distinguish;
 }
@@ -381,10 +379,8 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
     -- EC: + sp; if; auto; sp; if; auto; progress.
     --       rewrite invm_set //=.
     --       by move:H4; rewrite supp_dexcepted.
-    · stmt_sp; stmt_if
-      · ec_close
-      · stmt_sp; stmt_if
-        · ec_close
+    · stmt_sp; stmt_if!
+      · stmt_sp; stmt_if!
         · ec_auto; ec_prep
           exact fun a ha => ⟨⟨rfl, rfl, rfl, rfl⟩,
             SLCommon.Prefix.invm_set _ _ _ _ ‹_› (EC.not_of_mem_support_dexcepted ha) ‹_›⟩
@@ -400,8 +396,7 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
     -- EC: sp; if; auto; progress.
     --     rewrite invm_set=>//=.
     --     by move:H4; rewrite supp_dexcepted.
-    · stmt_sp; stmt_if
-      · ec_close
+    · stmt_sp; stmt_if!
       · ec_auto; ec_prep
         exact fun a ha =>
           SLCommon.Prefix.invm_set _ _ _ _ ‹_› (EC.not_of_mem_support_dexcepted ha) ‹_›
@@ -832,8 +827,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
         invm §Perm.m{1} §Perm.mi{1} ∧ §DPre.h{1} = ha ∧ §SRO.Counter.c{1} = §Cntr.c{2})
       swap
       -- EC: - if; auto; sp.
-      · stmt_if
-        · ec_close
+      · stmt_if!
         · -- EC: exists* m{1}, SRO.Counter.c{1}; elim* => mess c.
           equiv_exists* §m{1}, §SRO.Counter.c{1}
           intro mess c
@@ -851,11 +845,9 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
         §DPre.h{1} = ha ∧ invm §Perm.m{1} §Perm.mi{1} ∧ §SRO.Counter.c{1} = §Cntr.c{2})
       -- EC: + proc; sp; if; auto; sp; if; auto; sp.
       · equiv_proc; stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           · stmt_sp
             -- EC: exists * x{1}; elim* => m c1 c2 b1 b2.
             equiv_exists* §x{1}, §Cntr.c{2}
@@ -908,8 +900,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
         §DPre.h{1} = §hash{1} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
       swap
       -- EC: - if; auto; sp.
-      · stmt_if
-        · ec_close
+      · stmt_if!
         · -- EC: exists * m{1}, SRO.Counter.c{1}; elim* => mess c.
           equiv_exists* §m{1}, §SRO.Counter.c{1}
           intro mess c
@@ -933,11 +924,9 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
         §SRO.Counter.c{1} = §Cntr.c{2} ∧ same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
       -- EC: + proc; sp; if; auto; sp; if; auto; sp.
       · equiv_proc; stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_sp
-          stmt_if
-          · ec_close
+          stmt_if!
           · -- EC: exists* x{1}; elim* => a c1 c2 b1 b2.
             equiv_exists* §x{1}, §Cntr.c{2}
             intro a c1
@@ -1079,8 +1068,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       §SRO.Counter.c{1} = §Cntr.c{2})
     swap
     -- EC: - if; auto; sp.
-    · stmt_if
-      · ec_close
+    · stmt_if!
       · stmt_sp
         -- EC: case(SRO.Counter.c{1} + ((size m2{1} + 1) %/ r + 1) +
         --       max ((size_out + r - 1) %/ r - 1) 0 < limit); last first.
@@ -1108,20 +1096,15 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           --     (EC's `sim` through the two loops is the `while` rule on each)
           · stmt_sp; stmt_wp
             equiv_while (={i, sa, sc, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if
-              · ec_close
-              · stmt_sp; stmt_if
-                · ec_close
+            · stmt_sp; stmt_if!
+              · stmt_sp; stmt_if!
                 · ec_auto; ec_prep
                   exact fun a _ => ⟨rfl, rfl, rfl, rfl⟩
                 · ec_auto; ec_prep
                   exact ⟨rfl, rfl⟩
               · ec_auto; ec_close
             equiv_while (={xs, sa, sc, i, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if
-              · ec_close
-              · ec_auto
-              · ec_auto
+            · stmt_sp; stmt_if <;> ec_auto
             ec_auto; ec_close
           · stmt_wp
             -- EC: while{1}(invm Perm.m{1} Perm.mi{1}) (((size_out + r - 1) %/ r)-i{1}).
@@ -1210,11 +1193,9 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       invm §Perm.m{1} §Perm.mi{1} ∧ §SRO.Counter.c{1} = §Cntr.c{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_sp
           -- EC: exists * x{1}; elim* => m c1 c2 b1 b2.
           equiv_exists* §x{1}, §Cntr.c{2}
@@ -1267,8 +1248,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     swap
     -- EC: - if; auto; sp.
-    · stmt_if
-      · ec_close
+    · stmt_if!
       · stmt_sp
         -- EC: case: (SRO.Counter.c{1} + ((size m2{1} + 1) %/ r + 1) +
         --       max ((size_out + r - 1) %/ r - 1) 0 < limit); last first.
@@ -1345,11 +1325,9 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · -- EC: exists* x{1}; elim* => a c1 c2 b1 b2.
           equiv_exists* §x{1}, §Cntr.c{2}
           intro a c1
@@ -1477,8 +1455,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       §SRO.Counter.c{1} = §Cntr.c{2})
     swap
     -- EC: - if; auto; sp.
-    · stmt_if
-      · ec_close
+    · stmt_if!
       · stmt_sp
         -- EC: case(SRO.Counter.c{1} + ((size m2{1} + 1) %/ r + 1) +
         --       max ((size_out + r - 1) %/ r - 1) 0 < limit); last first.
@@ -1506,20 +1483,15 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           --     (EC's `sim` through the two loops is the `while` rule on each)
           · stmt_sp; stmt_wp
             equiv_while (={i, sa, sc, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if
-              · ec_close
-              · stmt_sp; stmt_if
-                · ec_close
+            · stmt_sp; stmt_if!
+              · stmt_sp; stmt_if!
                 · ec_auto; ec_prep
                   exact fun a _ => ⟨rfl, rfl, rfl, rfl⟩
                 · ec_auto; ec_prep
                   exact ⟨rfl, rfl⟩
               · ec_auto; ec_close
             equiv_while (={xs, sa, sc, i, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if
-              · ec_close
-              · ec_auto
-              · ec_auto
+            · stmt_sp; stmt_if <;> ec_auto
             ec_auto; ec_close
           · stmt_wp
             -- EC: while{1}(invm Perm.m{1} Perm.mi{1}) (((size_out + r - 1) %/ r)-i{1}).
@@ -1608,11 +1580,9 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       invm §Perm.m{1} §Perm.mi{1} ∧ §SRO.Counter.c{1} = §Cntr.c{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · stmt_sp
           -- EC: exists * x{1}; elim* => m c1 c2 b1 b2.
           equiv_exists* §x{1}, §Cntr.c{2}
@@ -1656,8 +1626,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     swap
     -- EC: - if; auto; sp.
-    · stmt_if
-      · ec_close
+    · stmt_if!
       · stmt_sp
         -- EC: case: (SRO.Counter.c{1} + ((size m2{1} + 1) %/ r + 1) +
         --       max ((size_out + r - 1) %/ r - 1) 0 < limit); last first.
@@ -1734,11 +1703,9 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
       same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
     -- EC: + proc; sp; if; auto; sp; if; auto; sp.
     · equiv_proc; stmt_sp
-      stmt_if
-      · ec_close
+      stmt_if!
       · stmt_sp
-        stmt_if
-        · ec_close
+        stmt_if!
         · -- EC: exists* x{1}; elim* => a c1 c2 b1 b2.
           equiv_exists* §x{1}, §Cntr.c{2}
           intro a c1
@@ -1798,7 +1765,6 @@ module X using (F : SRO.Oracle) : SRO.Oracle {
 
 -- EC's `module AdvCollisionSHA3 (A : SRO.AdvCollision) (F : SRO.Oracle)`, with `A` a Lean
 -- parameter so that `AdvCollisionSHA3.guess A` is an `SRO.AdvCollision`
-set_option linter.gaudisCrypt.using false in
 module AdvCollisionSHA3 (A : SRO.AdvCollision) using (F : SRO.Oracle) {
   proc guess () : (List Bool × List Bool) {
     var m1 : List Bool, m2 : List Bool;

@@ -1,4 +1,4 @@
-import GaudisCrypt.Logic.PRHLStmt
+import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.PHoare
 import GaudisCrypt.Syntax.PRHLSyntax
 import GaudisCrypt.Logic.ECTrivial
@@ -186,6 +186,22 @@ elab "byequiv" h?:(ppSpace colGt term:max)? : tactic => withMainContext do
           `(fun r₁ g₁ r₂ g₂ => ($E₁ r₁ g₁ → $E₂ r₂ g₂ ∨ $F₂ r₂ g₂))
         | _, none => `(fun r₁ g₁ r₂ g₂ => ($E₁ r₁ g₁ → $E₂ r₂ g₂))
       pure (← `(?judgment), some pre, some post)
+  -- Unifying a projected procedure with a callback can unfold the entire game.
+  -- Align concrete projections first. Keep expected-type elaboration for holes.
+  let align (hT : Term) : TacticM Term := do
+    unless h?.isSome && L[1]!.isAppOfArity ``Module.Proc.procedure 2 &&
+        R[1]!.isAppOfArity ``Module.Proc.procedure 2 do return hT
+    let M₁ := L[1]!.appArg!
+    let M₂ := R[1]!.appArg!
+    unless (← PRHLWp.projectedCallee M₁) || (← PRHLWp.projectedCallee M₂) do return hT
+    let aligned ← observing? (withoutRecover do
+      let h ← Term.elabTerm hT none
+      Term.synthesizeSyntheticMVarsNoPostponing
+      let h ← instantiateMVars h
+      if h.hasExprMVar then throwError "expected type needed"
+      Term.exprToSyntax (← PRHLWp.alignProjections h M₁ M₂))
+    pure (aligned.getD hT)
+  let hT ← align hT
   let ruleId := mkIdent rule
   let sig₁ ← Term.exprToSyntax L[0]!
   let sig₂ ← Term.exprToSyntax R[0]!
