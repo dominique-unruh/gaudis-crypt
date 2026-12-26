@@ -3180,20 +3180,20 @@ theorem Sponge_Raise_BlockSponge_f :
 /-! ## The main result (EC l. 1913–2146)
 
 `local clone HybridIRO as HIRO`: the clone's variables are those of `HybridIRO` above; they are
-fresh for the declared modules in EC, and named in their restrictions here.  `Dist` is restricted
-against `BlockSim`: the region form (`with glob R`, E14). -/
+fresh for the declared modules in EC, and named in their restrictions here. As in EC,
+`Dist` excludes the globals of `BlockSim` directly. -/
 
 section
 
 declare module BlockSim <: BlockSponge.SIMULATOR {-IRO, -BlockSponge.BIRO.IRO,
   -HybridIRO.HybridIROLazy.mp, -HybridIRO.HybridIROEager.mp, -HybridIRO.ERO.RO.m,
-  -HybridIRO.ERO.FRO.m} with glob R
-declare module Dist <: DISTINGUISHER {-Perm, -R, -IRO, -BlockSponge.BIRO.IRO,
+  -HybridIRO.ERO.FRO.m}
+declare module Dist <: DISTINGUISHER {-Perm, -BlockSim, -IRO, -BlockSponge.BIRO.IRO,
   -HybridIRO.HybridIROLazy.mp, -HybridIRO.HybridIROEager.mp, -HybridIRO.ERO.RO.m,
   -HybridIRO.ERO.FRO.m}
 
--- (`Dist`'s declaration mentions `R`: kept for the lemmas that do not mention `BlockSim`)
-include R
+-- Keep the restriction on `Dist` even when the games omit `BlockSim`.
+include BlockSim
 
 /-- EC's `local lemma RealIndif_Sponge_BlockSponge &m :
 Pr[RealIndif(Sponge, Perm, Dist).main() @ &m : res] =
@@ -3276,7 +3276,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
 -- by `HIRO.RaiseHybridIRO`; `HI.init` is unused).  EC's local
 -- `(HybridIRODist : HIRO.HYBRID_IRO_DIST) (HI : HIRO.HYBRID_IRO)`, with the section's `BlockSim`,
 -- `Dist` Lean parameters.
-omit R in
+omit BlockSim in
 module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
     using (HI : HybridIRO.HYBRID_IRO) {
   proc distinguish () : Bool {
@@ -3289,7 +3289,7 @@ module HybridIRODist (BlockSim : BlockSponge.SIMULATOR) (Dist : DISTINGUISHER)
 }
 
 open GaudisCrypt.SHA3.Sponge.HybridIRO in
-omit R in
+omit BlockSim in
 /-- Both views passed to the simulator and distinguisher use only `HI.f`. -/
 theorem HybridIRODist_dependsOnlyOn_f (S : BlockSponge.SIMULATOR) (D : DISTINGUISHER) :
     Module.DependsOnlyOn (HybridIRODist.distinguish S D)
@@ -3489,7 +3489,7 @@ theorem conclu (m : VariableAssignment) :
         Pr[ BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main ()
           @ &m : §res ]| := by
   -- EC: by rewrite (RealIndif_Sponge_BlockSponge &m) (IdealIndif_IRO_BlockIRO &m).
-  rw [RealIndif_Sponge_BlockSponge (R := R) Dist m,
+  rw [RealIndif_Sponge_BlockSponge BlockSim Dist m,
     IdealIndif_IRO_BlockIRO BlockSim Dist BlockSim_init m]
 
 end
@@ -3500,12 +3500,12 @@ section
 
 declare module BlockSim <: BlockSponge.SIMULATOR {-IRO, -BlockSponge.BIRO.IRO,
   -HybridIRO.HybridIROLazy.mp, -HybridIRO.HybridIROEager.mp, -HybridIRO.ERO.RO.m,
-  -HybridIRO.ERO.FRO.m} with glob R
-declare module Dist <: DISTINGUISHER {-Perm, -R, -IRO, -BlockSponge.BIRO.IRO,
+  -HybridIRO.ERO.FRO.m}
+declare module Dist <: DISTINGUISHER {-Perm, -BlockSim, -IRO, -BlockSponge.BIRO.IRO,
   -HybridIRO.HybridIROLazy.mp, -HybridIRO.HybridIROEager.mp, -HybridIRO.ERO.RO.m,
   -HybridIRO.ERO.FRO.m}
 
-include R
+include BlockSim
 
 /-- EC's `lemma conclusion (BlockSim <: BlockSponge.SIMULATOR{-IRO, -BlockSponge.BIRO.IRO})
 (Dist <: DISTINGUISHER{-Perm, -BlockSim, -IRO, -BlockSponge.BIRO.IRO}) &m :
@@ -3515,8 +3515,7 @@ Pr[IdealIndif(IRO, RaiseSim(BlockSim), Dist).main() @ &m : res]| =
 Pr[BlockSponge.IdealIndif(BlockSponge.BIRO.IRO, BlockSim, LowerDist(Dist)).main() @ &m : res]|`.
 
 The restrictions also name the variables of the theory `HybridIRO` and of its local clone `ERO`
-(fresh in EC), `Dist`'s restriction against `BlockSim` is the region form (`with glob R`, E14),
-and the oracle list `{ }` of `init` in EC's module type `SIMULATOR` is the hypothesis
+(fresh in EC). The oracle list `{ }` of `init` in EC's module type `SIMULATOR` is the hypothesis
 `BlockSim_init` (E2). -/
 theorem conclusion
     (BlockSim_init : Module.DependsOnlyOn

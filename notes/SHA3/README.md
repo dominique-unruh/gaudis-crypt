@@ -58,11 +58,12 @@ distribution packages. See [E15](Exceptions.md#e15-two-unused-axioms-on-parse-ar
   procedures can be passed at a smaller interface.
 - **Globals.** `declare module D <: T {-M}` excludes the variable names associated
   with `M`. A source-local clone can be fresh by scope. Here the corresponding
-  exclusions appear in the declaration of `D`. The current definition of `glob`
-  uses the normalized module expression. Reducing an application can discard an
-  argument, so the wrapper proof carries an upper bound `with glob R` when needed.
-  For example, `Gconcl.Real_Ideal(A(D), (by ec_region R, C))` includes the
-  counter module's globals. See [E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module).
+  exclusions appear in the declaration of `D`. Name the modules in scope directly,
+  as in `{-Perm, -BlockSim, …}` in `Sponge.conclusion`. A wrapper's normalized
+  expression can drop globals of its argument. When an oracle must also avoid
+  those globals, the generic lemma takes an upper bound `with glob R`.
+  For example, `Gconcl.Real_Ideal(A(D), (by ec_region R, C))` adds the counter's
+  globals to the bound supplied for `D`. See [E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module).
 - **Oracle access.** `Module.DependsOnlyOn` records a restriction on a particular
   entry point. `D_f` allows the hybrid distinguisher to query only `f`.
   `BlockSim_init` gives the simulator's initializer the empty oracle list.

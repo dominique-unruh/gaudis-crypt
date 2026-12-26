@@ -33,7 +33,8 @@ that stage. Avoid summing duplicated rows as independent source lemmas.
 | `SHA3Indiff.replace_simulator` | `ec_glob` specializes `equiv_sim_f` and `equiv_sim_fi` to the sole IRO map |
 | `SHA3Indiff.security` | `SimLast_init` discharges the restriction on the concrete simulator's initialization |
 | `SHA3_OIndiff.SHA3OIndiff` | `OD(Dist)` carries the extra global `Counter.c` |
-| `SHA3Security` and `SHA3OSecurity` | The three security reductions in each file name the additional wrapper state with `ec_region` |
+| `SHA3Security` | The reductions pass the adversary's globals and wrapper state to `SHA3Indiff.security` with `ec_region` |
+| `SHA3OSecurity` | Each reduction applies `SHA3OIndiff` directly to its wrapped adversary |
 
 | EC file | lines | lemmas | Lean file |
 |---|---:|---:|---|
@@ -963,7 +964,7 @@ Lean: `GaudisCrypt/Examples/SHA3/Sponge.lean`, namespace `GaudisCrypt.SHA3.Spong
 | 1614 | lemma | `HybridIROEager_f_BlockIRO_f` | same name (EC's script, 258 lines: six `transitivity{i}` steps, seven loops, the calls of the `loop` and `next_block` lemmas; EC's `conseq (_ : P ==> Q) _ (_ : P₂ ==> Q₂)` is the new `equiv_conseq (: P ==> Q) _ (: P₂ ==> Q₂)`, `Logic/ECConseqHoare.lean`; `seq 3 2` is `equiv_seq 3 3`; the `smt` leaves by hand; GAP 3, 11, 12, 13) | done |
 | 1873 | lemma | `HybridIROEager_BlockIRO_f` | same name (EC's `transitivity HybridIROEager.f` as `prhlProc_trans_ec`; `conseq Lower_HybridIROEager_f`; `exists*` and `conseq (HybridIROEager_f_BlockIRO_f n1 xs')` with EC's `post` under the precondition, the new `equiv_conseq_pre`) | done |
 | 1922 | local lemma | `Sponge_Raise_BlockSponge_f` | `Sponge_Raise_BlockSponge_f` (EC's script; `call (_ : ={glob Perm}); sim` with the views of `Perm` opened by `sim_perm_f`, GAP 11) | done |
-| 1913–1918 | section | `declare module BlockSim`, `Dist`; `local clone HybridIRO as HIRO` | `declare module BlockSim <: BlockSponge.SIMULATOR {…} with glob R`, `declare module Dist <: DISTINGUISHER {-Perm, -R, …}`; the clone's variables are `HybridIRO`'s, named in the restrictions | def |
+| 1913–1918 | section | `declare module BlockSim`, `Dist`; `local clone HybridIRO as HIRO` | `declare module BlockSim <: BlockSponge.SIMULATOR {…}` and `declare module Dist <: DISTINGUISHER {-Perm, -BlockSim, …}`. The restrictions also name the variables of `HybridIRO` | def |
 | 1953 | local lemma | `RealIndif_Sponge_BlockSponge` | same name (EC's script; `LowerDist(Dist)`'s wrapping call inlined, E5; `glob Perm` spelled out in the cut and as the call's invariant; `sim_perm`) | done |
 | 1970 | local lemma | `Ideal_IRO_Experiment_HybridLazy` | same name (EC's script; the simulator's oracle lists as the section hypothesis `BlockSim_init`, E2; `call (_ : true)` by `equiv_call` with `BlockSim_init` in scope; EC's `call (_ : P ==> Q). proc (I)` as `equiv_call (_ : ={glob BlockSim} ∧ I)`; `proc (I)` on `BlockSim(F).f` by the new `equiv_proc (I)`; `by conseq H` by the new `equiv_conseq_frame H`) | done |
 | 2008 | local module | `HybridIRODist` | the first port's `HybridIRODist`, at the section's modules: `HybridIRODist(BlockSim, Dist)` | def |
@@ -1016,7 +1017,7 @@ complete):
 | 245 | local equiv | `equiv_sim_fi` | `equiv_sim_fi` (EC's script) | done |
 | 255 | local lemma | `replace_simulator` | `replace_simulator` (specialize the two oracle lemmas with `ec_glob`) | done |
 | 270 | lemma | `security` | `security` (EC's script; the bound's arithmetic by the first port's `bound_eq`; `conclusion` and `Real_Ideal` at `DRestr(Dist)`, `LowerDist(Dist)` with EC's restriction checks as instances, E14; `Dist_lossless` at the record `LowerDist` passes on, GAP 6) | done |
-| 309 | lemma | `SHA3Indiff` | `SHA3Indiff` (its own section; `intro h; exact security Dist h m`) | done |
+| 309 | lemma | `SHA3Indiff` | `SHA3Indiff` (the oracles exclude `Dist` directly, then `intro h; exact security(Dist) h m`) | done |
 
 ## `proof/SHA3_OIndiff.ec`
 
@@ -1046,7 +1047,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3_OIndiff.lean`, namespace `GaudisCrypt.SHA3
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
-| 205 | lemma | `SHA3OIndiff` | `SHA3OIndiff` (EC's script: the two `have … byequiv` inline, each `call (: inv)` with its three oracle bullets, then `security (OD(Dist))`.  Deviations: `sim n m; sp` at the start of a game is `wp`, the initializations stay before the call, GAP 3; `sim` through loops is the `while` rule, GAP 2; `Perm` behind the first port's records opened by `simp only`, GAP 1; the hypothesis on `Dist` applied at the records `OD` passes on, GAP 4; `Dist` with a region for its `glob`, E14) | done |
+| 205 | lemma | `SHA3OIndiff` | `SHA3OIndiff` (EC's script: the two `have … byequiv` inline, each `call (: inv)` with its three oracle bullets, then `security (OD(Dist))`.  Deviations: `sim n m; sp` at the start of a game is `wp`, the initializations stay before the call, GAP 3; `sim` through loops is the `while` rule, GAP 2; `Perm` behind the first port's records opened by `simp only`, GAP 1; the hypothesis on `Dist` applied at the records `OD` passes on, GAP 4; `security` takes `ec_region Dist, Counter.c` for `OD(Dist)`, E14) | done |
 
 ## `proof/SecureHash.eca`
 
@@ -1411,11 +1412,11 @@ declared at the clone's types.
 | 199–211 | ops, clone | `same_ro`, `same_ro2`, `Program as Prog` | the first port's `same_ro`, `same_ro2`, `Preimage.Prog` | first port |
 | — | (EC: `Sample_LoopSnoc_eq` of theory `Program`, under `rnd to_list (…)`) | — | `Preimage.dout_LoopSnoc`: `dout` against the call of `LoopSnoc.sample` (E12; first port's rule) | exc |
 | 213 | local equiv | `equiv_ro_iro` | `Preimage.equiv_ro_iro` (two transitivity steps through `Sample.sample` and `LoopSnoc.sample`, E12) | done |
-| 392 | declare | `A`, `A_ll` | `declare module A <: SRO.AdvPreimage {…} with glob R`, `A_ll` over `{-R}` (E14) | def |
+| 392 | declare | `A`, `A_ll` | `declare module A <: SRO.AdvPreimage {…}` and `A_ll` over `{-A}` | def |
 | 397 | lemma | `Sponge_preimage_resistant` | `Preimage.Sponge_preimage_resistant` (EC's script; GAP 3, 6–8 of the file; `phoare_seq_lossless`, `equiv_call (H)` aligned) | done |
-| 479–735 | section `SecondPreimage` | `A`, `A_ll`; local `invm_dom_rng`, …, `equiv_sponge_perm`, `equiv_ro_iro` (as in `Preimage`, word for word) | declarations as in `Preimage` (E14); the local lemmas are `Preimage`'s, opened | def |
+| 479–735 | section `SecondPreimage` | `A`, `A_ll`; local `invm_dom_rng`, …, `equiv_sponge_perm`, `equiv_ro_iro` (as in `Preimage`, word for word) | declarations as in `Preimage`, with its local lemmas opened | def |
 | 737 | lemma | `Sponge_second_preimage_resistant` | `SecondPreimage.Sponge_second_preimage_resistant` (EC's script, with its case split and one-sided loops; `hoare_call (: True ==> True) / x` for the `rcond` side goals; GAP 1–3, 6, 7) | done |
-| 869–1124 | section `Collision` | `A`, `A_ll`; the local lemmas again | as in `SecondPreimage` | def |
+| 869–1124 | section `Collision` | `A`, `A_ll`; the local lemmas again | `with glob R` and `A_ll` over `{-R}` for use with `AdvCollisionSHA3.guess(A)` (E14) | def |
 | 1126 | lemma | `Sponge_coll_resistant` | `Collision.Sponge_coll_resistant` (EC's script, as the second-preimage one) | done |
 | 1241, 1249 | module | `X`, `AdvCollisionSHA3` | same names (`A` a Lean parameter of `AdvCollisionSHA3`) | def |
 | 1263 | lemma | `SHA3_coll_resistant` | `SHA3_Collision.SHA3_coll_resistant` (EC's two lines; `Sponge_coll_resistant` at `AdvCollisionSHA3 A`, E14) | done |
@@ -1570,7 +1571,7 @@ the pilot `SecureORO`, `SecureHash`; the sponge-level module types and modules (
 | 474 | local module | `Fill_In` | `Preimage.Fill_In` (`init` call-wrapped, E5) | def |
 | 492 | local equiv | `eq_eager_ideal` | `Preimage.eq_eager_ideal` (EC's script) | done |
 | 512 | local equiv | `eq_eager_ideal2` | `Preimage.eq_eager_ideal2` (EC's script; the list step of the second loop is `take_rcons_le`; names clashing across sides by their lenses, GAP 2) | done |
-| 192 | declare | `A` (section `Preimage`) | `declare module A <: SH.AdvPreimage {…} with glob R` (EC's restriction, and `Log.m`, `RFList.m`) | def |
+| 192 | declare | `A` (section `Preimage`) | `declare module A <: SH.AdvPreimage {…}` (EC's restriction, and `Log.m`, `RFList.m`) | def |
 | 559 | local module | `Dist` | `Preimage.Dist` (`A` a Lean parameter; alias call-wrapped, E5; takes `RO_Distinguisher`'s `unit`) | def |
 | 564 | local module | `Game` | `Preimage.Game` (`A` a Lean parameter) | def |
 | 574 | local lemma | `eager_ideal` | `Preimage.eager_ideal` (EC's script: two `have->` by `byequiv` through the adversary's oracles with `eq_eager_ideal`, `eq_eager_ideal2`, then `call (RO_LRO_D Dist _)` = `equiv_call (Eager.RO_LRO_D (Dist A))`) | done |
@@ -1578,9 +1579,9 @@ the pilot `SecureORO`, `SecureHash`; the sponge-level module types and modules (
 | 792 | local lemma | `rw_ideal` | `Preimage.rw_ideal` (EC's script; `rnd f g` is `equiv_rnd (fun l => oget (of_list l))` with the first port's `dlist_dout`; EC's `rcondt{2} 2` in the oracles is `wp` through the right's conditional; EC's `sim` past the bounder's conditional is `seq`, `conseq`, `sim`) | done |
 | 870 | local lemma | `leq_ideal` | `Preimage.leq_ideal` (EC's three steps; `SORO_P1(A)` checked against `RO_is_preimage_resistant`'s restriction by `fvP_SORO_P1`) | done |
 | 881 | local lemma | `rw_real` | `Preimage.rw_real` (EC's script with `seq` first and the inlining selective, GAP 6; `OSponge_app`, `OPRIMITIVE_coe_eq`, `PSome_Perm_init` put the clone's game at the sponge's module types; the functionality oracle's `sim` is two `while`s, GAP 7) | done |
-| 898 | lemma | `Sponge_preimage_resistant` | `Preimage.Sponge_preimage_resistant` (EC's script; `SHA3OIndiff` applied to `Dist_of_P1Adv(A)` with its region written out, `fvP_Dist_of_P1Adv`, `instECGlobDist_of_P1Adv`; `OGReal` unfolded by the first port's `OGReal_eq`) | done |
+| 898 | lemma | `Sponge_preimage_resistant` | `Preimage.Sponge_preimage_resistant` applies `SHA3OIndiff(Dist_of_P1Adv(A))` and unfolds `OGReal` with `OGReal_eq` | done |
 | 920–1281 | section `SecondPreimage`: local modules and lemmas without the adversary | `FInit` … `Fill_In`, `rw_RF_List_While`, `eq_IRO_RFWhile`, `eq_extend`, `of_listK`, `eq_eager_ideal`, `eq_eager_ideal2` | section `Preimage`'s (textually the same in EC), opened | reused |
-| 923 | declare | `A` (section `SecondPreimage`) | `declare module A <: SH.AdvSecondPreimage {…} with glob R` | def |
+| 923 | declare | `A` (section `SecondPreimage`) | `declare module A <: SH.AdvSecondPreimage {…}` | def |
 | 979–1000 | local modules | `Dist_of_P2Adv`, `SORO_P2` | `SecondPreimage.Dist_of_P2Adv` (`Dist_of_P2Adv.m` a `global_var`), `SecondPreimage.SORO_P2` | def |
 | 1281–1296 | local modules | `Dist`, `Game` | `SecondPreimage.Dist`, `SecondPreimage.Game` | def |
 | 1298 | local lemma | `eager_ideal` | `SecondPreimage.eager_ideal` (`Preimage`'s script; the two queries after the adversary's call one after the other, `seq` between them) | done |

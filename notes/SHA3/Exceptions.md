@@ -461,15 +461,24 @@ parameters, as `Sponge`'s `HybridIRO` section does (E6), and pick them fresh in 
 
 ## E14 — Losslessness for a wrapper around a declared module
 
-**Current formulation on `glob-definition2`** (2026-12-23)
+**Current formulation on `glob-definition2`** (2026-12-26)
 
-EasyCrypt treats the globals of a wrapper as including the globals of the module it
-wraps. Gaudí computes the globals of the normalized module expression. Reduction can
-discard an unused argument, so an upper bound on the globals of an application
-does not imply the reverse inclusion.
+Use a direct exclusion whenever the modules are in scope. For instance, the oracles
+in `SHA3Indiff.SHA3Indiff` exclude `Dist` with `{-Dist}`. In `Sponge.conclusion` the
+distinguisher excludes `BlockSim` alongside the other modules in its declaration.
+The top-level theorems in `MainTheorem` take no separate bound on the globals.
 
-The proof carries a finite set of variable names through the losslessness hypotheses.
-For example, the counting section of `SLCommon` uses
+A generic lemma can receive a wrapper whose argument is only in scope at the
+call site. In an equality, Gaudí reads `glob (Neg_D D)` as `glob D`, following
+EasyCrypt. A module restriction uses the globals of the normalized expression.
+For example, if `D` declares a variable that its procedure ignores, `Neg_D(D)`
+can lose that variable. An oracle disjoint from the wrapper could then overlap
+`D`, so the caller could no longer apply its losslessness hypothesis.
+
+In these lemmas the caller supplies the relevant globals once. For example,
+`SHA3Indiff.security(OD(Dist), (by ec_region Dist, Counter.c))` includes the
+distinguisher and the wrapper's counter. The counting section of `SLCommon`
+shows how a generic lemma receives the bound.
 
 ```lean
 declare module D <: DISTINGUISHER {-C, -P, -CO} with glob R
@@ -485,6 +494,21 @@ Here `ec_region` constructs `R ∪ globalsOfModule C` using the existing restric
 The restriction solver checks the inclusion and disjointness at that application.
 The switching proof chooses its local flag outside the finite set using
 `VariableName.exists_fresh`.
+
+### Why the generic lemmas still take a bound
+
+The direct signatures `{-D, -C}` for `A_lossless` and `{-D}` for `Neg_D_lossless`
+work in isolation. The problem occurs when `neg_D_concl` applies `concl` to
+`Neg_D(D)`. If `concl` mentions only its own module parameter, its premise
+requires losslessness for every oracle disjoint from `Neg_D(D)`. The caller
+has that guarantee only for oracles disjoint from `D`.
+
+An equivalent encoding declares `Extra <: Module.Varset` with the same exclusions
+as `D` and uses `{-D, -Extra}` on the oracles. Every admissible `R` can be passed
+as `Module.varset R` because `R` already contains the globals of `D`. Conversely,
+the union of the globals of `D` and `Extra` is an admissible `R`. This duplicates
+the exclusion list. It also needs a union proof at the nested call and an explicit
+`Module.ECGlob` instance for the up-to-bad call in `SLCommon.Pr_restr`.
 
 ### Historical footprint formulation
 

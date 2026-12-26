@@ -19,9 +19,8 @@ import GaudisCrypt.Logic.ECConseqAuto
 EC-fidelity port
 
 The sections `Preimage`, `SecondPreimage` and `Collision` reduce each property to
-the corresponding ideal game. Each application of `SHA3OIndiff` extends the adversary's
-region by the globals of the wrapper, using `ec_region`. The second-preimage wrapper
-also records the challenge message.
+the corresponding ideal game. Each application of `SHA3OIndiff` takes the wrapped
+adversary directly. The second-preimage wrapper also records the challenge message.
 
 In each section, `rw_ideal_2` follows EC's rewrite order. Its two local equalities are
 private lemmas, `rfList_eq_rfWhile` and `extendSample_eq_extendOutputSize`, so Lean can
@@ -1308,9 +1307,7 @@ declare module A <: SH.AdvPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
-
-include R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
@@ -2126,7 +2123,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_P1Adv(A)) &m _.
-  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P1Adv(A), (by ec_region R, Log.m)) m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P1Adv(A)) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)
@@ -2406,9 +2403,7 @@ declare module A <: SH.AdvSecondPreimage {-Perm, -Counter, -SH.Bounder, -SLCommo
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
-
-include R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
@@ -3337,8 +3332,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
       -- EC: rewrite (rw_real &m mess Heq).
       rw [rw_real A m' _ Heq.symm]
       -- EC: have := SHA3OIndiff (Dist_of_P2Adv(A)) &m _.
-      have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P2Adv(A),
-        (by ec_region R, Log.m, Dist_of_P2Adv.m)) m' ?_
+      have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_P2Adv(A)) m' ?_
       · -- EC: by have/#:=leq_ideal &m.
         have h2 := leq_ideal A m' _ Heq.symm
         rw [GaudisCrypt.SHA3.SHA3OSecurity.OGReal_eq] at h
@@ -3462,9 +3456,7 @@ declare module A <: SH.AdvCollision {-Perm, -Counter, -SH.Bounder, -SLCommon.F.R
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
-
-include R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` through the adversary's oracles
@@ -4341,7 +4333,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
   -- EC: rewrite (rw_real &m).
   rw [rw_real A m]
   -- EC: have := SHA3OIndiff (Dist_of_CollAdv(A)) &m _.
-  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_CollAdv(A), (by ec_region R, Log.m)) m ?_
+  have h := SHA3_OIndiff.SHA3OIndiff(Dist_of_CollAdv(A)) m ?_
   · -- EC: by have/#:=leq_ideal &m.
     --     (EC's `OGReal`, `OGIdeal` are module aliases, which `/#` sees through: the first
     --     port's `OGReal_eq`, and `OGIdeal` by definition)

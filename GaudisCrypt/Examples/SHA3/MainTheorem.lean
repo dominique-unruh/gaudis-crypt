@@ -20,8 +20,8 @@ The parser occurs in the statements through the simulator (`SHA3Indiff.Simulator
 `SHA3_OIndiff.OSimulator` over it), which parses a path of the sponge into a padded message and
 a number of blocks.
 
-The distinguisher is declared as in the two files: with EasyCrypt's restriction, the variables of
-the modules that the proof goes through, and a region `R` for its `glob` (exception E14).
+Both theorems declare the distinguisher with EasyCrypt's restriction and the additional
+globals used in the proof. In `SHA3Indiff`, the oracles exclude `Dist` directly.
 
 The theorems of `SHA3Security.lean` and `SHA3OSecurity.lean` take the same two classes; where
 `Realization.lean` is imported they can be used at its instances in the same way.
@@ -48,7 +48,7 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 /-- EasyCrypt's `lemma SHA3Indiff`, for the parser `Realization.parse`: the sponge over an ideal
 permutation is indifferentiable from the infinite random oracle `IRO`, with the simulator
@@ -59,13 +59,13 @@ permutation (`DRestr`).
 Pr[IdealIndif(IRO, Simulator, DRestr(Dist)).main() @ &m : res]| <=
 (limit ^ 2 - limit)%r / (2 ^ (r + c + 1))%r + (4 * limit ^ 2)%r / (2 ^ c)%r`. -/
 theorem SHA3Indiff (m : VariableAssignment) :
-    (∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+    (∀ (F <: DFUNCTIONALITY {-Dist}), ∀ (P <: DPRIMITIVE {-Dist}),
       islossless P.f → islossless P.fi → islossless F.f → islossless Dist(F, P).distinguish) →
     |Pr[ RealIndif(Sponge, Perm, DRestr(Dist)).main () @ &m : §res ] -
       Pr[ IdealIndif(IRO, Simulator, DRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) :=
-  GaudisCrypt.SHA3.SHA3Indiff.SHA3Indiff(Dist, R) m
+  GaudisCrypt.SHA3.SHA3Indiff.SHA3Indiff(Dist) m
 
 end Indiff
 
@@ -90,9 +90,7 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
-
-include R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 /-- EasyCrypt's `lemma SHA3OIndiff`, for the parser `Realization.parse`: the same bound for the
 games whose oracles may fail (their answers are options).
@@ -107,7 +105,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       Pr[ OGIdeal(FSome(IRO), OSimulator, ODRestr(Dist)).main () @ &m : §res ]| ≤
     ((limit ^ 2 - limit : ℤ) : ℝ) / ((2 ^ (r + c + 1).toNat : ℤ) : ℝ) +
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) :=
-  GaudisCrypt.SHA3.SHA3_OIndiff.SHA3OIndiff(Dist, R) m
+  GaudisCrypt.SHA3.SHA3_OIndiff.SHA3OIndiff(Dist) m
 
 end OIndiff
 

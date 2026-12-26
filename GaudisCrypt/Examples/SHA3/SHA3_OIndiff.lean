@@ -7,15 +7,15 @@ import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
 # Indifferentiability of the sponge with failing oracles (EasyCrypt `proof/SHA3_OIndiff.ec`) —
 EC-fidelity port
 
-`SHA3OIndiff` applies `SHA3Indiff.security` to `OD(Dist)`. Its region includes the
-counter used by the wrapper. The underlying adversary retains its original region.
+`SHA3OIndiff` applies `SHA3Indiff.security` to `OD(Dist)`. The restriction on its oracles
+covers the globals of `Dist` and the wrapper's counter `Counter.c`.
 
 Translation:
 * the lemma quantifies its own `Dist` (the section's `declare module Dist` is used by none of its
   lemmas): a `declare module` in a section of its own; the restriction also names the modules of
-  the files `security` goes through (fresh in EC), and `Dist` has a region for its `glob`
-  (`with glob R`, exception E14), since `security` is applied to `OD(Dist)`;
-* EC's hypothesis on `Dist` has no restriction on `F` and `P`; `security`'s has (`{-OD(Dist)}`).
+  the files `security` goes through (fresh in EC).
+* EC's hypothesis on `Dist` leaves `F` and `P` unrestricted, so it also applies to the
+  restricted oracles in `security`.
 
 Porting notes and resolved issues
 
@@ -304,9 +304,7 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
-
-include R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's two `have`s, each a `byequiv` over the distinguisher's three oracles
@@ -473,7 +471,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     equiv_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine SHA3Indiff.security(OD(Dist), (by ec_region R, Counter.c)) ?_ m
+  refine SHA3Indiff.security(OD(Dist), (by ec_region Dist, Counter.c)) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
   phoare_proc; stmt_inline*; stmt_sp
