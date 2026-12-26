@@ -401,8 +401,9 @@ from `LoopSnoc.sample_denotation`).
 (Sample_LoopSnoc_eq)`) and `equiv_ro_iro` (`SHA3Security`: `rnd to_list (fun x => oget (of_list
 x))` with EC's conditions as side goals, then `call Sample_LoopSnoc_eq`).  The lemmas
 `dlist_LoopSnoc`, `dout_LoopSnoc` and `dout_dlist` that stood for the first step are gone.
-Left of the difference: `equiv_ro_iro`'s first middle relation is over all globals where EC's
-is `={glob SRO.RO.RO, x}`.
+As of 2026-12-26, the first step of `equiv_ro_iro` also uses EasyCrypt's exact relation
+`={glob SRO.RO.RO, x} ==> ={glob SRO.RO.RO, r}`. The concrete oracle's only global is its
+map, so the existing rewrite applies directly.
 
 **Closed (2026-11-18).** E12 also covered `BlockGen_loop_direct` (`Sponge.ec`), proven by two
 equivalences through an auxiliary module `BlockGenCall` for want of a `bypr` rule, and EC's

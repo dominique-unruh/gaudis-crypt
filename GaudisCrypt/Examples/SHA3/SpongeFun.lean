@@ -3,7 +3,7 @@ import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PHoareConseqProc
-import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECEcall
 import GaudisCrypt.Logic.ECLoop
 import GaudisCrypt.Logic.ECEcallOneSided
@@ -84,13 +84,13 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
       absorbFun p (§sa, §sc) §xs = absorbFun p (b0, c0) (pad2blocks bs0))
     · stmt_wp
       hoare_ecall (hP (§sa +^ head b0 §xs, §sc))
-      hoare_auto
+      ec_auto
       rintro n z i sa sc xs ⟨⟨hn, hz, hi, hinv⟩, hne⟩ r g rfl
       refine ⟨hn, hz, hi, ?_⟩
       cases xs with
       | nil => simp at hne
       | cons x xs => simpa [absorbFun, head, behead] using hinv
-    · hoare_auto
+    · ec_auto
       rintro x rfl
       refine ⟨⟨rfl, rfl⟩, ?_⟩
       ec_values
@@ -105,7 +105,7 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
     · hoare_seq 2 : (§n = n0 ∧ 0 ≤ §i ∧
         §z ++ squeezeFun p (((n0 + r - 1) / r).toNat - (§i).toNat) (p (§sa, §sc)) =
           squeezeFun p ((n0 + r - 1) / r).toNat (absorbFun p (b0, c0) (pad2blocks bs0)))
-      · hoare_auto
+      · ec_auto
         rintro n i z sa sc ⟨⟨rfl, hi, hinv⟩, hlt⟩
         have hlt' := of_decide_eq_true hlt
         refine ⟨rfl, by omega, ?_⟩
@@ -114,14 +114,14 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
         exact hinv
       · stmt_if
         · hoare_ecall (hP (§sa, §sc))
-          hoare_auto
-        · hoare_auto
+          ec_auto
+        · ec_auto
           rintro n i z sa sc ⟨⟨rfl, hi, hinv⟩, hlt⟩
           have hlt' := of_decide_eq_false hlt
           have hle : ((n + r - 1) / r).toNat - i.toNat = 0 := by omega
           rw [hle] at hinv ⊢
           exact ⟨rfl, hi, hinv⟩
-    · hoare_auto
+    · ec_auto
       rintro n z i sa sc ⟨rfl, rfl, rfl, hs⟩
       refine ⟨⟨rfl, le_refl _, by simp [hs]⟩, ?_⟩
       ec_values

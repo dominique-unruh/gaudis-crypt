@@ -199,7 +199,7 @@ set_option ec.strict true
   `cdistr_expected_one`).  Left: a `conseq`'s postcondition closed by `ec_progress` (EC's `smt`
   with `dunifin_ll`) keeps `bdistr`'s mass: `lossless_simp`, `exact Handle0.bdistr_expected_one` (two
   places).
-* (GAP 3, fixed: after `sp`, `hoare_auto`'s `skip` simplifies the reads through writes before it
+* (GAP 3, fixed: after `sp`, `ec_auto`'s `skip` simplifies the reads through writes before it
   generalizes the reads, so a test's reads and the precondition's are the same values.)
 * In the side goals of `prefix_le1`, name the values introduced by `ec_prep` or
   use a hypothesis by type. Reconstructing reads can give `omega` distinct atoms
@@ -234,7 +234,7 @@ set_option ec.strict true
   compared with a value read from a map: `rw` with the two component facts.
 * GAP 9 (closed 2026-11-23): the closer left the guard of a split loop, `(a && b) = true` or
   `= false` (also `decide p = !false`), as it was; `ec_progress` now takes it apart for `omega`
-  where that closes the goal.  (After `auto_prep` the guard is still decoded by hand, which
+  where that closes the goal.  (After `ec_prep` the guard is still decoded by hand, which
   ConcreteF's lemmas over the guard need.)  EC's `seq` on a Hoare triple is `hoare_seq` since
   2026-12-07: the `rcondf` side goals (`sponge_last_seq`), `equal1`'s invalid query.
 * GAP 10 (closed 2026-12-06): `splitwhile`'s condition read the variables of the code left
@@ -261,9 +261,8 @@ set_option ec.strict true
 * EC's `List` lemmas the scripts cite (`take0`, `size_take`, `nth_take`, `size_cat`, `last_nseq`,
   …) were missing or in the first port's files under other names: `Lib/EC/ListLemmas.lean`.
 
-From `Ideal_equiv_valid` on, the proofs are written on the strict tactics (`ec_auto`, `ec_close`,
-`ec_progress`, `ec_prep`: `Logic/ECAutoStrict.lean`, `Logic/ECProgress.lean`); `ideal_equiv` is
-on the older ones.
+The equivalences, including `ideal_equiv`, use the strict tactics `ec_auto`, `ec_close`,
+`ec_progress` and `ec_prep` from `Logic/ECAutoStrict.lean` and `Logic/ECProgress.lean`.
 -/
 
 open GaudisCrypt.SHA3.BlockSponge
@@ -517,7 +516,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       SLCommon.IdealIndif(IF, S, A(D)).main : ={glob D} ==> ={glob D, res} ] := by
   intro D _
   -- EC: proc;inline*;auto;sp.
-  equiv_proc; stmt_inline*; equiv_auto; stmt_sp
+  equiv_proc; stmt_inline*; ec_auto; stmt_sp
   -- EC: call(: ={glob IF, glob S, glob A} /\ SLCommon.C.c{1} <= C.c{1}
   --     /\ SLCommon.C.queries{1} <= F.RO.m{2});auto;last first.
   -- The rule already keeps glob D. A(D) adds the counter C. IF aliases F.RO,
@@ -527,38 +526,38 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   --     (EC's `last first`: the precondition is our last goal)
   -- EC: + proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if=>//=;2:auto=>/#.
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => equiv_auto
-    equiv_auto; stmt_sp; stmt_rcondt{1} 1
-    · hoare_auto; auto_close
+    on_goals 2 => ec_auto
+    ec_auto; stmt_sp; stmt_rcondt{1} 1
+    · ec_auto; ec_close
     stmt_sp; stmt_if!
-    on_goals 2 => equiv_auto
+    on_goals 2 => ec_auto
     -- EC: wp 7 6;conseq(:_==> ={y} /\ ={F.RO.m} /\ ={S.paths, S.mi, S.m}
     --     /\ SLCommon.C.queries{1} <= F.RO.m{2});1:smt().
     stmt_wp 7 6
     equiv_conseq (: _ ==> ={y} ∧ ={SLCommon.F.RO.m} ∧ ={S.paths, S.mi, S.m} ∧
       «<=» §SLCommon.C.queries{1} §SLCommon.F.RO.m{2})
-    case post => auto_close
+    case post => ec_close
     -- EC: if;auto;smt(leq_add_nin).
     stmt_if!
-    all_goals equiv_auto
+    all_goals ec_auto
     -- Only the map equations matter here. Keep the module's restriction out of grind.
     clear_decl_hyps
     smt_close [leq_add_nin]
   -- EC: + by proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if;auto;smt().
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => equiv_auto
-    equiv_auto; stmt_sp; stmt_rcondt{1} 1
-    · hoare_auto; auto_close
+    on_goals 2 => ec_auto
+    ec_auto; stmt_sp; stmt_rcondt{1} 1
+    · ec_auto; ec_close
     stmt_sp; stmt_if!
     --     (EC's `smt()`: nothing left after `auto`)
-    all_goals equiv_auto
+    all_goals ec_auto
   -- EC: proc;inline*;sp;if;auto;swap 6;auto;sp;if;auto;2:smt(size_ge0).
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if
     · ec_auto
-    on_goals 2 => equiv_auto
-    equiv_auto; stmt_swap 6; equiv_auto; stmt_sp; stmt_if
+    on_goals 2 => ec_auto
+    ec_auto; stmt_swap 6; ec_auto; stmt_sp; stmt_if
     · ec_auto
-    on_goals 2 => (equiv_auto; smt_close [size_ge0])
+    on_goals 2 => (ec_auto; smt_close [size_ge0])
     --     (EC's `auto` on the branch: nothing to do here)
     -- EC: case(0 < n{1});last first.
     equiv_case (0 < §n{1})
@@ -568,24 +567,24 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       stmt_sp; stmt_rcondf{1} 3
       on_goals 2 => stmt_rcondf{2} 4
       --     (EC's `by if;auto;if;auto` on the first: closed by `auto` already)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
       -- EC: if {1}; first last.
       --     + by auto=> |> &1 &2; smt(size_ge0).
       stmt_if{1}; rotate_left
       --     (GAP 2: EC's `auto` knows `r <$ dout` lossless; ours leaves `bdistr`'s mass, and
       --     `smt_close` with it as a hint fails on an unknown free variable: `simp` first.  EC's
       --     `smt` selects `domE`, `valid_spec` and `<=`'s definition itself)
-      · equiv_auto
+      · ec_auto
         smt_close [size_ge0, «<=», FMap.domE, valid_spec]
       -- EC: if {1}; first last.
       --     + by auto=> |> &1 &2; smt(prefix_ge0).
       stmt_if{1}; rotate_left
-      · equiv_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+      · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
       -- EC: by auto=> |> &1 &2; smt(prefix_ge0 get_setE).
       --     (EC's `smt` selects `<=`'s definition, `mem_set`, `domE`, `valid_spec`, the `oget` of a
       --     known key itself)
-      equiv_auto
+      ec_auto
       clear_decl_hyps
       smt_close [SLCommon.Prefix.prefix_ge0, FMap.get_setE, «<=», FMap.mem_set, FMap.domE,
         valid_spec, get_eq_some_oget]
@@ -599,11 +598,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     -- EC: * by while(i < n);auto;sp;if;auto;sp;if;auto;if;auto.
     --     * by while(i < n);auto;sp;if;auto;sp;if;auto;if;auto.
     · intro σ; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     · intro σ; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     -- EC: rcondf{1}8;2:rcondf{2}8;auto.
     stmt_rcondf{1} 8
     on_goals 2 => stmt_rcondf{2} 8
@@ -614,11 +613,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     * while(i < n);auto;2:smt();sp;if;auto;sp;if;auto;if;auto.
     --     (our `while` needs the loop last: `wp` over the unrolled round's head first)
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     -- EC: rcondf{1}8;2:rcondf{2}8;auto.
     --     * while(i < n);auto.
     --         by sp;if;auto;sp;if;auto;if;auto.
@@ -627,13 +626,13 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     stmt_rcondf{1} 8
     on_goals 2 => stmt_rcondf{2} 8
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · hoare_auto
-      · hoare_auto
+      · ec_auto
+      · ec_auto
     --     (EC's `auto` on the judgment: the unrolled round's head, after the loops)
-    equiv_auto
+    ec_auto
     -- EC: conseq(:_==> ={b,lres,F.RO.m,S.paths,S.mi,S.m}
     --       /\ i{1} = n{1} - 1
     --       /\ SLCommon.C.c{1} <= C.c{1} + size bl{1} + i{1}
@@ -659,8 +658,8 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     -- EC: sp;rcondt{1}1;2:rcondt{2}1;1,2:auto;sp.
     · stmt_sp; stmt_rcondt{1} 1
       on_goals 2 => stmt_rcondt{2} 1
-      · hoare_auto; auto_close
-      · hoare_auto; auto_close
+      · ec_auto; ec_close
+      · ec_auto; ec_close
       stmt_sp
       -- EC: case((x0 \in F.RO.m){2});last first.
       --     (EC's `x0` of the right's inlined `F.RO.get` is our `x2`)
@@ -668,11 +667,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       rotate_left
       -- EC: * rcondt{2}2;1:auto;rcondt{1}1.
       · stmt_rcondt{2} 2
-        · hoare_auto
+        · ec_auto
         stmt_rcondt{1} 1
         -- EC: + auto => /> &hr iR 9?; apply leq_nin_dom => //.
         --       by rewrite -size_eq0 size_cat size_nseq; smt(size_ge0).
-        · hoare_auto; auto_prep
+        · ec_auto; ec_prep
           refine leq_nin_dom _ _ _ ‹«<=» _ _› (format_ne_nil (valid_spec _ ‹_›) _) ?_
           simp_all
         -- EC: rcondt{1}1;1:auto.
@@ -680,26 +679,23 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         --       have//= /#:= prefix_le1 bl{m} SLCommon.C.queries{hr} i h1 _.
         --       by rewrite domE h3.
         stmt_rcondt{1} 1
-        · hoare_auto; auto_prep
-          rename_i hw _ _ _ _ _ _ hq hbl
-          have h := prefix_le1 _ _ _ hw
-            ((FMap.domE _ _).mpr (by rw [hq]; exact Option.some_ne_none _))
+        · ec_auto; ec_prep
+          have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
+            ((FMap.domE _ _).mpr (by rw [‹FMap.get _ _ = some _›]; exact Option.some_ne_none _))
           simp only [Bool.and_eq_true, decide_eq_true_eq] at *
-          have hsz := congrArg size hbl
           omega
         -- EC: sp;rcondt{1}2;auto;progress.
         stmt_sp; stmt_rcondt{1} 2
-        · hoare_auto; auto_close
+        · ec_auto; ec_close
         --     - smt().
         --     - smt().
         --     - by rewrite!get_setE/=.
         --     (closed by `progress` already)
-        equiv_auto; auto_progress
+        ec_auto; ec_progress
         --     - have//= /#:= prefix_le1 bl{2} SLCommon.C.queries{1} i_R H _.
         --       by rewrite domE H1.
-        · rename_i hw _ _ _ _ _ _ _ hq _
-          have h := prefix_le1 _ _ _ hw
-            ((FMap.domE _ _).mpr (by rw [hq]; exact Option.some_ne_none _))
+        · have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
+            ((FMap.domE _ _).mpr (by rw [‹FMap.get _ _ = some _›]; exact Option.some_ne_none _))
           omega
         --     - by rewrite!get_setE/= leq_add2//=.
         · smt_close [«<=», FMap.get_setE, FMap.mem_set, FMap.domE]
@@ -710,23 +706,21 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       --         have//= /#:= prefix_le1 bl{m} SLCommon.C.queries{hr} i h1 _.
       --         by rewrite domE h3.
       · stmt_rcondt{1} 1
-        · hoare_auto; auto_prep
+        · ec_auto; ec_prep
           have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
             ((FMap.domE _ _).mpr (by rw [‹FMap.get _ _ = some _›]; exact Option.some_ne_none _))
           simp only [Bool.and_eq_true, decide_eq_true_eq] at *
-          rename_i hbl _ _ _
-          have hsz := congrArg size hbl
           omega
         -- EC: sp;rcondf{1}2;2:rcondf{2}2;auto;progress.
         stmt_sp; stmt_rcondf{1} 2
         on_goals 2 => stmt_rcondf{2} 2
-        · hoare_auto; auto_close
-        · hoare_auto; auto_close
+        · ec_auto; ec_close
+        · ec_auto; ec_close
         --     - smt().
         --     - smt().
         --     - by rewrite!get_setE/=.
         --     (closed by `progress` already)
-        equiv_auto; auto_progress
+        ec_auto; ec_progress
         --     - have//= /#:= prefix_le1 bl{2} SLCommon.C.queries{1} i_R H _.
         --       by rewrite domE H1.
         · have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
@@ -736,20 +730,18 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         · exact leq_add_in _ _ _ ‹_› ‹_› _ ‹_› ‹_›
       -- EC: rcondf{2}2;auto;progress.
       stmt_rcondf{2} 2
-      · hoare_auto
+      · ec_auto
       --     - smt(size_cat size_nseq size_eq0 size_ge0).
       --     - smt().
       --     - smt().
       --     - by move: H11; rewrite domE; case: (SLCommon.C.queries{1}.[format bl{2} (i_R + 2)]).
       --     - smt().
       --     (two left after `progress`: the known entry's value, and its `oget`)
-      equiv_auto; auto_progress
-      · rename_i _ hqd _ _
-        simp only [Bool.not_false, decide_eq_true_eq] at hqd
-        rw [‹«<=» _ _› _ (format_ne_nil (valid_spec _ ‹_›) _) hqd]
-      · rename_i _ hqd _ _
-        simp only [Bool.not_false, decide_eq_true_eq] at hqd
-        exact get_eq_some_oget hqd
+      ec_auto; ec_progress
+      · simp only [Bool.not_false, decide_eq_true_eq] at *
+        rw [‹«<=» _ _› _ (format_ne_nil (valid_spec _ ‹_›) _) ‹_›]
+      · simp only [Bool.not_false, decide_eq_true_eq] at *
+        exact get_eq_some_oget ‹_›
     -- EC: sp;conseq(:_==> ={F.RO.m,b}
     --       /\ SLCommon.C.queries.[p]{1} = Some b{1}
     --       /\ SLCommon.C.c{1} <= C.c{1} + size bl{1}
@@ -764,14 +756,14 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     - smt(size_ge0).
     --     - smt().
     case post =>
-      auto_progress
+      ec_progress
       all_goals smt_close [format_one, size_ge0]
     -- EC: case(p{2} \in F.RO.m{2}).
     equiv_case (FMap.dom §SLCommon.F.RO.m{2} §p{2})
     -- EC: + rcondf{2}2;1:auto.
     --       sp;if{1}.
     · stmt_rcondf{2} 2
-      · hoare_auto
+      · ec_auto
       --     (EC's `sp`: nothing to do here)
       stmt_if{1}
       -- EC: - rcondt{1}1;1:auto;1:smt(prefix_ge0).
@@ -780,26 +772,26 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       --       * smt(prefix_ge0).
       --       * smt(leq_add_in domE).
       · stmt_rcondt{1} 1
-        · hoare_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+        · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
         stmt_sp; stmt_rcondf{1} 2
-        · hoare_auto; smt_close []
-        equiv_auto; auto_progress
+        · ec_auto; smt_close []
+        ec_auto; ec_progress
         all_goals smt_close [FMap.get_setE, SLCommon.Prefix.prefix_ge0, leq_add_in, FMap.domE,
           «<=», FMap.mem_set, get_eq_some_oget, size_ge0, valid_spec]
       -- EC: auto;progress.
       --     - smt(domE).
       --     - smt(domE).
       --     - smt(size_ge0).
-      equiv_auto; auto_progress
+      ec_auto; ec_progress
       all_goals smt_close [FMap.domE, size_ge0, «<=», valid_spec, get_eq_some_oget]
     -- EC: rcondt {1} 1.
     --     + by auto=> |> &0 /#.
     stmt_rcondt{1} 1
-    · hoare_auto; smt_close [«<=», FMap.domE, valid_spec]
+    · ec_auto; smt_close [«<=», FMap.domE, valid_spec]
     -- EC: rcondt {1} 1.
     --     + by auto=> |> &0; smt(prefix_ge0).
     stmt_rcondt{1} 1
-    · hoare_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+    · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
     -- EC: sp;auto;progress.
     --     + by rewrite!get_setE/=.
     --     + smt(prefix_ge0).
@@ -807,12 +799,12 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     + by rewrite!get_setE/=.
     --     + smt(prefix_ge0).
     --     + exact leq_add_in.
-    stmt_sp; equiv_auto; auto_progress
+    stmt_sp; ec_auto; ec_progress
     all_goals smt_close [FMap.get_setE, SLCommon.Prefix.prefix_ge0, leq_add2, leq_add_in, «<=»,
       FMap.mem_set, FMap.domE, get_eq_some_oget, size_ge0, valid_spec]
   -- EC (the precondition, EC's `last first`): + progress.
   --   by move=>x;rewrite get_setE/=mem_set-mem_fdom fdom0 in_fset0//==>->.
-  equiv_auto; auto_progress
+  ec_auto; ec_progress
   smt_close [FMap.get_setE, FMap.mem_set, FMap.mem_empty]
 
 -- EC's `local module IF'(F : F.RO) = { proc init = F.init  proc f (x) = { … } }`
@@ -2224,13 +2216,12 @@ theorem equiv_L4_ideal :
     stmt_inline*; ec_auto; stmt_sp
     stmt_if
     --     (EC's `smt(parseK parse_gt0 formatK)`, by hand: the right's query is `parse p` again)
-    · ec_prep; simp only [Prod.mk.eta] at *; subst_vars; rw [formatK]
+    · ec_prep; simp_all only [Prod.mk.eta, formatK]
     -- EC: - rcondt{2}1;1:auto;1:smt(parseK parse_gt0 formatK).
     · ec_auto; stmt_sp 0 4
       stmt_rcondt{2} 1
-      · ec_auto; ec_prep; simp only [Prod.mk.eta] at *; subst_vars
-        simp only [formatK] at *
-        rw [‹xn.1 = _›]; exact ‹valid _ = true›
+      · ec_auto; ec_prep; simp_all only [Prod.mk.eta, formatK]
+        exact ‹valid _ = true›
       -- EC: while(lres{1} = bs{2} /\ ={i,n} /\ x{2} = p0{1} /\ valid p0{1} /\ 0 <= i{1}
       --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});progress.
       --     (EC's `x` on the right, `BIRO.IRO.f`'s parameter, is our `x0`)
@@ -2266,9 +2257,7 @@ theorem equiv_L4_ideal :
       -- EC: by if{1};auto;smt(parseK parse_gt0 formatK).
       --     (EC's `smt`, by hand: the right's query is `parse p` again)
       stmt_if{1} <;> (ec_auto; ec_progress)
-      all_goals
-        simp only [Prod.mk.eta] at *; subst_vars; simp only [formatK] at *
-        first | omega | simp_all
+      all_goals simp_all only [Prod.mk.eta, formatK] <;> first | omega | simp_all
     -- EC: rcondf{1}1;1:auto;1:smt(parse_gt0);sp.
     ec_auto; stmt_sp 0 3
     stmt_rcondf{1} 1
@@ -2317,12 +2306,10 @@ theorem equiv_L4_ideal :
     stmt_rcondf{1} 1
     · ec_auto; ec_prep; rw [formatK]; omega
     ec_auto; ec_progress
-    all_goals
-      simp only [Prod.mk.eta] at *; subst_vars; simp only [formatK] at *
-      first
-        | omega
-        | (simp_all [formatK]; done)
-        | (simp_all [formatK]; apply Prod.ext <;> assumption)
+    all_goals simp_all only [Prod.mk.eta, formatK] <;> first
+      | omega
+      | (simp_all [formatK]; done)
+      | (simp_all [formatK]; apply Prod.ext <;> assumption)
   -- EC: + by proc;inline*;conseq(:_==> ={glob C, glob S, z});progress;sim.
   · equiv_proc; stmt_inline*
     equiv_conseq (: _ ==> ={C.c, S.m, S.mi, S.paths, z})

@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Keccak_1600_ref
 import GaudisCrypt.Examples.SHA3.Impl.Jasmin.JWordList
 import GaudisCrypt.Examples.SHA3.Impl.Jasmin.Sponge1600
@@ -935,7 +936,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
     -- `size_pad2blocks8` and `size_absorb_split2`)
     · stmt_wp 1 2
       equiv_ecall{1} (perm_correct §st{2})
-      equiv_auto
+      ec_auto
       rintro n₁ sa₁ sc₁ xs₁ outlen₂ trail_byte₂ st₂ m₂
         ⟨⟨hn, htb, hmb, hms, rfl, hol, hsz⟩, hg₁, hg₂⟩
       rw [decide_eq_true_eq] at hg₂

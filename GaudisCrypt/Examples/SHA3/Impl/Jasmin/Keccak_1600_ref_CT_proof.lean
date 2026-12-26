@@ -142,7 +142,7 @@ theorem pi_ct :
   stmt_wp
   equiv_while (={i, leak, leak_cond, _b})
   · ec_auto
-  equiv_auto
+  ec_auto
 
 /-- `M.chi` leaks nothing about its state. -/
 theorem chi_ct :
@@ -194,7 +194,7 @@ theorem keccak_f1600_ref_ct :
     ec_auto
   stmt_wp
   equiv_call keccakRoundConstants_ct
-  equiv_auto
+  ec_auto
 
 set_option maxHeartbeats 4000000 in
 -- two loops and seven calls: the steps together exceed the default budget
@@ -227,7 +227,7 @@ theorem keccak_1600_ct :
     ec_auto
   stmt_wp
   equiv_call st0_ct
-  equiv_auto
+  ec_auto
 
 /-- **The exported function is constant time**: the leakage of `M.keccak_1600` depends on its
 pointers and lengths and on the rate it reads at the configuration pointer. -/
@@ -241,6 +241,6 @@ theorem keccak_1600_export_ct :
   equiv_proc
   stmt_wp
   equiv_call keccak_1600_ct
-  equiv_auto
+  ec_auto
 
 end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT_proof

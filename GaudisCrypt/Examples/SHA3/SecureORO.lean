@@ -10,7 +10,7 @@ import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
-import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECSp
 import GaudisCrypt.Logic.ECIf
 import GaudisCrypt.Logic.ECConseq
@@ -190,7 +190,7 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
           ((FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
         case invariant =>
           hoare_inline*
-          hoare_auto
+          ec_auto
           hoare_call (: (FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
           · -- the oracle keeps the invariant: a fresh key costs one query (EC's `fcardU`)
             hoare_proc
@@ -205,12 +205,12 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
               push_cast
               constructor <;> omega
             · exact ⟨hc, hb⟩
-          · hoare_auto
+          · ec_auto
             exact fun _ _ => ⟨⟨by simp [FMap.fdom, FMap.empty], bound_ge0⟩, fun _ _ h => h⟩
         case first_E =>
           phoare_seq 1 : True 1 (∑ _i ∈ Finset.Ico (0 : ℤ) bound, sampleto.1 {default}) 0 _ True
-          case invariant => hoare_auto
-          case first_notE => phoare_hoare; hoare_auto
+          case invariant => ec_auto
+          case first_notE => phoare_hoare; ec_auto
           case bound => intros; simp
           case second_E =>
             stmt_exists* §Preimage2.hash
@@ -224,7 +224,7 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
                 ((FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
               case sum => exact le_rfl
               case init =>
-                hoare_auto
+                ec_auto
                 exact fun _ _ _ => ⟨⟨by simp [FMap.fdom, FMap.empty], bound_ge0⟩, FMap.rng_empty h⟩
               case step =>
                 phoare_proc
@@ -444,7 +444,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
           case invariant =>
             -- EC's `inline*; auto; call (: … /\ mess1 \in RO.m)`
             hoare_inline*
-            hoare_auto
+            ec_auto
             hoare_call (: ((FMap.fdom §RO.m).card : ℤ) - 1 ≤ §Bounder.bounder ∧
               §Bounder.bounder ≤ bound ∧ FMap.dom §RO.m mess1)
             · -- the oracle keeps it: a fresh key costs one query (EC's `fcardU`)
@@ -461,7 +461,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                 push_cast
                 omega
               · exact ⟨hc, hb, hd⟩
-            · hoare_auto
+            · ec_auto
               rintro m1 rfl a -
               have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
                 simp [FMap.mem_empty]
@@ -486,7 +486,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case sum => exact le_rfl
               case init =>
                 -- `F.sample(m1)` on the empty `RO.m`: `mess1` in it, nothing else
-                hoare_auto
+                ec_auto
                 rintro m1 rfl a -
                 have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
                   simp [FMap.mem_empty]
@@ -698,7 +698,7 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
           case invariant =>
             -- EC's `inline*; wp; call(: card (fdom RO.m) <= Bounder.bounder <= bound); auto`
             hoare_inline*
-            hoare_auto
+            ec_auto
             hoare_call (: ((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧
               §Bounder.bounder ≤ bound)
             · -- the oracle keeps it: a fresh key costs one query (EC's `fcardU`)
@@ -728,7 +728,7 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
                 (((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
               case sum => exact le_rfl
               case init =>
-                hoare_auto
+                ec_auto
                 exact ⟨⟨by simp [FMap.fdom, FMap.empty], hb⟩, FMap.collision_empty⟩
               case step =>
                 phoare_proc

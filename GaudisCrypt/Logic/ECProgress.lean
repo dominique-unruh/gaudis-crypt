@@ -297,6 +297,20 @@ elab "pair_ext_hyps" : tactic => withMainContext do
       done := done.push b
   unless added do throwError "pair_ext_hyps: no pair's components"
 
+open Lean Elab Tactic in
+/-- Calls and consequences can leave reads through writes to a global memory.
+Simplify these before generalizing any of its reads, or a read before a disjoint
+write and the same read after it would become unrelated values. -/
+elab "normalize_frame_reads" : tactic => withMainContext do
+  let hasWrite (e : Expr) := (e.find? (·.isAppOf ``GaudisCrypt.Setter.set)).isSome
+  if hasWrite (← instantiateMVars (← getMainTarget)) ||
+      (← getLCtx).any (fun d => !d.isImplementationDetail && hasWrite d.type) then
+    evalTactic (← `(tactic| (
+      try simp_reads_all
+      all_goals try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
+        GaudisCrypt.Module.glob_get_set_of_le_compl, GaudisCrypt.touched_getter_get_ite,
+        GaudisCrypt.Module.glob_get_ite, ite_self] at *)))
+
 /-- **The preparation of a goal about values**: see the module docstring. -/
 macro "ec_prep" : tactic => `(tactic| (
   (try mem_eq_reads)
@@ -305,6 +319,7 @@ macro "ec_prep" : tactic => `(tactic| (
   -- the memories' equation that `sp` leaves, read off for the goal's reads before they become
   -- values (`mem_eq_reads`)
   all_goals try mem_eq_reads
+  all_goals normalize_frame_reads
   -- a memory of the context (the other side's, in the side goal of a one-sided rule): its reads
   -- values too
   all_goals try generalize_reads_all

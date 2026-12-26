@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
@@ -345,7 +346,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: - proc; inline*; sp; auto; if; auto; sp.
@@ -354,7 +355,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: proc; inline*; sp; auto; sp; if; auto; sp.
@@ -366,7 +367,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp=>/>.
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_wp; stmt_sp
         -- EC: conseq(:_==> ={glob Perm} /\ n{1} = n0{2} /\ z0{1} = z1{2})=> />; sim.
         equiv_conseq (: _ ==> ={glob Perm} ∧ §n{1} = §n0{2} ∧
@@ -413,7 +414,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp; if; 1, 3: auto; sim; if; 1, 3: auto; sp; sim.
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_wp; stmt_sp
         --     (EC's `sim` before a conditional: `sim 1 1`, the code after it, and `wp`)
         stmt_if!
@@ -447,7 +448,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       stmt_if!
       · stmt_sp
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_sp; stmt_if <;> ec_auto
       · ec_auto
     -- EC: proc; inline*; sp; auto; if; auto; sp.
@@ -459,7 +460,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
       · stmt_sp
         -- EC: rcondt{2} 1; auto; sp; if; auto=> />.
         stmt_rcondt{2} 1
-        · hoare_auto
+        · ec_auto
         stmt_wp; stmt_sp
         stmt_if!
         -- EC: by conseq(:_==> bs{1} = bs0{2} /\ ={IRO.mp, glob Simulator})=> />; sim.

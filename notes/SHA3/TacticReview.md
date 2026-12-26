@@ -1415,3 +1415,57 @@ original declarations and represented each global name by its underlying
 variable. All 15 types matched after those substitutions. The 29 axiom
 reports were identical, with only `propext`, `Classical.choice` and
 `Quot.sound`.
+
+## 2026-12-26 — Strict tactics in SHA-3
+
+The comparison starts from the SmartCounter clone exports above. Across 20
+proof files, the migration uses `ec_auto` and the strict closers. In `Handle`,
+`ec_intro` introduces program values under their binder names. The proof can
+then destructure hypotheses separately, without enumerating every value in
+the order the tactic happened to introduce it.
+
+| Explicit calls across SHA-3 | Before | After |
+| --- | ---: | ---: |
+| `equiv_auto` | 208 | 3 |
+| `hoare_auto` | 268 | 1 |
+| `auto_prep`, `auto_progress`, `auto_close` | 192 | 29 |
+| `generalize_reads_all` | 23 | 0 |
+| `subst_vars` | 25 | 0 |
+| `rename_i` | 20 | 1 |
+
+A call can leave a read of a global both before and after a write. If those
+reads are generalized first, the proof loses the link between them.
+`ec_prep` now simplifies reads through writes in the goal and hypotheses
+before generalizing reads from memories in context. The existing disjointness
+proofs justify removing writes outside a module’s globals. Four examples in
+`ECProgressTest` exercise this order, including a conditional update for an
+arbitrary module. All four fail with the previous tactic.
+
+Some proofs still use the older preparation steps. For example, `Handle`
+keeps named pairs from `equiv_exists*` intact where splitting them would
+change the hypotheses used by the hand proof. The remaining `rename_i`
+names a single hypothesis in a losslessness proof.
+
+All 41 SHA-3 files and 44 Logic test targets built. The types of 31,838
+public theorem declarations under `GaudisCrypt.SHA3`, including generated
+declarations, matched the starting snapshot directly. The same 29 axiom
+reports matched byte for byte.
+
+In a paired standalone run with the same imports, `ConcreteF` took 254 s
+before and 226 s after. The final Lake run took 24m 14s with several
+targets already built, including `SLCommon` and `ConcreteF` (27 s and
+245 s in an earlier stage). These timings do not establish a clean-build
+speedup.
+
+### Deferred improvement — Invariant bookkeeping in Handle
+
+In [`PFf_Cf`](../../GaudisCrypt/Examples/SHA3/SmartCounter/Handle.lean#L3945),
+the proof repeatedly rebuilds `PJ2` and `PJ2L` from individual facts, then
+passes long lists of placeholders to `PJ2_known` and `PJ2_fresh`.
+
+When revisiting this, first try making parameters inferable from the
+hypotheses implicit. Check whether the loop proof can reuse the named
+invariants directly. Compare the result with EasyCrypt’s proof structure
+and measure the build time. If reconstruction still recurs across proofs,
+investigate whether tactics can preserve useful hypotheses independently
+of variable names and binder order.

@@ -10,7 +10,7 @@ import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
-import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Lib.EC.StdBigop
 import GaudisCrypt.Logic.ModuleFootprint
 import GaudisCrypt.Syntax.ModuleVar
@@ -233,7 +233,7 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) (
               [§Bounder.bounder < bound] True
             case sum => exact le_rfl
             case init =>
-              hoare_auto
+              ec_auto
               intros
               simp [FMap.rng_empty]
             case step =>
@@ -458,7 +458,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                   fun _ _ => (FMap.mem_set _ _ _ _).mpr (Or.inl hd)
                 split_ifs <;> simp_all
               case pre =>
-                hoare_auto
+                ec_auto
                 intro m1 hm1 a _
                 subst hm1
                 refine ⟨?_, fun _ _ h => h⟩
@@ -479,7 +479,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case sum => exact le_rfl
               case init =>
                 -- `F.sample(m1)` on the empty `RO.m`: `mess1` in it, nothing else
-                hoare_auto
+                ec_auto
                 intro m1 hm1 a _
                 subst hm1
                 have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
@@ -694,7 +694,7 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
                   (((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder)
               case sum => exact le_rfl
               case init =>
-                hoare_auto
+                ec_auto
                 intros
                 simpa [FMap.fdom, FMap.empty] using FMap.collision_empty (α := «from») (β := «to»)
               case step =>

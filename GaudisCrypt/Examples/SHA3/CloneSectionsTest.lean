@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.ModuleApplicationSyntax
 import GaudisCrypt.Syntax.ModuleVar
@@ -231,9 +232,9 @@ theorem fill_in_eq :
       ={res} ∧ §BIRO.IRO.mp{1} = §BIRO2.IRO.mp{2} ] := by
   -- EC: proc; if => //; auto.
   equiv_proc; equiv_if
-  · equiv_auto
-  · equiv_skip; auto_close
-  · auto_close
+  · ec_auto
+  · ec_skip; ec_close
+  · ec_close
 
 /-- The two oracles' `f` on a valid input (`BIRO`'s `valid_block`, `BIRO2`'s `predT`): the loop
 calls `fill_in`, related by `fill_in_eq`. -/
@@ -246,12 +247,12 @@ theorem f_eq :
   --     by call fill_in_eq; auto.
   equiv_proc; stmt_sp
   stmt_rcondt{1} 1
-  · hoare_auto
+  · ec_auto
   stmt_rcondt{2} 1
-  · hoare_auto
+  · ec_auto
   equiv_while (={x, n, i, bs} ∧ §BIRO.IRO.mp{1} = §BIRO2.IRO.mp{2})
-  · stmt_wp; equiv_call fill_in_eq; equiv_auto
-  · equiv_auto
+  · stmt_wp; equiv_call fill_in_eq; ec_auto
+  · ec_auto
 
 /-! ## State owned by the two copies of Handle -/
 

@@ -335,6 +335,29 @@ example (g₁ g₂ : VariableAssignment) (v w : ℤ) (h : pCount.set v g₁ = pC
     pFlag.get g₁ = pFlag.get g₂ := by
   ec_close
 
+-- A call frame can still mention writes when the program states have been
+-- eliminated. Both the conclusion and earlier hypotheses must see the same value.
+example (g : VariableAssignment) (flag : Bool) (n : ℤ) (h : pFlag.get g = flag) :
+    pFlag.get (pCount.set n g) = flag := by
+  ec_close
+
+example (g : VariableAssignment) (n : ℤ) (R : Bool → Prop)
+    (h : R (pFlag.get (pCount.set n g))) : R (pFlag.get g) := by
+  ec_close
+
+example (g : VariableAssignment) (n : ℤ) (b : Bool) :
+    pFlag.get (pFlag.set b (pCount.set n g)) = b := by
+  ec_close
+
+-- An arbitrary module sees the same globals on either branch of a conditional
+-- update outside its region. No variable name or concrete module is required.
+example {M : Type _} [IsModule M] (A : M) (g g' : VariableAssignment)
+    (X : Lens ℤ VariableAssignment) (i : ℤ) (b : Bool)
+    (h : X.footprint ≤ (varsFootprint (globalsOfModule A))ᶜ)
+    (he : (Module.glob A).get g = (Module.glob A).get g') :
+    (Module.glob A).get (if b then X.set i g else g) = (Module.glob A).get g' := by
+  ec_close
+
 /-! ## Boolean guards -/
 
 -- a split loop's guard, `(a && b) = true` or `= false`, and `decide p = !false`: taken apart

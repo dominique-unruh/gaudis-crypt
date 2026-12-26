@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Logic.Representation
 import GaudisCrypt.Logic.ConcreteFootprint
@@ -340,8 +341,8 @@ EC's proof, step for step: `byequiv (_: ={glob D, glob P, glob CO} ==> …); sym
 inline *; wp; call (_: max_size < C.c, ={glob P, glob CO, glob C})`, then per oracle its
 equivalence (`proc; sp; if{1}`, the call kept by `sim`, EC's `call (_: true)`; `call{2} f_ll`
 past the bad event), the left oracle's losslessness and the right one's `phoare` (`call f_ll`
-keeping `C.c`, `phoare_call f_ll / C.c`); EC's `auto => /#` is `auto_close`, its
-`smt(prefix_sizel)` the instance of `prefix_sizel` and `auto_close`.  Deviation: the right
+keeping `C.c`, `phoare_call f_ll / C.c`); EC's `auto => /#` is `ec_close`, its
+`smt(prefix_sizel)` the instance of `prefix_sizel` and `ec_close`.  Deviation: the right
 oracles' `islossless` (exception E11). -/
 theorem Pr_restr (m : VariableAssignment) :
     Pr[ Indif(FC(CO(P)), PC(P), D).main () @ &m : §res ∧ §C.c ≤ max_size ] ≤
@@ -353,28 +354,28 @@ theorem Pr_restr (m : VariableAssignment) :
     -- `P.f`
     · equiv_proc; stmt_sp; equiv_if{1}
       · sim
-      · stmt_wp; equiv_call{2} f_ll / C.c; equiv_skip; auto_close
+      · stmt_wp; equiv_call{2} f_ll / C.c; ec_skip; ec_close
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call f_ll; phoare_auto
       · phoare_auto
-    · phoare_proc; stmt_wp; phoare_call f_ll / C.c; phoare_auto; auto_close
+    · phoare_proc; stmt_wp; phoare_call f_ll / C.c; phoare_auto; ec_close
     · phoare_proc; stmt_wp; phoare_call f_ll; phoare_auto
     -- `P.fi`
     · equiv_proc; stmt_sp; equiv_if{1}
       · sim
-      · stmt_wp; equiv_call{2} fi_ll / C.c; equiv_skip; auto_close
+      · stmt_wp; equiv_call{2} fi_ll / C.c; ec_skip; ec_close
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call fi_ll; phoare_auto
       · phoare_auto
-    · phoare_proc; stmt_wp; phoare_call fi_ll / C.c; phoare_auto; auto_close
+    · phoare_proc; stmt_wp; phoare_call fi_ll / C.c; phoare_auto; ec_close
     · phoare_proc; stmt_wp; phoare_call fi_ll; phoare_auto
     -- `CO(P).f`
     · equiv_proc; stmt_sp; equiv_if
       · equiv_if{1}
         · sim
-        · stmt_wp; equiv_call{2} CO_ll / C.c; stmt_wp; equiv_skip; auto_close
-      · equiv_auto
-      · auto_close
+        · stmt_wp; equiv_call{2} CO_ll / C.c; stmt_wp; ec_skip; ec_close
+      · ec_auto
+      · ec_close
     · phoare_proc; stmt_sp; stmt_if
       · stmt_if
         · phoare_auto; phoare_call CO_ll; phoare_auto
@@ -384,13 +385,13 @@ theorem Pr_restr (m : VariableAssignment) :
       · stmt_wp; phoare_call CO_ll / C.c; phoare_auto
         intro _ _ q bs
         have := prefix_sizel bs (get_max_prefix bs (elems q.fdom))
-        auto_close
-      · phoare_auto; auto_close
+        ec_close
+      · phoare_auto; ec_close
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call CO_ll; phoare_auto
       · phoare_auto
-    · sim; have := max_ge0; auto_close
-  · auto_close
+    · sim; have := max_ge0; ec_close
+  · ec_close
 
 end COUNT
 

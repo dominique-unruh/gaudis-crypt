@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SecureORO
 import GaudisCrypt.Examples.SHA3.SecureHash
@@ -94,7 +95,7 @@ Translation:
 * GAP 7 (closed 2026-11-22): `sim` did not end on two loops that call the permutation after a
   `conseq` that keeps `glob Perm`: a call's result is now replaced in `sim`'s equality set by
   the call's arguments and the callee's globals (EC's backward analysis), and what `sim` leaves
-  of the precondition is closed by `auto_close`;
+  of the precondition is closed by `ec_close`;
 * EC's chains `inline{1} 1; inline{2} 1; sp` down to the adversary's call are
   `repeat stmt_inline{1} 0; repeat stmt_inline{2} 0; stmt_sp`; `sim n n` in front of a call or a
   conditional is `stmt_wp` (`sim n n` where a sampling is left);
@@ -674,7 +675,7 @@ theorem eq_IRO_RFWhile :
   -- EC: proc; inline*; sp.
   equiv_proc; stmt_inline*; stmt_sp
   -- EC: rcondt{1} 1; 1: by auto.
-  stmt_rcondt{1} 1; on_goals 1 => hoare_auto
+  stmt_rcondt{1} 1; on_goals 1 => ec_auto
   -- EC: if{2}; sp; last first.
   stmt_if{2}
   swap
@@ -723,14 +724,14 @@ theorem eq_IRO_RFWhile :
     · intro σ₂ k
       stmt_sp
       stmt_rcondf 1
-      · hoare_auto; ec_prep
+      · ec_auto; ec_prep
         simp [(‹inv IRO_mp v›).2.2.1 _ ‹v.dom x0› n0 ⟨‹0 ≤ n0›, ‹n0 < size_out›⟩]
       --       move=> &h H0 H1 H2 H3 H4 H5 H6 H7 H8.
       --       rewrite size_rcons //=; do!split; 1, 2, 4: smt(size_ge0).
       --       rewrite (take_nth witness) 1:spec_dout 1:size_ge0//=.
       --       rewrite - H7; congr; rewrite H5=> //=.
       --       by apply H4=> //=.
-      hoare_auto; ec_progress
+      ec_auto; ec_progress
       · rw [size_rcons, ‹size (take n0 _) = n0›]
       · have hdom := (‹inv IRO_mp v›).2.2.1 _ ‹v.dom x0› n0 ⟨‹0 ≤ n0›, ‹n0 < size_out›⟩
         rw [take_nth default n0 (to_list (oget (v.get x0))) ⟨‹0 ≤ n0›,
@@ -800,7 +801,7 @@ theorem eq_IRO_RFWhile :
       stmt_rcondt{1} 1
       --       - smt().
       · intro σ₂
-        hoare_auto; ec_prep
+        ec_auto; ec_prep
         exact fun h => lt_irrefl _
           ((‹∀ j, mp.dom (x0, j) → 0 ≤ j ∧ j < _› _ h).2)
       --       move=> &l &r H0 H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 rL _.
@@ -877,13 +878,13 @@ theorem eq_extend :
   -- EC: proc; inline*; auto; sp.
   equiv_proc; stmt_inline*; stmt_wp; stmt_sp
   -- EC: rcondt{2} 1; 1: auto.
-  stmt_rcondt{2} 1; on_goals 1 => hoare_auto
+  stmt_rcondt{2} 1; on_goals 1 => ec_auto
   -- EC: if{1}; sp.
   stmt_if{1}
   · stmt_sp
     -- EC: - rcondt{1} 1; auto.
     stmt_rcondt{1} 1
-    · hoare_auto
+    · ec_auto
     -- EC: rcondf{2} 8; 1: auto.
     --     - conseq(:_==> true); 1: smt().
     --       by while(true); auto.
@@ -893,8 +894,8 @@ theorem eq_extend :
       hoare_conseq (: _ ==> True)
       · smt_close
       hoare_while (True)
-      · hoare_auto
-      hoare_auto
+      · ec_auto
+      ec_auto
     -- EC: auto=> /=.
     stmt_wp
     -- EC: conseq(:_==> ={bs, k} /\ size bs{1} = size_out /\
@@ -939,7 +940,7 @@ theorem eq_extend :
     exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
   · stmt_sp
     -- EC: rcondt{1} 1; 1: auto.
-    stmt_rcondt{1} 1; on_goals 1 => hoare_auto
+    stmt_rcondt{1} 1; on_goals 1 => ec_auto
     -- EC: splitwhile{1} 1 : i0 < size_out; auto=> /=.
     stmt_splitwhile{1} 1 : §i0 < size_out
     stmt_wp
@@ -1063,7 +1064,7 @@ theorem eq_eager_ideal :
   -- EC: proc; inline*; sp; rcondt{1} 1; auto.
   equiv_proc; stmt_inline*; stmt_sp
   stmt_rcondt{1} 1
-  · hoare_auto
+  · ec_auto
   -- EC: while{2}(bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2})(size_out - i{2}).
   equiv_while{2} (§bs{1} = §l{2} ∧ §IRO.mp{1} = §Eager.RO.m{2}) ((size_out - §i{2}).toNat)
   · while_ll_phoare
@@ -1071,7 +1072,7 @@ theorem eq_eager_ideal :
     ec_auto
   -- EC: + by auto=> />; smt().
   · intro σ₁ k
-    hoare_auto
+    ec_auto
   -- EC: conseq(:_==> bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}); 1: smt().
   equiv_conseq (: _ ==> §bs{1} = §l{2} ∧ §IRO.mp{1} = §Eager.RO.m{2}); on_goals 1 => ec_close
   -- EC: while(={i, n, x} /\ bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}).
@@ -1082,12 +1083,12 @@ theorem eq_eager_ideal :
     -- EC: - by rcondt{2} 2; auto=> />.
     · stmt_rcondt{2} 2
       · intro σ₁
-        hoare_auto
+        ec_auto
       ec_auto
     -- EC: by rcondf{2} 2; auto=> />; smt(dbool_ll).
     · stmt_rcondf{2} 2
       · intro σ₁
-        hoare_auto
+        ec_auto
       ec_auto; ec_progress
       exact (is_lossless_iff_expected _).mp dbool_ll
   -- EC: by auto.
@@ -1118,7 +1119,7 @@ theorem eq_eager_ideal2 :
   · stmt_sp
     -- EC: + rcondt{1} 1; auto=> /=/>.
     stmt_rcondt{1} 1
-    · hoare_auto
+    · ec_auto
     stmt_wp
     --     (EC's `x2`{1} is `x1`)
     -- EC: conseq(:_==> take k{1} bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}).
@@ -1131,7 +1132,7 @@ theorem eq_eager_ideal2 :
     -- EC: + rcondf{2} 1; 1: by auto; smt().
     · stmt_rcondf{2} 1
       · intro σ₁
-        hoare_auto; ec_close
+        ec_auto; ec_close
       -- EC: conseq(:_==> BIRO.IRO.mp{1} = RO.m{2} /\ ={i} /\ n{1} = size_out /\
       --       x2{1} = x0{2})=> />.
       equiv_conseq (: _ ==> §IRO.mp{1} = §Eager.RO.m{2} ∧ ={i} ∧ §n{1} = size_out ∧
@@ -1149,12 +1150,12 @@ theorem eq_eager_ideal2 :
         --   - by rcondt{2} 2; auto=> />.
         · stmt_rcondt{2} 2
           · intro σ₁
-            hoare_auto
+            ec_auto
           ec_auto
         --   by rcondf{2} 2; auto=> />; smt(dbool_ll).
         · stmt_rcondf{2} 2
           · intro σ₁
-            hoare_auto
+            ec_auto
           ec_auto; ec_progress
           exact (is_lossless_iff_expected _).mp dbool_ll
       -- EC: by auto=> />.
@@ -1173,14 +1174,14 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />; smt(dbool_ll cats1 take_cat cats0 take_size size_rcons).
       · stmt_rcondt{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto; ec_progress
         · exact take_rcons_le _ _ _ (by rw [‹size bs₁ = _›]; exact ‹k₁ ≤ _›)
         · rw [size_rcons, ‹size bs₁ = _›]
       --   by rcondf{2} 2; auto=> />; smt(dbool_ll cats1 take_cat cats0 take_size size_rcons).
       · stmt_rcondf{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp dbool_ll
         · exact take_rcons_le _ _ _ (by rw [‹size bs₁ = _›]; exact ‹k₁ ≤ _›)
@@ -1206,7 +1207,7 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />; smt(size_rcons).
       · stmt_rcondt{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto; ec_progress
         · rw [size_rcons, ‹size l₂ = _›]
         · have hn := ‹n₂ ≤ size_out›
@@ -1216,7 +1217,7 @@ theorem eq_eager_ideal2 :
       --   by rcondf{2} 2; auto=> />; smt(size_rcons dbool_ll).
       · stmt_rcondf{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp dbool_ll
         · rw [size_rcons, ‹size l₂ = _›]
@@ -1231,7 +1232,7 @@ theorem eq_eager_ideal2 :
   · stmt_sp
     -- EC: rcondt{1} 1; auto.
     stmt_rcondt{1} 1
-    · hoare_auto
+    · ec_auto
     stmt_wp
     -- EC: rcondf{2} 2; 1: auto.
     --     + conseq(:_==> i = n)=> [/> /#|].
@@ -1241,8 +1242,8 @@ theorem eq_eager_ideal2 :
       hoare_conseq (: _ ==> §i = §n)
       · smt_close
       hoare_while (§i ≤ §n)
-      · hoare_auto
-      hoare_auto; smt_close [size_out_gt0]
+      · ec_auto
+      ec_auto; smt_close [size_out_gt0]
     -- EC: while(i0{1} = i{2} /\ x3{1} = x0{2} /\ n0{1} = n{2} /\ bs0{1} = l{2} /\
     --       BIRO.IRO.mp{1} = RO.m{2}).
     equiv_while (§i0{1} = §i{2} ∧ §x4{1} = §x0{2} ∧ §n1{1} = §n{2} ∧ §bs0{1} = §l{2} ∧
@@ -1253,12 +1254,12 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />.
       · stmt_rcondt{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto
       --   by rcondf{2} 2; auto; smt(dbool_ll).
       · stmt_rcondf{2} 2
         · intro σ₁
-          hoare_auto
+          ec_auto
         ec_auto; ec_progress
         exact (is_lossless_iff_expected _).mp dbool_ll
     -- EC: by auto=> />.
@@ -1578,10 +1579,10 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
       stmt_if!
       · stmt_sp
         stmt_rcondt{1} 1
-        · hoare_auto
+        · ec_auto
         stmt_rcondt{2} 1
         · intro σ₁
-          hoare_auto
+          ec_auto
         stmt_wp
         equiv_while (={i, n, bs, x3} ∧ size §bs{1} = §i{1} ∧
           eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ∧ §n{1} = size_out ∧ 0 ≤ §i{1} ∧
@@ -1608,10 +1609,10 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
       · stmt_sp
         stmt_rcondt{1} 1
-        · hoare_auto
+        · ec_auto
         stmt_rcondt{2} 1
         · intro σ₁
-          hoare_auto
+          ec_auto
         stmt_wp
         equiv_while (={i0, n1})
         · stmt_sp
@@ -1654,16 +1655,16 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -1745,7 +1746,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             ec_auto; ec_progress
             exact (is_lossless_iff_expected _).mp dbool_ll
           · intro σ₁ k
-            hoare_auto
+            ec_auto
           ec_auto
         · ec_auto
       · ec_auto
@@ -1753,14 +1754,14 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     (EC's `smt`: the first port's `lt_increase_counter`)
     stmt_rcondt{2} 1
     · intro σ₁
-      hoare_auto; ec_progress
+      ec_auto; ec_progress
       exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
         (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
     -- EC: inline{1} 1; sp; auto.
     --     rcondt{1} 1; auto=> /=.
     stmt_inline{1} 0; stmt_sp; stmt_wp
     stmt_rcondt{1} 1
-    · hoare_auto; ec_close
+    · ec_auto; ec_close
     -- EC: inline{1} 1; sp; auto.
     --     by call(eq_IRO_RFWhile); auto; smt(take_oversize).
     stmt_inline{1} 0; stmt_sp; stmt_wp
@@ -1796,7 +1797,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             stmt_rcondt{2} 1
             · intro σ₁
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
             -- EC: sp.
             --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -1841,7 +1842,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       -- EC: inline{1} 1; auto.
       stmt_inline{1} 0; stmt_wp
       -- EC: rcondf{2} 4; 1: auto.
@@ -1856,7 +1857,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       stmt_inline{2} 0; stmt_sp
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto; ec_progress
+        ec_auto; ec_progress
         exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
       -- EC: auto; call eq_IRO_RFWhile; auto=> />.
@@ -2247,16 +2248,16 @@ theorem toto :
   stmt_if!
   · stmt_inline*; stmt_sp
     stmt_rcondt{1} 1
-    · hoare_auto
+    · ec_auto
     stmt_rcondt{2} 1
     · intro σ₁
-      hoare_auto
+      ec_auto
     stmt_sp
     stmt_rcondt{1} 1
-    · hoare_auto
+    · ec_auto
     stmt_rcondt{2} 1
     · intro σ₁
-      hoare_auto
+      ec_auto
     stmt_wp
     equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
     · ec_close
@@ -2328,7 +2329,7 @@ theorem titi (mess : List Bool) (c : ℤ) :
           ec_auto; ec_progress
           exact (is_lossless_iff_expected _).mp dbool_ll
         · intro σ₁ k
-          hoare_auto
+          ec_auto
         ec_auto
       · ec_auto
     · ec_auto
@@ -2336,14 +2337,14 @@ theorem titi (mess : List Bool) (c : ℤ) :
   --     (EC's `smt`: the first port's `lt_increase_counter`)
   stmt_rcondt{2} 1
   · intro σ₁
-    hoare_auto; ec_progress
+    ec_auto; ec_progress
     exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
       (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
   -- EC: inline{1} 1; sp; auto.
   --     rcondt{1} 1; auto=> /=.
   stmt_inline{1} 0; stmt_sp; stmt_wp
   stmt_rcondt{1} 1
-  · hoare_auto; ec_close
+  · ec_auto; ec_close
   -- EC: inline{1} 1; sp; auto.
   --     by call(eq_IRO_RFWhile); auto; smt(take_oversize).
   stmt_inline{1} 0; stmt_sp; stmt_wp
@@ -2731,16 +2732,16 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -2831,7 +2832,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       --     conseq(:_==> true); auto.
       · stmt_inline*; stmt_sp
         stmt_rcondf{1} 1
-        · hoare_auto
+        · ec_auto
         stmt_sp
         equiv_conseq (: _ ==> True)
         · ec_close
@@ -2849,7 +2850,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
           · stmt_sp; stmt_if{1}
             · stmt_sp
               stmt_rcondt{1} 1
-              · hoare_auto
+              · ec_auto
               stmt_wp
               equiv_while{1} (True) ((§n3{1} - §i1{1}).toNat)
               · while_ll_phoare
@@ -2859,11 +2860,11 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
                 · exact (is_lossless_iff_expected _).mp dbool_ll
                 · rfl
               · intro σ₂ k
-                hoare_auto
+                ec_auto
               ec_auto
             · stmt_sp
               stmt_rcondt{1} 1
-              · hoare_auto
+              · ec_auto
               stmt_wp
               equiv_while{1} (True) ((§n5{1} - §i2{1}).toNat)
               · while_ll_phoare
@@ -2873,7 +2874,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
                 · exact (is_lossless_iff_expected _).mp dbool_ll
                 · rfl
               · intro σ₂ k
-                hoare_auto
+                ec_auto
               ec_auto
           · ec_auto
         -- EC: seq 0 1 : true.
@@ -2889,7 +2890,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
                 ec_auto; ec_progress
                 exact (is_lossless_iff_expected _).mp dbool_ll
               · intro σ₁ k
-                hoare_auto
+                ec_auto
               ec_auto
             · ec_auto
           · ec_auto
@@ -2904,7 +2905,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
               ec_auto; ec_progress
               exact (is_lossless_iff_expected _).mp dbool_ll
             · intro σ₁ k
-              hoare_auto
+              ec_auto
             ec_auto
           · ec_auto
         · ec_auto
@@ -2941,7 +2942,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
               stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
               stmt_rcondt{2} 1
               · intro σ₁
-                hoare_auto; ec_progress
+                ec_auto; ec_progress
                 exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
               -- EC: sp.
               --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -2986,7 +2987,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       --     rcondt{1} 1; 1: auto.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
         stmt_rcondt{1} 1
-        · hoare_auto
+        · ec_auto
         -- EC: inline{1} 1; auto.
         stmt_inline{1} 0; stmt_wp
         -- EC: rcondf{2} 4; 1: auto.
@@ -3001,7 +3002,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
         stmt_inline{2} 0; stmt_sp
         stmt_rcondt{2} 1
         · intro σ₁
-          hoare_auto; ec_progress
+          ec_auto; ec_progress
           exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
             (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
         -- EC: auto; call eq_IRO_RFWhile; auto=> />.
@@ -3785,16 +3786,16 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto
+        ec_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -3875,7 +3876,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     conseq(:_==> true); auto.
     · stmt_inline*; stmt_sp
       stmt_rcondf{1} 1
-      · hoare_auto
+      · ec_auto
       stmt_sp
       equiv_conseq (: _ ==> True)
       · ec_close
@@ -3893,7 +3894,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
         · stmt_sp; stmt_if{1}
           · stmt_sp
             stmt_rcondt{1} 1
-            · hoare_auto
+            · ec_auto
             stmt_wp
             equiv_while{1} (True) ((§n3{1} - §i1{1}).toNat)
             · while_ll_phoare
@@ -3903,11 +3904,11 @@ theorem rw_ideal_2 (m : VariableAssignment) :
               · exact (is_lossless_iff_expected _).mp dbool_ll
               · rfl
             · intro σ₂ k
-              hoare_auto
+              ec_auto
             ec_auto
           · stmt_sp
             stmt_rcondt{1} 1
-            · hoare_auto
+            · ec_auto
             stmt_wp
             equiv_while{1} (True) ((§n5{1} - §i2{1}).toNat)
             · while_ll_phoare
@@ -3917,7 +3918,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
               · exact (is_lossless_iff_expected _).mp dbool_ll
               · rfl
             · intro σ₂ k
-              hoare_auto
+              ec_auto
             ec_auto
         · ec_auto
       -- EC: seq 0 1 : true.
@@ -3933,7 +3934,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
               ec_auto; ec_progress
               exact (is_lossless_iff_expected _).mp dbool_ll
             · intro σ₁ k
-              hoare_auto
+              ec_auto
             ec_auto
           · ec_auto
         · ec_auto
@@ -3948,7 +3949,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             ec_auto; ec_progress
             exact (is_lossless_iff_expected _).mp dbool_ll
           · intro σ₁ k
-            hoare_auto
+            ec_auto
           ec_auto
         · ec_auto
       · ec_auto
@@ -3981,7 +3982,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             stmt_rcondt{2} 1
             · intro σ₁
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
             -- EC: sp.
             --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -4026,7 +4027,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_rcondt{1} 1
-      · hoare_auto
+      · ec_auto
       -- EC: inline{1} 1; auto.
       stmt_inline{1} 0; stmt_wp
       -- EC: rcondf{2} 4; 1: auto.
@@ -4041,7 +4042,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       stmt_inline{2} 0; stmt_sp
       stmt_rcondt{2} 1
       · intro σ₁
-        hoare_auto; ec_progress
+        ec_auto; ec_progress
         exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
       -- EC: auto; call eq_IRO_RFWhile; auto=> />.

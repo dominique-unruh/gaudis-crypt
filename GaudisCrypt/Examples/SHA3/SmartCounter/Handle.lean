@@ -2404,7 +2404,7 @@ set_option ec.strict true
 /-- EC's `smt(get_setE mem_set DBlock.dunifin_ll DCapacity.dunifin_ll)` closing the leaves of
 `PFf_Cf`'s second loop in the bad case (the bad event stays, the samplings are lossless), by
 hand. -/
-local macro "pf_bad_leaf" : tactic => `(tactic| (auto_prep; all_goals (simp_all [FMap.get_setE,
+local macro "pf_bad_leaf" : tactic => `(tactic| (ec_prep; all_goals (simp_all [FMap.get_setE,
   FMap.mem_set, F.dout, bdistr_expected_one, cdistr_expected_one] <;>
   (intros; (try refine ⟨FMap.get_some _ _ ‹_›, ?_⟩); simp only [← Bool.not_eq_true] at *; tauto))))
 
@@ -2427,36 +2427,38 @@ theorem eq_fi : equiv[ DPRestr(PF).fi ~ DPRestr(G1.S).fi :
         else ={res} ∧ ={glob C} ∧
           INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
             §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2} ] := by
-  equiv_proc; stmt_sp; stmt_if <;> equiv_auto
+  equiv_proc; stmt_sp; stmt_if <;> ec_auto
   equiv_call (_ : ¬§G1.bcol{2} ∧ ¬§G1.bext{2} ∧ ={x} ∧
       INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
         §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2}
     ==> ¬§G1.bcol{2} → ¬§G1.bext{2} → ={res} ∧
       INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
-        §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2}) <;> equiv_auto
+        §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2})
+  on_goals 2 => ec_auto
   · equiv_exists* §FRO.m{2}, §G1.chandle{2}, §PF.m{1}, §PF.mi{1}, §G1.m{2}, §G1.mi{2}, §G1.mh{2},
       §G1.mhi{2}, §F.RO.m{2}, §G1.paths{2}, §x{2}, §Redo.prefixes{1}, §C.queries{2}
     intro hs ch Pm Pmi Gm Gmi mh mhi ro pi ⟨xa, xc⟩ prefixes queries
     by_cases inv0 : INV_CF_G1 hs ch Pm Pmi Gm Gmi mh mhi ro pi prefixes queries; swap
-    · equiv_exfalso; auto_close
+    · equiv_exfalso; ec_close
     equiv_proc
     rcases Pmi_xaxc : FMap.get Pmi (xa, xc) with _ | ⟨ya, yc⟩
     · have := incli_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0 (xa, xc)
       rcases Gmi_xaxc : FMap.get Gmi (xa, xc) with _ | _; swap
       · simp [Pmi_xaxc, Gmi_xaxc] at this
-      stmt_rcondt{1} 1; · hoare_auto; smt_close [FMap.domE]
-      stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
+      stmt_rcondt{1} 1; · ec_auto; smt_close [FMap.domE]
+      stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
       rcases hgf : getflag hs xc with _ | f
       · have xc_notrngE1_hs := (getflagP_none _ _).1 hgf
-        stmt_rcondt{2} 2; · hoare_auto; smt_close [FMap.rngE]
+        stmt_rcondt{2} 2; · ec_auto; smt_close [FMap.rngE]
         stmt_rcondf{2} 8
-        · hoare_auto; auto_prep
+        · ec_auto; auto_prep
           rw [huniq_hinvK_h ch _ _ (huniq_addh _ _ _ _ inv0.1.1 xc_notrngE1_hs)
             (FMap.get_set_sameE _ _ _)]
           simp [oget, FMap.domE, notin_hs_notdomE2_mh _ _ _ _ _ inv0.5 (ch_notdomE_hs _ _ inv0.1)]
-        equiv_auto
+        ec_auto
         auto_prep
-        rename_i ya _ yc _ _ _ _ _ hcol
+        rename' ‹capacity› => yc
+        have hcol := ‹¬(_ || decide (hinv _ yc ≠ none)) = true›
         have yc_notrngE1_hs_addh := hinvP (hs.set ch (xc, Known)) yc
         rw [if_pos (by simp at hcol; exact hcol.2)] at yc_notrngE1_hs_addh
         rw [huniq_hinvK_h ch _ _ (huniq_addh _ _ _ _ inv0.1.1 xc_notrngE1_hs)
@@ -2467,7 +2469,7 @@ theorem eq_fi : equiv[ DPRestr(PF).fi ~ DPRestr(G1.S).fi :
           by_cases e : h = ch
           · subst e; simp [ch_notdomE_hs _ _ inv0.1] at hh
           · exact yc_notrngE1_hs_addh h f (by rw [FMap.get_setE, if_neg e]; exact hh)
-        refine lemma1' hs ch Pm Pmi Gm Gmi mh mhi ro pi prefixes queries xa xc ya yc inv0 ?_ ?_
+        refine lemma1' hs ch Pm Pmi Gm Gmi mh mhi ro pi prefixes queries xa xc _ yc inv0 ?_ ?_
           Pmi_xaxc Gmi_xaxc xc_notrngE1_hs hy2
         · rw [FMap.domE]; intro hd
           obtain ⟨⟨a, b⟩, hab⟩ := Option.ne_none_iff_exists'.mp hd
@@ -2478,34 +2480,35 @@ theorem eq_fi : equiv[ DPRestr(PF).fi ~ DPRestr(G1.S).fi :
       cases f
       · have x2_is_U := (getflagP_some _ _ _ Hhuniq).1 hgf
         equiv_conseq (: _ ==> §G1.bext{2})
-        · auto_close
-        equiv_auto
+        · ec_close
+        ec_auto
       have x2_is_K := (getflagP_some _ _ _ Hhuniq).1 hgf
       obtain ⟨hx2, hs_hx2⟩ := id x2_is_K
-      stmt_rcondf{2} 2; · hoare_auto
+      stmt_rcondf{2} 2; · ec_auto
       stmt_rcondf{2} 6
-      · hoare_auto; auto_prep
+      · ec_auto; auto_prep
         rw [huniq_hinvK_h hx2 _ _ Hhuniq hs_hx2]
         simp [oget, FMap.domE, notin_m_notin_mh _ _ _ _ _ _ _ inv0.5 Pmi_xaxc hs_hx2]
-      equiv_auto
+      ec_auto
       auto_prep
-      rename_i ya _ yc _ _ _ hcol _ _
+      rename' ‹capacity› => yc
+      have hcol := ‹¬(_ || decide (hinv _ yc ≠ none)) = true›
       have y2_notrngE1_hs := hinvP hs yc
       rw [if_pos (by simp at hcol; exact hcol.2)] at y2_notrngE1_hs
       rw [huniq_hinvK_h hx2 _ _ Hhuniq hs_hx2]
       simp only [oget, Option.getD_some, FMap.get_set_sameE, true_and]
-      refine lemma2' hs ch Pm Pmi Gm Gmi mh mhi ro pi prefixes queries xa xc ya yc hx2 inv0 ?_
+      refine lemma2' hs ch Pm Pmi Gm Gmi mh mhi ro pi prefixes queries xa xc _ yc hx2 inv0 ?_
         Pmi_xaxc Gmi_xaxc hs_hx2 fun f h => y2_notrngE1_hs h f
       rw [FMap.domE]; intro hd
       obtain ⟨⟨a, b⟩, hab⟩ := Option.ne_none_iff_exists'.mp hd
       obtain ⟨hx, fx, -, -, h1, -, -⟩ := inv0.4.1 _ _ _ _ hab
       exact y2_notrngE1_hs _ _ h1
-    · stmt_rcondf{1} 1; · hoare_auto; smt_close [FMap.domE]
+    · stmt_rcondf{1} 1; · ec_auto; smt_close [FMap.domE]
       rcases Gmi_xaxc : FMap.get Gmi (xa, xc) with _ | ⟨ya', yc'⟩
-      · stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
+      · stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
         equiv_conseq (: _ ==> §G1.bext{2})
-        · auto_close
-        equiv_auto
+        · ec_close
+        ec_auto
         auto_prep
         -- EC's `have ->: exists hx, hs.[hx] = Some (xc,Unknown)`
         have hU : hs.rng (xc, Unknown) := by
@@ -2522,9 +2525,9 @@ theorem eq_fi : equiv[ DPRestr(PF).fi ~ DPRestr(G1.S).fi :
       simp only [Gmi_xaxc, Pmi_xaxc, ne_eq, reduceCtorEq, not_false_eq_true, Option.some.injEq,
         Prod.mk.injEq, forall_const] at this
       obtain ⟨rfl, rfl⟩ := this
-      stmt_rcondf{2} 1; · hoare_auto; smt_close [FMap.domE]
-      equiv_auto
-  · auto_progress
+      stmt_rcondf{2} 1; · ec_auto; smt_close [FMap.domE]
+      ec_auto
+  · ec_progress
     all_goals
       obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _›
       smt_close [FMap.domE]
@@ -2548,45 +2551,45 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
         else ={res} ∧ ={glob C} ∧
           INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
             §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2} ] := by
-  equiv_proc; stmt_sp; stmt_if <;> equiv_auto
+  equiv_proc; stmt_sp; stmt_if <;> ec_auto
   equiv_call (_ : ¬§G1.bcol{2} ∧ ¬§G1.bext{2} ∧ ={arg} ∧
       INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
         §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2}
     ==> if §G1.bcol{2} ∨ §G1.bext{2} then FMap.dom §C.queries{2} []
       else ={res} ∧
         INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
-          §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2}) <;> equiv_auto
+          §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2})
+  on_goals 2 => (ec_auto; ec_close)
   · equiv_exists* §FRO.m{2}, §G1.chandle{2}, §PF.m{1}, §PF.mi{1}, §G1.m{2}, §G1.mi{2}, §G1.mh{2},
       §G1.mhi{2}, §F.RO.m{2}, §G1.paths{2}, §Redo.prefixes{1}, §C.queries{2}, §x{2}
     intro hs0 ch0 PFm PFmi G1m G1mi G1mh G1mhi ro0 pi0 pref queries ⟨x1, x2⟩
     by_cases inv0 : INV_CF_G1 hs0 ch0 PFm PFmi G1m G1mi G1mh G1mhi ro0 pi0 pref queries; swap
-    · equiv_exfalso; auto_close
+    · equiv_exfalso; ec_close
     equiv_proc
     rcases PFm_x1x2 : FMap.get PFm (x1, x2) with _ | ⟨xa, xc⟩
     · have Gm_x1x2 := notin_m_notin_Gm _ _ (x1, x2) (incl_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0)
         PFm_x1x2
-      stmt_rcondt{1} 1; · hoare_auto; smt_close [FMap.domE]
-      stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
+      stmt_rcondt{1} 1; · ec_auto; smt_close [FMap.domE]
+      stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
       rcases x2_in_pi : FMap.get pi0 x2 with _ | ⟨p0, v0⟩
-      · stmt_rcondf{2} 1; · hoare_auto; smt_close [FMap.domE]
-        stmt_rcondf{2} 8; · hoare_auto; smt_close [FMap.domE]
+      · stmt_rcondf{2} 1; · ec_auto; smt_close [FMap.domE]
+        stmt_rcondf{2} 8; · ec_auto; smt_close [FMap.domE]
         equiv_seq 2 2 : (hs0 = §FRO.m{2} ∧ ch0 = §G1.chandle{2} ∧ PFm = §PF.m{1} ∧
             PFmi = §PF.mi{1} ∧ G1m = §G1.m{2} ∧ G1mi = §G1.mi{2} ∧ G1mh = §G1.mh{2} ∧
             G1mhi = §G1.mhi{2} ∧ ro0 = §F.RO.m{2} ∧ pi0 = §G1.paths{2} ∧ pref = §Redo.prefixes{1} ∧
             queries = §C.queries{2} ∧ (x1, x2) = §x{2} ∧ ¬§G1.bcol{2} ∧ ¬§G1.bext{2} ∧
             ={x, y1, y2} ∧ INV_CF_G1 hs0 ch0 PFm PFmi G1m G1mi G1mh G1mhi ro0 pi0 pref queries)
-        · equiv_auto
+        · ec_auto
         rcases hgf : getflag hs0 x2 with _ | f
         · have x2f_notrngE_hs0 := (getflagP_none _ _).1 hgf
-          stmt_rcondt{2} 3; · hoare_auto; smt_close [FMap.rngE]
+          stmt_rcondt{2} 3; · ec_auto; smt_close [FMap.rngE]
           stmt_rcondf{2} 6
-          · hoare_auto; auto_prep
+          · ec_auto; auto_prep
             rw [huniq_hinvK_h ch0 _ _ (huniq_addh _ _ _ _ inv0.1.1 x2f_notrngE_hs0)
               (FMap.get_set_sameE _ _ _)]
             simp [oget, FMap.domE, notin_hs_notdomE2_mh _ _ _ _ _ inv0.4 (ch_notdomE_hs _ _ inv0.1)]
           equiv_case (x2 ≠ §y2{2} ∧ ∀ f h, hs0.get h ≠ some (§y2{2}, f))
-          · equiv_auto; auto_prep
-            rename_i _ _ y1 y2 x2_neq_y2 y2_notin_hs _ _ _
+          · ec_auto; auto_prep
             rw [huniq_hinvK_h ch0 _ _ (huniq_addh _ _ _ _ inv0.1.1 x2f_notrngE_hs0)
               (FMap.get_set_sameE _ _ _)]
             obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0
@@ -2594,16 +2597,16 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
             · simp [FMap.domE, hq]
             simp only [oget, FMap.get_set_sameE, Option.getD_some, true_and]
             rw [show ch0 + 1 + 1 = ch0 + 2 by ring]
-            exact lemma1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ inv0 x2_neq_y2 PFm_x1x2 Gm_x1x2
-              x2f_notrngE_hs0 y2_notin_hs
+            exact lemma1 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ inv0 ‹_› PFm_x1x2 Gm_x1x2
+              x2f_notrngE_hs0 ‹_›
           · equiv_conseq (: _ ==> §G1.bcol{2})
             · obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0
               smt_close [FMap.domE]
-            equiv_auto; auto_prep
-            rename_i _ _ _ y2 hcase _ _ _
+            ec_auto; auto_prep
+            rename' ‹capacity› => y2
             have hs0_spec := hinvP (hs0.set ch0 (x2, Known)) y2
             split_ifs at hs0_spec with hnone
-            · exfalso; apply hcase; constructor
+            · exfalso; apply ‹¬(_ ∧ _)›; constructor
               · rintro rfl; exact hs0_spec ch0 Known (FMap.get_set_sameE _ _ _)
               · intro f h hh
                 by_cases e : h = ch0
@@ -2616,9 +2619,9 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
           equiv_conseq (: _ ==> §G1.bext{2})
           · obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0
             smt_close [FMap.domE]
-          equiv_auto
+          ec_auto
         have x2_is_K := (getflagP_some _ _ _ Hhuniq).1 hgf
-        stmt_rcondf{2} 3; · hoare_auto
+        stmt_rcondf{2} 3; · ec_auto
         obtain ⟨hx, hs0_hx⟩ := id x2_is_K
         equiv_seq 0 3 : (hs0 = §FRO.m{2} ∧ ch0 = §G1.chandle{2} ∧ PFm = §PF.m{1} ∧
             PFmi = §PF.mi{1} ∧ G1m = §G1.m{2} ∧ G1mi = §G1.mi{2} ∧ G1mh = §G1.mh{2} ∧
@@ -2626,14 +2629,14 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
             queries = §C.queries{2} ∧ (x1, x2) = §x{2} ∧ ¬§G1.bcol{2} ∧ ¬§G1.bext{2} ∧
             ={x, y1, y2} ∧ §y{2} = (§y1{2}, §y2{2}) ∧ §hx2{2} = hx ∧
             INV_CF_G1 hs0 ch0 PFm PFmi G1m G1mi G1mh G1mhi ro0 pi0 pref queries)
-        · equiv_auto; auto_progress
+        · ec_auto; auto_progress
           · obtain ⟨h, hs_h⟩ : hs0.rng (x2, Unknown) := by simp_all
             have := Hhuniq _ _ _ _ hs0_hx hs_h rfl; subst this; simp [hs0_hx] at hs_h
           · rw [huniq_hinvK_h hx _ _ Hhuniq hs0_hx]; rfl
         have x1hx_notin_G1m := notin_m_notin_mh _ _ _ _ _ _ _ inv0.4 PFm_x1x2 hs0_hx
-        stmt_rcondf{2} 1; · hoare_auto; smt_close [FMap.domE]
-        equiv_auto; auto_prep
-        rename_i _ _ y1 y2 _ _ _
+        stmt_rcondf{2} 1; · ec_auto; smt_close [FMap.domE]
+        ec_auto; auto_prep
+        rename' ‹capacity› => y2
         obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0
         split_ifs with h
         · simp [FMap.domE, hq]
@@ -2643,20 +2646,20 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
         exact lemma2 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ inv0 PFm_x1x2 Gm_x1x2 x2_in_pi hs0_hx
           fun f h => hy h f
       obtain ⟨hx2, Hpath, hs_hx2⟩ := (inv0.9.1 _ _ _).mp x2_in_pi
-      stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
-      stmt_rcondf{2} 6; · hoare_auto; hoare_inline*; hoare_auto; smt_close [FMap.rngE]
+      stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
+      stmt_rcondf{2} 6; · ec_auto; hoare_inline*; ec_auto; smt_close [FMap.rngE]
       stmt_rcondf{2} 7
-      · hoare_auto; hoare_inline*; hoare_auto; auto_prep
+      · ec_auto; hoare_inline*; ec_auto; auto_prep
         rw [huniq_hinvK_h hx2 _ _ inv0.1.1 hs_hx2]
         simp [oget, FMap.domE, notin_m_notin_mh _ _ _ _ _ _ _ inv0.4 PFm_x1x2 hs_hx2]
-      stmt_rcondt{2} 15; · hoare_auto; hoare_inline*; hoare_auto; smt_close [FMap.domE]
+      stmt_rcondt{2} 15; · ec_auto; hoare_inline*; ec_auto; smt_close [FMap.domE]
       stmt_inline (F.RO.get)
       stmt_rcondt{2} 4
-      · hoare_auto; auto_prep
+      · ec_auto; auto_prep
         simp [x2_in_pi, oget, FMap.domE,
           f_path_ro_none _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ inv0 PFm_x1x2 hs_hx2 Hpath]
-      equiv_auto; auto_prep
-      rename_i _ _ y1 _ y2 _ _ _ _
+      ec_auto; auto_prep
+      rename' ‹capacity› => y2
       obtain ⟨-, hq, -, -, -⟩ := m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0
       split_ifs with h
       · simp [FMap.domE, hq]
@@ -2665,16 +2668,16 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
         huniq_hinvK_h hx2 _ _ inv0.1.1 hs_hx2, true_and]
       -- EC's inline closer (~100 lines): the old port's lemma
       exact f_path_inv _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ inv0 PFm_x1x2 x2_in_pi hs_hx2 Hpath hy
-    stmt_rcondf{1} 1; · hoare_auto; smt_close [FMap.domE]
+    stmt_rcondf{1} 1; · ec_auto; smt_close [FMap.domE]
     obtain ⟨hx2, fx2, hy2, fy2, hs_hx2, hs_hy2, G1mh_x1hx2⟩ := inv0.4.1 _ _ _ _ PFm_x1x2
     rcases G1m_x1x2 : FMap.get G1m (x1, x2) with _ | ⟨ya, yc⟩; swap
     · have := incl_of_INV _ _ _ _ _ _ _ _ _ _ _ _ inv0 (x1, x2)
       simp only [G1m_x1x2, PFm_x1x2, ne_eq, reduceCtorEq, not_false_eq_true, Option.some.injEq,
         Prod.mk.injEq, forall_const] at this
       obtain ⟨rfl, rfl⟩ := this
-      stmt_rcondf{2} 1; · hoare_auto; smt_close [FMap.domE]
-      equiv_auto
-    stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
+      stmt_rcondf{2} 1; · ec_auto; smt_close [FMap.domE]
+      ec_auto
+    stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
     obtain rfl : fy2 = Unknown := by
       obtain ⟨xc0, xf0, yc0, yf0, h1, h2, h3⟩ := inv0.8.1 _ _ _ _ G1mh_x1hx2
       rw [hs_hx2] at h1; rw [hs_hy2] at h2
@@ -2686,7 +2689,7 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
     cases fx2
     · stmt_swap{2} 3 -2
       equiv_seq 0 1 : (queries = §C.queries{2} ∧ §G1.bext{2})
-      · equiv_auto; smt_close [FMap.rngE]
+      · ec_auto; smt_close [FMap.rngE]
       equiv_conseq (: _ ==> ¬(§G1.bcol{2} ∨ §G1.bext{2}) → oget (§PF.m{1}.get §x{1}) = §y{2} ∧
           INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
             §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2})
@@ -2696,8 +2699,8 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
       -- (not EC's: `auto` through the inlined code with `INV_CF_G1` in the postcondition is
       -- too slow; the postcondition holds as `bext` stays set)
       equiv_conseq (: _ ==> §G1.bext{2})
-      · auto_close
-      stmt_if{2} <;> equiv_auto
+      · ec_close
+      stmt_if{2} <;> ec_auto
     obtain ⟨xc0, xf0, yc0, yf0, h1, h2, h3⟩ := inv0.8.1 _ _ _ _ G1mh_x1hx2
     rw [hs_hx2] at h1; rw [hs_hy2] at h2
     simp only [Option.some.injEq, Prod.mk.injEq] at h1 h2
@@ -2705,16 +2708,16 @@ theorem eq_f : equiv[ DPRestr(PF).f ~ DPRestr(G1.S).f :
     simp only [reduceCtorEq, if_false] at h3
     obtain ⟨p0, v0, Hro, Hpath⟩ := h3
     have pi_x2 := (inv0.9.1 x2 p0 v0).2 ⟨hx2, Hpath, hs_hx2⟩
-    stmt_rcondt{2} 1; · hoare_auto; smt_close [FMap.domE]
+    stmt_rcondt{2} 1; · ec_auto; smt_close [FMap.domE]
     stmt_inline (F.RO.get)
-    stmt_rcondf{2} 4; · hoare_auto; auto_prep; simp [pi_x2, oget, FMap.domE, Hro]
-    stmt_rcondf{2} 8; · hoare_auto; smt_close [FMap.rngE]
+    stmt_rcondf{2} 4; · ec_auto; auto_prep; simp [pi_x2, oget, FMap.domE, Hro]
+    stmt_rcondf{2} 8; · ec_auto; smt_close [FMap.rngE]
     stmt_rcondt{2} 9
-    · hoare_auto; auto_prep
+    · ec_auto; auto_prep
       rw [huniq_hinvK_h hx2 _ _ inv0.1.1 hs_hx2]
       simp [oget, FMap.domE, G1mh_x1hx2, FMap.in_dom_with, hs_hy2]
-    stmt_rcondt{2} 14; · hoare_auto; smt_close [FMap.domE]
-    equiv_auto; auto_prep
+    stmt_rcondt{2} 14; · ec_auto; smt_close [FMap.domE]
+    ec_auto; auto_prep
     refine ⟨by simp [F.dout], fun _ _ => ⟨by simp, fun _ _ => ?_⟩⟩
     rw [huniq_hinvK_h hx2 _ _ inv0.1.1 hs_hx2]
     simp only [pi_x2, oget, Option.getD_some, Hro, G1mh_x1hx2, hs_hy2, PFm_x1x2]
@@ -3538,8 +3541,8 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
   --     (EC's second `sp` has nothing to do here: dropped)
   equiv_proc; stmt_sp; stmt_inline*
   -- EC: if;1,3:auto;if;1,3:auto;swap{1}4;swap{2}11;sp;wp 1 5.
-  stmt_if; on_goals 1, 3 => equiv_auto
-  stmt_if; on_goals 1, 3 => equiv_auto
+  stmt_if; on_goals 1, 3 => ec_auto
+  stmt_if; on_goals 1, 3 => ec_auto
   stmt_swap{1} 4; stmt_swap{2} 11; stmt_sp; stmt_wp 1 5
   -- EC: sp;conseq(:_==> ! (G1.bcol{2} \/ G1.bext{2}) =>
   --         ={glob C, sa} /\
@@ -3553,14 +3556,14 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
         §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1}
         (FMap.set §C.queries{2} §bs{1} §sa{1}) ∧
       FMap.get §F.RO.m{2} §p{2} = some §sa{2})
-  · auto_prep
+  · ec_prep
     split_ifs
     -- EC: + by rewrite mem_set domE;left;have[]_->_ _ _//=:=m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ H0.
     · obtain ⟨-, hq, -, -, -⟩ :=
         m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _›
       smt_close [FMap.mem_set, FMap.domE]
     -- EC: + smt(mem_set).  + smt(mem_set).  + smt(mem_set).
-    · auto_close
+    · ec_close
   -- EC: seq 1 1:
   --       (={i, p, glob C} /\ i{1} = size p{1} /\ p{2} = bs{1} /\
   --         (!(G1.bcol{2} \/ G1.bext{2}) =>
@@ -3580,13 +3583,13 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
     rotate_right
     -- EC: - by conseq(:_==>true);progress;auto;smt(DBlock.dunifin_ll DCapacity.dunifin_ll take_size).
     · equiv_conseq (: _ ==> True)
-      · auto_close
-      · equiv_auto
+      · ec_close
+      · ec_auto
     -- EC: by rcondf{2}3;auto;smt(domE DBlock.dunifin_ll DCapacity.dunifin_ll take_size).
     · stmt_rcondf{2} 3
-      · hoare_auto; smt_close [FMap.domE]
-      equiv_auto
-      auto_prep; simp_all [F.dout, oget]
+      · ec_auto; smt_close [FMap.domE]
+      ec_auto
+      ec_prep; simp_all [F.dout, oget]
 
   -- EC: conseq(:_==> ={i, p, glob C} /\ i{1} = size p{1} /\ p{2} = bs{1} /\
   --       (!(G1.bcol{2} \/ G1.bext{2}) =>
@@ -3673,7 +3676,7 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
     --       * by have[]:=m_p_of_INV … H0; smt(take0 domE size_take size_eq0 size_ge0).
     --       * smt(prefix_sizel).
     case hpre =>
-      equiv_auto; auto_progress
+      ec_auto; ec_progress
       -- EC: * smt(@Prefix).
       · exact prefix_ge0 _ _
       -- EC: * by have[]:=m_p_of_INV _ _ _ _ _ _ _ _ _ _ _ _ H0;smt(take0 domE).
@@ -3707,16 +3710,16 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       -- EC: - by if{1};auto;conseq(:_==> (G1.bcol{2} \/ G1.bext{2}));1,3:smt(domE get_setE);
       --         (if{2};2:if{2});auto;1:smt(DBlock.dunifin_ll DCapacity.dunifin_ll);
       --         sp;if{1};auto;smt(DBlock.dunifin_ll DCapacity.dunifin_ll).
-      · stmt_if{1} <;> ((equiv_auto; equiv_conseq (: _ ==> §G1.bcol{2} ∨ §G1.bext{2})) <;> [
-          (auto_prep
+      · stmt_if{1} <;> ((ec_auto; equiv_conseq (: _ ==> §G1.bcol{2} ∨ §G1.bext{2})) <;> [
+          (ec_prep
            all_goals (split_ands <;> (try omega) <;> (try simp only [Prod.mk.eta]) <;>
              (try (apply FMap.get_some; simp_all)) <;> (try simp_all [FMap.domE])));
           (stmt_if{2}; on_goals 2 => stmt_if{2})])
-        all_goals equiv_auto
-        all_goals try (stmt_sp; stmt_if{1} <;> equiv_auto)
+        all_goals ec_auto
+        all_goals try (stmt_sp; stmt_if{1} <;> ec_auto)
         -- EC's `smt(DBlock.dunifin_ll DCapacity.dunifin_ll)`: the samplings are lossless, the bad
         -- event stays
-        all_goals (auto_prep
+        all_goals (ec_prep
                    all_goals simp_all [F.dout, bdistr_expected_one, cdistr_expected_one])
       -- EC: conseq(: ={p, i, glob C} /\ bs{2} = p{2} /\ (i{2} = 0 => sa{1} = b0) /\
       --       0 <= i{2} <= prefix p{2} (get_max_prefix p{2} (elems (fdom C.queries{2}))) /\
@@ -3761,33 +3764,34 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
             0 < size §p{2} ==> _)
         -- EC: - have:=prefix_gt0_mem p{2} (elems (fdom C.queries{2})) _;1:rewrite/#. … (10 lines)
         --     (as the lemma `PFf_Cf_dom_next`)
-        · auto_prep
+        · ec_prep
           simp only [Bool.and_eq_true, decide_eq_true_eq] at *
           casesm* _ ∧ _
           all_goals (split_ands <;> (try assumption) <;>
             (try exact PFf_Cf_dom_next _ _ _ _ _ _ _ _ _ _ _ _ _ _ ‹_› ‹_› ‹_›) <;>
             (try (glob_tuples; simp_all)))
         -- EC: rcondt{1}1;1:auto;progress.
-        stmt_rcondt{1} 1; on_goals 1 => hoare_auto
+        stmt_rcondt{1} 1; on_goals 1 => ec_auto
         -- EC: rcondt{2}1;1:auto;progress.
         stmt_rcondt{2} 1
         -- EC: - have[]HINV[]->>/=[]->>/=[]H_h[]H_path H_F_RO:=H6 H11.
         --       have//=:=lemma5 _ _ _ _ _ _ _ _ _ _ _ _ i{hr} p{hr} sa{hr} sc{m} h{hr} HINV _ _ _ _.
         --       … by move=>[]b2 c2 h2[]H_PFm H_Gmh;rewrite domE H_Gmh/=.
-        · hoare_auto; auto_prep
+        · ec_auto; ec_prep
           obtain ⟨b', c', h', -, hmh⟩ := lemma5 _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _
             ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _› ⟨by omega, by omega⟩ ‹_› ‹_› ⟨_, ‹_›⟩
           simp [FMap.domE, hmh]
         -- EC: auto;progress.
-        equiv_auto
+        ec_auto
         --     (EC's twelve bullets, ~60 lines with `lemma5`, `m_mh_of_INV`, `mh_of_INV`,
         --     `build_hpath_prefix`: the old port's `PJ1_step`, the loop's step — deviation)
-        rintro p₁ i₁ q₁ c₁ sa₁ pref sc₁ m₁ mi₁ p₂ i₂ q₂ c₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths
-          sa₂ cnt h ⟨⟨hp, hi, ⟨hqq, hc⟩⟩, hbs2, hsa0, hi0, hiq, hpref, hq0, hq, hdom, hJ,
+        ec_intro
+        rintro ⟨⟨hp, hi, ⟨hqq, hc⟩⟩, hbs2, hsa0, hi0, hiq, hpref, hq0, hq, hdom, hJ,
             ⟨hi1, hi1'⟩, -, -, hbad, hdom1, hsz⟩
         subst hp hi hc hqq
         obtain ⟨hI, rfl, hcnt, ⟨f, hh⟩, hb, hif⟩ := hJ hbad
-        have hJ1 : PJ1 hs ch m₁ mi₁ gm gmi mh mhi ro paths pref q₁ p₁ i₁ sa₁ sc₁ h :=
+        have hJ1 : PJ1 FRO_m₂ chandle₂ m₁ mi₁ G1_m₂ mi₂ mh₂ mhi₂ RO_m₂ paths₂
+            prefixes₁ queries₁ p₁ i₁ sa₁ sc₁ h₂ :=
           ⟨hI, hpref, ⟨f, hh⟩, hb, by simpa using hif, hi0, hiq, hq, hsz⟩
         obtain ⟨-, -, he, hI', hpref', hh', hb', hif', hi0', hiq', -, -⟩ :=
           PJ1_step _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ1 hi1'
@@ -3854,15 +3858,15 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
   --     `take_size`; the old port's `PJ1_PJ2`, the first loop's end as the second's start —
   --     deviation)
   case hpre =>
-    equiv_auto
-    rintro p₁ i₁ q₁ c₁ bs₁ pref sa₁ sc₁ m₁ mi₁ pref0 bcol₁ bext₁ hs₁ ch₁ gm₁ gmi₁ mh₁ mhi₁ ro₁
-      paths₁ p₂ i₂ q₂ c₂ bs₂ bcol bext hs ch gm gmi mh mhi ro paths sa₂ cnt h bad1 m₂ mi₂ pref₂
-      ⟨⟨⟨⟨hp, hi, ⟨hqq, hc⟩, hbs⟩, hbs2, hpi, hpref, -, -, hq, hJ, -, hsz⟩, rfl⟩, rfl⟩
+    ec_auto
+    ec_intro
+    rintro ⟨⟨⟨⟨hp, hi, ⟨hqq, hc⟩, hbs⟩, hbs2, hpi, hpref, -, -, hq, hJ, -, hsz⟩, rfl⟩, rfl⟩
     subst hp hi hc hqq hbs hbs2
     refine ⟨⟨⟨⟨rfl, rfl, rfl, rfl⟩, hpi.le, by rw [← hpi]; exact prefix_sizel _ _, hpref, rfl, hq,
       fun hb => ?_⟩, rfl⟩, ?_⟩
     · obtain ⟨hI, rfl, rfl, ⟨f, hh⟩, hb', hif⟩ := hJ hb
-      have hJ1 : PJ1 hs ch m₁ mi₁ gm gmi mh mhi ro paths pref0 q₁ bs₁ i₁ sa₁ sc₁ h :=
+      have hJ1 : PJ1 FRO_m₂ chandle₂ PF_m₁ PF_mi₁ G1_m₂ G1_mi₂ mh₂ mhi₂ RO_m₂ paths₂
+          prefixes₁ queries₁ bs₁ i₁ sa₁ sc₁ h₂ :=
         ⟨hI, hpref, ⟨f, hh⟩, hb', by simpa using hif, by rw [← hpi]; exact prefix_ge0 _ _, hpi.ge,
           hq, hsz⟩
       obtain ⟨⟨hI2, hmp, -, -, -⟩, ⟨-, -, -, hnext, -⟩⟩ :=
@@ -3870,11 +3874,11 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       exact ⟨hI2, hb, hmp, fun _ _ => rfl, fun _ hl => Or.inl hl, rfl, by omega, ⟨f, hh⟩, hb', hif,
         hnext⟩
     -- the exit (`rewrite/#`, `smt(take_size)`)
-    ec_intros; auto_prep; glob_tuples
+    ec_intros; ec_prep; glob_tuples
     have hip : i₂ = size bs₂ := by omega
     refine ⟨hip, fun hb => ?_⟩
     obtain ⟨hI, -, -, -, -, hsa, -, -, -, hif, -⟩ :=
-      ‹¬(bcol₂ = true ∨ bext₂ = true) → _› hb
+      ‹¬(bcol₂ = true ∨ _) → _› hb
     rw [hip, take_size] at hI hif ⊢
     rw [if_neg hsz.ne'] at hif
     exact ⟨hI, hsa, hif⟩
@@ -3890,7 +3894,7 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       equiv_conseq (: _ ==>
           FMap.get §Redo.prefixes{1} (take (§i{1} + 1) §p{1}) = some (§sa{1}, §sc{1}) ∧
           FMap.dom §Redo.prefixes{1} (take (§i{1} + 1) §p{1}) ∧ (§G1.bcol{2} ∨ §G1.bext{2}))
-      · auto_prep
+      · ec_prep
         all_goals (split_ands <;> (try omega); try simp_all)
       -- EC's closer of every leaf below: smt(get_setE mem_set DBlock.dunifin_ll DCapacity.dunifin_ll)
       -- EC: if {1}; last first.
@@ -3899,23 +3903,23 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       · stmt_sp; stmt_if{1} <;> stmt_if{2}
         rotate_right
         -- EC: + if {2}; sp; auto=> />. (+ smt …) smt …
-        · stmt_if{2} <;> equiv_auto <;> pf_bad_leaf
+        · stmt_if{2} <;> ec_auto <;> pf_bad_leaf
         -- EC: + auto=> />. smt …
-        · equiv_auto; pf_bad_leaf
+        · ec_auto; pf_bad_leaf
         -- EC: + if {2}; last first. + auto=> />. smt … + swap {2} 4 -3; auto=> />. smt …
         · stmt_if{2}; rotate_right
-          · equiv_auto; pf_bad_leaf
-          · stmt_swap{2} 4 -3; equiv_auto; pf_bad_leaf
+          · ec_auto; pf_bad_leaf
+          · stmt_swap{2} 4 -3; ec_auto; pf_bad_leaf
         -- EC: auto=> />. smt …
-        · equiv_auto; pf_bad_leaf
+        · ec_auto; pf_bad_leaf
       -- EC: if {2}. + auto=> />. smt …  if {2}. + auto=> />. smt …  auto=> />. smt …
       · stmt_if{2}
-        · equiv_auto; pf_bad_leaf
+        · ec_auto; pf_bad_leaf
         · stmt_if{2}
-          · equiv_auto; pf_bad_leaf
-          · equiv_auto; pf_bad_leaf
+          · ec_auto; pf_bad_leaf
+          · ec_auto; pf_bad_leaf
     -- EC: rcondf{1}1;1:auto=>/#.
-    stmt_rcondf{1} 1; on_goals 1 => hoare_auto
+    stmt_rcondf{1} 1; on_goals 1 => ec_auto
     -- EC: sp;wp.
     stmt_sp; stmt_wp
     -- EC: if{1};2:rcondt{2}1;first last;3:rcondf{2}1;..3:auto.
@@ -3929,7 +3933,7 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       --     have:=lemma5' _ _ _ _ _ _ _ _ _ _ _ _ i{hr} bs{m} sa{hr} sc{m} h{hr} HINV _ _ _.
       --     - smt(prefix_ge0).  - exact H1.  - exact H_h.
       --     by have:=H7;rewrite !domE=>->/=/#.
-      · hoare_auto; auto_prep
+      · ec_auto; auto_prep
         rcases lemma5' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _›
             ⟨le_trans (prefix_ge0 _ _) ‹_›, ‹_›⟩ ‹_› ⟨_, ‹_›⟩ with ⟨b', c', h', -, hmh⟩ | ⟨hP, -⟩
         · simp [FMap.domE, hmh]
@@ -3937,76 +3941,93 @@ theorem PFf_Cf : equiv[ DFRestr(SqueezelessSponge(PF)).f ~ DFRestr(G1.M).f :
       -- EC: + progress. … (the known block, ~60 lines: `m_p_of_INV`, `mem_set`, `get_setE`,
       --     `take_take`, `nth_take`, `prefix_exchange_prefix_inv`, …) — the old port's
       --     `PJ2_known` and `PJ2L_step` (deviation)
-      equiv_auto
-      auto_prep
-      rename_i pref m mi pref0 i p q c bcol bext hs ch gm gmi mh mhi ro paths bad1 cnt h w hb hpref
-        hq hb1 hmp hpp hext hcnt hqi hisz hI hpath hi' hi hif f hh hnd hdom
-      have hJ : PJ2 hs ch m mi gm gmi mh mhi ro paths pref pref0 q p i w.1 w.2 h :=
-        ⟨hI, hmp, ⟨f, hh⟩, hpath, by simpa using hif⟩
-      have hL : PJ2L pref pref0 q p i w.1 w.2 :=
-        ⟨hpref, fun l hl => (hpp l hl).symm, hext, fun _ => hnd, hqi, hisz, hq⟩
+      ec_auto
+      ec_intro; auto_prep
+      rename' ‹block × capacity› => w
+      have hmp := ‹m_p _ _ _›
+      have hi := ‹i₂ < size p₂›
+      have hJ : PJ2 FRO_m₂ chandle₂ m₁ mi₁ G1_m₂ mi₂ mh₂ mhi₂ RO_m₂ paths₂
+          Redo_prefixes₁ prefixes₁ queries₂ p₂ i₂ w.1 w.2 h₂ :=
+        ⟨‹_›, hmp, ⟨_, ‹_›⟩, ‹_›, by simpa using ‹if i₂ = 0 then _ else _›⟩
+      have hL : PJ2L Redo_prefixes₁ prefixes₁ queries₂ p₂ i₂ w.1 w.2 :=
+        ⟨‹_›, fun l hl =>
+          (‹∀ l, prefixes₁.dom l → prefixes₁.get l = Redo_prefixes₁.get l› l hl).symm,
+          ‹_›, fun _ => ‹_›, ‹_›, ‹_›, ‹_›⟩
       obtain ⟨-, hfst, hI', hmp', ⟨f', hh'⟩, hpath', hif'⟩ :=
-        PJ2_known _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi (by simpa using hdom)
-      have hL' := PJ2L_step _ _ _ _ _ _ _ (oget (FMap.get m (w.1 +^ nth default p i, w.2))).1
-        (oget (FMap.get m (w.1 +^ nth default p i, w.2))).2 hL hi (all_prefixes_of_m_p _ _ _ hmp)
+        PJ2_known _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi
+          (by simpa using ‹decide (m₁.dom _) = !false›)
+      have hL' := PJ2L_step _ _ _ _ _ _ _ (oget (FMap.get m₁ (w.1 +^ nth default p₂ i₂, w.2))).1
+        (oget (FMap.get m₁ (w.1 +^ nth default p₂ i₂, w.2))).2 hL hi (all_prefixes_of_m_p _ _ _ hmp)
       simp only [Prod.mk.eta] at hL' ⊢
       obtain ⟨hpref', hpp', hext', hnext', hpi', hisz', -⟩ := hL'
-      have h0 := le_trans (prefix_ge0 _ _) hqi
-      refine ⟨hpi', hisz', hpref', hq, fun _ => ⟨hI', hb1, hmp, fun l hl => (hpp' l hl).symm, hext',
-        hfst, by omega, ⟨f', hh'⟩, by rw [hpath', hfst], ?_, hnext'⟩⟩
+      have h0 := le_trans (prefix_ge0 _ _) ‹«prefix» p₂ _ ≤ i₂›
+      refine ⟨hpi', hisz', hpref', ‹_›, fun _ =>
+        ⟨hI', ‹_›, hmp, fun l hl => (hpp' l hl).symm, hext', hfst, by omega, ⟨f', hh'⟩,
+          by rw [hpath', hfst], ?_, hnext'⟩⟩
       rw [if_neg (by omega)] at hif' ⊢
       exact hif'
     -- the left's `x` is fresh: so is the right's
     · stmt_rcondf{2} 1
       -- EC: + progress. … lemma5' … by have:=H7;rewrite !domE=>/=->/=.
-      · hoare_auto; auto_prep
+      · ec_auto; auto_prep
         rcases lemma5' _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _›
             ⟨le_trans (prefix_ge0 _ _) ‹_›, ‹_›⟩ ‹_› ⟨_, ‹_›⟩ with ⟨b', c', h', hP, -⟩ | ⟨-, hmh⟩
         · simp_all [FMap.domE]
         · simp [FMap.domE, hmh]
       -- EC: rcondt{2}1;1:auto=>/#.
-      stmt_rcondt{2} 1; on_goals 1 => (hoare_auto; auto_prep; omega)
+      stmt_rcondt{2} 1; on_goals 1 => (ec_auto; ec_prep; omega)
       -- EC: rcondt{2}5;auto;progress.
       stmt_rcondt{2} 5
       -- EC: * rewrite(@take_nth witness);1:smt(prefix_ge0);rewrite domE. … (~20 lines:
       --       `mh_of_INV`, `lemma5'`) — the old port's `PJ2_fresh` (deviation)
-      · hoare_auto; auto_prep
-        rename_i σ bcol bext hs ch gm gmi mh mhi ro paths bad1 cnt h y2 hy2 y1 hx w hb hisz hb1 hpp
-          hpbs hy1 hpref hext hmp hI hqi hq hcnt hpath hdom hi hi' hif f hh hsa hsc hnd
-        rw [← hpbs] at hI
-        have hJ : PJ2 hs ch _ _ gm gmi mh mhi ro paths _ _ _ _ _ w.1 w.2 h :=
-          ⟨hI, hmp, ⟨f, hh⟩, hpath, by simpa using hif⟩
+      · ec_auto; ec_prep
+        rename' ‹block × capacity› => w
+        have hI := ‹INV_CF_G1 _ _ _ _ _ _ _ _ _ _ _ _›
+        have hmp := ‹m_p _ _ _›
+        have hi := ‹_ < size _›
+        have hJ : PJ2 FRO_m chandle _ _ G1_m mi mh mhi RO_m paths _ _ _ _ _ w.1 w.2 h :=
+          ⟨hI, hmp, ⟨_, ‹_›⟩, ‹_›, by simpa using ‹if _ = (0:ℤ) then _ else _›⟩
         have hL : PJ2L _ _ _ _ _ w.1 w.2 :=
-          ⟨hpref, fun l hl => (hpp l hl).symm, hext, fun _ => hnd, hqi, hisz, hq⟩
-        exact (PJ2_fresh _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi
-          (by rwa [hx, hsa, hsc] at hdom)).2.1
+          ⟨‹FMap.get _ (take _ _) = some (w.1, w.2)›,
+            fun l hl => (‹∀ l, FMap.dom _ l → FMap.get _ l = FMap.get _ l› l hl).symm,
+            ‹_›, fun _ => ‹_›, ‹_›, ‹_›, ‹_›⟩
+        have hd := ‹¬FMap.dom (α := state) _ _›
+        have hx := congrArg₂ Prod.mk ‹Prod.fst _ = w.1 +^ nth default _ _› ‹Prod.snd _ = w.2›
+        simp only [Prod.mk.eta] at hx
+        rw [hx] at hd
+        exact (PJ2_fresh _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi hd).2.1
       --     (EC's `auto` on the main goal: here only wp — EC's `rnd` cannot pair `y2` with `r`)
       stmt_wp
       -- EC: swap{2}-3;auto;progress.
       stmt_swap{2} -3
-      equiv_auto
+      ec_auto
       --     (EC's closer, ~200 lines: `hs_addh`, `inv_addm`, `m_mh_addh_addm`, `mi_mhi_addh_addmi`,
       --     `build_hpath_up`, `build_hpath_upd_ch_iff`, `known_path_uniq`, … — the old port's
       --     `PJ2_fresh` (with `f_fresh_inv`) and `PJ2L_step`: deviation)
-      auto_prep
-      rename_i pref m mi pref0 i p q c bcol bext hs ch gm gmi mh mhi ro paths bad1 cnt h y1 hy1 y2 hy2
-        w hb hpref hq hb1 hmp hpp hext hcnt hqi hisz hI hpath hi' hi hif f hh hnd hdom
-      have hJ : PJ2 hs ch m mi gm gmi mh mhi ro paths pref pref0 q p i w.1 w.2 h :=
-        ⟨hI, hmp, ⟨f, hh⟩, hpath, by simpa using hif⟩
-      have hL : PJ2L pref pref0 q p i w.1 w.2 :=
-        ⟨hpref, fun l hl => (hpp l hl).symm, hext, fun _ => hnd, hqi, hisz, hq⟩
+      ec_intro; auto_prep
+      rename' ‹block› => y1, ‹capacity› => y2
+      rename' ‹block × capacity› => w
+      have hmp := ‹m_p _ _ _›
+      have hi := ‹i₂ < size p₂›
+      have hJ : PJ2 FRO_m₂ chandle₂ m₁ mi₁ G1_m₂ mi₂ mh₂ mhi₂ RO_m₂ paths₂
+          Redo_prefixes₁ prefixes₁ queries₂ p₂ i₂ w.1 w.2 h₂ :=
+        ⟨‹_›, hmp, ⟨_, ‹_›⟩, ‹_›, by simpa using ‹if i₂ = 0 then _ else _›⟩
+      have hL : PJ2L Redo_prefixes₁ prefixes₁ queries₂ p₂ i₂ w.1 w.2 :=
+        ⟨‹_›, fun l hl =>
+          (‹∀ l, prefixes₁.dom l → prefixes₁.get l = Redo_prefixes₁.get l› l hl).symm,
+          ‹_›, fun _ => ‹_›, ‹_›, ‹_›, ‹_›⟩
       obtain ⟨-, hro, hfr⟩ :=
-        PJ2_fresh _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi (by simpa using hdom)
+        PJ2_fresh _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ hJ hL hi ‹_›
       have hL' := PJ2L_step _ _ _ _ _ _ _ y1 y2 hL hi (all_prefixes_of_m_p _ _ _ hmp)
-      have h0 := le_trans (prefix_ge0 _ _) hqi
+      have h0 := le_trans (prefix_ge0 _ _) ‹«prefix» p₂ _ ≤ i₂›
       simp only [FMap.get_set_sameE, oget_some] at hL' ⊢
       obtain ⟨hpref', hpp', hext', hnext', hpi', hisz', -⟩ := hL'
-      refine ⟨hpi', hisz', trivial, hq, fun hb' => ?_⟩
-      have hinv : hinv hs y2 = none := by
+      refine ⟨hpi', hisz', trivial, ‹_›, fun hb' => ?_⟩
+      have hinv : hinv FRO_m₂ y2 = none := by
         simp only [not_or, Bool.or_eq_true, decide_eq_true_eq, ne_eq, not_not] at hb'
         exact hb'.1.2
       obtain ⟨hI', hmp', -, hpath', -⟩ := hfr y1 y2 hinv
-      exact ⟨hI', hb1, hmp', fun l hl => (hpp' l hl).symm, hext', trivial,
+      exact ⟨hI', ‹_›, hmp', fun l hl => (hpp' l hl).symm, hext', trivial,
         by omega, ⟨Unknown, rfl⟩, hpath', by rw [if_neg (by omega)]; trivial, hnext'⟩
 
 section AUX
@@ -4118,7 +4139,7 @@ theorem CF_G1 : equiv[ CF((DRestr D)).main ~ G1((DRestr D)).main :
       · phoare_auto
     · phoare_auto
   -- Init ok
-  · stmt_wp; equiv_skip
+  · stmt_wp; ec_skip
     intro g₁ g₂ hD
     glob_simp
     refine ⟨⟨hD, INV_CF_G1_init⟩, fun r₁ g₁ r₂ g₂ h hnb => ?_⟩
@@ -4148,7 +4169,7 @@ theorem Real_G1 (m : VariableAssignment) :
       Pr[ G1((DRestr D)).main () @ &m : §G1.bcol ∨ §G1.bext ] := by
     byequiv CF_G1
     --     (EC's `/#`: the result is `true` unless the bad event happened)
-    auto_prep
+    ec_prep
     exact or_iff_not_imp_right.mpr fun hb => Eq.symm (‹¬_ → true = _› hb)
   -- EC: have/#:Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext]
   --             <= Pr[G1(DRestr(D)).main() @&m: G1.bcol]

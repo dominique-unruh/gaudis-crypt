@@ -322,7 +322,7 @@ theorem Pr_col (m : VariableAssignment) :
       rw [e1, e2, e3, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
       push_cast; rfl
     -- (EC's `2:by auto`)
-    · hoare_auto
+    · ec_auto
     -- EC: + proc;sp;if;2:by hoare=>//??;apply eps_ge0.
     --       wp.
     --       rnd (mem (image fst (frng FRO.m)));skip;progress;2:smt ml=0.
@@ -376,7 +376,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
     · stmt_inline (G1((DRestr D)).S.f) (Gcol.S.f); stmt_swap -3
       -- EC: sp;if;1,3:auto=>/#;swap{1}[1..2]3;sp 1 1.
       stmt_sp; stmt_if
-      on_goals 1, 3 => (equiv_auto; auto_close)
+      on_goals 1, 3 => (ec_auto <;> ec_close)
       stmt_swap{1} [1..2] 3; stmt_sp 1 1
       -- EC: seq 5 5 : (={x0, y0, F.RO.m, G1.mi, G1.paths, G1.m, G1.mhi, G1.chandle,
       --                 G1.mh, FRO.m, C.c, C.queries}
@@ -387,7 +387,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           FRO.m, C.c, C.queries} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
           ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} + 1 ∧
           §Gcol.count{2} ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
-      on_goals 2 => (stmt_if <;> equiv_auto)
+      on_goals 2 => (stmt_if <;> ec_auto)
       -- EC: seq 2 2 : (={x0, hx2, F.RO.m, G1.mi, G1.paths, G1.m, G1.mhi, G1.chandle,
       --                 G1.mh, FRO.m, C.c, C.queries}
       --       /\ (G1.bcol{1} => G1.bcol{2})
@@ -398,17 +398,17 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           FRO.m, C.c, C.queries} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
           ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} ∧
           §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
-      · stmt_if <;> equiv_auto
+      · stmt_if <;> ec_auto
         all_goals smt_close [card_rng_set]
       -- EC: if;1:auto.
-      stmt_if; on_goals 1 => auto_close
+      stmt_if; on_goals 1 => ec_close
       -- EC: - inline Gcol.sample_c;rcondt{2}4.
       --       * auto;inline*;auto;progress.
       --         + by have/#:=fcard_image_leq (fun (p : capacity * flag) => p.`1) (frng FRO.m{hr}).
       --         rewrite/#.
       · stmt_inline (Gcol.sample_c.main)
         stmt_rcondt{2} 4
-        · hoare_auto; stmt_inline*; hoare_auto; auto_prep
+        · ec_auto; stmt_inline*; ec_auto; ec_prep
           exact ⟨(Nat.cast_le.2 Finset.card_image_le).trans (by omega), by omega⟩
         -- EC: seq 3 4 : (={x0, p, v, y1, hx2, F.RO.m, G1.mi, G1.paths, G1.m, G1.mhi,
         --                 G1.chandle, G1.mh, FRO.m, C.c, C.queries}
@@ -422,7 +422,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
             ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} ∧
             §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size ∧
             FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §c{2})
-        · stmt_inline*; equiv_auto
+        · stmt_inline*; ec_auto
         -- EC: sp 1 4;if;auto;progress.
         --     + by have->:=(H H6).
         --     + smt(card_rng_set).
@@ -430,8 +430,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
         --       have:=hinvP FRO.m{2} c{2};rewrite H_hinv/=imageP/==>[][]f H_f.
         --       by right; exists (c{2}, f)=> //=; rewrite mem_frng rngE/= /#.
         --     smt(card_rng_set).
-        stmt_sp 1 4; stmt_if <;> equiv_auto
-        · auto_close
+        stmt_sp 1 4; stmt_if <;> ec_auto
         all_goals smt_close [hinv_image, card_rng_set]
       -- EC: inline Gcol.sample_c;rcondt{2}3.
       --     * auto;progress.
@@ -439,7 +438,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
       --       rewrite/#.
       · stmt_inline (Gcol.sample_c.main)
         stmt_rcondt{2} 3
-        · ec_auto; auto_prep
+        · ec_auto; ec_prep
           exact ⟨(Nat.cast_le.2 Finset.card_image_le).trans (by omega), by omega⟩
         -- EC: seq 2 3 : (={x0, y1, hx2, F.RO.m, G1.mi, G1.paths, G1.m, G1.mhi,
         --                 G1.chandle, G1.mh, FRO.m, C.c, C.queries}
@@ -453,12 +452,11 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
             ((FMap.frng §FRO.m{2}).card : ℤ) ≤ 2 * §C.c{2} ∧
             §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size ∧
             ¬ FMap.dom §G1.paths{1} (§x0{1}).2 ∧ §y2{1} = §c{2})
-        · equiv_auto
+        · ec_auto
         -- EC: sp 1 4;if;auto;progress.  (the four bullets as above)
-        stmt_sp 1 4; stmt_if <;> equiv_auto
-        · auto_close
+        stmt_sp 1 4; stmt_if <;> ec_auto
         all_goals smt_close [hinv_image, card_rng_set]
-    · equiv_auto
+    · ec_auto
   -- EC: + proc;sp 1 1;if=>//.
   --       inline G1(DRestr(D)).S.fi Gcol.S.fi;swap-3.
   · equiv_proc; stmt_sp 1 1; stmt_if!
@@ -472,10 +470,10 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           C.c, C.queries, x0} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
           ((FMap.frng §FRO.m{2}).card : ℤ) + 2 ≤ 2 * §C.c{2} + 1 ∧
           §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
-      · equiv_auto; auto_close
+      · ec_auto; ec_close
       -- EC: if=>//;last by auto=>/#.
       stmt_if!
-      on_goals -1 => (equiv_auto; auto_close)
+      on_goals -1 => (ec_auto; ec_close)
       -- EC: seq 3 3:(={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --               C.c,C.queries,x0,hx2} /\
       --             (G1.bcol{1} => G1.bcol{2}) /\
@@ -486,7 +484,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           C.c, C.queries, x0, hx2} ∧ (§G1.bcol{1} → §G1.bcol{2}) ∧
           ((FMap.frng §FRO.m{2}).card : ℤ) + 1 ≤ 2 * §C.c{2} + 1 ∧
           §Gcol.count{2} + 1 ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
-      · stmt_sp 1 1; stmt_if <;> equiv_auto
+      · stmt_sp 1 1; stmt_if <;> ec_auto
         all_goals smt_close [card_rng_set]
       -- EC: seq 3 3: (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --                C.c,C.queries,x0,hx2,y0,y1,y2} /\ y0{1} = (y1,y2){1} /\
@@ -498,7 +496,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           ((§G1.bcol{1} = true ∨ hinv §FRO.m{1} (§y0{1}).2 ≠ none) → §G1.bcol{2} = true) ∧
           ((FMap.frng §FRO.m{2}).card : ℤ) + 1 ≤ 2 * §C.c{2} + 1 ∧
           §Gcol.count{2} ≤ §C.c{2} ∧ §C.c{2} ≤ max_size)
-      on_goals 2 => (equiv_auto; smt_close [card_rng_set])
+      on_goals 2 => (ec_auto; smt_close [card_rng_set])
       -- EC: inline Gcol.sample_c.
       stmt_inline (Gcol.sample_c.main)
       -- EC: rcondt{2}3.
@@ -506,13 +504,13 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
       stmt_rcondt{2} 3
       · ec_auto; smt_close [Finset.card_image_le]
       -- EC: auto=> /> ?? Himp _ _ _ ?_?_ [/Himp->// | X];right;apply hinv_image=> //.
-      equiv_auto; smt_close [hinv_image]
-    · equiv_auto
+      ec_auto; smt_close [hinv_image]
+    · ec_auto
   -- EC: + proc;sp 1 1;if=>//;2:auto;sp;if=>//;swap 1;wp.
   · equiv_proc; stmt_sp 1 1; stmt_if!
-    on_goals 2 => equiv_auto
+    on_goals 2 => ec_auto
     stmt_if!
-    on_goals 2 => equiv_auto
+    on_goals 2 => ec_auto
     stmt_swap 1; stmt_wp
     -- EC: inline G1(DRestr(D)).M.f Gcol.M.f;sp;wp.
     stmt_inline (G1((DRestr D)).M.f) (Gcol.M.f)
@@ -542,7 +540,7 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           §C.c{2} + size §p{2} - «prefix» §p{2} (get_max_prefix §p{2} (elems (FMap.fdom §C.queries{1}))) ∧
         §C.c{2} + size §p{2} - «prefix» §p{2} (get_max_prefix §p{2} (elems (FMap.fdom §C.queries{1}))) ≤
           max_size)
-    on_goals 2 => (stmt_inline*; equiv_auto; smt_close [prefix_sizel])
+    on_goals 2 => (stmt_inline*; ec_auto; smt_close [prefix_sizel])
     -- EC: while
     --      (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,C.c,b,
     --         p,h,i,sa,counter,C.queries} /\ (0 <= i <= size p){1} /\
@@ -568,19 +566,20 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
           max_size)
     -- EC: + by auto=> />; smt(size_ge0 prefix_sizel prefix_ge0).
     case hpre =>
-      --     (EC's `smt`: its lemmas' instances, then `auto_close`)
-      equiv_auto; auto_prep
-      refine ⟨⟨size_ge0 _, ‹_›, sub_nonneg.2 (prefix_sizel _ _), by omega, by omega, ‹_›⟩, ?_⟩
-      auto_close
+      --     (EC's `smt`: its lemmas' instances, then `ec_close`)
+      ec_auto; ec_prep
+      refine ⟨⟨⟨le_rfl, size_ge0 _⟩, ‹_›, le_rfl, sub_nonneg.2 (prefix_sizel _ _),
+        by omega, by omega, ‹_›⟩, ?_⟩
+      ec_close
     -- EC: if=>//;auto;1:smt ml=0 w=size_ge0.
-    stmt_if; on_goals 1 => auto_close
-    on_goals 1 => (equiv_auto; auto_close)
-    equiv_auto
+    stmt_if; on_goals 1 => ec_close
+    on_goals 1 => (ec_auto; ec_close)
+    ec_auto
     -- EC: if=>//;2:auto;2:smt(size_ge0 prefix_sizel).
     stmt_if!
-    on_goals 2 => (equiv_auto; auto_close)
+    on_goals 2 => (ec_auto; ec_close)
     -- EC: auto;call (_: ={F.RO.m})=>/=;1:by sim.
-    equiv_auto
+    ec_auto
     --     (the callee's judgment, EC's `1:by sim`, closed by the call rule: its footprint)
     equiv_call (_ : ={F.RO.m})
     -- EC: inline *;rcondt{2} 2.
@@ -589,25 +588,24 @@ theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
     --       smt(size_ge0 prefix_sizel).
     stmt_inline*
     stmt_rcondt{2} 2
-    · ec_auto; auto_prep
+    · ec_auto; ec_prep
       exact ⟨(Nat.cast_le.2 Finset.card_image_le).trans (by omega), by omega⟩
     -- EC: auto;smt ml=0 w=(hinv_image card_rng_set).
     --     (EC's `smt`: `card_rng_set`, `hinv_image` applied)
-    equiv_auto; auto_prep
-    refine ⟨trivial, fun r₁ g₁ r₂ g₂ h₁ h₂ h₃ => ?_⟩
-    auto_prep
+    ec_auto; ec_prep
+    refine ⟨‹_›, fun r₁ g₁ r₂ g₂ h₁ h₂ h₃ => ?_⟩
+    ec_prep
     refine ⟨⟨by omega, by omega⟩, ?_, by omega, by omega, (card_rng_set _ _ _).trans (by omega),
       by omega, ‹_›⟩
-    generalize_reads_all; subst_vars
     simp only [Bool.or_eq_true, decide_eq_true_eq]
     exact Or.imp ‹_› (hinv_image _ _)
   -- EC: auto;progress;3:by smt ml=0.
   --     + rewrite -(add0z 1) -{2}fcards0<:capacity*flag> -(frng0<:int,_>).
   --       exact/card_rng_set/max_ge0.
   --     by apply max_ge0.
-  · equiv_auto; auto_prep
-    refine ⟨⟨trivial, (card_rng_set _ _ _).trans (by simp), max_ge0⟩, ?_⟩
-    auto_close
+  · ec_auto; ec_prep
+    refine ⟨⟨‹_›, (card_rng_set _ _ _).trans (by simp), max_ge0⟩, ?_⟩
+    ec_close
 
 /-- EC's `lemma Pr_G1col &m : Pr[G1(DRestr(D)).main() @ &m : G1.bcol] <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/

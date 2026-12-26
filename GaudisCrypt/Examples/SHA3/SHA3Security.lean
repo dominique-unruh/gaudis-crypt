@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.IndifRO_is_secure
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
@@ -42,8 +43,7 @@ Translation:
 * EC's theory `Program` (`Sample`, `LoopSnoc`, `Sample_LoopSnoc_eq`) is `DList.Program`
   (`Lib/EC/DList.lean`, `DListSample.lean`); `equiv_ro_iro` goes through `Sample.sample` (EC's
   `rnd to_list (fun x => oget (of_list x))`) and `LoopSnoc.sample` by EC's two `transitivity`
-  steps (since 2026-12-06; the first relation is over all globals where EC's is `={glob
-  SRO.RO.RO, x}`).
+  steps. Both use EC's intermediate relations on `glob SRO.RO.RO`.
 
 Porting notes and resolved issues
 
@@ -369,7 +369,7 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
   stmt_sp
   -- EC: rcondt{2} 1; auto; sp.
   stmt_rcondt{2} 1
-  · hoare_auto
+  · ec_auto
   stmt_wp; stmt_sp
   -- EC: call(: ={glob Perm} /\ invm Perm.m{1} Perm.mi{1})=>/=; auto; inline*.
   equiv_call (_ : ={glob Perm} ∧ invm §Perm.m{1} §Perm.mi{1})
@@ -446,7 +446,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
   -- EC: proc; inline *; sp; rcondt{2} 1; 1: auto.
   equiv_proc; stmt_inline*; stmt_sp
   stmt_rcondt{2} 1
-  · hoare_auto
+  · ec_auto
   -- EC: swap{2} 1 5; sp; wp 2 1.
   stmt_sp; stmt_wp 2 1
   -- EC: conseq(:_==> oget SRO.RO.RO.m{1}.[x{1}] = oget (of_list bs0{2}) /\
@@ -455,12 +455,12 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
   · ec_close
   -- EC: rcondt{2} 1; 1: auto.
-  stmt_rcondt{2} 1; on_goals 1 => hoare_auto
+  stmt_rcondt{2} 1; on_goals 1 => ec_auto
   -- EC: case: (x{1} \in SRO.RO.RO.m{1}).
   equiv_case (FMap.dom §SRO.RO.RO.m{1} §x{1})
   -- EC: + rcondf{1} 2; auto.
   · stmt_rcondf{1} 2
-    · hoare_auto
+    · ec_auto
     --     exists* BIRO.IRO.mp{2}; elim* => mp.
     equiv_exists* §IRO.mp{2}
     intro mp
@@ -483,7 +483,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     --     - sp; rcondf 1; auto; 1: smt().
     · intro σ₁ k
       stmt_sp; stmt_rcondf 1
-      · hoare_auto
+      · ec_auto
         ec_prep
         have h := (‹same_ro _ IRO_mp›).1 _ ‹FMap.dom _ _› n1 ⟨‹0 ≤ n1›, ‹n1 < size_out›⟩
         simp [h]
@@ -491,7 +491,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       --       * have/=<-:= map_rcons (fun (j : int) => oget BIRO.IRO.mp{hr}.[(x0{hr}, j)])
       --           (range 0 i{hr}) i{hr}.
       --         by rewrite !rangeSr //=.
-      hoare_auto
+      ec_auto
       ec_progress
       rw [rangeSr 0 _ ‹_›]
       simp [rcons]
@@ -515,7 +515,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         rfl
   -- EC: rcondt{1} 2; 1: auto; wp =>/=.
   · stmt_rcondt{1} 2
-    · hoare_auto
+    · ec_auto
     stmt_wp
     -- EC: exists* BIRO.IRO.mp{2}; elim* => mp.
     equiv_exists* §IRO.mp{2}
@@ -566,9 +566,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         var r : f_out;
         l <- call Prog.Sample.sample (size_out);
         r <- oget (of_list §l); }
-      (§allGlobals{1} = §allGlobals{2} ==>
-        §allGlobals{1} = §allGlobals{2} ∧
-          §r{1} = §r{2})
+      (={glob SRO.RO.RO, x} ==> ={glob SRO.RO.RO, r})
       (§x{1} = §x1{2} ∧ §i{2} = 0 ∧ §n0{2} = size_out ∧ mp = §IRO.mp{2} ∧
           same_ro §SRO.RO.RO.m{1} §IRO.mp{2} ∧ ¬ FMap.dom §SRO.RO.RO.m{1} §x{1} ∧ §bs0{2} = [] ==>
         same_ro §SRO.RO.RO.m{1} mp ∧ §i{2} = size_out ∧
@@ -580,7 +578,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         take §i{2} (to_list §r{1}) =
           List.map (fun j => oget (FMap.get §IRO.mp{2} (§x1{2}, j))) (range 0 §i{2}))
     · intro σ₁ σ₂ h
-      refine ⟨σ₁, rfl, ?_⟩
+      refine ⟨σ₁, ⟨rfl, rfl⟩, ?_⟩
       ec_close
     · rintro τ₁ τ τ₂ ⟨hg, hr⟩ h
       rw [hg, hr]
@@ -1129,7 +1127,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
             --         smt().
             --       smt().
             · intro σ₂ k
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               exact SLCommon.Prefix.invm_set _ _ _ _ ‹¬Perm_m.dom (sa, sc)›
                 (EC.not_of_mem_support_dexcepted ‹a ∈ _›) ‹invm Perm_m mi› _ _
             -- EC: conseq(:_==> invm Perm.m{1} Perm.mi{1}); 1:smt().
@@ -1146,7 +1144,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
                   (useful _ _ _ (‹invm _ _ ∧ _›).1 (of_decide_eq_false ‹_›))
               · rfl
             · intro σ₂ k
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               --       smt().
               · cases xs with
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
@@ -1274,13 +1272,13 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; first by auto; smt().
           stmt_rcondt{2} 1
-          · hoare_auto; ec_progress
+          · ec_auto; ec_progress
             exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
           stmt_rcondt{2} 1
-          · hoare_auto
+          · ec_auto
           -- EC: by while{2}(true)(n0{2}-i{2}); auto; 1:(sp; if; auto); smt(dbool_ll).
           stmt_wp
           equiv_while{2} True ((§n0{2} - §i{2}).toNat)
@@ -1291,7 +1289,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
             · exact (is_lossless_iff_expected _).mp dbool_ll
             · rfl
           · intro σ₁ k
-            hoare_auto
+            ec_auto
           · ec_auto; ec_progress
             exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3Security.Params.dout_ll
         -- EC: rcondt{1} 2; first by auto; inline*; auto.
@@ -1516,7 +1514,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
             --         smt().
             --       smt().
             · intro σ₂ k
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               exact SLCommon.Prefix.invm_set _ _ _ _ ‹¬Perm_m.dom (sa, sc)›
                 (EC.not_of_mem_support_dexcepted ‹a ∈ _›) ‹invm Perm_m mi› _ _
             -- EC: conseq(:_==> invm Perm.m{1} Perm.mi{1}); 1:smt().
@@ -1533,7 +1531,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
                   (useful _ _ _ (‹invm _ _ ∧ _›).1 (of_decide_eq_false ‹_›))
               · rfl
             · intro σ₂ k
-              hoare_auto; ec_progress
+              ec_auto; ec_progress
               --       smt().
               · cases xs with
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
@@ -1652,13 +1650,13 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; 1:by auto=> |> &0 /#.
           stmt_rcondt{2} 1
-          · hoare_auto; ec_progress
+          · ec_auto; ec_progress
             exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
           stmt_rcondt{2} 1
-          · hoare_auto
+          · ec_auto
           -- EC: by while{2}(true)(n0{2}-i{2}); auto; 1:(sp; if; auto); smt(dbool_ll).
           stmt_wp
           equiv_while{2} True ((§n0{2} - §i{2}).toNat)
@@ -1669,7 +1667,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
             · exact (is_lossless_iff_expected _).mp dbool_ll
             · rfl
           · intro σ₁ k
-            hoare_auto
+            ec_auto
           · ec_auto; ec_progress
             exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3Security.Params.dout_ll
         -- EC: rcondt{1} 2; first by auto; inline*; auto.

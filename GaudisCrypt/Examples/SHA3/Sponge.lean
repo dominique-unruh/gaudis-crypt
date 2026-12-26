@@ -92,7 +92,7 @@ Porting notes and resolved issues
   names are those of each relation's own two programs (the 160 reads had the lens).
 * `call (_ : ={HybridIROEager.mp})` on the concrete `fill_in` uses the globals computed from
   its code. The tactic closes the callee's goal (EC's `if=> //; wp; rnd; auto`).
-* GAP 12 (closed 2026-11-21): the strict `auto` and `equiv_skip` ran out of recursion depth on a
+* GAP 12 (closed 2026-11-21): the strict `auto` and `ec_skip` ran out of recursion depth on a
   goal whose conditions have `bs{1} = take n1 bs{2}` next to `={bs}`; EC's `skip; smt(take_size)`
   since the closers' runtime limits are caught (2026-11-21).
 * GAP 13 (closed 2026-11-22): `sim` did not pass an inlined call that copies its parameters and
@@ -145,8 +145,8 @@ Porting notes and resolved issues
 
 A procedure-level equivalence with two-sided loops, EC's `inline M.f`, `seq n m : P`, `rcondt{i}`,
 `case`, `call (_ : ={glob Perm})` on a concrete module and `auto`.  It drove `stmt_inline (M.f)`
-(`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `equiv_auto`,
-`equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `hoare_auto`/`equiv_auto`.
+(`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `ec_auto`,
+`equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `ec_auto`/`ec_auto`.
 
 Deviations, all from the old declarations or the closers:
 * the statement: `(bs, n)` as one parameter `x`, named at the triple; the old views as
@@ -1663,14 +1663,14 @@ theorem BlockGen_loop_direct :
     --        cs{1} = l{2} /\ cs{1} = []);
     --       first auto.
     equiv_seq 2 2 : (r = §n{2} ∧ §j{1} = §i{2} ∧ §j{1} = 0 ∧ §cs{1} = §l{2} ∧ §cs{1} = [])
-    · equiv_auto
+    · ec_auto
     -- EC: while
     --       (r = n{2} /\ j{1} = i{2} /\ cs{1} = l{2} /\ j{1} <= r /\
     --        size cs{1} = j{1}).
     equiv_while (r = §n{2} ∧ §j{1} = §i{2} ∧ §cs{1} = §l{2} ∧ §j{1} ≤ r ∧ size §cs{1} = §j{1})
     -- EC: wp; rnd; skip.
     --     progress; smt(cats1 gt0_r size_rcons).
-    · stmt_wp; equiv_rnd; equiv_skip
+    · stmt_wp; equiv_rnd; ec_skip
       intro j₁ cs₁ n₂ i₂ l₂ ⟨⟨hn, hj, hcs, hle, hsz⟩, hlt, _⟩ a _
       subst hn hj hcs
       simp only [decide_eq_true_eq] at hlt
@@ -1681,7 +1681,7 @@ theorem BlockGen_loop_direct :
     --     move=> cs j i ds not_lt_jr not_lt_ir [# _ eq_ji -> le_jr sz_cs_eq_j].
     --     have sz_ds_eq_r : size ds = r by smt().
     --     progress; [by rewrite ofblockK | by rewrite mkblockK].
-    · equiv_skip
+    · ec_skip
       intro j₁ cs₁ l₁ n₂ i₂ l₂ cs₂ ⟨hn, hj, hj0, hcs, hcs0⟩
       subst hn hj hcs hcs0 hj0
       refine ⟨⟨⟨rfl, rfl, rfl, gt0_r.le, by simp [size]⟩, rfl⟩, ?_⟩
@@ -2480,12 +2480,11 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   case pre =>
     ec_prep
-    rename_i ei h0 hv
-    exact ⟨h0, needed_blocks_suff _, ei⟩
+    exact ⟨‹_›, needed_blocks_suff _, ‹_›⟩
   case post =>
     ec_prep
-    rename_i ei' ei hsz h0 hv
-    refine ⟨ei', fun _ => ⟨fun h => ?_, fun _ => hsz⟩, fun h => absurd hv h⟩
+    have hsz := ‹size _ = (n₁ + r - 1) / r›
+    refine ⟨‹_›, fun _ => ⟨fun h => ?_, fun _ => hsz⟩, fun h => absurd ‹_› h⟩
     obtain rfl : n₁ = 0 := by omega
     rw [needed_blocks0] at hsz
     obtain rfl : bs₂1 = [] := by simpa [size] using hsz
@@ -2768,9 +2767,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
   case pre =>
     ec_prep
-    rename_i ei h0 hle hsz
-    refine ⟨h0, hle, hsz, ei, ?_⟩
-    rw [hsz]; exact needed_blocks_rel_div_r _
+    refine ⟨‹_›, ‹_›, ‹_›, ‹_›, ?_⟩
+    rw [‹size _ = n₁ / r›]; exact needed_blocks_rel_div_r _
   case post => ec_close
   -- EC: case (i{2} = n{2}).  (* so i{1} = n{1} and i{1} = m{1} *)
   equiv_case (§i{2} = §n{2})
@@ -2836,11 +2834,11 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       size §bs{2} = §n{2})
   case pre =>
     ec_prep
-    · rename_i h; exact absurd trivial h
-    · rename_i ei h0 hsz hne hn2 hle
-      refine ⟨⟨h0, by rw [hsz]; exact Int.ediv_nonneg h0 ge0_r, by rw [hsz], hle,
+    · exact absurd trivial ‹¬True›
+    · have hsz := ‹size _ = n₁ / r›
+      refine ⟨⟨‹_›, EC.size_ge0 _, by rw [hsz], ‹_›,
         by rw [hsz]; ring, Int.ediv_mul_le _ (ne_of_gt gt0_r),
-        by rw [size_blocks2bits, hsz, mul_comm], ei⟩, by ring⟩
+        by rw [size_blocks2bits, hsz, mul_comm], ‹_›⟩, by ring⟩
   case post => ec_close
   case hoare =>
     stmt_wp
@@ -3145,9 +3143,9 @@ theorem Sponge_Raise_BlockSponge_f :
   equiv_proc; stmt_inline{2} (BlockSponge.Sponge(Perm).f)
   equiv_seq 5 6 : (={n, sa, sc, i, glob Perm} ∧ §xs{1} = §xs0{2} ∧ §z{1} = [] ∧ §z0{2} = [] ∧
       §n0{2} = (§n{1} + r - 1) / r ∧ valid_block §xs0{2})
-  · equiv_auto; smt_close [valid_pad2blocks]
+  · ec_auto; smt_close [valid_pad2blocks]
   · stmt_rcondt{2} 1
-    · hoare_auto
+    · ec_auto
     stmt_wp
     equiv_seq 1 1 : (={n, sa, sc, i, glob Perm} ∧ §xs{1} = §xs0{2} ∧ §z{1} = [] ∧ §z0{2} = [] ∧
         §n0{2} = (§n{1} + r - 1) / r)
@@ -3157,26 +3155,26 @@ theorem Sponge_Raise_BlockSponge_f :
         -- EC: wp. call (_ : ={glob Perm}). sim. auto.
         --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
         stmt_wp; equiv_call (_ : ={glob Perm})
-        equiv_auto
-      case hpre => equiv_auto
+        ec_auto
+      case hpre => ec_auto
     · equiv_while (={n, sa, sc, i, glob Perm} ∧ blocks2bits §z0{2} = §z{1} ∧
           §n0{2} = (§n{1} + r - 1) / r)
       case body =>
         equiv_case (§i{1} + 1 < (§n{1} + r - 1) / r)
         · stmt_rcondt{1} 3
-          · hoare_auto
+          · ec_auto
           stmt_rcondt{2} 3
-          · hoare_auto
+          · ec_auto
           -- EC: call (_ : ={glob Perm}); first sim.
           --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
           equiv_call (_ : ={glob Perm})
           -- EC's `auto; progress; by rewrite -cats1 blocks2bits_cat blocks2bits_sing`
-          equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
+          ec_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
         · stmt_rcondf{1} 3
-          · hoare_auto
+          · ec_auto
           stmt_rcondf{2} 3
-          · hoare_auto
-          equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
+          · ec_auto
+          ec_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
       case hpre => ec_auto
 
 /-! ## The main result (EC l. 1913–2146)
