@@ -80,10 +80,9 @@ variable [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params]
 /-! ## `clone import OptionIndifferentiability as OIndif with type p <- state,
 type f_out <- bool list, type f_in <- bool list * int` -/
 
-clone GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
+clone import GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
   type p <- state, type f_in <- List Bool × ℤ, type f_out <- List Bool
 
-open OIndif
 
 -- EC's `FSome (F : FUNCTIONALITY) : OFUNCTIONALITY`, with its alias `proc init = F.init`
 module FSome using (F : FUNCTIONALITY) : OFUNCTIONALITY {
@@ -300,10 +299,11 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 include R
 

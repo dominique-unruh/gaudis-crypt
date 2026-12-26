@@ -125,9 +125,9 @@ Translation:
 * Name resolution follows EasyCrypt's (checked with `print`): unqualified `OFUNCTIONALITY` …
   are `SHA3_OIndiff.OIndif`'s; `OIndif.X` is `SH.OIndif.X` (the clone `SH` comes later); `Oracle`
   and `RF` are `SORO`'s; `RO`, `FRO`, `LRO` are `Eager`'s.
-* `clone import SecureORO as SORO`, `clone import SecureHash as SH` are namespaces of
-  abbreviations that declare the clones' module variables; their `realize`s are `SORO.axioms`,
-  `SH.axioms`.  `clone import FullRO as Eager` is a `clone` of `PROM.FullRO`.
+* The clones `SORO` and `SH` each own their bound counter. Each `proof *` discharges EC's
+  realizations. A separate `open` keeps the names in scope after the local heartbeat setting
+  ends. The clone `Eager` instantiates `PROM.FullRO`.
 * `FSetSize` and `ExtendOutput` have `proc get = f`, a procedure outside their type: it is
   `FSetSize.get`, the same procedure as `FSetSize.f` (an abbreviation).  Their aliases of a
   parameter's procedures are EC's (`proc f = c;`, since 2026-11-20), as are `FInit`'s, `PInit`'s,
@@ -212,7 +212,7 @@ clone import DList.Program as PBool with type t <- Bool, op d <- dbool
 /-! `clone import FullRO as Eager with type in_t <- bool list * int, type out_t <- bool,
 op dout _ <- dbool, type d_in_t <- unit, type d_out_t <- bool` -/
 
-clone GaudisCrypt.EC.PROM.FullRO as Eager with
+clone import GaudisCrypt.EC.PROM.FullRO as Eager with
   type in_t <- List Bool × ℤ, type out_t <- Bool, op dout <- fun _ => dbool,
   type d_in_t <- Unit, type d_out_t <- Bool
 
@@ -1303,10 +1303,11 @@ declare module A <: SH.AdvPreimage {-Perm, -Counter, -SH.Bounder, -SLCommon.F.RO
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 include R
 
@@ -2400,10 +2401,11 @@ declare module A <: SH.AdvSecondPreimage {-Perm, -Counter, -SH.Bounder, -SLCommo
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 include R
 
@@ -3455,10 +3457,11 @@ declare module A <: SH.AdvCollision {-Perm, -Counter, -SH.Bounder, -SLCommon.F.R
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 include R
 

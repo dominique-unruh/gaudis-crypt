@@ -35,7 +35,7 @@ Translation:
 * `clone import PROM.FullRO as RO with …` is a `clone` of the theory `PROM.FullRO`
   (`Lib/EC/PROM.lean`), with EC's names: the module `RO.RO`, its variable `RO.RO.m`, `RO.FRO`,
   `RO.FullEager.RO_LRO_D`;
-* module variables are `global_var`s and `module_var`s (`Counter.c`, `D1.m1`, the clone's
+* module variables are `module_var`s (`Counter.c`, `D1.m1`, the clone's
   `RO.RO.m`), found disjoint by instance search; `declare module A <: T {-…}` is EC's
   declaration;
 * EC's paths `M(A, B).f` are terms (`Syntax/ModuleApplicationSyntax.lean`), EC's subtyping of
@@ -117,7 +117,7 @@ module_subtype RO_T <: RF
 /-- `RO` at the module type `RF` (the coercion, written out where a name is wanted). -/
 noncomputable abbrev RO.asRF : RF := (RO : RF)
 
-global_var Counter.c : ℤ
+module_var Counter.c : ℤ
 
 module Counter {
   proc init () : Unit {
@@ -126,7 +126,7 @@ module Counter {
   };
 }
 
-global_var Bounder.bounder : ℤ
+module_var Bounder.bounder : ℤ
 
 module Bounder using (F : RF) : RF {
   proc init () : Unit {

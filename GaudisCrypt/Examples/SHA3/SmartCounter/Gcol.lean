@@ -12,7 +12,7 @@ import GaudisCrypt.Logic.ExpectationFrame
 local game `Gcol` that counts the capacity samples.
 
 Translation:
-* the local module `Gcol` is declared here as in EC, its variable `count` a `global_var`
+* the local module `Gcol` is declared here as in EC, its variable `count` a `module_var`
   (`Gcol.count`); its procedures `Gcol.sample_c`, `Gcol.M`, `Gcol.S` are modules of their own (EC's
   inner modules), `Gcol D` the game with `D` a Lean parameter;
 * `declare module D <: DISTINGUISHER {-C, -PF, -G1, -Gcol.sample_c}`: EC's freshness of the local
@@ -22,12 +22,10 @@ Translation:
 /-!
 ## Translation notes on the declarations
 
-* `clone export Handle as Handle0` clones a theory without parameters: it is `Handle`, opened.
+* `clone export Handle as Handle0` instantiates `G1` together with its oracles and `ConcreteF1`.
 * The local module `Gcol` calls `sample_c` from its inner modules `M`, `S`: these are the modules
   `Gcol.sample_c`, `Gcol.M`, `Gcol.S`, and `Gcol D` the game (with `D` a Lean parameter).
-* The local module `Gcol`'s variable `count` is the lens parameter `Gcol_count` of the local
-  declarations (`Gcol.sample_c`, `Gcol.M`, `Gcol.S`, `Gcol`, `Pr_col`, `G1_col`), fresh by
-  hypothesis; `Pr_G1col` does not mention it (exception E6).
+* Each clone owns its counter `Gcol.count`. The restriction on `D` keeps it private.
 * EasyCrypt's `2^c` (an `int` power, `c > 0`) is `2 ^ c.toNat`; `card` (an `int`) is the
   cardinality cast to `ℤ`.
 -/
@@ -38,12 +36,14 @@ set_option linter.dupNamespace false
 namespace GaudisCrypt.SHA3.Gcol
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
-open GaudisCrypt.SHA3.Handle
+open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
 
 export GaudisCrypt.SHA3.SLCommon (state PRIMITIVE)
 
 variable [SLCommon.Params]
+theory_params
+clone export GaudisCrypt.SHA3.Handle as Handle0
+open Handle0.ConcreteF1 Handle0.ROhandle
 
 theorem c_gt0r : (0 : ℝ) < ((2 ^ c.toNat : ℤ) : ℝ) := by
   positivity
@@ -87,7 +87,7 @@ set_option ec.strict true
 -- procedures' variables at a second (reducibly equal) type, which reads of them do not match.
 
 /-- EC's `Gcol.count`. -/
-global_var Gcol.count : ℤ
+module_var Gcol.count : ℤ
 
 module Gcol.sample_c {
   proc main () : capacity {
@@ -359,7 +359,7 @@ set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, the twelve-variable invariant
 /-- EC's `local equiv G1_col : G1(DRestr(D)).main ~ Gcol.main : ={glob D} ==>
 (G1.bcol{1} => G1.bcol{2}) /\ Gcol.count{2} <= max_size`. -/
-theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
+theorem G1_col : equiv[ G1((DRestr D)).main ~ Gcol(D).main :
     ={glob D} ==> (§G1.bcol{1} → §G1.bcol{2}) ∧ §Gcol.count{2} ≤ max_size ] := by
   -- EC: proc;inline*;wp.
   equiv_proc; stmt_inline*; stmt_wp
@@ -373,7 +373,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
       §C.c{2} ≤ max_size)
   -- EC: + proc;sp 1 1;if=>//;inline G1(DRestr(D)).S.f Gcol.S.f;swap -3.
   · equiv_proc; stmt_sp 1 1; stmt_if!
-    · stmt_inline (G1(DRestr(D)).S.f) (Gcol.S.f); stmt_swap -3
+    · stmt_inline (G1((DRestr D)).S.f) (Gcol.S.f); stmt_swap -3
       -- EC: sp;if;1,3:auto=>/#;swap{1}[1..2]3;sp 1 1.
       stmt_sp; stmt_if
       on_goals 1, 3 => (equiv_auto; auto_close)
@@ -462,7 +462,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
   -- EC: + proc;sp 1 1;if=>//.
   --       inline G1(DRestr(D)).S.fi Gcol.S.fi;swap-3.
   · equiv_proc; stmt_sp 1 1; stmt_if!
-    · stmt_inline (G1(DRestr(D)).S.fi) (Gcol.S.fi); stmt_swap -3
+    · stmt_inline (G1((DRestr D)).S.fi) (Gcol.S.fi); stmt_swap -3
       -- EC: seq 2 2 : (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,
       --                 C.c,C.queries,x0} /\
       --               (G1.bcol{1} => G1.bcol{2}) /\
@@ -515,7 +515,7 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
     on_goals 2 => equiv_auto
     stmt_swap 1; stmt_wp
     -- EC: inline G1(DRestr(D)).M.f Gcol.M.f;sp;wp.
-    stmt_inline (G1(DRestr(D)).M.f) (Gcol.M.f)
+    stmt_inline (G1((DRestr D)).M.f) (Gcol.M.f)
     stmt_sp; stmt_wp
     -- EC: seq 1 1:
     --      (={F.RO.m,G1.mi,G1.paths,G1.m,G1.mhi,G1.chandle,G1.mh,FRO.m,C.c,
@@ -612,15 +612,15 @@ theorem G1_col : equiv[ G1(DRestr(D)).main ~ Gcol(D).main :
 /-- EC's `lemma Pr_G1col &m : Pr[G1(DRestr(D)).main() @ &m : G1.bcol] <=
 max_size%r * ((2*max_size)%r / (2^c)%r)`. -/
 theorem Pr_G1col (m : VariableAssignment) :
-    Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol = true ] ≤
+    Pr[ G1((DRestr D)).main () @ &m : §G1.bcol = true ] ≤
       (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans Pr[Gcol.main()@&m : G1.bcol /\ Gcol.count <= max_size]).
   refine le_trans (b := Pr[ Gcol(D).main () @ &m : §G1.bcol = true ∧ §Gcol.count ≤ max_size ])
     ?_ ?_
   -- EC: + byequiv G1_col=> //#.
-  · byequiv (G1_col D)
+  · byequiv G1_col
   -- EC: apply (Pr_col &m).
-  · exact Pr_col D m
+  · exact Pr_col m
 
 end PROOF
 

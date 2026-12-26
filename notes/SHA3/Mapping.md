@@ -15,7 +15,10 @@ for theories and repeated local names. `SmartCounter` is a directory. The old
 `Pilot` and `FirstPort` split was removed. Look up a theorem in the current Lean
 file before relying on a historical helper name.
 
-The inventory and detailed tables below record multiple stages of the port.
+The [clone inventory](Dependencies.md#non-local-clones-and-nested-theories) gives the current
+hierarchy and identifies the parameterized library definitions.
+
+The detailed tables below record multiple stages of the port.
 Where two tables cover the same source declaration, consult the later proof
 entry. The original tables include removed declarations, including hand-written
 footprint bounds and freshness predicates. Their status describes the proof at
@@ -77,7 +80,7 @@ Lean: `GaudisCrypt/Examples/SHA3/Common.lean`, namespace `GaudisCrypt.SHA3.Commo
 | 78 | lemma | `b0P` |  | `b0P` | done |
 | 85 | lemma | `bits2w_inj_eq` |  | `bits2w_inj_eq` | done |
 | 89 | lemma | `last_drop_all_but_last` |  | `last_drop_all_but_last` | done |
-| 102 | clone export | `PRP` |  | `PRPSec (PRP clone, at D := block × capacity)` | def |
+| 102 | clone export | `PRP` |  | `PRPt (at D := block × capacity)` | def |
 | 105 | clone export | `StrongPRP` |  | `PRPSec` | def |
 | 107 | clone export | `RP` |  | `Perm, dD, dD_ll, PRIMITIVE` | def |
 | 119 | lemma | `needed_blocks0` |  | `needed_blocks0` | done |
@@ -276,13 +279,13 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/SLCommon.lean`, namespace `GaudisC
 | 18 | op | `dstate` |  | `dstate` | def |
 | 20 | clone include | `Indifferentiability` |  | `Indifferentiability` | def |
 | 29 | op | `max_size` |  | `max_size`, `max_ge0` (fields of `Params`) | def |
-| 32 | clone export | `Tuple` |  | `Tuple` | def |
+| 32 | clone export | `Tuple` |  | `TupleBl` | def |
 | 37 | op | `bl_enum` |  | `bl_enum` | def |
 | 38 | op | `bl_univ` |  | `bl_univ` | def |
 | 43 | clone import | `FullRO` |  | `FullRO` | def |
 | 51 | module | `Redo` |  | `Redo` | def |
 | 60 | module | `SqueezelessSponge` |  | `SqueezelessSponge` | def |
-| 84 | clone export | `DProd.ProdSampling` |  | `DProd.ProdSampling` | def |
+| 84 | clone export | `DProd.ProdSampling` |  | `Sample2` | def |
 | 91 | op | `incl` |  | `incl` | def |
 | 97 | type | `handle` |  | `handle` | def |
 | 99 | type | `hstate` |  | `hstate` | def |
@@ -458,7 +461,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Handle.lean`, namespace `GaudisCry
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
 | 10 | clone export | `PROM.FullRO` |  | `ROhandle` (namespace), `FRO.m` | def |
-| 18 | clone export | `ConcreteF` |  | `open ConcreteF` | def |
+| 18 | clone export | `ConcreteF` |  | `ConcreteF1` | def |
 | 20 | module | `G1` |  | `G1.M`, `G1.S` (modules), `G1` (`D` a Lean parameter) | def |
 | 27 | module | `M` | module G1 | `G1.M` | def |
 | 58 | module | `S` | module G1 | `G1.S` | def |
@@ -546,13 +549,13 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gcol.lean`, namespace `GaudisCrypt
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
-| 9 | clone export | `Handle` |  | `open Handle` | def |
+| 9 | clone export | `Handle` |  | `Handle0` | def |
 | 14 | lemma | `c_gt0r` |  | `c_gt0r` | done |
 | 17 | lemma | `c_ge0r` |  | `c_ge0r` | done |
 | 20 | lemma | `eps_ge0` |  | `eps_ge0` | done |
 | 27 | declare module | `D` | section PROOF. | `D` (section variable) | def |
 | 29 | declare axiom | `D_ll` | section PROOF. | `D_ll` (hypothesis) | def |
-| 33 | local module | `Gcol` | section PROOF. | `Gcol.sample_c`, `Gcol.M`, `Gcol.S` (modules), `Gcol` (`D` a Lean parameter); variable: lens `Gcol_count`, E6 | def |
+| 33 | local module | `Gcol` | section PROOF. | `Gcol.sample_c`, `Gcol.M`, `Gcol.S` (modules), `Gcol` (`D` a Lean parameter); variable `module_var Gcol.count` | def |
 | 49 | module | `M` | section PROOF. | `Gcol.M` | def |
 | 78 | module | `S` | section PROOF. | `Gcol.S` | def |
 | 181 | lemma | `card_rng_set` | section PROOF. | `card_rng_set` | done |
@@ -562,13 +565,13 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gcol.lean`, namespace `GaudisCrypt
 | 348 | lemma | `Pr_G1col` | section PROOF. | `Pr_G1col` | done |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SmartCounter/Gcol.lean`, namespace
-`GaudisCrypt.SHA3.Gcol`, over the old `Handle` declarations):
+`GaudisCrypt.SHA3.Gcol`, using `Handle0`):
 
 | EC line | kind | EC name | Lean name | status |
 |---:|---|---|---|---|
 | 27 | declare module | `D` | `declare module D <: DISTINGUISHER {-C, -PF, -G1, -Gcol.sample_c}` | def |
 | 29 | declare axiom | `D_ll` | `variable (D_ll …)` | def |
-| 33 | local module | `Gcol` | `Gcol.sample_c`, `Gcol.M`, `Gcol.S`, `Gcol (D)`; `global_var Gcol.count` | def |
+| 33 | local module | `Gcol` | `Gcol.sample_c`, `Gcol.M`, `Gcol.S`, `Gcol (D)`; `module_var Gcol.count` | def |
 | 199 | local lemma | `Pr_col` | `Pr_col` (EC's `fel … [Gcol.sample_c : …]`) | done |
 | 220 | local equiv | `G1_col` | `G1_col` (EC's script, 8M) | done |
 | 348 | lemma | `Pr_G1col` | `Pr_G1col` | done |
@@ -579,7 +582,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gext.lean`, namespace `GaudisCrypt
 
 | EC line | kind | EC name | context | Lean name | status |
 |---:|---|---|---|---|---|
-| 9 | clone export | `Gcol` |  | `open Gcol` | def |
+| 9 | clone export | `Gcol` |  | `Gcol0` | def |
 | 11 | op | `bad_ext` |  | `bad_ext` | def |
 | 15 | op | `hinvc` |  | `hinvc` | def |
 | 18 | module | `G2` |  | `G2.M`, `G2.S` (functors of `HS`), `G2` (`D` a Lean parameter) | def |
@@ -692,7 +695,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace `Gaud
 | 14 | axiom | `parse_not_valid` |  | `parse_not_valid` (field of `Params`) | def |
 | 17 | axiom | `parse_twice` |  | `parse_twice` (field of `Params`) | def |
 | 19 | axiom | `valid_uniq` |  | not carried over: used by no proof (E15) | exc E15 |
-| 23 | clone export | `Handle` |  | `open Handle` | def |
+| 23 | clone export | `Handle` |  | `Handle0` | def |
 | 25 | module | `DSqueeze` |  | `DSqueeze` | def |
 | 46 | module | `Squeeze` |  | `Squeeze` (Lean function, `T.mk`), `Squeeze.init_` | def |
 | 55 | module | `A` |  | `A` (`D` a Lean parameter; `P` is `SLCommon.DPRIMITIVE`, repackaged with `mk` for `D`) | def |
@@ -720,7 +723,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace `Gaud
 | 393 | local module | `IF2` | section Ideal. | `IF2` | def |
 | 421 | local module | `L3` | section Ideal. | `L3` (Lean function) | def |
 | 425 | local lemma | `lemma1` | section Ideal. | `lemma1` | done |
-| 440 | local lemma | `lemma2` | section Ideal. | `lemma2` | done |
+| 440 | local lemma | `lemma2` | section Ideal. | `inv_L_L3.lemma2` | done |
 | 452 | local lemma | `incl_dom` | section Ideal. | `incl_dom` | done |
 | 461 | local lemma | `lemma3` | section Ideal. | `lemma3` | done |
 | 476 | local equiv | `Ideal_equiv3` | section Ideal. | `Ideal_equiv3` (inner step `IF'_IF2_f`; invariant `L3Inv`; `inv_L_L3.dom_valid` … `set_valid`) | done |
@@ -1073,9 +1076,8 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureHash.lean`, namespace `GaudisCrypt.SHA3.S
 
 Lean: `GaudisCrypt/Examples/SHA3/SecureHash.lean`, namespace `GaudisCrypt.SHA3.SecureHash`.
 
-The EC-fidelity port.  The operators and axioms are the class `Params` (types `outParam`s);
-`clone import OptionIndifferentiability as OIndif with …` is `clone`; `global_var
-Bounder.bounder`; paths `A(FBounder(F(P)), PBounder(P))` as in EC.  The three games' `module`
+The operators and axioms belong to `theory_params`. The clone `OIndif` supplies the interfaces.
+Each instance owns `Bounder.bounder`. The path `A(FBounder(F(P)), PBounder(P))` follows EC.  The three games' `module`
 commands take a 400k budget (the generated `apply_simp` proof normalises the adversary's callee).
 
 | EC line | kind | EC name | context | Lean name | status |
@@ -1090,7 +1092,7 @@ commands take a 400k budget (the generated `apply_simp` proof normalises the adv
 | 21 | axiom | `sampleto_fu` |  | `sampleto_fu` (field of `Params`) | def |
 | 29 | op | `increase_counter` |  | `increase_counter` (field of `Params`) | def |
 | 30 | axiom | `increase_counter_spec` |  | `increase_counter_spec` (field of `Params`) | def |
-| 49 | module | `Bounder` |  | `Bounder` (variable `global_var Bounder.bounder`) | def |
+| 49 | module | `Bounder` |  | `Bounder` (variable `module_var Bounder.bounder`) | def |
 | 56 | module | `FBounder` |  | `FBounder` | def |
 | 72 | module | `PBounder` |  | `PBounder` | def |
 | 95 | module type | `AdvPreimage` |  | `AdvPreimage` | def |
@@ -1146,10 +1148,8 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Sec
 
 ### EC-fidelity pilot (`notes/SHA3/Refactor.md`)
 
-The same file in EC's shape, in three files (one in EC).  Theory: `class Params (from to :
-outParam Type)` (the operators and axioms); module variables: `global_var`s (`Counter.c`,
-`Bounder.bounder`, `RO.m`, `FRO.m`, the local modules' `SecondPreimage2.m2`, `D1.m1`); `declare
-module A <: … {-…}` (`Logic/DeclareModule.lean`, representability derived: no E2); E6 retired;
+The operators and axioms belong to `theory_params`. Each clone owns its
+`Counter.c`, `Bounder.bounder`, the maps of `RO`, `SecondPreimage2.m2` and `D1.m1`.
 E8 reduced to `[Countable «from»]` (`[Countable «to»]` for `RO_LRO_D`).  EC's `fel` is the
 tactic `fel` (`Logic/FelTactic.lean`), EC's five-bound `seq` is `phoare_seq`
 (`Logic/PHoareSeq.lean`), EC's `call (: P ==> Q)`/`byphoare (: P ==> _)` are
@@ -1162,8 +1162,8 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureRO.lean`, namespace `GaudisCrypt.SHA3.Sec
 | 7 | type | `from` |  | `«from»`, `«to»` (explicit for module types, implicit after) | def |
 | 9 | op | `sampleto` |  | `Params.sampleto` (exported, like the other operators and axioms) | def |
 | 18 | clone | `PROM.FullRO as RO` |  | `RO`, `RO.LRO`, `FRO`, `RO.m`, `FRO.m`, `RO_LRO_D` (the clone's lemma, side conditions found) | def |
-| 32 | module | `Counter` |  | `Counter` (variable `global_var Counter.c`) | def |
-| 44 | module | `Bounder` |  | `Bounder` (variable `global_var Bounder.bounder`) | def |
+| 32 | module | `Counter` |  | `Counter` (variable `module_var Counter.c`) | def |
+| 44 | module | `Bounder` |  | `Bounder` (variable `module_var Bounder.bounder`) | def |
 | 73 | module | `Preimage` |  | `Preimage` | def |
 | 89 | declare module | `A` | section Preimage. | `declare module A <: AdvPreimage «from» «to» {-RO, -Preimage}` | def |
 | 112 | lemma | `RO_is_preimage_resistant` | section Preimage. | `RO_is_preimage_resistant` | done |
@@ -1226,9 +1226,9 @@ Lean: `GaudisCrypt/Examples/SHA3/SecureORO.lean`, namespace `GaudisCrypt.SHA3.Se
 
 Lean: `GaudisCrypt/Examples/SHA3/SecureORO.lean`, namespace `GaudisCrypt.SHA3.SecureORO`.
 
-The EC-fidelity port, as the pilot `SecureRO`: the operators and axioms are the class `Params`;
+The operators and axioms belong to `theory_params`, as in `SecureRO`.
 `clone import PROM.FullRO as RO` the clone's `RO.m`, `FRO.m`, `RO`, `RO.LRO`, `FRO`, `RO_LRO_D`;
-module variables `global_var Bounder.bounder`, `module_var Preimage2.hash`,
+module variables `module_var Bounder.bounder`, `module_var Preimage2.hash`,
 `module_var SecondPreimage2.m2`, `module_var D1.m1` (E6 retired); `declare module A <: … {-…}`
 with the local modules' variables in the restriction (EC's freshness).  Each lemma is one proof,
 as EC's: EC's `call (_ : ={glob A, …})` is `equiv_call (_ : ={…})`, `fel` the tactic `fel`, EC's
@@ -1241,7 +1241,7 @@ last goals' `rcondt`/`swap`/`case` the conditionals split by `split_ifs`.
 | 18 | clone import | `PROM.FullRO as RO` |  | `RO`, `RO.LRO`, `FRO`, `RO.m`, `FRO.m`, `RO_LRO_D` | def |
 | 29 | module type | `RF` |  | `RF_T` (E3) | def |
 | 35 | module | `RF` |  | `RF` (aliases call-wrapped, E5) | def |
-| 45 | module | `Bounder` |  | `Bounder` (`sample` call-wrapped, E5; variable `global_var Bounder.bounder`) | def |
+| 45 | module | `Bounder` |  | `Bounder` (`sample` call-wrapped, E5; variable `module_var Bounder.bounder`) | def |
 | 63 | module type | `Oracle` |  | `Oracle` (with `Oracle.holes`, `Oracle.ext`) | def |
 | 71 | module | `Preimage` |  | `Preimage` | def |
 | 84 | declare module | `A` | section Preimage. | `declare module A <: AdvPreimage {-RO, -Preimage, -Preimage.Preimage2}` | def |
@@ -1347,7 +1347,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3Security.lean`, namespace `GaudisCrypt.SHA3
 | 40 | lemma | `doutE1` |  | `doutE1` | done |
 | 62 | module | `CSetSize` |  | `CSetSize` (alias call-wrapped, E5) | def |
 | 71 | module | `FSetSize` |  | `FSetSize` (alias call-wrapped, E5) | def |
-| 80 | clone import | `IndifRO_is_secure` |  | `S` (namespace of abbreviations and `global_var`s, opened; `realize`s: `S.axioms`, done) | def |
+| 80 | clone import | `IndifRO_is_secure` |  | `S` (clone with `proof *`, opened) | def |
 | 103 | module | `FGetSize` |  | `FGetSize` | def |
 | 111 | module | `SimSetSize` |  | `SimSetSize` (`Module.comp`) | def |
 | 113 | module | `DFSetSize` |  | `DFSetSize` | def |
@@ -1446,14 +1446,14 @@ Status (2026-11-06): complete, no `sorry`.
 | 41 | axiom | `to_listK` |  | `Params.to_listK` | def |
 | 43 | axiom | `dout_equal_dlist` |  | `Params.dout_equal_dlist` | def |
 | 45 | lemma | `doutE1` |  | `doutE1` | done |
-| 88 | clone import | `SecureORO` |  | `SORO` (namespace of abbreviations and `global_var`s; `realize`s: `SORO.axioms`, done) | def |
-| 105 | clone import | `SecureHash` |  | `SH` (namespace of abbreviations and `global_var`s; `realize`s: `SH.axioms`, done) | def |
+| 88 | clone import | `SecureORO` |  | `SORO` (clone with `proof *`, opened) | def |
+| 105 | clone import | `SecureHash` |  | `SH` (clone with `proof *`, opened) | def |
 | 143 | module | `FSetSize` |  | `FSetSize` (`init` call-wrapped, E5; `FSetSize.get`) | def |
 | 154 | module | `DFSetSize` |  | `DFSetSize` | def |
 | 164 | module | `FIgnoreSize` |  | `FIgnoreSize` | def |
 | 173 | module | `OSponge` |  | `OSponge` (`Module.comp`) | def |
 | 177 | clone import | `Program` |  | `PBool.LoopSnoc.sample` | def |
-| 182 | clone import | `FullRO` |  | `Eager` (namespace of abbreviations and `global_var`s) | def |
+| 182 | clone import | `FullRO` |  | `Eager` (clone of `PROM.FullRO`) | def |
 | 192 | declare module | `A` | section Preimage. | `A` (parameter, with `hA`, `_hAd`) | def |
 | 194 | local module | `FInit` | section Preimage. | `Preimage.FInit` (aliases call-wrapped, E5) | def |
 | 199 | local module | `PInit` | section Preimage. | `Preimage.PInit` (aliases call-wrapped, E5) | def |

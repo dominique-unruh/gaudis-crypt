@@ -15,7 +15,7 @@ Translation (as the pilot `SecureRO`'s):
 * a cloneable theory (`Syntax/Theory.lean`): its types are section variables, its operators and
   axioms the fields of `theory_params`, so they are written without types, as in EC;
 * `clone import OptionIndifferentiability as OIndif with …` is `clone`;
-* `Bounder.bounder` is a `global_var`; EC's paths `A(FBounder(F(P)), PBounder(P))` are terms, the
+* `Bounder.bounder` belongs to each clone; EC's paths `A(FBounder(F(P)), PBounder(P))` are terms, the
   subtyping `OPRIMITIVE <: ODPRIMITIVE` a coercion on the arguments;
 * the games' results `m1 <> m2 /\ exists y, …` are decided classically, as EC's logic is;
 * EC's commented-out `PROM.GenEager` clone and module type `RF` are left out.
@@ -42,7 +42,7 @@ theory_params where
 clone import GaudisCrypt.SHA3.OptionIndifferentiability as OIndif with
   type p <- block, type f_in <- «from», type f_out <- «to»
 
-global_var Bounder.bounder : ℤ
+module_var Bounder.bounder : ℤ
 
 module Bounder {
   proc init () : Unit {

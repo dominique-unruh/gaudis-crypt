@@ -26,12 +26,20 @@ matching local hypothesis at reducible transparency, then uses the restriction
 solver before general instance search. This avoids evaluating long unions of
 variable names just to compare two declarations.
 
-**[Theory cloning](../../GaudisCrypt/Syntax/Theory.lean#L1012).**
+**[Theory cloning](../../GaudisCrypt/Syntax/Theory.lean#L1050).**
 Each `clone` command indexes its aliases by the original declaration name.
 Rewriting a constant application now needs one lookup followed by the same
 argument checks. The persistent registry and declaration order are unchanged.
 The [SHA-3 benchmark](TacticReview.md#2026-12-24--clone-lookup-experiment)
 measured a 22-second saving across the 40 targets.
+
+**[Variable names](../../GaudisCrypt/Language/Variables.lean#L552).**
+The kernel checks literal keys and [prefix lengths](../../GaudisCrypt/Syntax/ClonePath.lean)
+on explicit character lists. [Clone paths](../../GaudisCrypt/Syntax/Theory.lean#L485)
+use the same lists to prove concatenation, keeping any abstract suffix intact.
+The name encoding and the generated instance types are unchanged. In a
+[nested-clone prototype](TacticReview.md#2026-12-26--variable-name-proofs),
+the outer clone took 1.86 seconds, down from 38.32 seconds.
 
 **[Fresh variables](../../GaudisCrypt/Logic/FreshVariable.lean).**
 `VariableName.named` constructs a typed variable from a string.
@@ -61,7 +69,8 @@ expression.
 
 ## Verification
 
-All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 60 regression targets
-built. Lean reported only `propext`, `Classical.choice`, and `Quot.sound` for
+All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 63 regression targets
+including BR93 and Pedersen built. Lean reported only `propext`,
+`Classical.choice`, and `Quot.sound` for
 29 checked results, including the final security theorems. Lean also confirmed
 that the elaborator generated both `Gcol.globals_eq` and `G2.globals_eq`.

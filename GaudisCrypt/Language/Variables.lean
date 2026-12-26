@@ -541,6 +541,18 @@ instance Lens.IsGlobalVar.instDisjoint {T U : Type} (x : Lens T VariableAssignme
     [hy : Lens.IsGlobalVar y w] [VariableName.NameNe v w] : Lens.Disjoint x y :=
   hx.disjoint hy VariableName.ne_of_nameNe
 
+private theorem encode_of_list (cs : List Char) (k : Nat) (h : k = VariableName.encodeChars cs) :
+    k = VariableName.encode (String.ofList cs) := by
+  simpa only [VariableName.encode, String.toList_ofList] using h
+
+open Lean in
+/-- Prove the key of a literal name using its explicit character list `cs` and numeric key
+`k`. The kernel checks the encoding on the list and identifies `String.ofList cs` with the
+literal. This avoids evaluating `String.toList` in the kernel for long clone paths. -/
+def VariableName.mkKeyProof (cs k : Expr) : Expr :=
+  let refl := mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Nat) k
+  mkApp3 (mkConst ``encode_of_list) cs k refl
+
 open Lean Elab Command in
 /-- `variable_name_key_theorem x.key_eq "N.x"`: the theorem `k = VariableName.encode "N.x"`, `k`
 the key's literal, added as it stands: with none of the section's variables (a theorem would take
@@ -549,10 +561,9 @@ elab "variable_name_key_theorem " kx:ident n:str : command => do
   let s := n.getString
   let k := mkNatLit (VariableName.encode s)
   let nat := mkConst ``Nat
-  let ty := mkApp3 (mkConst ``Eq [levelOne]) nat k
+  let ty := mkApp3 (mkConst ``Eq [Level.one]) nat k
     (mkApp (mkConst ``VariableName.encode) (mkStrLit s))
-  -- the kernel evaluates `encode "N.x"`, once
-  let pf := mkApp2 (mkConst ``Eq.refl [levelOne]) nat k
+  let pf := VariableName.mkKeyProof (toExpr s.toList) k
   let name := (← getCurrNamespace) ++ kx.getId
   liftCoreM <| addDecl (.thmDecl { name, levelParams := [], type := ty, value := pf })
 

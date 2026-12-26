@@ -50,7 +50,8 @@ distribution packages. See [E15](Exceptions.md#e15-two-unused-axioms-on-parse-ar
   for state owned by each clone. Repeated clones at the same types can still
   have different operators and state. Project-wide parameters such as
   `SLCommon.Params` remain classes. Use the actual clone's name to disambiguate
-  procedures and operators.
+  procedures and operators. See the [clone inventory](Dependencies.md#non-local-clones-and-nested-theories)
+  for both copies of `Handle0` and their nested theories.
 - **Modules.** A one-procedure module is a record. Pass its field, for example
   `RODist.distinguish(D)`, when a library expects a callback. Use procedure
   aliases for aliases in the source. A concrete module with extra helper

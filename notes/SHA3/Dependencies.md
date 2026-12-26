@@ -29,3 +29,42 @@ proof/SHA3OSecurity.ec                 <- Common.ec, SHA3_OIndiff.ec, SLCommon.e
 EasyCrypt standard-library theories `require`d directly:
 
 `AdvAbsVal`, `AllCore`, `BitEncoding`, `BitWord`, `Bool`, `Core`, `DBool`, `DList`, `DProd`, `Dexcepted`, `Distr`, `FMap`, `FSet`, `FelTactic`, `FinType`, `Int`, `IntDiv`, `List`, `Monoid`, `Mu_mem`, `PROM`, `PRP`, `Real`, `Ring`, `StdBigop`, `StdOrder`, `StdRing`, `Strong_RP_RF`
+
+## Non-local clones and nested theories
+
+The 21 security files contain 36 non-local clone commands. Each row gives the
+enclosing theory and the names introduced there. The three included copies of
+`Indifferentiability` and the inclusion of `EagerCore` have no child name.
+The separate nested theories are `SLCommon.Prefix` and `Sponge.HybridIRO`.
+
+| Enclosing theory | Source theory → name in the port |
+| --- | --- |
+| `Common` | `BitWord` → `Capacity`, `Block` · `PRP` → `PRPt` · `PRPt.StrongPRP` → `PRPSec` · `PRPt.RP` → `Perm` |
+| `SLCommon` | `Indifferentiability` included · `Tuple` → `TupleBl` · `FullRO` → `F` · `DProd.ProdSampling` → `Sample2` |
+| `Handle` | `FullRO` → `ROhandle` · `ConcreteF` → `ConcreteF1` |
+| `Gcol` | `Handle` → `Handle0` |
+| `Gext` | `Gcol` → `Gcol0` · `ROhandle.FullEager.EagerCore` included |
+| `BlockSponge` | `Indifferentiability` included · `IRO` → `BIRO` |
+| `Gconcl_list` | `Handle` → `Handle0` · `IRO` → `BIRO2` · `SLCommon.F` → `F2` |
+| `Sponge` | `Indifferentiability` included · `IRO` → `BIRO` |
+| `Sponge.HybridIRO` | `Program` → `Prog` |
+| `SHA3_OIndiff` | `OptionIndifferentiability` → `OIndif` |
+| `SecureHash` | `OptionIndifferentiability` → `OIndif` |
+| `SecureRO`, `SecureORO` | `FullRO` → `RO` in each |
+| `IndifRO_is_secure` | `SecureRO` → `SRO` · `Indifferentiability` → `Indiff0` |
+| `SHA3Security` | `IndifRO_is_secure` → `S` · `Program` → `Preimage.Prog`, `SecondPreimage.Prog2`, `Collision.Prog3` |
+| `SHA3OSecurity` | `SecureORO` → `SORO` · `SecureHash` → `SH` · `Program` → `PBool` · `FullRO` → `Eager` |
+
+Gaudí uses `clone` for 31 of these edges. Four stateless library instantiations
+use the library's parameterized definitions under the source names
+`Capacity`, `Block`, `TupleBl` and `Sample2`. In Gaudí's PROM library,
+`EagerCore` is a section of `FullEager`. `Gext` exports its procedures from the
+existing `ROhandle` and supplies the losslessness proof where it uses the lemma.
+
+The game hops through `Gext.Real_G2` share `Gext.Gcol0.Handle0`. The copy
+`Gconcl_list.Handle0` owns different maps, including those of its nested
+`ConcreteF1` and `ROhandle`. The restrictions inherited from `Gconcl.Real_Ideal`
+refer to the first copy. [CloneSectionsTest](../../GaudisCrypt/Examples/SHA3/CloneSectionsTest.lean)
+checks both paths and the counters of repeated security-theory clones.
+
+Local clones still follow the conventions in [E13](Exceptions.md#e13--freshness-of-the-local-clone-in-gconcl).

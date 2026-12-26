@@ -203,14 +203,13 @@ clone include GaudisCrypt.SHA3.Indifferentiability with
 /-! ## The ideal functionality: `clone import IRO as BIRO with type from <- bool list,
 type to <- bool, op valid <- valid_toplevel, op dto <- dbool` -/
 
-clone GaudisCrypt.SHA3.IRO as BIRO with
+clone import GaudisCrypt.SHA3.IRO as BIRO with
   type «from» <- List Bool, type «to» <- Bool,
   op valid <- fun bs => decide (valid_toplevel bs), op dto <- dbool
 
 -- strict mode: a tactic fallback is an error (`notes/SHA3/TacticReview.md`, step 3)
 set_option ec.strict true
 
-open GaudisCrypt.SHA3.Sponge.BIRO
 
 /-! ## The sponge construction (EC l. 28–127) -/
 

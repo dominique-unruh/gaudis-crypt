@@ -148,6 +148,31 @@ example : Lens.IsGlobalVar D.C.M.x (VariableName.mk
     "GaudisCrypt.TheoryTest.T.M.x/GaudisCrypt.TheoryTest.B.C/GaudisCrypt.TheoryTest.D" ℕ) :=
   inferInstance
 
+-- Count characters, including multibyte ones, in both the symbolic prefix and the
+-- closed path. The instance must still name exactly the slot that the clone declares.
+namespace Uδ
+theory_params
+module_var M.ξ : Bool
+end Uδ
+
+namespace Wδ
+theory_params
+clone Uδ as I₁
+clone Uδ as I₂
+example : Lens.Disjoint I₁.M.ξ I₂.M.ξ := inferInstance
+end Wδ
+
+clone Wδ as O₁
+clone Wδ as O₂
+example : Lens.IsGlobalVar O₁.I₁.M.ξ
+    (@VariableName.mk
+      "GaudisCrypt.TheoryTest.Uδ.M.ξ/GaudisCrypt.TheoryTest.Wδ.I₁/GaudisCrypt.TheoryTest.O₁"
+      Bool _ _ O₁.I₁.M.ξ.key_eq) := inferInstance
+example : Lens.Disjoint O₁.I₁.M.ξ O₂.I₁.M.ξ := inferInstance
+example : True := by
+  fail_if_success have : Lens.Disjoint O₁.I₁.M.ξ O₁.I₁.M.ξ := inferInstance
+  trivial
+
 /-! ## A declaration's section variables are recorded where it is declared -/
 
 namespace R

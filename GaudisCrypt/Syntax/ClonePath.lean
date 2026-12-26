@@ -52,18 +52,23 @@ theorem key_append (p c : String) {P L : Nat} (hP : P = VariableName.encode p)
     P + (BP L) * VariableName.encode c = VariableName.encode (p ++ c) := by
   rw [encode_append, hP, hL, Nat.pow_eq]
 
+private theorem length_of_list (cs : List Char) (n : Nat) (h : n = cs.length) :
+    n = (String.ofList cs).toList.length := by
+  simpa only [String.toList_ofList] using h
+
 open Lean Meta in
 /-- The theorem `name : ∀ c, P + 0x110000 ^ L * encode c = encode (p ++ c)`, `P` and `L` the
-literals of `p`: the key proof of every slot `p ++ c`.  A theorem of its own, checked once by the
-kernel: with `key_append … rfl rfl` in the slot itself, every check of an instance about the slot
-evaluates `encode p` and `p.length` again (50 ms for a name of 40 characters). -/
+literals of `p`. Prove both the key and length on the same explicit character list once,
+then reuse the theorem for every instantiation of the slot. -/
 def addPrefixKeyTheorem (name : Name) (p : String) : MetaM Unit := do
-  let nat := mkConst ``Nat
+  let chars := toExpr p.toList
   let P := mkNatLit (VariableName.encode p)
   let L := mkNatLit p.toList.length
-  let refl (n : Expr) := mkApp2 (mkConst ``Eq.refl [Level.one]) nat n
+  let keyPf := VariableName.mkKeyProof chars P
+  let lenPf := mkApp3 (mkConst ``length_of_list) chars L
+    (mkApp2 (mkConst ``Eq.refl [Level.one]) (mkConst ``Nat) L)
   let val := Expr.lam `c (mkConst ``String)
-    (mkAppN (mkConst ``ClonePath.key_append) #[mkStrLit p, .bvar 0, P, L, refl P, refl L])
+    (mkAppN (mkConst ``ClonePath.key_append) #[mkStrLit p, .bvar 0, P, L, keyPf, lenPf])
     .default
   let ty ← inferType val
   addDecl (.thmDecl { name, levelParams := [], type := ty, value := val })

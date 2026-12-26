@@ -49,7 +49,7 @@ Translation:
 namespace GaudisCrypt.SHA3.Gconcl_list
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.Handle
+open GaudisCrypt.SHA3.SLCommon.Prefix
 open GaudisCrypt.SHA3.BlockSponge (format parse formatK parseK Last Sponge)
 
 export GaudisCrypt.SHA3.SLCommon (state max_size)
@@ -81,6 +81,9 @@ theorem parse_not_valid (x : List block) : valid (parse x).1 = false →
 theorem parse_twice (p : List block) (n : ℤ) (x : List block) :
     (p, n) = parse x → ∀ i, 0 < i ∧ i ≤ n → parse (format p i) = (p, i) :=
   Params.parse_twice p n x
+
+-- This copy of Handle is independent of Gext.Gcol0.Handle0, used by Gconcl.Real_Ideal.
+clone export GaudisCrypt.SHA3.Handle as Handle0
 
 /-! ## The squeezing functionality and the distinguisher's adapter -/
 
@@ -194,7 +197,7 @@ set_option ec.strict true
 * GAP 2: EC's `auto` takes a one-sided sampling of a lossless distribution (`r <$ dout`) as
   lossless; ours does since 2026-11-22 (`@[ec_lossless]`: `bdistr_expected_one`,
   `cdistr_expected_one`).  Left: a `conseq`'s postcondition closed by `ec_progress` (EC's `smt`
-  with `dunifin_ll`) keeps `bdistr`'s mass: `lossless_simp`, `exact bdistr_expected_one` (two
+  with `dunifin_ll`) keeps `bdistr`'s mass: `lossless_simp`, `exact Handle0.bdistr_expected_one` (two
   places).
 * (GAP 3, fixed: after `sp`, `hoare_auto`'s `skip` simplifies the reads through writes before it
   generalizes the reads, so a test's reads and the precondition's are the same values.)
@@ -498,10 +501,8 @@ theorem get_eq_some_oget {m : FMap (List block) block} {x : List block} (h : FMa
   obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp h
   rw [hv]; rfl
 
-omit [BlockSponge.Params] [Params] in
-/-- `bdistr` is lossless, as an expectation. -/
-@[ec_lossless] theorem bdistr_expected_one : bdistr.expected (fun _ => (1 : ENNReal)) = 1 :=
-  (is_lossless_iff_expected bdistr).mp BitWord.dunifin_ll
+-- The Handle clone already proves losslessness of the block distribution.
+attribute [ec_lossless] Handle0.bdistr_expected_one
 
 omit [BlockSponge.Params] [Params] in
 theorem format_ne_nil {p : List block} (hp : p ≠ []) (k : ℤ) : format p k ≠ [] := by
@@ -1097,7 +1098,8 @@ theorem lemma1 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) (
   -- EC: + smt(mem_set parseK formatK).
   · smt_close [FMap.mem_set, parseK, formatK, valid]
 
-theorem lemma2 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) :
+-- Handle0 also exports a lemma2. Qualify this one by its invariant for the SMT hints.
+theorem inv_L_L3.lemma2 (m1 m2 m3 : FMap (List block) block) (p : List block) (i : ℤ) :
     inv_L_L3 m1 m2 m3 → valid p = true → 0 < i → FMap.dom m1 (format p i) →
     FMap.dom m2 (format p i) := by
   -- EC: move=>INV0 p_valid i_gt0 domE1;have[]add_maps valid_dom nvalid_dom:=INV0.
@@ -1270,7 +1272,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
         have hpv : parse x₂.1 = (x₂.1, 1) :=
           parse_valid _ (by simpa [valid] using ‹valid x₂.1 = true›)
         simp only [hpv] at *
-      · exact absurd (lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› one_pos
+      · exact absurd (inv_L_L3.lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› one_pos
           ‹FMap.dom m₁ _›) ‹¬ FMap.dom F_RO_m₂ _›
       · exact absurd ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl ‹FMap.dom F_RO_m₂ _›))
           ‹¬ FMap.dom m₁ _›
@@ -1335,7 +1337,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
         · stmt_rcondf{1} 2
           on_goals 2 => stmt_rcondf{2} 2
           · ec_auto
-          · ec_auto; smt_close [incl_dom, lemma2]
+          · ec_auto; smt_close [incl_dom, inv_L_L3.lemma2]
           ec_auto; ec_close
         -- EC: by rcondt{1}2;2:rcondt{2}2;auto;smt(lemma2 incl_dom lemma1).
         stmt_rcondt{1} 2
@@ -1370,7 +1372,8 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       · ec_auto; ec_prep
         have hpv := hparse _ ‹valid _ = true›
         simp only [hpv] at *
-        simpa using lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› one_pos ‹FMap.dom _ _›
+        simpa using inv_L_L3.lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› one_pos
+          ‹FMap.dom _ _›
       ec_auto; ec_progress
       exact inv_L_L3.get_valid ‹_› (by rw [hparse _ ‹valid x₂.1 = true›]; assumption)
     -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
@@ -1489,7 +1492,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
         on_goals 2 => stmt_rcondf{2} 2
         · ec_auto
         · ec_auto; ec_prep
-          simpa using lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› (by omega)
+          simpa using inv_L_L3.lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› (by omega)
             ‹FMap.dom _ _›
         ec_auto; ec_progress
       -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
@@ -1838,7 +1841,7 @@ theorem equiv_L3_L4 :
     --     GAP 2)
     case post =>
       ec_progress
-      · exact bdistr_expected_one
+      · exact Handle0.bdistr_expected_one
       · have h := ‹∀ j : ℤ, 1 ≤ j ∧ j ≤ _ + 1 + 1 → FMap.dom SLCommon_F_RO_m₂ _› j
           ⟨‹1 ≤ j›, ‹j ≤ _›⟩
         rwa [parseK _ _ (by omega) (by simpa [valid] using ‹valid p0₂1 = true›)] at h
@@ -4244,10 +4247,11 @@ theorem dstate1E_toReal (x : state) :
 -- their sections or defined after `D`'s restriction is checked)
 declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCommon.F.RO,
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
@@ -4340,10 +4344,11 @@ open GaudisCrypt.EC.AdvAbsVal (Neg_main Neg_A_Pr_minus)
 -- built from a declared one in `SHA3Indiff`)
 declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCommon.F.RO,
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
 module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
@@ -4942,7 +4947,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     · stmt_rcondt{2} 2
       · intro σ₁; ec_auto
       -- EC: - by auto=> />; smt(incl_upd_nin).
-      ec_auto; smt_close [GaudisCrypt.SHA3.Handle.incl_upd_nin]
+      ec_auto; smt_close [Handle0.incl_upd_nin]
     · stmt_rcondf{2} 2
       · intro σ₁; ec_auto
       -- EC: by auto; smt(DBlock.dunifin_ll).
@@ -5081,10 +5086,11 @@ section Real_Ideal
 declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCommon.F.RO,
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m, -Simulator,
   -Simplify_Simulator.IRO2.RO.m, -Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
 variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),

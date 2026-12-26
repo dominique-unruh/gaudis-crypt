@@ -77,8 +77,8 @@ Porting notes and resolved issues
 
 * The file-level abstract type `f_out`, operators `size_out`, `sigma`, `dout`, `to_list`,
   `of_list` and their axioms are the parameter class `Params` (as `Common.Params`).
-* `clone import IndifRO_is_secure as S with …` is the namespace `S` of abbreviations, opened.  The
-  clone declares its module variables (`S.SRO.RO.RO.m` …); its `realize`s are `S.axioms`.
+* `clone IndifRO_is_secure as S` discharges EC's realizations with `proof *`. The separate
+  `open S` keeps the names in scope after the clone's local heartbeat setting ends.
 * `CSetSize(F)(P)`, `FSetSize(F)` alias `init` and are applied to module parameters, as
   `DSetSize(D)(F)(P) = D(DFSetSize(F), P)` aliases `distinguish`: EC's aliases (`proc f = c;`).
   `SimSetSize(S)(F) = S(FGetSize(F))` is `Module.comp S FGetSize`.
@@ -218,7 +218,7 @@ theorem invmC (m mi : FMap state state) : invm m mi ↔ invm mi m :=
 
 theorem useful (m mi : FMap state state) (a : state) :
     invm m mi → ¬ FMap.dom m a → is_lossless (dexcepted (dprod bdistr cdistr) (FMap.rng m)) :=
-  fun _ h => ConcreteF.Switching.excepted_lossless m ⟨a, h⟩
+  fun _ h => Gconcl_list.Handle0.ConcreteF1.Switching.excepted_lossless m ⟨a, h⟩
 
 clone import DList.Program as Prog with type t <- Bool, op d <- dbool
 
@@ -754,10 +754,11 @@ declare module A <: SRO.AdvPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Per
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -995,10 +996,11 @@ declare module A <: SRO.AdvSecondPreimage {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -1399,10 +1401,11 @@ declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Pe
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
@@ -1790,10 +1793,11 @@ declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Pe
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
 variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)

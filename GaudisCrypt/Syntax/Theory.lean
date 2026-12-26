@@ -470,6 +470,34 @@ elab_rules : command
 
 /-! ## Cloning a cloneable theory -/
 
+-- Check concatenation on character lists too. Inside a theory the final suffix is
+-- symbolic, so only the literal prefix can be combined.
+private theorem joinClosed (a b : List Char) (t : String) (h : t = String.ofList b) :
+    String.ofList a ++ t = String.ofList (a ++ b) := by
+  rw [h, String.ofList_append]
+
+private theorem joinOpen (a b : List Char) (t c : String) (h : t = String.ofList b ++ c) :
+    String.ofList a ++ t = String.ofList (a ++ b) ++ c := by
+  rw [h, String.ofList_append, String.append_assoc]
+
+/-- Normalize the literal parts of a clone path. The final suffix, when present,
+    is the enclosing theory's clone-name variable. -/
+private def joinPath? (e : Expr) (suffix : Option Expr) : Option (List Char × Expr) := do
+  let refl (v : Expr) := mkApp2 (Lean.mkConst ``Eq.refl [Level.one]) (Lean.mkConst ``String) v
+  if let .lit (.strVal s) := e then
+    guard suffix.isNone
+    return (s.toList, refl e)
+  guard (e.isAppOfArity ``HAppend.hAppend 6 || e.isAppOfArity ``ClonePath.sub 2)
+  let .app (.app _ (.lit (.strVal a))) t := e | none
+  if suffix == some t then return (a.toList, refl e)
+  let (b, h) ← joinPath? t suffix
+  let xs := toExpr a.toList
+  let ys := toExpr b
+  let pf := match suffix with
+    | none => mkApp4 (Lean.mkConst ``joinClosed) xs ys t h
+    | some c => mkApp5 (Lean.mkConst ``joinOpen) xs ys t c h
+  return (a.toList ++ b, pf)
+
 /-- The instance `Lens.IsGlobalVar` of a clone's module variable `av` (an alias of the
 theory's, whose slot is named `p ++ cloneName`) at the clone's name: the literal `m` (key
 theorem `kx`), at top level; inside a cloneable theory, the name `tail ++ cloneName` (that
@@ -501,20 +529,27 @@ def addSlotInstance (av : Name) (p : String) (nested : Option (String × String)
           ← mkAppM ``HMul.hMul #[pow, mkApp (Lean.mkConst ``VariableName.encode) pc]]
         let hk := mkApp (Lean.mkConst kx) pc
         let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[name, T, i, key, hk]
-        let nStated ← mkAppM ``HAppend.hAppend #[mkStrLit p,
-          ← mkAppM ``HAppend.hAppend #[mkStrLit a, pc]]
-        let h₁ ← mkEqSymm (mkAppN (Lean.mkConst ``String.append_assoc)
-          #[mkStrLit p, mkStrLit a, pc])
-        let lhs ← mkAppM ``HAppend.hAppend #[mkStrLit p, mkStrLit a]
-        let dec ← mkDecideProof (← mkEq lhs (mkStrLit tail))
-        let f ← withLocalDeclD `t (Lean.mkConst ``String) fun t => do
-          mkLambdaFVars #[t] (← mkAppM ``HAppend.hAppend #[t, pc])
-        let h₂ ← mkCongrArg f dec
-        pure (v', ← mkEqTrans h₁ h₂, nStated)
+        if let some (_, h) := joinPath? n (some pc) then
+          pure (v', h, n)
+        else
+          -- Keep the general proof for expressions outside the literal path syntax.
+          let nStated ← mkAppM ``HAppend.hAppend #[mkStrLit p,
+            ← mkAppM ``HAppend.hAppend #[mkStrLit a, pc]]
+          let h₁ ← mkEqSymm (mkAppN (Lean.mkConst ``String.append_assoc)
+            #[mkStrLit p, mkStrLit a, pc])
+          let lhs ← mkAppM ``HAppend.hAppend #[mkStrLit p, mkStrLit a]
+          let dec ← mkDecideProof (← mkEq lhs (mkStrLit tail))
+          let f ← withLocalDeclD `t (Lean.mkConst ``String) fun t => do
+            mkLambdaFVars #[t] (← mkAppM ``HAppend.hAppend #[t, pc])
+          let h₂ ← mkCongrArg f dec
+          pure (v', ← mkEqTrans h₁ h₂, nStated)
       | none, some m =>
         let k := mkNatLit (VariableName.encode m)
         let v' := mkAppN (Lean.mkConst ``VariableName.mk) #[mkStrLit m, T, i, k, Lean.mkConst kx]
-        pure (v', ← mkDecideProof (← mkEq n (mkStrLit m)), n)
+        let h ← match joinPath? n none with
+          | some (_, h) => pure h
+          | none => mkDecideProof (← mkEq n (mkStrLit m))
+        pure (v', h, n)
       | none, none => throwError "clone: addSlotInstance"
     unless ← isDefEq n nStated do throwError "clone: the slot of {av} is not named {nStated}"
     let pf := mkAppN (Lean.mkConst ``ClonePath.isGlobalVar_of_name_eq)

@@ -91,7 +91,7 @@ module RF using (R : RO_T) : RF_T {
   proc sample = R.sample;
 }
 
-global_var Bounder.bounder : ℤ
+module_var Bounder.bounder : ℤ
 
 -- EC's `module Bounder (F : RF) : RF`, with its alias `proc sample = F.sample`
 module Bounder using (F : RF_T) : RF_T {

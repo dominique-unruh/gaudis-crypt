@@ -416,7 +416,10 @@ with EC's `seq 2 2` and `while` for `BlockGen.loop` against `LoopSnoc.sample`, t
 ## E13 — Freshness of the local clone in `Gconcl`
 
 The current `declare module D` in `Gconcl.lean` lists the additional globals
-to exclude. The callers carry the corresponding exclusions through their module
+to exclude. The ordinary clones now own their maps. In particular,
+`Gext.Gcol0.Handle0` is separate from `Gconcl_list.Handle0`. The local
+`Gext0` is still represented by opening `Gext`, so the first copy must
+remain outside the adversary's globals. The callers carry the corresponding exclusions through their module
 binders. This preserves a source-level freshness requirement while making the
 exclusions visible in the Lean theorem type. The older predicates below no
 longer occur in the public statements.

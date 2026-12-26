@@ -16,6 +16,10 @@ import GaudisCrypt.Logic.ECIf
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ECWhileRel
 import GaudisCrypt.Logic.ECLoop
+import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
+import GaudisCrypt.Examples.SHA3.SecureRO
+import GaudisCrypt.Examples.SHA3.SecureORO
+import GaudisCrypt.Examples.SHA3.SecureHash
 
 /-!
 # The SHA-3 patterns for cloneable theories (branch `clone-sections`)
@@ -30,6 +34,8 @@ port's versions stand in for today:
 * two clones of `IRO` at the same types with different operators (`Gconcl_list`'s `BIRO` with
   `valid_block` and `BIRO2` with `predT`; problem 2): their own variables, one game calling both,
   a relational proof across them.
+
+The last section checks state separation in the actual SHA-3 theories.
 -/
 
 set_option linter.dupNamespace false
@@ -246,5 +252,36 @@ theorem f_eq :
   equiv_while (={x, n, i, bs} ∧ §BIRO.IRO.mp{1} = §BIRO2.IRO.mp{2})
   · stmt_wp; equiv_call fill_in_eq; equiv_auto
   · equiv_auto
+
+/-! ## State owned by the two copies of Handle -/
+
+section
+variable [SLCommon.Params]
+
+example : Lens.Disjoint Gext.Gcol0.Handle0.G1.m Gconcl_list.Handle0.G1.m := inferInstance
+example : Lens.Disjoint Gext.Gcol0.Handle0.ConcreteF1.PF.m
+    Gconcl_list.Handle0.ConcreteF1.PF.m := inferInstance
+example : Lens.Disjoint Gext.Gcol0.Handle0.ROhandle.RO.m
+    Gconcl_list.Handle0.ROhandle.RO.m := inferInstance
+example : Lens.Disjoint Gext.Gcol0.Handle0.ROhandle.FRO.m
+    Gconcl_list.Handle0.ROhandle.FRO.m := inferInstance
+example : Lens.Disjoint Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP.m
+    Gconcl_list.Handle0.ConcreteF1.Switching.ARP.m := inferInstance
+
+end
+
+/-! ## Counters of two instances at the same types -/
+
+clone SecureRO as R1 with type «from» <- Bool, type «to» <- Bool
+clone SecureRO as R2 with type «from» <- Bool, type «to» <- Bool
+clone SecureORO as O1 with type «from» <- Bool, type «to» <- Bool
+clone SecureORO as O2 with type «from» <- Bool, type «to» <- Bool
+clone SecureHash as H1 with type «from» <- Bool, type «to» <- Bool, type block <- Bool
+clone SecureHash as H2 with type «from» <- Bool, type «to» <- Bool, type block <- Bool
+
+example : Lens.Disjoint R1.Counter.c R2.Counter.c := inferInstance
+example : Lens.Disjoint R1.Bounder.bounder R2.Bounder.bounder := inferInstance
+example : Lens.Disjoint O1.Bounder.bounder O2.Bounder.bounder := inferInstance
+example : Lens.Disjoint H1.Bounder.bounder H2.Bounder.bounder := inferInstance
 
 end GaudisCrypt.SHA3.CloneSectionsTest

@@ -30,9 +30,13 @@ Translation:
 
 namespace GaudisCrypt.SHA3.Gconcl
 
+-- G3 and G4 use the maps of Gext.Gcol0.Handle0.
+set_option maxRecDepth 4000
+
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
-open GaudisCrypt.SHA3.Handle GaudisCrypt.SHA3.Gcol GaudisCrypt.SHA3.Gext
+open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
+open GaudisCrypt.SHA3.Gext Gext.Gcol0 Gext.Gcol0.Handle0
+open Gext.Gcol0.Handle0.ConcreteF1 Gext.Gcol0.Handle0.ROhandle
 
 export GaudisCrypt.SHA3.SLCommon (state PRIMITIVE)
 
@@ -259,7 +263,6 @@ set_option ec.strict true
   goal: EC's invariant `true`.)
 -/
 
-open GaudisCrypt.SHA3.Handle
 open GaudisCrypt.SHA3.Gext (G2 G2.M G2.S Eager Eager.main2 RRO)
 
 section
@@ -270,7 +273,7 @@ declare module D <: DISTINGUISHER {-C, -Perm, -F.RO, -F.FRO, -S.m, -S.mi, -S.pat
 set_option maxHeartbeats 8000000 in
 /-- EC's `local equiv G2_G3: Eager(G2(DRestr(D))).main2 ~ G3(F.LRO).distinguish : ={glob D} ==>
 ={res}`. -/
-theorem G2_G3 : equiv[ Eager(G2.distinguish(DRestr(D))).main2 ~ G3(D, F.LRO).distinguish :
+theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).distinguish :
     ={glob D} ==> ={res} ] := by
   -- EC: proc;wp;call{1} RRO_resample_ll;inline *;wp.
   equiv_proc; stmt_wp
@@ -612,9 +615,9 @@ that `Real_G2` excludes. -/
 section REAL
 
 declare module D <: DISTINGUISHER {-C, -Perm, -F.RO, -F.FRO, -S.m, -S.mi, -S.paths, -Redo, -G1,
-  -G2, -PF, -FRO.m, -ROhandle.RO, -Gext.ReSample.count, -Gcol.Gcol.sample_c,
-  -ConcreteF.Switching.DBounder, -ConcreteF.Switching.ARP,
-  -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -G2, -PF, -FRO.m, -ROhandle.RO, -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
+  -ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
@@ -635,7 +638,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   -- EC: apply (ler_trans _ _ _ (Real_G2 D D_ll &m)).
   refine le_trans (Gext.Real_G2(D, R) D_ll m) ?_
   -- EC: rewrite !(ler_add2l, ler_add2r);apply lerr_eq.
-  suffices e : Pr[ Eager(G2.distinguish(DRestr(D))).main2 (()) @ &m : §res ] =
+  suffices e : Pr[ Eager(G2.distinguish((DRestr D))).main2 (()) @ &m : §res ] =
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] by
     rw [e]
   -- EC: apply (eq_trans _ Pr[G3(F.LRO).distinguish() @ &m : res]);1:by byequiv G2_G3.

@@ -1297,7 +1297,7 @@ repository root. Substitute `SHA3OSecurity.lean` for the other file.
 
 The [clone registry](../../GaudisCrypt/Syntax/CloneRegistry.lean) already indexes
 clones and aliases by name in Lean's `NameMap`. The expensive search happens in
-[`elabClone`](../../GaudisCrypt/Syntax/Theory.lean#L1012) while building a new clone.
+[`elabClone`](../../GaudisCrypt/Syntax/Theory.lean#L1050) while building a new clone.
 For each constant application in an alias type or unfolding equation, `fold`
 scans the array of candidate aliases. With A aliases and V visits to constant
 applications this takes up to A × V head comparisons.
@@ -1342,3 +1342,76 @@ The clearest benefit is faster elaboration of large individual clones.
 Across the 40 modules, all 26,685 non-internal declarations had matching
 names, types and available values, including proofs. All 29 axiom checks
 reported only `propext`, `Classical.choice` and `Quot.sound`.
+
+## 2026-12-26 — Variable name proofs
+
+The kernel now checks keys, prefix lengths and concatenations using explicit
+character lists. This keeps the existing encoding and leaves the suffix of a
+path symbolic inside a cloneable theory.
+
+I compared `495fcab` with the optimized version using the 40 SHA-3 imports in
+`GaudisCrypt.lean`. Both trees had prebuilt dependencies and no cached SHA-3
+artifacts. The builds ran concurrently on disjoint CPU sets with
+`LEAN_NUM_THREADS=10` and profiling disabled.
+
+| Workload | Before | After |
+| --- | ---: | ---: |
+| SHA-3 before the clone migration, wall time | 1,619.46 s | 1,602.84 s |
+| Prototype, outer `clone GaudisCrypt.SHA3.Gext as A` | 38.322 s | 1.862 s |
+| Isolated key proofs for 22 names | 28.827 s | 0.092 s |
+| Isolated prefix proofs for 22 names | 26.405 s | 0.261 s |
+
+The full build saved 16.62 s (1.0%) in one pair of runs. Normal variation
+could account for that difference. Across the 41 compiled SHA-3 modules,
+all 28,520 non-internal declarations matched in name, type and theorem status.
+The 29 axiom checks gave identical results.
+
+The last three rows measure separate experiments on one CPU with
+`lean -j1 -DElab.async=false`. The prototype nests `ConcreteF1` inside
+`Handle0` inside `Gcol0` inside a clone of `Gext`. Both versions imported the
+same compiled prototype. Elaboration of the outer clone was about 20 times
+faster, and its compiled file grew by 1.0%. All 66 printed types matched.
+The optimized version passed all 484 pairwise disjointness checks between
+the 22 variables in each of two clones. Both full builds in this comparison used
+the old namespace openings. The next experiment changes the clone hierarchy.
+
+## 2026-12-26 — SmartCounter clone exports
+
+The [clone inventory](Dependencies.md#non-local-clones-and-nested-theories)
+accounts for 36 non-local clone sites and two nested theories in the source.
+Four ordinary `clone export` commands replace namespace openings. The two
+copies of `Handle0` each own 20 variables, including their nested clones.
+Lean verified all 400 pairwise disjointness judgments across those copies.
+`CloneSectionsTest` retains representative cases and checks that two clones
+at identical types have separate counters in each security theory.
+
+In `Gconcl_list` the newly exported names include `lemma2` and
+`bdistr_expected_one`. The local lemma is now `inv_L_L3.lemma2`, so the SMT
+hint resolves unambiguously. The proof uses the exported losslessness theorem.
+`Gext` and `Gconcl` need more recursion depth to compare long clone paths.
+Neither change requires a new Gaudí rule.
+
+| File | Before migration | With clone exports |
+| --- | ---: | ---: |
+| `ConcreteF` | 181 s | 250 s |
+| `Handle` | 80 s | 97 s |
+| `Gcol` | 62 s | 107 s |
+| `Gext` | 156 s | 286 s |
+| `Gconcl` | 127 s | 211 s |
+| `Gconcl_list` | 431 s | 394 s |
+
+The estimated build time rose from 26m 43s to about 31 minutes. The clean
+run reached `BlockSponge` after 1,007 s, then encountered the name collision
+in `Gconcl_list`. In the checkout, the successful build from `Gconcl_list`
+through `SHA3OSecurity` took 850 s. The first five file times above come
+from the clean run and the last from the successful retry. The two stages
+used different CPU allocations. Their sum estimates the critical path and
+excludes failed attempts. It is not a single uninterrupted timing.
+
+All 40 SHA-3 targets built. I compared the types of 15 results from
+`Gext.Real_G2` through the final security theorems with the baseline.
+For this comparison I mapped the nested names in `Gext.Gcol0` to their
+original declarations and represented each global name by its underlying
+variable. All 15 types matched after those substitutions. The 29 axiom
+reports were identical, with only `propext`, `Classical.choice` and
+`Quot.sound`.

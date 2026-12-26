@@ -44,10 +44,11 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 /-- EasyCrypt's `lemma SHA3Indiff`, for the parser `Realization.parse`: the sponge over an ideal
 permutation is indifferentiable from the infinite random oracle `IRO`, with the simulator
@@ -85,10 +86,11 @@ declare module Dist <: ODISTINGUISHER {-Counter, -Perm, -IRO, -BlockSponge.BIRO.
   -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
   -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -GaudisCrypt.SHA3.Handle.G1, -GaudisCrypt.SHA3.Gext.G2, -GaudisCrypt.SHA3.ConcreteF.PF,
-  -GaudisCrypt.SHA3.Handle.FRO.m, -GaudisCrypt.SHA3.Handle.ROhandle.RO,
-  -Gext.ReSample.count, -Gcol.Gcol.sample_c, -ConcreteF.Switching.DBounder,
-  -ConcreteF.Switching.ARP, -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
+  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
+  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 include R
 

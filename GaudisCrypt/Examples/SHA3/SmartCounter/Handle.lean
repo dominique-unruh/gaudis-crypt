@@ -50,8 +50,7 @@ Deviations from EC's proof:
 
 * `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity …` is a
   `clone export` of the theory `PROM.FullRO` (`Lib/EC/PROM.lean`).
-* `clone export ConcreteF as ConcreteF1` clones a theory without parameters: it is `ConcreteF`
-  itself, opened.
+* `clone export ConcreteF as ConcreteF1` gives this copy of `PF` and `Switching` their own state.
 * `G1`'s inner modules `M`, `S` do not depend on `D`: they are the modules `G1.M`, `G1.S`.
   `G1 D` is the game, with `D` a Lean parameter.
 * The equivalences relate procedures of modules: they are `prhlProc` statements, with the
@@ -61,12 +60,13 @@ Deviations from EC's proof:
 namespace GaudisCrypt.SHA3.Handle
 
 open GaudisCrypt GaudisCrypt.EC GaudisCrypt.EC.FSet GaudisCrypt.EC.PROM GaudisCrypt.SHA3.Common
-open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix GaudisCrypt.SHA3.ConcreteF
+open GaudisCrypt.SHA3.SLCommon GaudisCrypt.SHA3.SLCommon.Prefix
 open GaudisCrypt.EC.BitWord (xorwA xorwK xorwC xorw0)
 
 export GaudisCrypt.SHA3.SLCommon (state PRIMITIVE)
 
 variable [SLCommon.Params]
+theory_params
 
 -- `clone export PROM.FullRO as ROhandle with type in_t <- handle, type out_t <- capacity,
 -- op dout _ <- cdistr, type d_in_t <- unit, type d_out_t <- bool`
@@ -74,24 +74,26 @@ clone export GaudisCrypt.EC.PROM.FullRO as ROhandle with
   type in_t <- handle, type out_t <- capacity, op dout <- fun _ => cdistr,
   type d_in_t <- Unit, type d_out_t <- Bool
 
+clone export GaudisCrypt.SHA3.ConcreteF as ConcreteF1
+
 /-! ## The game `G1` -/
 
 /-- EC's `G1.m`. -/
-global_var G1.m : smap
+module_var G1.m : smap
 /-- EC's `G1.mi`. -/
-global_var G1.mi : smap
+module_var G1.mi : smap
 /-- EC's `G1.mh`. -/
-global_var G1.mh : hsmap
+module_var G1.mh : hsmap
 /-- EC's `G1.mhi`. -/
-global_var G1.mhi : hsmap
+module_var G1.mhi : hsmap
 /-- EC's `G1.chandle`. -/
-global_var G1.chandle : ℤ
+module_var G1.chandle : ℤ
 /-- EC's `G1.paths`. -/
-global_var G1.paths : FMap capacity (List block × block)
+module_var G1.paths : FMap capacity (List block × block)
 /-- EC's `G1.bext`. -/
-global_var G1.bext : Bool
+module_var G1.bext : Bool
 /-- EC's `G1.bcol`. -/
-global_var G1.bcol : Bool
+module_var G1.bcol : Bool
 
 -- EC's `G1(D).M`
 module G1.M : DFUNCTIONALITY {
@@ -4012,19 +4014,20 @@ section AUX
 -- (`Real_G1` uses `ConcreteF`'s `Real_Concrete`, whose `D` stays outside the section's local
 -- `clone Strong_RP_RF as Switching`: in EC a local clone is fresh, here its modules are named)
 declare module D <: DISTINGUISHER {-PF, -F.RO, -ROhandle.RO, -G1, -Redo, -C, -Perm,
-  -ConcreteF.Switching.DBounder, -ConcreteF.Switching.ARP,
-  -ConcreteF.Switching.PRPi.PRPi} with glob R
+  -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
+  -ConcreteF1.Switching.PRPi.PRPi} with glob R
 
 -- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
 variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 8000000 in
+set_option synthInstance.maxSize 512 in
 -- one declaration: EC's call over three oracles, with their twelve goals
 include D_ll in
 /-- EC's `equiv CF_G1 : CF(DRestr(D)).main ~ G1(DRestr(D)).main : ={glob D} ==>
 !(G1.bcol \/ G1.bext){2} => ={res}`, its proof EC's (see the module docstring). -/
-theorem CF_G1 : equiv[ CF(DRestr(D)).main ~ G1(DRestr(D)).main :
+theorem CF_G1 : equiv[ CF((DRestr D)).main ~ G1((DRestr D)).main :
     ={glob D} ==> ¬(§G1.bcol{2} ∨ §G1.bext{2}) → ={res} ] := by
   equiv_proc; stmt_inline*; stmt_wp
   equiv_call (_ : §G1.bcol ∨ §G1.bext,
@@ -4130,20 +4133,20 @@ Pr[G1(DRestr(D)).main() @ &m: res] + (max_size ^ 2 - max_size)%r * inv 2%r * mu 
 G1.bext]`. -/
 theorem Real_G1 (m : VariableAssignment) :
     Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
-      Pr[ G1(DRestr(D)).main () @ &m : §res ] +
+      Pr[ G1((DRestr D)).main () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) * (2 : ℝ)⁻¹ * (dstate.1 {default}).toReal +
-        Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol ] +
-        Pr[ G1(DRestr(D)).main () @ &m : §G1.bext ] := by
+        Pr[ G1((DRestr D)).main () @ &m : §G1.bcol ] +
+        Pr[ G1((DRestr D)).main () @ &m : §G1.bext ] := by
   -- EC: apply (@RealOrder.ler_trans _ _ _ (Real_Concrete D _ &m))=>//=.
   --     + exact: D_ll.
-  refine le_trans (ConcreteF.Real_Concrete(D, R) D_ll m) ?_
+  refine le_trans (ConcreteF1.Real_Concrete(D, R) D_ll m) ?_
   -- EC: have : Pr[CF(DRestr(D)).main() @ &m : res] <=
   --           Pr[G1(DRestr(D)).main() @ &m : res] +
   --           Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext].
-  --     + by byequiv (CF_G1 D D_ll)=>//=/#.
-  have h : Pr[ CF(DRestr(D)).main () @ &m : §res ] ≤ Pr[ G1(DRestr(D)).main () @ &m : §res ] +
-      Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol ∨ §G1.bext ] := by
-    byequiv (CF_G1 D D_ll)
+  --     + by byequiv CF_G1=>//=/#.
+  have h : Pr[ CF((DRestr D)).main () @ &m : §res ] ≤ Pr[ G1((DRestr D)).main () @ &m : §res ] +
+      Pr[ G1((DRestr D)).main () @ &m : §G1.bcol ∨ §G1.bext ] := by
+    byequiv CF_G1
     --     (EC's `/#`: the result is `true` unless the bad event happened)
     auto_prep
     exact or_iff_not_imp_right.mpr fun hb => Eq.symm (‹¬_ → true = _› hb)
@@ -4151,8 +4154,8 @@ theorem Real_G1 (m : VariableAssignment) :
   --             <= Pr[G1(DRestr(D)).main() @&m: G1.bcol]
   --             + Pr[G1(DRestr(D)).main() @&m: G1.bext].
   --     by rewrite Pr[mu_or];smt(Distr.mu_bounded).
-  have h' : Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol ∨ §G1.bext ] ≤
-      Pr[ G1(DRestr(D)).main () @ &m : §G1.bcol ] + Pr[ G1(DRestr(D)).main () @ &m : §G1.bext ] := by
+  have h' : Pr[ G1((DRestr D)).main () @ &m : §G1.bcol ∨ §G1.bext ] ≤
+      Pr[ G1((DRestr D)).main () @ &m : §G1.bcol ] + Pr[ G1((DRestr D)).main () @ &m : §G1.bext ] := by
     exact_mod_cast Procedure.Pr_or_le _ _ _ _ _
   linarith
 

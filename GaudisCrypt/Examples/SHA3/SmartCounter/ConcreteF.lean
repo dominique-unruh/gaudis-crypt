@@ -49,11 +49,12 @@ open GaudisCrypt.SHA3.SLCommon.Prefix
 export GaudisCrypt.SHA3.SLCommon (state PRIMITIVE)
 
 variable [SLCommon.Params]
+theory_params
 
 /-- EC's `PF.m`. -/
-global_var PF.m : FMap state state
+module_var PF.m : FMap state state
 /-- EC's `PF.mi`. -/
-global_var PF.mi : FMap state state
+module_var PF.mi : FMap state state
 
 module PF : PRIMITIVE {
   proc init () : Unit {
@@ -97,19 +98,10 @@ open GaudisCrypt.SHA3.SLCommon
 noncomputable abbrev CF (D : DISTINGUISHER) : procmod () → Bool :=
   Indif(SqueezelessSponge(PF), PF, D).main
 
-section
-
-declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}
-
--- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
-  islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
-
 /-- `local module GReal' = Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D)`. -/
-noncomputable abbrev GReal' : procmod () → Bool :=
+noncomputable abbrev GReal' (D : DISTINGUISHER) : procmod () → Bool :=
   Indif(FC(SqueezelessSponge(Perm)), PC(Perm), D).main
 
-end
 
 /-! `local clone import Strong_RP_RF as Switching with type D <- state, op uD <- dstate,
 type K <- unit, op dK <- (MUnit.dunit<:unit> tt), op q <- max_size proof *.` with its `realize`s
@@ -614,15 +606,15 @@ end
 
 section
 
-declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo}
+declare module D <: DISTINGUISHER {-Perm, -C, -Redo}
 
-set_option maxHeartbeats 4000000 in
+set_option maxHeartbeats 8000000 in
 -- one declaration: EC's call over three oracles, with the loops of `SqueezelessSponge`
 /-- The first step of EC's `Real_Concrete` (its `have ->:`): `Pr[RealIndif(SqueezelessSponge,
 PC(Perm), D).main() @ &m: res /\ C.c <= max_size] = Pr[GReal'.main() @ &m: res /\ C.c <=
 max_size]`; a theorem of its own (EC's proof, step for step). -/
 theorem Real_GReal' (m : VariableAssignment) :
-    Pr[ RealIndif(SqueezelessSponge, PC(Perm), D).main () @ &m : §res ∧ §C.c ≤ max_size ] =
+    Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] =
       Pr[ (GReal' D) () @ &m : §res ∧ §C.c ≤ max_size ] := by
   byequiv; equiv_proc; stmt_inline*
   equiv_call (_ : ={C.c, glob Perm, Redo.prefixes} ∧ prefix_inv §C.queries{2} §Redo.prefixes{1} ∧
@@ -794,7 +786,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     Pr[ (SLCommon.GReal D) () @ &m : §res ∧ §C.c ≤ max_size ] ≤
       Pr[ (CF (DRestr D)) () @ &m : §res ] +
         ((max_size ^ 2 - max_size : ℤ) : ℝ) / 2 * (dstate.1 {default}).toReal := by
-  rw [Real_GReal' D m]
+  rw [Real_GReal' m]
   have p_ll : islossless Perm.f :=
     Perm.f_ll (dprod_fu BitWord.dunifin_fu BitWord.dunifin_fu)
   have pi_ll : islossless Perm.fi :=
@@ -807,9 +799,9 @@ theorem Real_Concrete (m : VariableAssignment) :
       · stmt_wp; phoare_call p_ll; phoare_auto; smt_close
     · phoare_auto
   apply le_trans (Pr_restr(Perm, SqueezelessSponge, D, R) p_ll pi_ll f_ll D_ll m)
-  have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, DRestr(D)).main () @ &m : §res ] =
+  have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, (DRestr D)).main () @ &m : §res ] =
       Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
-    rw [← DoubleBounding(D, PRPi.PRPi) m]
+    rw [← DoubleBounding(PRPi.PRPi) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §Perm.m{1} = §PRPi.PRPi.m{2} ∧
       §Perm.mi{1} = §PRPi.PRPi.mi{2})
@@ -819,7 +811,7 @@ theorem Real_Concrete (m : VariableAssignment) :
   simp only [e1]
   have e2 : Pr[ (CF (DRestr D)) () @ &m : §res ] =
       Pr[ Switching.PRPSec.IND(ARP, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
-    rw [← DoubleBounding(D, ARP) m]
+    rw [← DoubleBounding(ARP) m]
     byequiv; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : ={glob D, glob C, glob Redo} ∧ §PF.m{1} = §ARP.m{2} ∧
       §PF.mi{1} = §ARP.mi{2})
