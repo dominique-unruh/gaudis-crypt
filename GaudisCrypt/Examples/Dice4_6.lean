@@ -110,7 +110,7 @@ theorem D4_Sample : equiv[ D4.sample ~ D4_6.SampleE.sample : True ==> ={res} ] :
   --       rewrite (@iotaS 4 2) //= (@iotaS 5 1) //= (@iotaS 6 0) //= (@iota0 7 0) //=.
   --       by rewrite /b2i /max /#.
   --     by rewrite supp_dinter supp_dexcepted supp_dinter /= /#.
-  intro _ _
+  intro _
   change dinter 1 4 = dexcepted (dinter 1 6) (fun v => decide (¬ (1 ≤ v ∧ v ≤ 4)) = true)
   simp only [decide_eq_true_eq]
   exact (dinter_dexcepted 1 6 1 4 (by norm_num)).symm

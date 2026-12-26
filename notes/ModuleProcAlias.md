@@ -98,6 +98,6 @@ The proof stops at the first port's `Valid2`, the limit above.
 
 Done (2026-11-19/20): every procedure alias of the SHA-3 port is EC's (26 wrappers converted,
 list in `notes/SHA3/Exceptions.md`, E5), and `Gconcl_list.equiv_ideal`'s four lazy/eager steps are
-EC's script (with PROM's `RO_LRO_D` over any procedure signature and `ec_auto`'s `subst_states`).
+EC's script (with PROM's `RO_LRO_D` over any procedure signature and `equiv_auto`'s `subst_states`).
 Exception E5 now covers only whole-module aliases (`module X = expr`), which this feature does not
 provide.

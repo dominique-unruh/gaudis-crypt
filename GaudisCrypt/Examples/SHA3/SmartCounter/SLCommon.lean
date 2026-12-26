@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Logic.Representation
@@ -288,7 +289,7 @@ theorem DRestr_ll : ∀ (D <: DISTINGUISHER {-C}),
   phoare_proc
   phoare_call (D_ll(DFRestr(F), DPRestr(P)) (rp_ll P p_ll) (rpi_ll P pi_ll)
     (rf_ll F f_ll))
-  phoare_inline*; phoare_auto
+  stmt_inline*; phoare_auto
 
 /-! ### Section `RESTR` -/
 
@@ -352,30 +353,29 @@ theorem Pr_restr (m : VariableAssignment) :
     equiv_call (_ : max_size < §C.c, ={glob P, glob CO, glob C})
     · exact D_ll
     -- `P.f`
-    · equiv_proc; stmt_sp; equiv_if{1}
+    · equiv_proc; stmt_sp; stmt_if{1}
       · sim
-      · stmt_wp; equiv_call{2} f_ll / C.c; ec_skip; ec_close
+      · stmt_wp; equiv_call{2} f_ll / C.c; equiv_skip; ec_close
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call f_ll; phoare_auto
       · phoare_auto
     · phoare_proc; stmt_wp; phoare_call f_ll / C.c; phoare_auto; ec_close
     · phoare_proc; stmt_wp; phoare_call f_ll; phoare_auto
     -- `P.fi`
-    · equiv_proc; stmt_sp; equiv_if{1}
+    · equiv_proc; stmt_sp; stmt_if{1}
       · sim
-      · stmt_wp; equiv_call{2} fi_ll / C.c; ec_skip; ec_close
+      · stmt_wp; equiv_call{2} fi_ll / C.c; equiv_skip; ec_close
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call fi_ll; phoare_auto
       · phoare_auto
     · phoare_proc; stmt_wp; phoare_call fi_ll / C.c; phoare_auto; ec_close
     · phoare_proc; stmt_wp; phoare_call fi_ll; phoare_auto
     -- `CO(P).f`
-    · equiv_proc; stmt_sp; equiv_if
-      · equiv_if{1}
+    · equiv_proc; stmt_sp; stmt_if!
+      · stmt_if{1}
         · sim
-        · stmt_wp; equiv_call{2} CO_ll / C.c; stmt_wp; ec_skip; ec_close
-      · ec_auto
-      · ec_close
+        · stmt_wp; equiv_call{2} CO_ll / C.c; stmt_wp; equiv_skip; ec_close
+      · equiv_auto
     · phoare_proc; stmt_sp; stmt_if
       · stmt_if
         · phoare_auto; phoare_call CO_ll; phoare_auto

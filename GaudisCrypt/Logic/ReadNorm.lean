@@ -1,5 +1,6 @@
 import GaudisCrypt.Logic.PRHLWp
 import GaudisCrypt.Logic.PHoareWp
+import GaudisCrypt.Logic.RenameReads
 
 /-!
 # The read normal form, and a strict `skip`
@@ -56,7 +57,16 @@ def normalize (g : MVarId) (σs : Array FVarId) : MetaM MVarId :=
     let ty ← instantiateMVars (← g.getType)
     -- (and a discarded result's write, `_ <- call …`, which writes nothing: EC's reads see
     -- through it; the older tactics' `simp_reads` leave it for the hand proofs written on them)
-    let r ← Judgment.simpWithNames (PRHLWp.relSimpDecls ++ [``Setter.throwaway_set]) [] ty
+    -- Inlined calls can leave local reads under a chain of renamings. Use the
+    -- same fixed-point lemma as `rename_reads` only when there is a renaming.
+    -- A local actually moved by the permutation must never be treated as fixed.
+    let renameExpr := ty.find? fun e => e.isConstOf ``Flatten.rename ||
+      e.isConstOf ``Flatten.trafo || e.isConstOf ``ProgramState.mapLocal
+    let decls := PRHLWp.relSimpDecls ++ [``Setter.throwaway_set]
+    let decls := if renameExpr.isSome then decls ++ [``Lens.chain_get_apply, ``Flatten.rename,
+      ``Flatten.trafo, ``localVarLens_get_mapLocal_embed_of_fix,
+      ``ProgramState.mapLocal_get_globals] else decls
+    let r ← Judgment.simpWithNames decls [] ty
     if r.expr == ty then pure g else applySimpResultToTarget g ty r
   g.withContext do
     -- expressions around reads
@@ -119,6 +129,11 @@ def generalizeStrict (tac : String) (g : MVarId) : MetaM MVarId := do
     if bs.isEmpty then pure m!"" else
       addMessageContext m!"\na state is used other than by a read in normal form in{indentD
         (MessageData.joinSep (bs.toList.map (·.2)) Format.line)}"
+  -- A unary goal may fix the initial globals (for example after `byphoare`).
+  -- Use the relational rule for whole memories before generalizing local reads.
+  let (globals, g2) ← if let #[σ] := σs then
+      PRHLWp.generalizeGlobals g2 [(σ, "globals")]
+    else pure (#[], g2)
   let (_, g3) ← g2.revert σs (preserveOrder := true)
   let g4 ← try
       if n == 1 then generalizeReads g3 else PRHLWp.generalizeReadsRel g3 (normDec := true)
@@ -128,7 +143,8 @@ def generalizeStrict (tac : String) (g : MVarId) : MetaM MVarId := do
   if (count (← whnfR ty4) 0) > 0 then
     throwError "{tac}: a state is still used after the reads are generalized{← bad}\
       \ngoal:{indentExpr ty4}"
-  return g4
+  if globals.isEmpty then return g4
+  return (← g4.revert globals (preserveOrder := true)).2
 
 /-- EC's `skip` on a judgment whose code is used up (see the module docstring). -/
 def ecSkip (g : MVarId) : MetaM MVarId := StepProfile.step "ec_skip" <| g.withContext do

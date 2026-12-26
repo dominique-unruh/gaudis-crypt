@@ -16,7 +16,7 @@ Upper bounds (`phoareStmt_call_le_frame`).
 
 In a Hoare triple (`hoare_call_wp_frame`) the same frame serves EC's
 `rcondt{i} n; first by auto; inline*; auto; conseq (: _ ==> true); auto`: the condition after a
-call that does not write what it reads is `hoare_call (: True ==> True) / x; ec_auto`.
+call that does not write what it reads is `hoare_call (: True ==> True) / x; hoare_auto`.
 -/
 
 namespace GaudisCrypt
@@ -159,7 +159,7 @@ open Lean Meta Elab Tactic GaudisCrypt CallSpec HoareWp ECCallOneSided in
 `x₁, …, glob A` (as `phoare_call (: P ==> Q) / …`).  Goals: the callee's triple (`spec`; the
 trivial one, `True ==> True`, is closed), then the code before the call.  EC's
 `rcondt{i} n; first by auto; inline*; auto; conseq (: _ ==> true); auto` on a call that does not
-write what the condition reads is `hoare_call (: True ==> True) / x; ec_auto`. -/
+write what the condition reads is `hoare_call (: True ==> True) / x; hoare_auto`. -/
 elab "hoare_call" " (" ": " P:term " ==> " Q:term ")" " / " xs:term,+ : tactic => withMainContext do
   let g ← getMainGoal
   let p ← withoutModifyingState do

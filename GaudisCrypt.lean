@@ -265,6 +265,7 @@ import GaudisCrypt.Logic.ECRndTest
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PHoareConseqProc
 import GaudisCrypt.Logic.PHoareRndTest
+import GaudisCrypt.Logic.ECAutoDispatchTest
 import GaudisCrypt.Lib.EC.Group
 import GaudisCrypt.Lib.EC.DiffieHellman
 import GaudisCrypt.Lib.EC.PKE.PKE_CPA

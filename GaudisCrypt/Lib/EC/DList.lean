@@ -155,12 +155,12 @@ theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
     phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G LE.le
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 1
+  stmt_inline 0
+  stmt_wp 1
   phoare_while_le ((dlist d (§n0 - §i)).expected fun l' =>
     G (§(localVarLens "l" (List t)) ++ l') CurrentState.state.globals)
   case body =>
-    phoare_wp 3
+    stmt_wp 3
     phoare_skip
     intro σ i n0 l hg
     simp only [decide_eq_true_eq] at hg
@@ -173,7 +173,7 @@ theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
     simp only [decide_eq_false_iff_not, not_lt] at hg
     rw [dlist0 _ _ (by omega)]
     simp [expected_pure]
-  · phoare_wp 4
+  · stmt_wp 4
     phoare_skip
     intro σ n _
     simp
@@ -184,12 +184,12 @@ theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
     phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G GE.ge
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 1
+  stmt_inline 0
+  stmt_wp 1
   phoare_while_ge ((dlist d (§n0 - §i)).expected fun l' =>
     G (§(localVarLens "l" (List t)) ++ l') CurrentState.state.globals) variant ((§n0 - §i).toNat)
   case body =>
-    phoare_wp 3
+    stmt_wp 3
     phoare_skip
     intro σ i n0 l hg
     simp only [decide_eq_true_eq] at hg
@@ -204,12 +204,12 @@ theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
     simp [expected_pure]
   case decreases =>
     intro k
-    hoare_wp 3
+    stmt_wp 3
     hoare_skip
     rintro i n0 ⟨hg, rfl⟩ _ _
     simp only [decide_eq_true_eq] at hg
     omega
-  · phoare_wp 4
+  · stmt_wp 4
     phoare_skip
     intro σ n _
     simp

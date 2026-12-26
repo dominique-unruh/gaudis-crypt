@@ -369,7 +369,7 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
   stmt_sp
   -- EC: rcondt{2} 1; auto; sp.
   stmt_rcondt{2} 1
-  · ec_auto
+  · hoare_auto
   stmt_wp; stmt_sp
   -- EC: call(: ={glob Perm} /\ invm Perm.m{1} Perm.mi{1})=>/=; auto; inline*.
   equiv_call (_ : ={glob Perm} ∧ invm §Perm.m{1} §Perm.mi{1})
@@ -382,12 +382,12 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
     --       by move:H4; rewrite supp_dexcepted.
     · stmt_sp; stmt_if!
       · stmt_sp; stmt_if!
-        · ec_auto; ec_prep
+        · equiv_auto; ec_prep
           exact fun a ha => ⟨⟨rfl, rfl, rfl, rfl⟩,
             SLCommon.Prefix.invm_set _ _ _ _ ‹_› (EC.not_of_mem_support_dexcepted ha) ‹_›⟩
-        · ec_auto; ec_prep
+        · equiv_auto; ec_prep
           ec_close
-      · ec_auto; ec_close
+      · equiv_auto; ec_close
     -- EC: sp; conseq(:_==> ={i, n, sa, sc, glob Perm} /\ invm Perm.m{1} Perm.mi{1}); auto.
     stmt_sp
     equiv_conseq (: _ ==> ={i, n, sa, sc, Perm.m, Perm.mi} ∧ invm §Perm.m{1} §Perm.mi{1})
@@ -398,12 +398,12 @@ theorem equiv_sponge_perm (c' : ℤ) (m : List Bool) :
     --     rewrite invm_set=>//=.
     --     by move:H4; rewrite supp_dexcepted.
     · stmt_sp; stmt_if!
-      · ec_auto; ec_prep
+      · equiv_auto; ec_prep
         exact fun a ha =>
           SLCommon.Prefix.invm_set _ _ _ _ ‹_› (EC.not_of_mem_support_dexcepted ha) ‹_›
-      · ec_auto
-    ec_auto
-  ec_auto
+      · equiv_auto
+    equiv_auto
+  equiv_auto
 
 omit [SLCommon.Params] [BlockSponge.Params] [Gconcl_list.Params] in
 /-- EC's `supp_dlist` at `dbool`, `size_out` (one direction): a list `dlist` gives has `size_out`
@@ -446,7 +446,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
   -- EC: proc; inline *; sp; rcondt{2} 1; 1: auto.
   equiv_proc; stmt_inline*; stmt_sp
   stmt_rcondt{2} 1
-  · ec_auto
+  · hoare_auto
   -- EC: swap{2} 1 5; sp; wp 2 1.
   stmt_sp; stmt_wp 2 1
   -- EC: conseq(:_==> oget SRO.RO.RO.m{1}.[x{1}] = oget (of_list bs0{2}) /\
@@ -455,12 +455,12 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     same_ro §SRO.RO.RO.m{1} §IRO.mp{2})
   · ec_close
   -- EC: rcondt{2} 1; 1: auto.
-  stmt_rcondt{2} 1; on_goals 1 => ec_auto
+  stmt_rcondt{2} 1; on_goals 1 => hoare_auto
   -- EC: case: (x{1} \in SRO.RO.RO.m{1}).
   equiv_case (FMap.dom §SRO.RO.RO.m{1} §x{1})
   -- EC: + rcondf{1} 2; auto.
   · stmt_rcondf{1} 2
-    · ec_auto
+    · hoare_auto
     --     exists* BIRO.IRO.mp{2}; elim* => mp.
     equiv_exists* §IRO.mp{2}
     intro mp
@@ -475,7 +475,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       ((size_out - §i{2}).toNat)
     · while_ll_phoare
       intro σ₁
-      ec_auto
+      phoare_auto
       intros
       split_ifs
       · exact (is_lossless_iff_expected _).mp dbool_ll
@@ -483,7 +483,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     --     - sp; rcondf 1; auto; 1: smt().
     · intro σ₁ k
       stmt_sp; stmt_rcondf 1
-      · ec_auto
+      · hoare_auto
         ec_prep
         have h := (‹same_ro _ IRO_mp›).1 _ ‹FMap.dom _ _› n1 ⟨‹0 ≤ n1›, ‹n1 < size_out›⟩
         simp [h]
@@ -491,12 +491,12 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       --       * have/=<-:= map_rcons (fun (j : int) => oget BIRO.IRO.mp{hr}.[(x0{hr}, j)])
       --           (range 0 i{hr}) i{hr}.
       --         by rewrite !rangeSr //=.
-      ec_auto
+      hoare_auto
       ec_progress
       rw [rangeSr 0 _ ‹_›]
       simp [rcons]
     --     progress.
-    · ec_auto
+    · equiv_auto
       ec_progress
       --     - exact(dout_ll).
       · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3Security.Params.dout_ll
@@ -515,7 +515,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         rfl
   -- EC: rcondt{1} 2; 1: auto; wp =>/=.
   · stmt_rcondt{1} 2
-    · ec_auto
+    · hoare_auto
     stmt_wp
     -- EC: exists* BIRO.IRO.mp{2}; elim* => mp.
     equiv_exists* §IRO.mp{2}
@@ -587,7 +587,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     --       rnd to_list (fun x => oget (of_list x)); auto; progress.
     · stmt_inline*; stmt_sp; stmt_wp
       equiv_rnd (to_list) (fun x => oget (of_list x))
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       -- EC: - smt(spec_dout supp_dlist to_listK spec2_dout size_out_gt0).
       · exact (GaudisCrypt.SHA3.SHA3Security.to_list_oget_of_list b
           (size_of_supp_dlist ‹_›)).symm
@@ -645,7 +645,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       exact h
     -- EC: + by call Sample_LoopSnoc_eq; auto.
     · equiv_call Prog.Sample_LoopSnoc_eq
-      ec_auto
+      equiv_auto
     -- EC: inline*; sp; wp.
     stmt_inline*; stmt_sp; stmt_wp
     -- EC: conseq(:_==> i{2} = size_out /\ size l0{1} = i{2} /\ … ); progress.
@@ -677,7 +677,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
     · stmt_sp; stmt_wp
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
         --     - have[]h1 [] h2 h3 := H1.
         --       have:=h2 x0{hr}; rewrite H2/= negb_exists/= =>/(_ (size bs0{hr})).
         --       rewrite size_ge0 H9/=; apply absurd =>/= h.
@@ -694,7 +694,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
       -- EC: wp; rnd; auto; progress.
       --     - smt(size_ge0).
       --     - smt().
-      stmt_wp; equiv_rnd; ec_auto; ec_progress
+      stmt_wp; equiv_rnd; equiv_auto; ec_progress
       -- EC: - by rewrite size_cat/=.
       · rw [size_cat]; rfl
       -- EC: - by rewrite mem_set; left; rewrite H3.
@@ -730,7 +730,7 @@ theorem equiv_ro_iro (c' : ℤ) (m : List Bool) :
         have hj' := (mem_range 0 _ j).mp hj
         rw [FMap.get_set_neqE _ _ _ _ (fun e => by obtain ⟨-, e⟩ := Prod.mk.inj e; omega)]
     -- EC: auto; progress.  (… smt(size_out_gt0) …)
-    ec_auto
+    equiv_auto
     ec_progress
     exact GaudisCrypt.SHA3.SHA3Security.Params.size_out_gt0.le
 
@@ -788,7 +788,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
   ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    phoare_proc; phoare_inline*; phoare_auto
+    phoare_proc; stmt_inline*; phoare_auto
   -- EC: have->//:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, DPre(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(DPre(A)))).main() @ &m : res].
   have h1 : Pr[ Indiff0.GReal(CSetSize(Sponge), Perm, DPre(A)).main () @ &m : §res ] =
@@ -836,9 +836,9 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
           stmt_wp
           equiv_call (equiv_sponge_perm c mess)
           --     (the clone's `increase_counter`, `bound_counter` are the file's by definition)
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           exact le_of_lt ‹_›
-        · ec_auto
+        · equiv_auto
       -- EC: call(: ={glob SRO.Counter, glob Perm, glob DPre, glob SRO.Bounder}
       --       /\ DPre.h{1} = ha
       --       /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter,Cntr)).
@@ -855,13 +855,13 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
             intro m' c1
             -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
             equiv_call (equiv_sponge_perm c1 m')
-            ec_auto; ec_progress
+            equiv_auto; ec_progress
             · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-          · ec_auto; ec_close
-        · ec_auto
+          · equiv_auto; ec_close
+        · equiv_auto
       -- EC: auto; progress.
       --     by rewrite /invm=> x y; rewrite 2!emptyE.
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
   -- EC: have->//:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), DPre(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(DPre(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), DPre(A)).main () @ &m : §res ] =
@@ -908,10 +908,10 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
           -- EC: by call(equiv_ro_iro c mess); auto; smt().
           stmt_wp
           equiv_call (equiv_ro_iro c mess)
-          ec_auto
+          equiv_auto
           ec_progress
           exact le_of_lt ‹_›
-        · ec_auto
+        · equiv_auto
       -- EC: conseq(:_==> ={m, glob SRO.Counter, glob SRO.Bounder, glob DPre}
       --       /\ ={c}(SRO.Counter,Cntr)
       --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); progress.
@@ -933,11 +933,11 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
             intro a c1
             -- EC: call(equiv_ro_iro c1 a); auto; smt().
             equiv_call (equiv_ro_iro c1 a)
-            ec_auto; ec_progress
+            equiv_auto; ec_progress
             · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-          · ec_auto; ec_close
-        · ec_auto
-      ec_auto; ec_progress
+          · equiv_auto; ec_close
+        · equiv_auto
+      equiv_auto; ec_progress
       -- EC: smt(mem_empty).
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
@@ -945,14 +945,14 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
     (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder, DPre.h)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp; auto.
   intro F _ P _ P_f_ll P_fi_ll F_ll
-  phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+  phoare_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: seq 1 : true; auto.
   phoare_seq_lossless 1 : (True)
   -- EC: + call (A_ll (SRO.Bounder(FInit(DFSetSize(F)))) _); auto.
   · phoare_call (@A_ll _ ?_ ?_)
     · phoare_auto
     -- EC: by proc; inline*; sp; if; auto; sp; if; auto; sp; call F_ll; auto.
-    · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+    · phoare_proc; stmt_inline*; stmt_sp; stmt_if
       · stmt_sp; stmt_if
         · phoare_auto; phoare_call F_ll; phoare_auto
         · phoare_auto
@@ -1032,7 +1032,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
   ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    phoare_proc; phoare_inline*; phoare_auto
+    phoare_proc; stmt_inline*; phoare_auto
   -- EC: have->:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, D2Pre(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(D2Pre(A)))).main() @ &m : res].
   have h1 : Pr[ Indiff0.GReal(CSetSize(Sponge), Perm, D2Pre(A)).main () @ &m : §res ] =
@@ -1080,12 +1080,12 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         · stmt_rcondf{1} 2
           · intro σ₂
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: rcondf{2} 2; 1: by auto; inline*; auto; conseq(: _ ==> true); auto.
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: auto; inline*; auto; sp; conseq(: _ ==> true); auto.
           stmt_wp
           stmt_inline*
@@ -1099,14 +1099,14 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
             equiv_while (={i, sa, sc, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
             · stmt_sp; stmt_if!
               · stmt_sp; stmt_if!
-                · ec_auto; ec_prep
+                · equiv_auto; ec_prep
                   exact fun a _ => ⟨rfl, rfl, rfl, rfl⟩
-                · ec_auto; ec_prep
+                · equiv_auto; ec_prep
                   exact ⟨rfl, rfl⟩
-              · ec_auto; ec_close
+              · equiv_auto; ec_close
             equiv_while (={xs, sa, sc, i, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if <;> ec_auto
-            ec_auto; ec_close
+            · stmt_sp; stmt_if! <;> equiv_auto
+            equiv_auto; ec_close
           · stmt_wp
             -- EC: while{1}(invm Perm.m{1} Perm.mi{1}) (((size_out + r - 1) %/ r)-i{1}).
             equiv_while{1} (invm §Perm.m{1} §Perm.mi{1}) ((((§n{1} + r - 1) / r) - §i{1}).toNat)
@@ -1115,7 +1115,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
               --       - sp; if ;auto; progress.
               --         * exact (useful _ _ _ H H2).
               intro σ₂
-              ec_auto
+              phoare_auto
               intro Perm_m mi i n sa sc hI
               split_ifs with h1 h2
               · exact (is_lossless_iff_expected _).mp (useful _ _ _ hI.1 (of_decide_eq_false h2))
@@ -1127,7 +1127,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
             --         smt().
             --       smt().
             · intro σ₂ k
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               exact SLCommon.Prefix.invm_set _ _ _ _ ‹¬Perm_m.dom (sa, sc)›
                 (EC.not_of_mem_support_dexcepted ‹a ∈ _›) ‹invm Perm_m mi› _ _
             -- EC: conseq(:_==> invm Perm.m{1} Perm.mi{1}); 1:smt().
@@ -1138,13 +1138,13 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
               intro σ₂
               -- EC: + move=> _ z; auto; sp; if; auto; progress.
               --       * exact (useful _ _ _ H H1).
-              ec_auto
+              phoare_auto
               intros; split_ifs
               · exact (is_lossless_iff_expected _).mp
                   (useful _ _ _ (‹invm _ _ ∧ _›).1 (of_decide_eq_false ‹_›))
               · rfl
             · intro σ₂ k
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               --       smt().
               · cases xs with
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
@@ -1158,18 +1158,18 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
                 | cons a l => simp [size, behead]
             -- EC: auto; smt(size_ge0 size_eq0).
-            · ec_auto
+            · equiv_auto
         -- EC: rcondt{1} 2; first by auto; inline*; auto; conseq(:_==> true); auto.
         stmt_rcondt{1} 2
         · intro σ₂
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: rcondt{2} 2; first by auto; inline*; auto; conseq(:_==> true); auto.
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
           --     (the two sides' counters are equal, by the clone's `increase_counter`)
-          ec_auto
+          hoare_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim* => a1 a2 c1 c2.
@@ -1180,14 +1180,14 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         equiv_call (equiv_sponge_perm
           (c2 + ((size a1 + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0) a2)
         -- EC: auto; call (equiv_sponge_perm c2 a1); auto; progress.
-        ec_auto
+        equiv_auto
         equiv_call (equiv_sponge_perm c2 a1)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
-      · ec_auto
+      · equiv_auto
     -- EC: call(: ={glob SRO.Counter, glob Perm, glob SRO.Bounder}
     --       /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter,Cntr)).
     equiv_call (_ : ={SRO.Counter.c, Perm.m, Perm.mi, SRO.Bounder.bounder} ∧
@@ -1203,13 +1203,13 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           intro m' c1
           -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
           equiv_call (equiv_sponge_perm c1 m')
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-        · ec_auto; ec_close
-      · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: inline*; auto; progress.
     --     by rewrite /invm=> x y; rewrite 2!emptyE.
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
   -- EC: have->:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), D2Pre(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(D2Pre(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), D2Pre(A)).main () @ &m : §res ] =
@@ -1260,50 +1260,50 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         · stmt_rcondf{1} 2
           · intro σ₂
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: rcondf{2} 2; first auto; inline*; auto; sp.
           --     + rcondt 1; 1:by auto=> |> &0 /#.
           --       by sp; rcondt 1; auto; conseq(:_==> true); auto.
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: inline*;sp; auto.
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; first by auto; smt().
           stmt_rcondt{2} 1
-          · ec_auto; ec_progress
+          · hoare_auto; ec_progress
             exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
           stmt_rcondt{2} 1
-          · ec_auto
+          · hoare_auto
           -- EC: by while{2}(true)(n0{2}-i{2}); auto; 1:(sp; if; auto); smt(dbool_ll).
           stmt_wp
           equiv_while{2} True ((§n0{2} - §i{2}).toNat)
           · while_ll_phoare
             intro σ₁
-            ec_auto
+            phoare_auto
             intros; split_ifs
             · exact (is_lossless_iff_expected _).mp dbool_ll
             · rfl
           · intro σ₁ k
-            ec_auto
-          · ec_auto; ec_progress
+            hoare_auto
+          · equiv_auto; ec_progress
             exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3Security.Params.dout_ll
         -- EC: rcondt{1} 2; first by auto; inline*; auto.
         stmt_rcondt{1} 2
         · intro σ₂
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: rcondt{2} 2; first auto; inline*; auto; sp.
         --     + rcondt 1; first by auto; smt().
         --       by sp; rcondt 1; auto; conseq(:_==> true); auto.
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim*=> a1 a2 c1 c2.
@@ -1314,12 +1314,12 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         equiv_call (equiv_ro_iro
           (c2 + ((size a1 + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0) a2)
         -- EC: auto; call(equiv_ro_iro c2 a1); auto; smt().
-        ec_auto
+        equiv_auto
         equiv_call (equiv_ro_iro c2 a1)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
-      · ec_auto
+      · equiv_auto
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
     equiv_call (_ : ={SRO.Counter.c, SRO.Bounder.bounder} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
@@ -1334,26 +1334,26 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
           intro a c1
           -- EC: call(equiv_ro_iro c1 a); auto; smt().
           equiv_call (equiv_ro_iro c1 a)
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-        · ec_auto; ec_close
-      · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: smt(mem_empty).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(D2Pre(A)),
     (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder, D2Pre.m2)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
-  phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+  phoare_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: seq 1 : true; auto.
   phoare_seq_lossless 1 : (True)
   -- EC: + call (A_ll (SRO.Bounder(FInit(DFSetSize(F)))) _); auto.
   · phoare_call (@A_ll _ ?_ ?_)
     · phoare_auto
     -- EC: by proc; inline*; sp; if; auto; sp; if; auto; sp; call F_ll; auto.
-    · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+    · phoare_proc; stmt_inline*; stmt_sp; stmt_if
       · stmt_sp; stmt_if
         · phoare_auto; phoare_call F_ll; phoare_auto
         · phoare_auto
@@ -1431,7 +1431,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
   ec_exists_module (SimSetSize Simulator); constructor
   -- EC: + by move=> F _; proc; inline*; auto.
   · intro F _
-    phoare_proc; phoare_inline*; phoare_auto
+    phoare_proc; stmt_inline*; phoare_auto
   -- EC: have->:Pr[Indiff0.Indif(CSetSize(Sponge, Perm), Perm, DColl(A)).main() @ &m : res] =
   --       Pr[RealIndif(Sponge, Perm, DRestr(DSetSize(DColl(A)))).main() @ &m : res].
   have h1 : Pr[ Indiff0.GReal(CSetSize(Sponge), Perm, DColl(A)).main () @ &m : §res ] =
@@ -1467,12 +1467,12 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         · stmt_rcondf{1} 2
           · intro σ₂
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: rcondf{2} 2; 1: by auto; inline*; auto; conseq(: _ ==> true); auto.
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: auto; inline*; auto; sp; conseq(: _ ==> true); auto.
           stmt_wp
           stmt_inline*
@@ -1486,14 +1486,14 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
             equiv_while (={i, sa, sc, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
             · stmt_sp; stmt_if!
               · stmt_sp; stmt_if!
-                · ec_auto; ec_prep
+                · equiv_auto; ec_prep
                   exact fun a _ => ⟨rfl, rfl, rfl, rfl⟩
-                · ec_auto; ec_prep
+                · equiv_auto; ec_prep
                   exact ⟨rfl, rfl⟩
-              · ec_auto; ec_close
+              · equiv_auto; ec_close
             equiv_while (={xs, sa, sc, i, Perm.m, Perm.mi} ∧ §n{1} = §n0{2})
-            · stmt_sp; stmt_if <;> ec_auto
-            ec_auto; ec_close
+            · stmt_sp; stmt_if! <;> equiv_auto
+            equiv_auto; ec_close
           · stmt_wp
             -- EC: while{1}(invm Perm.m{1} Perm.mi{1}) (((size_out + r - 1) %/ r)-i{1}).
             equiv_while{1} (invm §Perm.m{1} §Perm.mi{1}) ((((§n{1} + r - 1) / r) - §i{1}).toNat)
@@ -1502,7 +1502,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
               --       - sp; if ;auto; progress.
               --         * exact (useful _ _ _ H H2).
               intro σ₂
-              ec_auto
+              phoare_auto
               intro Perm_m mi i n sa sc hI
               split_ifs with h1 h2
               · exact (is_lossless_iff_expected _).mp (useful _ _ _ hI.1 (of_decide_eq_false h2))
@@ -1514,7 +1514,7 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
             --         smt().
             --       smt().
             · intro σ₂ k
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               exact SLCommon.Prefix.invm_set _ _ _ _ ‹¬Perm_m.dom (sa, sc)›
                 (EC.not_of_mem_support_dexcepted ‹a ∈ _›) ‹invm Perm_m mi› _ _
             -- EC: conseq(:_==> invm Perm.m{1} Perm.mi{1}); 1:smt().
@@ -1525,13 +1525,13 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
               intro σ₂
               -- EC: + move=> _ z; auto; sp; if; auto; progress.
               --       * exact (useful _ _ _ H H1).
-              ec_auto
+              phoare_auto
               intros; split_ifs
               · exact (is_lossless_iff_expected _).mp
                   (useful _ _ _ (‹invm _ _ ∧ _›).1 (of_decide_eq_false ‹_›))
               · rfl
             · intro σ₂ k
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               --       smt().
               · cases xs with
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
@@ -1545,18 +1545,18 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
                 | nil => exact absurd ‹([] : List block).isEmpty = false› (by simp)
                 | cons a l => simp [size, behead]
             -- EC: auto; smt(size_ge0 size_eq0).
-            · ec_auto
+            · equiv_auto
         -- EC: rcondt{1} 2; first by auto; inline*; auto; conseq(:_==> true); auto.
         stmt_rcondt{1} 2
         · intro σ₂
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: rcondt{2} 2; first by auto; inline*; auto; conseq(:_==> true); auto.
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
           --     (the two sides' counters are equal, by the clone's `increase_counter`)
-          ec_auto
+          hoare_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim* => a1 a2 c1 c2.
@@ -1567,14 +1567,14 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         equiv_call (equiv_sponge_perm
           (c2 + ((size a1 + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0) a2)
         -- EC: auto; call (equiv_sponge_perm c2 a1); auto; progress.
-        ec_auto
+        equiv_auto
         equiv_call (equiv_sponge_perm c2 a1)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         -- EC: smt(List.size_ge0 divz_ge0 gt0_r).
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
-      · ec_auto
+      · equiv_auto
     -- EC: call(: ={glob SRO.Counter, glob Perm, glob SRO.Bounder}
     --       /\ invm Perm.m{1} Perm.mi{1} /\ ={c}(SRO.Counter,Cntr)).
     equiv_call (_ : ={SRO.Counter.c, Perm.m, Perm.mi, SRO.Bounder.bounder} ∧
@@ -1590,13 +1590,13 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           intro m' c1
           -- EC: by call(equiv_sponge_perm c1 m); auto; smt().
           equiv_call (equiv_sponge_perm c1 m')
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-        · ec_auto; ec_close
-      · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: inline*; auto; progress.
     --     by rewrite /invm=> x y; rewrite 2!emptyE.
-    stmt_inline*; ec_auto; ec_progress
+    stmt_inline*; equiv_auto; ec_progress
   -- EC: have->:Pr[Indiff0.Indif(RO, SimSetSize(Simulator, RO), DColl(A)).main() @ &m : res] =
   --       Pr[IdealIndif(BIRO.IRO, Simulator, DRestr(DSetSize(DColl(A)))).main() @ &m : res].
   have h2 : Pr[ Indiff0.GIdeal(RO, SimSetSize(Simulator), DColl(A)).main () @ &m : §res ] =
@@ -1638,50 +1638,50 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         · stmt_rcondf{1} 2
           · intro σ₂
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: rcondf{2} 2; first auto; inline*; auto; sp.
           --     + rcondt 1; 1:by auto=> |> &0 /#.
           --       by sp; rcondt 1; auto; conseq(:_==> true); auto.
           stmt_rcondf{2} 2
           · intro σ₁
             hoare_call (: True ==> True) / SRO.Counter.c
-            ec_auto
+            hoare_auto
           -- EC: inline*;sp; auto.
           stmt_inline*; stmt_sp; stmt_wp
           -- EC: rcondt{2} 1; 1:by auto=> |> &0 /#.
           stmt_rcondt{2} 1
-          · ec_auto; ec_progress
+          · hoare_auto; ec_progress
             exact le_of_lt ‹SRO.increase_counter _ _ < SRO.bound_counter›
           -- EC: conseq(:_==> true); first smt(dout_ll).
           --     sp; rcondt{2} 1; auto; conseq(:_==> true); auto.
           stmt_sp
           stmt_rcondt{2} 1
-          · ec_auto
+          · hoare_auto
           -- EC: by while{2}(true)(n0{2}-i{2}); auto; 1:(sp; if; auto); smt(dbool_ll).
           stmt_wp
           equiv_while{2} True ((§n0{2} - §i{2}).toNat)
           · while_ll_phoare
             intro σ₁
-            ec_auto
+            phoare_auto
             intros; split_ifs
             · exact (is_lossless_iff_expected _).mp dbool_ll
             · rfl
           · intro σ₁ k
-            ec_auto
-          · ec_auto; ec_progress
+            hoare_auto
+          · equiv_auto; ec_progress
             exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3Security.Params.dout_ll
         -- EC: rcondt{1} 2; first by auto; inline*; auto.
         stmt_rcondt{1} 2
         · intro σ₂
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: rcondt{2} 2; first auto; inline*; auto; sp.
         --     + rcondt 1; 1:by auto=> |> &0 /#.
         --       by sp; rcondt 1; auto; conseq(:_==> true); auto.
         stmt_rcondt{2} 2
         · intro σ₁
           hoare_call (: True ==> True) / SRO.Counter.c
-          ec_auto
+          hoare_auto
         -- EC: sim 3 3.
         stmt_wp
         -- EC: exists* m1{1}, m2{1}; elim*=> a1 a2 c1 c2.
@@ -1692,12 +1692,12 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
         equiv_call (equiv_ro_iro
           (c2 + ((size a1 + 1) / r + 1) + max ((size_out + r - 1) / r - 1) 0) a2)
         -- EC: auto; call(equiv_ro_iro c2 a1); auto; smt().
-        ec_auto
+        equiv_auto
         equiv_call (equiv_ro_iro c2 a1)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ < SRO.bound_counter›
         · exact le_of_lt ‹SRO.increase_counter Cntr_c₂ m1₂ + _ + _ < _›
-      · ec_auto
+      · equiv_auto
     -- EC: call(: ={glob SRO.Counter, glob SRO.Bounder} /\ ={c}(SRO.Counter,Cntr)
     --       /\ same_ro SRO.RO.RO.m{1} BIRO.IRO.mp{2}); auto.
     equiv_call (_ : ={SRO.Counter.c, SRO.Bounder.bounder} ∧ §SRO.Counter.c{1} = §Cntr.c{2} ∧
@@ -1712,26 +1712,26 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
           intro a c1
           -- EC: call(equiv_ro_iro c1 a); auto; smt().
           equiv_call (equiv_ro_iro c1 a)
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact le_of_lt ‹SRO.increase_counter _ _ < _›
-        · ec_auto; ec_close
-      · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: smt(mem_empty).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
   refine SHA3Indiff.SHA3Indiff(DSetSize(DColl(A)),
     (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder)) m ?_
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
-  phoare_proc; phoare_inline*; stmt_sp
+  phoare_proc; stmt_inline*; stmt_sp
   -- EC: seq 1 : true; auto.
   phoare_seq_lossless 1 : (True)
   -- EC: + call (A_ll (SRO.Bounder(FInit(DFSetSize(F)))) _); auto.
   · phoare_call (@A_ll _ ?_ ?_)
     · phoare_auto
     -- EC: by proc; inline*; sp; if; auto; sp; if; auto; sp; call F_ll; auto.
-    · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+    · phoare_proc; stmt_inline*; stmt_sp; stmt_if
       · stmt_sp; stmt_if
         · phoare_auto; phoare_call F_ll; phoare_auto
         · phoare_auto

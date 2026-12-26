@@ -66,8 +66,8 @@ theorem switch_get :
   -- EC: proc; call (_ : ={A.O.c, B.O.c}).
   equiv_proc
   equiv_call (_ : §A.O.c{1} = §A.O.c{2} ∧ §B.O.c{1} = §B.O.c{2})
-  · equiv_proc; ec_auto
-  ec_auto
+  · equiv_proc; equiv_auto
+  equiv_auto
 
 end
 

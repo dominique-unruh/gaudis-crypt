@@ -713,8 +713,8 @@ theorem RRO_I_f_ll (dout_ll : ∀ x, (dout x).1 Set.univ = 1) :
     (IterProc.Orcl.f in_t (RRO.I)).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 5
+  stmt_inline 0
+  stmt_wp 5
   phoare_skip
   intro _ _
   simp [SubProbability.expected, dout_ll]
@@ -725,8 +725,8 @@ theorem RRO_resample_ll (dout_ll : ∀ x, (dout x).1 Set.univ = 1) :
     (RRO.own.resample).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 3
+  stmt_inline 0
+  stmt_wp 3
   phoare_skip
   intro σ _ _
   have hll := IterProc.iter_ll (RRO.I)
@@ -1298,7 +1298,7 @@ theorem eager_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       (fun σ => FMap.in_dom_with (FRO.m.get σ.globals) a Unknown) (fun _ _ h => h.2) ?_
       (fun σ h => RRO.resample_call_split a σ h) ?_
     · stmt_inline 0
-      hoare_wp 5
+      stmt_wp 5
       refine hoare_skip_of_imp fun σ h c _ => ?_
       have hg : ¬ FMap.dom (FRO.m.get σ.globals) a := h
       rw [if_pos (by simpa using hg), FMap.in_dom_with_set, if_pos rfl]

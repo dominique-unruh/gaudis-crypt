@@ -37,58 +37,7 @@ module Bound : Tick {
 
 /-! ## A test in inlined code (`if (decide …)`) -/
 
--- a procedure with a test, inlined: `hoare_auto` today
-/--
-warning: hoare_auto: the reads are not generalized: the goal stays about the states
-reason: Tactic `generalize` failed: result is not type correct
-  ∀ (rnCount : ℤ), P rnCount → Q (if decide (rnCount < 3) = true then rnCount + 1 else rnCount)
-
-P Q : ℤ → Prop
-σ✝ : ProgramState
-⊢ P (rnCount.get σ✝.globals) →
-    Q (if decide (rnCount.get σ✝.globals < 3) = true then rnCount.get σ✝.globals + 1 else rnCount.get σ✝.globals)
----
-trace: P Q : ℤ → Prop
-⊢ ∀ (σ : ProgramState),
-    P (rnCount.get σ.globals) →
-      Q (if decide (rnCount.get σ.globals < 3) = true then rnCount.get σ.globals + 1 else rnCount.get σ.globals)
----
-warning: declaration uses `sorry`
----
-warning: 'hoare_inline*' tactic does nothing
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
--/
-#guard_msgs in
-example (P Q : ℤ → Prop) : hoare[ Bound.tick : P §rnCount ==> Q §rnCount ] := by
-  hoare_proc
-  hoare_inline*
-  hoare_auto
-  trace_state
-  sorry
-
--- the same in strict mode (`set_option ec.strict true`): the old tactic, when the reads do not
--- generalize, normalizes the instances and tries again; the read is a value, no warning
-/--
-trace: P Q : ℤ → Prop
-⊢ ∀ (rnCount : ℤ), P rnCount → Q (if decide (rnCount < 3) = true then rnCount + 1 else rnCount)
----
-warning: declaration uses `sorry`
----
-warning: 'hoare_inline*' tactic does nothing
-
-Note: This linter can be disabled with `set_option linter.unusedTactic false`
--/
-#guard_msgs in
-set_option ec.strict true in
-example (P Q : ℤ → Prop) : hoare[ Bound.tick : P §rnCount ==> Q §rnCount ] := by
-  hoare_proc
-  hoare_inline*
-  hoare_auto
-  trace_state
-  sorry
-
--- the same with `ec_skip`
+-- A conditional inside an inlined procedure.
 /--
 trace: P Q : ℤ → Prop
 ⊢ ∀ (rnCount : ℤ), P rnCount → Q (if decide (rnCount < 3) = true then rnCount + 1 else rnCount)
@@ -204,9 +153,9 @@ example (R S : ℤ → ℤ → Prop) : equiv[ R §x{1} §rnCount{2} ==> S §y{1}
   trace_state
   sorry
 
-/-! ## `ec_auto`, `ec_intro` -/
+/-! ## Judgment-specific automation and `ec_intro` -/
 
--- `ec_auto` on inlined code with a test: wp, then the strict skip
+-- `hoare_auto` on inlined code with a test: wp, then the strict skip
 /--
 trace: P Q : ℤ → Prop
 ⊢ ∀ (rnCount : ℤ), P rnCount → Q (if decide (rnCount < 3) = true then rnCount + 1 else rnCount)
@@ -216,7 +165,7 @@ warning: declaration uses `sorry`
 #guard_msgs in
 example (P Q : ℤ → Prop) : hoare[ Bound.tick : P §rnCount ==> Q §rnCount ] := by
   hoare_proc
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
@@ -233,12 +182,12 @@ example (P Q : ℤ → ℤ → Prop) : hoare[ P §x §rnCount ==> Q §y §rnCoun
       var x : ℤ, y : ℤ;
       y <- $x + 1;
     } := by
-  ec_auto
+  hoare_auto
   ec_intro
   trace_state
   sorry
 
--- `ec_auto` on a relational judgment with samplings
+-- `equiv_auto` on a relational judgment with samplings
 /--
 trace: case h
 R : Bool → Bool → Prop
@@ -254,17 +203,17 @@ example (R : Bool → Bool → Prop) : equiv[ ={x} ==> R §b{1} §b{2} ∧ ={x} 
       var x : ℤ, b : Bool;
       b <$ SubProbability.uniform;
     } := by
-  ec_auto
+  equiv_auto
   trace_state
   sorry
 
--- a goal `ec_auto`'s closer proves leaves nothing
+-- a goal `hoare_auto`'s closer proves leaves nothing
 #guard_msgs in
 example : hoare[ 0 ≤ §x ==> 0 < §y ] {
       var x : ℤ, y : ℤ;
       y <- $x + 1;
     } := by
-  ec_auto
+  hoare_auto
 
 -- the code not used up (a loop): the judgment is left there
 /--
@@ -284,7 +233,7 @@ example (P Q : ℤ → Prop) : hoare[ P §n ==> Q §i ] {
       while (decide ($i < $n)) { i <- $i + 1; }
       i <- $i + 1;
     } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
@@ -327,7 +276,7 @@ warning: declaration uses `sorry`
 -/
 #guard_msgs in
 example (P Q : ℤ → Prop) : hoare[ P §RnA.c ==> Q §RnA.c ] { RnA.c <- $RnA.c + 1; } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
@@ -343,7 +292,7 @@ warning: declaration uses `sorry`
 example (c : ℤ) (P Q : ℤ → ℤ → Prop) : hoare[ P c §RnA.c ==> Q c §RnA.c ] {
       RnA.c <- $RnA.c + 1;
     } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
@@ -359,7 +308,7 @@ example (P Q : ℤ → ℤ → ℤ → Prop) : hoare[ P §RnA.c §RnB.c §c ==> 
       var c : ℤ;
       c <- $c + 1;
     } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
@@ -378,7 +327,7 @@ example (R S : ℤ → ℤ → ℤ → Prop) :
     } ~ {
       RnA.c <- $RnA.c + 1;
     } := by
-  ec_auto
+  equiv_auto
   trace_state
   sorry
 
@@ -395,7 +344,7 @@ warning: declaration uses `sorry`
 example (P Q : ℤ → ℤ → Prop) : hoare[ P §RnA.c §RnC.RnA.c ==> Q §RnA.c §RnC.RnA.c ] {
       RnA.c <- $RnA.c + 1;
     } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 

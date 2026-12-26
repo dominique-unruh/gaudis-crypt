@@ -109,7 +109,7 @@ example (R : ℤ → ℤ → Prop) : equiv[ ={x} ==> R §y{1} §y{2} ] {
 /--
 trace: case h
 R : Bool → Bool → Prop
-⊢ True → ∀ (a : Bool), R a a
+⊢ ∀ (a : Bool), R a a
 ---
 warning: declaration uses `sorry`
 -/

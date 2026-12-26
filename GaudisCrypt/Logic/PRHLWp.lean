@@ -155,6 +155,19 @@ def onlyRead (σ : FVarId) (e : Lean.Expr) : Bool :=
     else none
   !stripped.containsFVar σ
 
+/-- When a statement mentions the entire global memory, generalize it before
+individual reads so each global variable is still read from that memory. -/
+def generalizeGlobals (g : MVarId) (states : List (FVarId × String)) :
+    MetaM (Array FVarId × MVarId) := g.withContext do
+    let body ← instantiateMVars (← g.getType)
+    let mut args : Array GeneralizeArg := #[]
+    for (σ, n) in states do
+      if bareGlobals σ body && onlyRead σ body then
+        args := args.push { expr := mkApp (mkConst ``ProgramState.globals) (mkFVar σ),
+                            xName? := some (Name.mkSimple n) }
+    if args.isEmpty then pure (#[], g)
+    else StepProfile.step "reads: generalize globals" (g.generalize args)
+
 /-- On a goal `∀ σ₁ σ₂ : ProgramState, P σ₁ σ₂`: `generalizeReads` for both states — every read
 of `σ₁` becomes a value `x₁`, every read of `σ₂` a value `x₂` (named after the variable), and the
 states are dropped if nothing else mentions them; a state that occurs other than read is left
@@ -184,14 +197,7 @@ def generalizeReadsRel (g : MVarId) (normDec : Bool := false) : MetaM MVarId :=
     -- (EC's `auto`, `equiv_skip_ec`: the `decide` instances first, so that no read is left)
     let g ← if normDec then (try TacticMisc.normDecideGoal g catch _ => pure g) else pure g
     let g ← try TacticMisc.globTuples g catch _ => pure g
-    let body ← instantiateMVars (← g.getType)
-    let mut args : Array GeneralizeArg := #[]
-    for (σ, n) in [(σ₁, "globals₁"), (σ₂, "globals₂")] do
-      if bareGlobals σ body && onlyRead σ body then
-        args := args.push { expr := mkApp (mkConst ``ProgramState.globals) (mkFVar σ),
-                            xName? := some (Name.mkSimple n) }
-    if args.isEmpty then pure (#[], g)
-    else StepProfile.step "reads: generalize globals" (g.generalize args)
+    generalizeGlobals g [(σ₁, "globals₁"), (σ₂, "globals₂")]
   g.withContext do
     let body ← instantiateMVars (← g.getType)
     let mut used := binderNamesIn body

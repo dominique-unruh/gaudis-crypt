@@ -57,34 +57,34 @@ module Game {
 private theorem read_clear (x y : ℕ) :
     equiv[ ReadClear.get ~ ReadClear.get :
       §cell{1} = x ∧ §cell{2} = y ==> §res{1} = x ∧ §res{2} = y ] := by
-  equiv_proc; ec_auto; ec_progress
+  equiv_proc; equiv_auto; ec_progress
 
 private theorem read_add (x y a b : ℕ) :
     equiv[ ReadClear.add ~ ReadClear.add :
       §cell{1} = x ∧ §cell{2} = y ∧ §arg{1} = a ∧ §arg{2} = b ==>
       §res{1} = x + a ∧ §res{2} = y + b ] := by
-  equiv_proc; ec_auto; ec_progress
+  equiv_proc; equiv_auto; ec_progress
 
 -- strictly ordered inputs give strictly ordered results
 example : equiv[ Game.main ~ Game.main :
     §arg{1} < §arg{2} ==> §res{1} < §res{2} ] := by
   equiv_proc
   equiv_ecall (read_clear §cell{1} §cell{2})
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 -- EC's frame: a global the callees leave alone keeps its value
 example : equiv[ Game.main ~ Game.main :
     §arg{1} < §arg{2} ∧ ={other} ==> §res{1} < §res{2} ∧ ={other} ] := by
   equiv_proc
   equiv_ecall (read_clear §cell{1} §cell{2})
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 -- callees with arguments; a local variable and a global as logical arguments
 example : equiv[ Game.main2 ~ Game.main2 :
     §arg{1} < §arg{2} ==> §res{1} < §res{2} ] := by
   equiv_proc
   equiv_ecall (read_add §cell{1} §cell{2} §n{1} §n{2})
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 /-! ### Messages -/
 

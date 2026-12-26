@@ -60,7 +60,7 @@ theorem Neg_A : equiv[ Neg_main(A).main ~ A : ={glob A} ==> §res{1} = !§res{2}
   -- EC: by wp; call (: true).
   stmt_wp
   equiv_call (_ : True)
-  ec_auto
+  equiv_auto
 
 /-- EC's `lemma Neg_A_Pr (A<:Adv) &m:
 Pr[Neg_main(A).main() @ &m : res] = Pr[A.main() @ &m : !res]`. -/

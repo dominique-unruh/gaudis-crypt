@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECInline
@@ -766,7 +767,7 @@ example : equiv[ ={glob A} ==> ={glob A} ] {
     } ~ {
       cCount <- 1;
     } := by
-  ec_auto
+  equiv_auto
 
 -- `conseq (: _ ==> ={r, glob A, cCount})` before a call of the declared `A` on `Peek`: its frame
 -- keeps `cFlag{1} = true` (EC's frame by writes through an abstract call: `A` stays out of
@@ -898,7 +899,7 @@ example : equiv[ ={x, cCount} ==> ={y, cCount} ] {
       y <- call Twice(Inc2).main ($x);
     } := by
   equiv_call h
-  ec_auto
+  equiv_auto
 
 end
 

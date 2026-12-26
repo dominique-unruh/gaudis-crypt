@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.Mu
 import GaudisCrypt.Syntax.PrSyntax
@@ -189,13 +190,13 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
           (∑ _i ∈ Finset.Ico (0 : ℤ) bound, sampleto.1 {default}) 1 1 (sampleto.1 {default})
           ((FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
         case invariant =>
-          hoare_inline*
-          ec_auto
+          stmt_inline*
+          hoare_auto
           hoare_call (: (FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
           · -- the oracle keeps the invariant: a fresh key costs one query (EC's `fcardU`)
             hoare_proc
-            hoare_inline*
-            ec_auto
+            stmt_inline*
+            hoare_auto
             ec_intro
             rintro ⟨hc, hb⟩
             split_ifs with hlt
@@ -205,12 +206,12 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
               push_cast
               constructor <;> omega
             · exact ⟨hc, hb⟩
-          · ec_auto
+          · hoare_auto
             exact fun _ _ => ⟨⟨by simp [FMap.fdom, FMap.empty], bound_ge0⟩, fun _ _ h => h⟩
         case first_E =>
           phoare_seq 1 : True 1 (∑ _i ∈ Finset.Ico (0 : ℤ) bound, sampleto.1 {default}) 0 _ True
-          case invariant => ec_auto
-          case first_notE => phoare_hoare; ec_auto
+          case invariant => hoare_auto
+          case first_notE => phoare_hoare; hoare_auto
           case bound => intros; simp
           case second_E =>
             stmt_exists* §Preimage2.hash
@@ -218,18 +219,18 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
             phoare_call (: §Preimage2.hash = h ∧ h = §hash ==> FMap.rng §RO.m h) / Preimage2.hash
             · -- EC's `bypr; have H; exact (H &m)`, then `fel`: here `fel` on the judgment itself
               phoare_proc
-              phoare_inline*
+              stmt_inline*
               fel §Bounder.bounder (fun _ => sampleto.1 {default}) bound (FMap.rng §RO.m h)
                 [(FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder < bound]
                 ((FMap.fdom §RO.m).card ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
               case sum => exact le_rfl
               case init =>
-                ec_auto
+                hoare_auto
                 exact fun _ _ _ => ⟨⟨by simp [FMap.fdom, FMap.empty], bound_ge0⟩, FMap.rng_empty h⟩
               case step =>
                 phoare_proc
-                phoare_inline*
-                ec_auto
+                stmt_inline*
+                phoare_auto
                 ec_intro
                 rintro ⟨-, hr, -, -⟩
                 split_ifs
@@ -245,8 +246,8 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
               case incr =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨-, -, ⟨hc, hlt⟩, rfl⟩
                 split_ifs
@@ -259,12 +260,12 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
               case same =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
               case keep =>
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨⟨hc, hb⟩, hr⟩
                 split_ifs with hlt
@@ -275,13 +276,13 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) :
                   push_cast
                   constructor <;> omega
                 · exact ⟨⟨hc, hb⟩, hr⟩
-            · ec_skip
+            · phoare_skip
               ec_intro
-              rintro rfl
+              rintro ⟨-, rfl⟩
               rw [if_pos ⟨⟨rfl, rfl⟩, fun _ gl hg => by rw [hg]⟩]
         case second_notE =>
-          phoare_inline*
-          ec_auto
+          stmt_inline*
+          phoare_auto
           ec_intro
           rintro ⟨hr, -, -⟩
           split_ifs with hb hd
@@ -443,14 +444,14 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               FMap.dom §RO.m mess1 ∧ mess1 = §m1)
           case invariant =>
             -- EC's `inline*; auto; call (: … /\ mess1 \in RO.m)`
-            hoare_inline*
-            ec_auto
+            stmt_inline*
+            hoare_auto
             hoare_call (: ((FMap.fdom §RO.m).card : ℤ) - 1 ≤ §Bounder.bounder ∧
               §Bounder.bounder ≤ bound ∧ FMap.dom §RO.m mess1)
             · -- the oracle keeps it: a fresh key costs one query (EC's `fcardU`)
               hoare_proc
-              hoare_inline*
-              ec_auto
+              stmt_inline*
+              hoare_auto
               ec_intro
               rintro ⟨hc, hb, hd⟩
               split_ifs with hlt
@@ -461,7 +462,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                 push_cast
                 omega
               · exact ⟨hc, hb, hd⟩
-            · ec_auto
+            · hoare_auto
               rintro m1 rfl a -
               have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
                 simp [FMap.mem_empty]
@@ -477,7 +478,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
             · -- EC's `bypr`, then `fel 2 Bounder.bounder (fun _, mu1 sampleto witness) bound …`;
               -- the event `mess1 \in RO.m` of EC's `bad` is in the invariant
               phoare_proc
-              phoare_inline*
+              stmt_inline*
               fel §Bounder.bounder (fun _ => sampleto.1 {default}) bound
                 (FMap.rng (FMap.rem §RO.m mess1) (oget ((§RO.m).get mess1)))
                 [((FMap.fdom §RO.m).card : ℤ) - 1 ≤ §Bounder.bounder ∧ §Bounder.bounder < bound]
@@ -486,7 +487,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case sum => exact le_rfl
               case init =>
                 -- `F.sample(m1)` on the empty `RO.m`: `mess1` in it, nothing else
-                ec_auto
+                hoare_auto
                 rintro m1 rfl a -
                 have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
                   simp [FMap.mem_empty]
@@ -501,8 +502,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                       Finmap.lookup_insert_of_ne _ hk1] at hk
               case step =>
                 phoare_proc
-                phoare_inline*
-                ec_auto
+                stmt_inline*
+                phoare_auto
                 ec_intro
                 rintro ⟨⟨-, -, hd⟩, hr, -⟩
                 simp only [indicatorE_of_not hr]
@@ -524,8 +525,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case incr =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨⟨-, -, hd⟩, -, ⟨hc, hlt⟩, rfl⟩
                 have hdom := fun x a =>
@@ -540,12 +541,12 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case same =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
               case keep =>
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨⟨hc, hb, hd⟩, hr⟩
                 split_ifs with hlt
@@ -567,8 +568,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
             · phoare_skip
               exact fun _ h => le_of_eq (if_pos h)
           case second_notE =>
-            phoare_inline*
-            ec_auto
+            stmt_inline*
+            phoare_auto
             ec_intro
             rintro ⟨hr, -, -, hd, hm⟩
             rw [hm] at hr hd
@@ -697,14 +698,14 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
             (((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
           case invariant =>
             -- EC's `inline*; wp; call(: card (fdom RO.m) <= Bounder.bounder <= bound); auto`
-            hoare_inline*
-            ec_auto
+            stmt_inline*
+            hoare_auto
             hoare_call (: ((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧
               §Bounder.bounder ≤ bound)
             · -- the oracle keeps it: a fresh key costs one query (EC's `fcardU`)
               hoare_proc
-              hoare_inline*
-              ec_auto
+              stmt_inline*
+              hoare_auto
               ec_intro
               rintro ⟨hc, hcb⟩
               split_ifs with hlt
@@ -721,19 +722,19 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
             · -- EC's `bypr`, then `fel 1 Bounder.bounder (fun i, i%r * mu1 sampleto witness) bound
               -- (collision RO.m) …`
               phoare_proc
-              phoare_inline*
+              stmt_inline*
               fel §Bounder.bounder (fun i => (i.toNat : ENNReal) * sampleto.1 {default}) bound
                 (collision §RO.m)
                 [((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧ §Bounder.bounder < bound]
                 (((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder ∧ §Bounder.bounder ≤ bound)
               case sum => exact le_rfl
               case init =>
-                ec_auto
+                hoare_auto
                 exact ⟨⟨by simp [FMap.fdom, FMap.empty], hb⟩, FMap.collision_empty⟩
               case step =>
                 phoare_proc
-                phoare_inline*
-                ec_auto
+                stmt_inline*
+                phoare_auto
                 ec_intro
                 rintro ⟨-, hc, hi, -⟩
                 simp only [indicatorE_of_not hc]
@@ -757,8 +758,8 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               case incr =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨-, -, ⟨hc, hlt⟩, rfl⟩
                 split_ifs
@@ -771,12 +772,12 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               case same =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
               case keep =>
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨⟨hc, hcb⟩, hr⟩
                 split_ifs with hlt
@@ -792,8 +793,8 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               intros
               exact le_rfl
           case second_notE =>
-            phoare_inline*
-            ec_auto
+            stmt_inline*
+            phoare_auto
             intro ROm _ m1 m2
             rintro ⟨hnc, -, -⟩
             have hfu := sampleto_fu

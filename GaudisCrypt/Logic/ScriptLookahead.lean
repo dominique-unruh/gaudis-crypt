@@ -4,7 +4,7 @@ import GaudisCrypt.Logic.StepProfile
 /-!
 # What the script does next
 
-EasyCrypt's `auto` closes the trivial goals it leaves, so `ec_auto` (and `hoare_auto`, …) ends
+EasyCrypt's `auto` closes the trivial goals it leaves, so `equiv_auto` (and `hoare_auto`, …) ends
 with an attempt to close its goal, and when the attempt fails the goal stays as it was.  Most of
 the time it fails: the script goes on with `ec_close`, `smt_close [...]` or steps by hand, and
 the attempt (several `simp_all`s on all the hypotheses) is then seconds of work for nothing.
@@ -35,7 +35,7 @@ namespace GaudisCrypt.ScriptLookahead
 
 open Lean Elab Term Tactic
 
-/-- `set_option ec.lookahead false`: the closing attempt of `ec_auto` (and the tactics like it)
+/-- `set_option ec.lookahead false`: the closing attempt of `equiv_auto` (and the tactics like it)
 is made whatever the script does next. -/
 register_option ec.lookahead : Bool := {
   defValue := true
@@ -80,7 +80,7 @@ partial def firstToken : Syntax → Option String
 def needsGoalTokens : List String :=
   [ -- ours: the closers (`focus …`) and the steps on the main goal
     "ec_close", "ec_progress", "ec_prep", "ec_intro", "ec_intros", "ec_values", "ec_skip",
-    "ec_auto", "smt_close", "auto_close", "auto_progress",
+    "hoare_auto", "equiv_auto", "phoare_auto", "smt_close", "auto_close", "auto_progress",
     -- a bullet, a case
     "·", "case", "next",
     -- Lean's and Mathlib's

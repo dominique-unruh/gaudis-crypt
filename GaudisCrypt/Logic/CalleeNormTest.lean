@@ -108,12 +108,12 @@ module G3 {
 theorem G1_G2 : equiv[ G1.f ~ G2.f : ={x, T.RO.m} ==> ={res, T.RO.m} ] := by
   equiv_proc
   equiv_call (_ : ={T.RO.m})
-  ec_auto
+  equiv_auto
 
 theorem G3_G1 : equiv[ G3.f ~ G1.f : ={x, T.RO.m} ==> ={res, T.RO.m} ] := by
   equiv_proc
   equiv_call (_ : ={T.RO.m})
-  ec_auto
+  equiv_auto
 
 theorem G2_G3_sim : equiv[ G2.f ~ G3.f : ={x, T.RO.m} ==> ={res, T.RO.m} ] := by
   equiv_proc; sim
@@ -141,7 +141,7 @@ theorem E_RO_LRO : ∀ (D <: T.RO_Distinguisher {-T.RO.m, -T.FRO.m}), ∀ m : Va
   intro D _ m
   byequiv; equiv_proc
   equiv_call (T.FullEager.RO_LRO_D D fun _ => dbool_ll)
-  ec_auto
+  equiv_auto
 
 /-! ### `equiv_conseq H` on an oracle of a declared module
 

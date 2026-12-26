@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.Theory
 import GaudisCrypt.Syntax.ModuleSubtype
@@ -122,7 +123,7 @@ theorem f_ll (dD_fu : is_full dD) : (StrongPRP.PRP.f RP).procedure.IsLossless :=
   · phoare_auto
     intro m1 x h
     obtain ⟨y, hy⟩ := FMap.endo_dom_rng m1 ⟨x, by simpa using h⟩
-    exact (is_lossless_iff_expected _).mp (dexcepted_ll dD _ dD_ll ⟨y, hy, (dD_fu y).ne'⟩)
+    exact dexcepted_ll dD _ dD_ll ⟨y, hy, (dD_fu y).ne'⟩
   · phoare_auto
 
 /-- `lemma fi_ll: is_full dD => islossless RP.fi` (as `f_ll`). -/
@@ -132,7 +133,7 @@ theorem fi_ll (dD_fu : is_full dD) : (StrongPRP.PRP.fi RP).procedure.IsLossless 
   · phoare_auto
     intro m1 y h
     obtain ⟨x, hx⟩ := FMap.endo_dom_rng m1 ⟨y, by simpa using h⟩
-    exact (is_lossless_iff_expected _).mp (dexcepted_ll dD _ dD_ll ⟨x, hx, (dD_fu x).ne'⟩)
+    exact dexcepted_ll dD _ dD_ll ⟨x, hx, (dD_fu x).ne'⟩
   · phoare_auto
 
 end RP

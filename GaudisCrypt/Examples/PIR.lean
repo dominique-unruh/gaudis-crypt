@@ -8,7 +8,7 @@ import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
-import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.ECSeq
 import GaudisCrypt.Logic.ECIf
@@ -62,7 +62,7 @@ Gap list (what keeps the file from reading as EC's):
   the cases apart first (`case: (j{m} <= i{m})`, …); EC's `ring` on the two answers is the
   lemma `xorw_cancel`.
 * GAP 3: `while (={j,PIR.s});auto` is `equiv_while (={j, PIR.s}) <;> equiv_auto`, then
-  `auto_progress`; EC's `rnd (fun x => !x)` is `equiv_rnd (fun x => !x) (fun x => !x)`.
+  `ec_progress`; EC's `rnd (fun x => !x)` is `equiv_rnd (fun x => !x) (fun x => !x)`.
 * The variant of pHL's `while (true) (N-j)` is a natural number: `(N - §j).toNat`.
 * GAP 4: the `restr` lemmas are proven from `mem_restr` (membership in `restr s n`) where EC
   rewrites with `FSet` lemmas and calls `smt`.  In `PIR_s_uniform`, `PIR_s'_uniform` the
@@ -184,7 +184,7 @@ theorem PIR_correct (m : VariableAssignment) (i0 : ℤ) :
   -- EC: conseq (: _ ==> true) (: _ ==> res = a i0)=> //.
   phoare_proc; phoare_conseq (: _ ==> True) (: _ ==> _)
   · -- EC: + proc;inline *;wp.
-    hoare_inline*; stmt_wp
+    stmt_inline*; stmt_wp
     -- EC: conseq (_: _ ==> sxor2 PIR.s PIR.s' i) => //.
     hoare_conseq (: _ ==> sxor2 §PIR.s §PIR.s' §i)
     · -- EC: + by move=> &m -> s s' [] [s1 s2 [-> ->]]; rewrite !big_cat big_consT; ring.
@@ -208,7 +208,7 @@ theorem PIR_correct (m : VariableAssignment) (i0 : ℤ) :
     hoare_auto
     smt_close
   -- EC: proc;inline *;wp.
-  phoare_inline*; stmt_wp
+  stmt_inline*; stmt_wp
   -- EC: while (true) (N-j).
   phoare_while (True) ((N - §j).toNat)
   · -- EC: + move=> z;wp;rnd predT;skip => &hr />;smt (dbool_ll).
@@ -221,15 +221,17 @@ theorem PIR_secure1 : equiv[ PIR.main ~ PIR.main : True ==> ={PIR.s} ] := by
   -- EC: proc;inline *;wp.
   equiv_proc; stmt_inline*; stmt_wp
   -- EC: while (={j,PIR.s});auto.
-  equiv_while (={j, PIR.s}) <;> equiv_auto
-  auto_progress
+  equiv_while (={j, PIR.s})
+  case hpre => stmt_wp; equiv_skip; ec_close
+  equiv_auto
+  ec_progress
 
 theorem PIR_secure2 : equiv[ PIR.main ~ PIR.main : True ==> ={PIR.s'} ] := by
   -- EC: proc;inline *;wp.
   equiv_proc; stmt_inline*; stmt_wp
   -- EC: while (={j,PIR.s'});2: by auto.
   equiv_while (={j, PIR.s'})
-  case hpre => equiv_auto
+  case hpre => stmt_wp; equiv_skip; ec_close
   -- EC: wp; case: ((j = i){1} = (j = i){2}).
   stmt_wp; equiv_case ((§j{1} = §i{1}) = (§j{2} = §i{2}))
   · -- EC: + auto;smt (dbool_funi dbool_fu).
@@ -344,7 +346,7 @@ theorem Pr_PIR_s (i0 : ℤ) (m : VariableAssignment) (x : FSet ℤ) :
     Pr[ PIR.main (i0) @ &m : oflist §PIR.s = x ] =
       if is_restr x N then 1 / 2 ^ N else 0 := by
   -- EC: byphoare=> // {i0};proc;inline *;wp.
-  byphoare (: True ==> _); phoare_proc; phoare_inline*; stmt_wp
+  byphoare (: True ==> _); phoare_proc; stmt_inline*; stmt_wp
   -- EC: case: (is_restr x N);first last.
   by_cases hx : is_restr x N
   rotate_left
@@ -488,7 +490,7 @@ theorem Pr_PIR_s' (i0 : ℤ) (m : VariableAssignment) (x : FSet ℤ) :
     Pr[ PIR.main (i0) @ &m : oflist §PIR.s' = x ] =
       if is_restr x N then 1 / 2 ^ N else 0 := by
   -- EC: byphoare=> // {i0};proc;inline *;wp.
-  byphoare (: True ==> _); phoare_proc; phoare_inline*; stmt_wp
+  byphoare (: True ==> _); phoare_proc; stmt_inline*; stmt_wp
   -- EC: case: (is_restr x N);first last.
   by_cases hx : is_restr x N
   rotate_left

@@ -129,7 +129,7 @@ Porting notes and resolved issues
   the equality set as the invariant of the oracles now and closes their judgments
   (`Logic/ECSimAbstract.lean`), and its call rule keeps a `glob` the callee does not touch.
 * GAP 16 (closed 2026-12-07): the exit goal of the second loop of `Sponge_Raise_BlockSponge_f`
-  (the invariant at `z = []`, and the exit under the loops' frames) is EC's `auto`, `ec_auto`:
+  (the invariant at `z = []`, and the exit under the loops' frames) is EC's `auto`, `equiv_auto`:
   what it left was `blocks2bits [] = []`, which EC's `auto` computes and ours reads off
   `blocks2bits_nil`, a `simp` lemma now.
 * EC's `call (_ : P ==> Q). proc (I)=> //.` on the declared `Dist` is one step,
@@ -145,8 +145,8 @@ Porting notes and resolved issues
 
 A procedure-level equivalence with two-sided loops, EC's `inline M.f`, `seq n m : P`, `rcondt{i}`,
 `case`, `call (_ : ={glob Perm})` on a concrete module and `auto`.  It drove `stmt_inline (M.f)`
-(`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `ec_auto`,
-`equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `ec_auto`/`ec_auto`.
+(`Logic/ECInline.lean`), EC's `equiv_seq` positions (`Logic/ECSeq.lean`), `equiv_auto`,
+`equiv_call (_ : ={glob P})` on a concrete callee, and the closers of `hoare_auto` and `equiv_auto`.
 
 Deviations, all from the old declarations or the closers:
 * the statement: `(bs, n)` as one parameter `x`, named at the triple; the old views as
@@ -307,26 +307,26 @@ theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
   -- EC: + while (={glob P, xs, sa, sc}); 2:by auto.
   --       by auto; call (: true).
   · equiv_while (={glob P, xs, sa, sc})
-    · ec_auto; equiv_call (_ : ={glob P}); ec_auto
-    · ec_auto
+    · equiv_auto; equiv_call (_ : ={glob P}); equiv_auto
+    · equiv_auto
   -- EC: case: (n{1} <= 0).
   equiv_case (§n{1} ≤ 0)
   -- EC: + rcondt{1} 1=> //=; rcondf{1} 2.
   --       + by auto; smt(size_ge0).
   · stmt_rcondt{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{1} 2
-    · intro σ₂; ec_auto; smt_close [size_ge0]
+    · intro σ₂; hoare_auto; smt_close [size_ge0]
     -- EC: rcondf{1} 3; 1:by auto.
-    stmt_rcondf{1} 3; on_goals 1 => (intro σ₂; ec_auto)
+    stmt_rcondf{1} 3; on_goals 1 => (intro σ₂; hoare_auto)
     -- EC: rcondf{2} 1.
     --     + by auto=> /> &hr /needed_blocks_non_pos /#.
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto; ec_prep
-      have := needed_blocks_non_pos v ‹v ≤ 0›
+    · intro σ₁; hoare_auto; ec_prep
+      have := needed_blocks_non_pos _ ‹_›
       omega
     -- EC: by auto=> /> &1 &2 _ n_le0; rewrite !take_le0.
-    ec_auto; ec_prep
+    equiv_auto; ec_prep
     rw [take_le0 _ _ ‹_›, take_le0 _ _ ‹_›]
   -- EC: while (   ={glob P, z, n, sa, sc}
   --            /\ (finished{1} <=> n{1} <= size z{1})
@@ -344,20 +344,20 @@ theorem Sponge_is_StdSponge : ∀ (P <: DPRIMITIVE {}),
       simp only [hlt]
     -- EC: + call (: true); auto=> /> &2 i z; rewrite size_cat size_block=> -> …
     --       by rewrite -(mulzDr r i 1) loop_cond /#.
-    · equiv_call (_ : ={glob P}); ec_auto; ec_prep
+    · equiv_call (_ : ={glob P}); equiv_auto; ec_prep
       obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
       rintro r₁ g₁ r₂ g₂ ⟨rfl, hg⟩
       refine ⟨⟨⟨hg, rfl, rfl⟩, by simpa using ‹size _ < _›, hs, ‹_›, by omega⟩, ?_⟩
       simp [hlt.mp ‹_›]
     -- EC: + auto=> /> &2 i z; rewrite size_cat size_block=> -> …
     --       by rewrite -(mulzDr r i 1) loop_cond /#.
-    · ec_auto; ec_prep
+    · equiv_auto; ec_prep
       obtain ⟨hs, hlt⟩ := size_cat_block _ sa₂ _ _ ‹size _ = r * _› ‹(0 : ℤ) ≤ _› ‹(0 : ℤ) < _›
       refine ⟨⟨by simpa using ‹_ ≤ size _›, hs, ‹_›, by omega⟩, ?_⟩
       have : ¬ (_ + 1 < (_ + r - 1) / r) := fun h => absurd (hlt.mpr h) (not_lt.mpr ‹_ ≤ size _›)
       simp [this]
   -- EC: by auto=> /> &1 &2 _ /ltrNge gt0_n; smt(gt0_r).
-  ec_auto; ec_prep
+  equiv_auto; ec_prep
   have h0 : 0 < (n₂ + r - 1) / r :=
     (loop_cond 0 n₂ le_rfl (le_of_lt ‹_›)).mp (by simpa using ‹0 < n₂›)
   refine ⟨⟨⟨by simp [size]; omega, by simp [size], ‹_›, le_rfl⟩, by simp [h0]⟩,
@@ -546,7 +546,7 @@ theorem LRO_RO : ∀ (D <: ERO.RO_Distinguisher {-ERO.RO.m, -ERO.FRO.m}),
       ={x, glob D, ERO.RO.m} ==> ={res} ] := by
     equiv_conseq_frame (ERO.FullEager.RO_LRO_D D fun _ => dbool_ll)
   equiv_call h
-  ec_auto
+  equiv_auto
 
 -- Make a hybrid IRO out of a random oracle (EC's local `HIRO(RO : ERO.RO) : HYBRID_IRO`)
 module HIRO using (RO : ERO.RO_T) : HYBRID_IRO {
@@ -580,7 +580,7 @@ theorem HybridIROLazy_HIRO_LRO_init :
     equiv[ HybridIROLazy.init ~ HIRO(ERO.LRO).init :
       True ==> §HybridIROLazy.mp{1} = §ERO.RO.m{2} ] := by
   -- EC: proc; inline*; auto.
-  equiv_proc; stmt_inline*; ec_auto
+  equiv_proc; stmt_inline*; equiv_auto
 
 /-- EC's `local lemma HybridIROLazy_fill_in_LRO_get : equiv[HybridIROLazy.fill_in ~ LRO.get :
 (xs, i){1} = x{2} /\ HybridIROLazy.mp{1} = ERO.RO.m{2} ==>
@@ -596,18 +596,18 @@ theorem HybridIROLazy_fill_in_LRO_get :
   -- EC: rcondf{1} 1; first auto. rcondf{2} 2; first auto.
   --     rnd{2}; auto; progress; apply dbool_ll.
   · stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{2} 2
-    · intro σ₁; ec_auto
-    equiv_rnd{2}; ec_auto; ec_progress
+    · intro σ₁; hoare_auto
+    equiv_rnd{2}; equiv_auto; ec_progress
     exact (is_lossless_iff_expected _).mp dbool_ll
   -- EC: rcondt{1} 1; first auto. rcondt{2} 2; first auto.
   --     wp; rnd; auto.
   · stmt_rcondt{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondt{2} 2
-    · intro σ₁; ec_auto
-    stmt_wp; equiv_rnd; ec_auto
+    · intro σ₁; hoare_auto
+    stmt_wp; equiv_rnd; equiv_auto
 
 /-- EC's `local lemma HybridIROLazy_HIRO_LRO_f : equiv[HybridIROLazy.f ~ HIRO(LRO).f :
 ={xs, n} /\ HybridIROLazy.mp{1} = ERO.RO.m{2} ==> ={res} /\ HybridIROLazy.mp{1} = ERO.RO.m{2}]`. -/
@@ -620,21 +620,21 @@ theorem HybridIROLazy_HIRO_LRO_f :
   -- EC: if=> //.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: while{2} (true) (m{2} - i{2}).
   --     progress; auto; progress; smt().
   equiv_while{2} (True) ((§m{2} - §i{2}).toNat)
   · while_ll_phoare
     intro σ₁
-    ec_auto
+    phoare_auto
   · intro σ₁ z
-    ec_auto
+    hoare_auto
   -- EC: while (={xs, n, i, bs} /\ HybridIROLazy.mp{1} = ERO.RO.m{2}).
   --     wp; call HybridIROLazy_fill_in_LRO_get; auto.
   equiv_while (={xs, n, i, bs} ∧ §HybridIROLazy.mp{1} = §ERO.RO.m{2})
-  · stmt_wp; equiv_call HybridIROLazy_fill_in_LRO_get; ec_auto
+  · stmt_wp; equiv_call HybridIROLazy_fill_in_LRO_get; equiv_auto
   -- EC: auto; progress; smt().
-  ec_auto
+  equiv_auto
 
 /-- EC's `local lemma HIRO_RO_HybridIROEager_init : equiv[HIRO(ERO.RO).init ~ HybridIROEager.init :
 true ==> ={res} /\ ERO.RO.m{1} = HybridIROEager.mp{2}]`. -/
@@ -642,7 +642,7 @@ theorem HIRO_RO_HybridIROEager_init :
     equiv[ HIRO(ERO.RO).init ~ HybridIROEager.init :
       True ==> ={res} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2} ] := by
   -- EC: proc; inline*; auto.
-  equiv_proc; stmt_inline*; ec_auto
+  equiv_proc; stmt_inline*; equiv_auto
 
 /-- EC's `local lemma RO_get_HybridIROEager_fill_in : equiv[ERO.RO.get ~ HybridIROEager.fill_in :
 x{1} = (xs, i){2} /\ ERO.RO.m{1} = HybridIROEager.mp{2} ==>
@@ -658,18 +658,18 @@ theorem RO_get_HybridIROEager_fill_in :
   -- EC: rcondf{1} 2; first auto. rcondf{2} 1; first auto.
   --     rnd{1}; auto; progress; apply dbool_ll.
   · stmt_rcondf{1} 2
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
-    equiv_rnd{1}; ec_auto; ec_progress
+    · intro σ₁; hoare_auto
+    equiv_rnd{1}; equiv_auto; ec_progress
     exact (is_lossless_iff_expected _).mp dbool_ll
   -- EC: rcondt{1} 2; first auto. rcondt{2} 1; first auto.
   --     wp; rnd; auto.
   · stmt_rcondt{1} 2
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
-    stmt_wp; equiv_rnd; ec_auto
+    · intro σ₁; hoare_auto
+    stmt_wp; equiv_rnd; equiv_auto
 
 /-- EC's `local lemma RO_sample_HybridIROEager_fill_in :
 equiv[ERO.RO.sample ~ HybridIROEager.fill_in :
@@ -686,18 +686,18 @@ theorem RO_sample_HybridIROEager_fill_in :
   -- EC: rcondf{1} 2; first auto. rcondf{2} 1; first auto.
   --     rnd{1}; auto; progress; apply dbool_ll.
   · stmt_rcondf{1} 2
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
-    equiv_rnd{1}; ec_auto; ec_progress
+    · intro σ₁; hoare_auto
+    equiv_rnd{1}; equiv_auto; ec_progress
     exact (is_lossless_iff_expected _).mp dbool_ll
   -- EC: rcondt{1} 2; first auto. rcondt{2} 1; first auto.
   --     wp; rnd; auto.
   · stmt_rcondt{1} 2
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
-    stmt_wp; equiv_rnd; ec_auto
+    · intro σ₁; hoare_auto
+    stmt_wp; equiv_rnd; equiv_auto
 
 /-- EC's `local lemma HIRO_RO_HybridIROEager_f : equiv[HIRO(ERO.RO).f ~ HybridIROEager.f :
 ={xs, n} /\ ERO.RO.m{1} = HybridIROEager.mp{2} ==>
@@ -711,18 +711,18 @@ theorem HIRO_RO_HybridIROEager_f :
   equiv_proc; stmt_sp
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: while (={i, m, xs} /\ ERO.RO.m{1} = HybridIROEager.mp{2}).
   --     wp; call RO_sample_HybridIROEager_fill_in; auto.
   equiv_while (={i, m, xs} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2})
   · stmt_wp; equiv_call RO_sample_HybridIROEager_fill_in
-    ec_auto
+    equiv_auto
   -- EC: while (={i, n, xs, bs} /\ ERO.RO.m{1} = HybridIROEager.mp{2}).
   --     wp; call RO_get_HybridIROEager_fill_in; auto.
   equiv_while (={i, n, xs, bs} ∧ §ERO.RO.m{1} = §HybridIROEager.mp{2})
-  · stmt_wp; equiv_call RO_get_HybridIROEager_fill_in; ec_auto
+  · stmt_wp; equiv_call RO_get_HybridIROEager_fill_in; equiv_auto
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 -- Make a distinguisher for random oracles out of `HIRO` and `D` (EC's local `RODist(RO : ERO.RO)`,
 -- with the section's `D` a Lean parameter; its `distinguish` takes `RO_Distinguisher`'s `unit`)
@@ -753,7 +753,7 @@ theorem Exper_HybridIROLazy_LRO (m : VariableAssignment) :
   -- EC: conseq HybridIROLazy_HIRO_LRO_f.
   · equiv_conseq HybridIROLazy_HIRO_LRO_f
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 /-- EC's `local lemma Exper_RO_HybridIROEager &m :
 Pr[EROExper(ERO.RO, RODist).main() @ &m : res] =
@@ -769,7 +769,7 @@ theorem Exper_RO_HybridIROEager (m : VariableAssignment) :
   -- EC: conseq HIRO_RO_HybridIROEager_f.
   · equiv_conseq HIRO_RO_HybridIROEager_f
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 /-- EC's `lemma HybridIROExper_Lazy_Eager' &m :
 Pr[HybridIROExper(HybridIROLazy, D).main() @ &m : res] =
@@ -930,13 +930,13 @@ theorem LowerFun_IRO_HybridIROLazy_f :
   -- EC: rcondt{1} 3; first auto. rcondt{2} 4; first auto.
   --     (after `sp`, the two conditionals are first)
   · stmt_rcondt{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     -- EC: inline*. rcondt{1} 7; first auto.
     stmt_inline*; stmt_sp
     stmt_rcondt{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     -- EC: seq 6 3 :
     --       (={i, n0} /\ bs{1} = bs0{2} /\
     --        lazy_invar IRO.mp{1} HybridIROLazy.mp{2} /\
@@ -971,27 +971,27 @@ theorem LowerFun_IRO_HybridIROLazy_f :
       --     split=> [xs n|bs n].
       --     + by move=>/(lazy_invar_upd2_vb _ _ _ _ _ _ _ inv).
       --     by move=>/(lazy_invar_upd_lu_eq _ _ _ _ _ _ _ inv).
-      · ec_auto; ec_prep
+      · equiv_auto; ec_prep
         refine ⟨by rw [FMap.get_set_sameE, FMap.get_set_sameE],
           fun bs n => lazy_invar_upd_mem_dom_iff _ _ _ _ _ _ _ ‹_›,
           fun xs n h => lazy_invar_upd2_vb _ _ _ _ _ _ _ ‹_› h,
           fun bs n h => lazy_invar_upd_lu_eq _ _ _ _ _ _ _ ‹_› h⟩
       -- EC: auto; progress [-delta].
       --     by rewrite (lazy_invar_lookup_eq IRO.mp{1} HybridIROLazy.mp{2} x{1} i{2}).
-      · ec_auto; ec_prep
+      · equiv_auto; ec_prep
         exact ⟨by rw [lazy_invar_lookup_eq _ _ _ _ ‹_› (by simpa using ‹decide _ = !false›)], ‹_›⟩
     -- EC: auto.
-    ec_auto; ec_prep
+    equiv_auto; ec_prep
     refine ⟨⟨⟨rfl, ‹_›, pad2blocks_unpad_blocks _ ‹_›⟩, rfl⟩, fun τ₁ τ₂ _ _ hI _ _ => ?_⟩
     obtain ⟨-, -, hbs, hinv, -⟩ := hI
     exact ⟨by rw [hbs], hinv⟩
   -- EC: rcondf{1} 3; first auto. rcondf{2} 4; first auto.
   --     auto; progress; by rewrite bits2blocks_nil.
   · stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
-    ec_auto; ec_prep
+    · intro σ₁; hoare_auto
+    equiv_auto; ec_prep
     exact ⟨bits2blocks_nil.symm, ‹_›⟩
 
 /-- EC's `lemma IRO_RaiseHybridIRO_HybridIROLazy_f :
@@ -1008,9 +1008,9 @@ theorem IRO_RaiseHybridIRO_HybridIROLazy_f :
   --     rcondt{2} 5; first auto; progress; apply valid_pad2blocks.
   --     (after `sp`, the two conditionals are first)
   stmt_rcondt{1} 1
-  · intro σ₂; ec_auto
+  · intro σ₂; hoare_auto
   stmt_rcondt{2} 1
-  · intro σ₁; ec_auto; ec_prep
+  · intro σ₁; hoare_auto; ec_prep
     exact valid_pad2blocks _
   -- EC: seq 2 4 :
   --       (={i, n} /\ n{1} = n0{2} /\ xs{2} = pad2blocks x{1} /\ bs{1} = bs0{2} /\
@@ -1040,17 +1040,17 @@ theorem IRO_RaiseHybridIRO_HybridIROLazy_f :
     --     split=> [xs n|bs n].
     --     + by move=>/(lazy_invar_upd2_vb _ _ _ _ _ _ _ inv).
     --     by move=>/(lazy_invar_upd_lu_eq _ _ _ _ _ _ _ inv).
-    · ec_auto; ec_prep
+    · equiv_auto; ec_prep
       refine ⟨by rw [FMap.get_set_sameE, FMap.get_set_sameE],
         fun bs n => lazy_invar_upd_mem_dom_iff _ _ _ _ _ _ _ ‹_›,
         fun xs n h => lazy_invar_upd2_vb _ _ _ _ _ _ _ ‹_› h,
         fun bs n h => lazy_invar_upd_lu_eq _ _ _ _ _ _ _ ‹_› h⟩
     -- EC: auto; progress [-delta];
     --       by rewrite (lazy_invar_lookup_eq IRO.mp{1} HybridIROLazy.mp{2} x{1} i{2}).
-    · ec_auto; ec_prep
+    · equiv_auto; ec_prep
       exact ⟨by rw [lazy_invar_lookup_eq _ _ _ _ ‹_› (by simpa using ‹decide _ = !false›)], ‹_›⟩
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 /-- Invariant relating the maps of `BlockSponge.BIRO.IRO` and `HybridIROEager`. -/
 def eager_invar (mp1 : FMap (List block × ℤ) block) (mp2 : FMap (List block × ℤ) Bool) : Prop :=
@@ -1159,13 +1159,13 @@ theorem Lower_HybridIROEager_f :
   --     auto; progress; first 2 by rewrite needed_blocks_prod_r.
   equiv_seq 5 3 : (={i, HybridIROEager.mp} ∧ §xs0{1} = §xs{2} ∧ §bs0{1} = §bs{2} ∧
     §n0{1} = §n{2} ∧ §m{1} = §n0{1} ∧ §m{2} = §n{2})
-  · ec_auto; ec_prep
+  · equiv_auto; ec_prep
     rw [needed_blocks_prod_r]
     exact ⟨rfl, rfl⟩
   -- EC: if=> //; wp.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   stmt_wp
   -- EC: while
   --       (={i, HybridIROEager.mp} /\ xs0{1} = xs{2} /\
@@ -1175,7 +1175,7 @@ theorem Lower_HybridIROEager_f :
   equiv_while (={i, HybridIROEager.mp} ∧ §xs0{1} = §xs{2} ∧ §bs0{1} = §bs{2} ∧
     §n0{1} = §n{2} ∧ §m{1} = §n0{1} ∧ §m{2} = §n{2})
   · stmt_sp; stmt_if!
-    all_goals ec_auto
+    all_goals equiv_auto
   -- EC: while
   --       (={i, HybridIROEager.mp} /\ xs0{1} = xs{2} /\
   --        bs0{1} = bs{2} /\ n0{1} = n{2} /\ m{1} = n0{1} /\
@@ -1184,9 +1184,9 @@ theorem Lower_HybridIROEager_f :
   equiv_while (={i, HybridIROEager.mp} ∧ §xs0{1} = §xs{2} ∧ §bs0{1} = §bs{2} ∧
     §n0{1} = §n{2} ∧ §m{1} = §n0{1} ∧ §m{2} = §n{2})
   · stmt_sp; stmt_if!
-    all_goals ec_auto
+    all_goals equiv_auto
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 /-! ### `HybridIROEagerTrans` (EC l. 904–1186) -/
 
@@ -1344,7 +1344,7 @@ theorem HybridIROEagerTrans_next_block_split :
   equiv_case (FMap.dom §HybridIROEager.mp{2} (§xs{2}, §i{2}))
   -- EC: rcondt{2} 1; first auto.
   · stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     -- EC: conseq
     --       (_ :
     --        ={i, m, xs, bs, HybridIROEager.mp} /\ i{1} <= m{1} /\
@@ -1372,16 +1372,16 @@ theorem HybridIROEagerTrans_next_block_split :
     --     (after `sp`, the conditional is first)
     · stmt_wp; stmt_inline*; stmt_sp
       stmt_rcondf{1} 1
-      · intro σ₂; ec_auto
-      ec_auto; ec_prep
+      · intro σ₂; hoare_auto
+      equiv_auto; ec_prep
       have h : ∀ j : ℤ, i₂ ≤ j ∧ j < m₂ → FMap.dom mp₂ (xs₂, j) := by assumption
       exact ⟨rfl, by omega, fun j hj => h j ⟨by omega, hj.2⟩⟩
     -- EC: auto.
-    · ec_auto
+    · equiv_auto
   -- EC: rcondf{2} 1; first auto.
   --     sp; exists* i{1}; elim*=> i'.
   · stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     stmt_sp
     equiv_exists* §i{1}
     intro i'
@@ -1437,9 +1437,9 @@ theorem HybridIROEagerTrans_next_block_split :
       --     sp; wp; rnd; skip; progress.
       · stmt_inline*; stmt_sp
         stmt_rcondt{1} 1
-        · intro σ₂; ec_auto
+        · intro σ₂; hoare_auto
         --     (EC's thirteen `progress` goals: the invariant's conjuncts after one more bit)
-        ec_auto
+        equiv_auto
         rintro m₁ xs₁ i₁ bs₁ mp₁ xs0₁ i0₁ m₂ xs₂ i₂ j₂ bs₂ cs₂ mp₂
           ⟨⟨⟨⟨rfl, rfl⟩, rfl, hm, h1, h2, hj0, hjr, hij, hsz, hbs, hA, hB, hE⟩, hlt, -⟩, hx⟩ a -
         obtain ⟨rfl, rfl⟩ := Prod.mk.inj hx
@@ -1463,7 +1463,7 @@ theorem HybridIROEagerTrans_next_block_split :
           · have : k = i0₁ := by simpa using hd
             omega
       -- EC: skip; progress; smt(gt0_r cats0 size_cat).
-      · ec_auto
+      · equiv_auto
         rintro i₁ m₁ xs₁ bs₁ mp₁ cs₁ i₂ m₂ xs₂ bs₂ mp₂ cs₂ j₂
           ⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, hm, hsz, rfl, rfl, hN⟩
         have hr := gt0_r
@@ -1510,9 +1510,9 @@ theorem HybridIROEagerTrans_next_block_split :
       --        by apply eager_eq_except_upd2_eq_in | smt()].
       · while_ll_phoare
         intro σ₁
-        ec_auto
+        phoare_auto
       · intro σ₁ z
-        ec_auto
+        hoare_auto
         rintro xs bs m i mp ⟨⟨⟨rfl, rfl, rfl⟩, hi1, hi2, hI1, hM1, hsz, hA, hB, hE⟩, hlt, hz⟩
         simp only [decide_eq_true_eq] at hlt
         refine ⟨⟨⟨rfl, rfl, rfl⟩, by omega, by omega, hI1, hM1, hsz, fun k hk => ?_,
@@ -1526,7 +1526,7 @@ theorem HybridIROEagerTrans_next_block_split :
         · exact hA k ⟨hk.1, lt_of_le_of_ne (by omega) fun e => h (by rw [e])⟩
       -- EC: skip; progress;
       --       [smt(gt0_r) | smt() | smt() | smt() | smt(eager_eq_except_maps_eq)].
-      ec_auto
+      equiv_auto
       rintro m₁ xs₁ i₁ bs₁ mp₁ m₂ xs₂ i₂ bs₂ mp₂ ⟨⟨rfl, rfl⟩, rfl, rfl, rfl, hsz, hm, hB, hE⟩
       have hr := gt0_r
       refine ⟨⟨⟨rfl, rfl, rfl⟩, le_rfl, by omega, rfl, hm, hsz,
@@ -1663,14 +1663,14 @@ theorem BlockGen_loop_direct :
     --        cs{1} = l{2} /\ cs{1} = []);
     --       first auto.
     equiv_seq 2 2 : (r = §n{2} ∧ §j{1} = §i{2} ∧ §j{1} = 0 ∧ §cs{1} = §l{2} ∧ §cs{1} = [])
-    · ec_auto
+    · equiv_auto
     -- EC: while
     --       (r = n{2} /\ j{1} = i{2} /\ cs{1} = l{2} /\ j{1} <= r /\
     --        size cs{1} = j{1}).
     equiv_while (r = §n{2} ∧ §j{1} = §i{2} ∧ §cs{1} = §l{2} ∧ §j{1} ≤ r ∧ size §cs{1} = §j{1})
     -- EC: wp; rnd; skip.
     --     progress; smt(cats1 gt0_r size_rcons).
-    · stmt_wp; equiv_rnd; ec_skip
+    · stmt_wp; equiv_rnd; equiv_skip
       intro j₁ cs₁ n₂ i₂ l₂ ⟨⟨hn, hj, hcs, hle, hsz⟩, hlt, _⟩ a _
       subst hn hj hcs
       simp only [decide_eq_true_eq] at hlt
@@ -1681,7 +1681,7 @@ theorem BlockGen_loop_direct :
     --     move=> cs j i ds not_lt_jr not_lt_ir [# _ eq_ji -> le_jr sz_cs_eq_j].
     --     have sz_ds_eq_r : size ds = r by smt().
     --     progress; [by rewrite ofblockK | by rewrite mkblockK].
-    · ec_skip
+    · equiv_skip
       intro j₁ cs₁ l₁ n₂ i₂ l₂ cs₂ ⟨hn, hj, hj0, hcs, hcs0⟩
       subst hn hj hcs hcs0 hj0
       refine ⟨⟨⟨rfl, rfl, rfl, gt0_r.le, by simp [size]⟩, rfl⟩, ?_⟩
@@ -1735,9 +1735,9 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
   --       by apply (eager_inv_mem_dom1 BlockSponge.BIRO.IRO.mp{m}).
   --     smt(gt0_r).
   · stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     stmt_rcondt{1} 1
-    · intro σ₂; ec_auto; ec_prep
+    · intro σ₂; hoare_auto; ec_prep
       exact eager_inv_mem_dom1 _ _ _ _ ‹_› ‹_› _ ⟨le_rfl, by have := gt0_r; omega⟩
     -- EC: simplify; exists* i{1}; elim*=> i1; exists* bs{1}; elim*=> bs1.
     equiv_exists* §i{1}, §bs{1}
@@ -1789,9 +1789,9 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       ((§m{1} - §i{1}).toNat)
     · while_ll_phoare
       intro σ₂
-      ec_auto
+      phoare_auto
     · intro σ₂ z
-      ec_auto
+      hoare_auto
       rintro i m bs xs mp ⟨⟨h1, h2, h3, hsz, hm, hbs, hd, ei⟩, hlt, hz⟩
       simp only [decide_eq_true_eq] at hlt
       subst h3
@@ -1800,7 +1800,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       rw [hget, oget_some, show i + 1 - i2 * r = i - i2 * r + 1 by ring,
         take_nth false _ _ ⟨by omega, by rw [size_block]; omega⟩, hbs]
       simp [rcons]
-    ec_auto
+    equiv_auto
     rintro i₁ m₁ bs₁ xs₁ mpE mpI bs₂ mp₂ ⟨rfl, hi2, h3, hm, rfl, hsz2, hsz1, hb, hd, ei⟩
     have hr := gt0_r
     refine ⟨⟨le_rfl, by omega, h3, hsz1, hm, by rw [sub_self, take0, cats0], hd, ei⟩,
@@ -1820,9 +1820,9 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
   --       by apply (eager_inv_not_mem_dom1 BlockSponge.BIRO.IRO.mp{m}).
   --     smt(gt0_r).
   · stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     stmt_rcondf{1} 1
-    · intro σ₂; ec_auto; ec_prep
+    · intro σ₂; hoare_auto; ec_prep
       exact eager_inv_not_mem_dom1 _ _ _ _ ‹_› ‹_› ‹_› _ ⟨le_rfl, by have := gt0_r; omega⟩
     -- EC: simplify.
     --     conseq
@@ -1868,11 +1868,11 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --     by rewrite ofblockK.
       · stmt_inline{2} (BlockGen.loop); stmt_sp; stmt_wp
         equiv_while (={j} ∧ §cs{1} = §cs0{2} ∧ 0 ≤ §j{1} ∧ §j{1} ≤ r ∧ size §cs{1} = §j{1})
-        · ec_auto
+        · equiv_auto
           rintro j₁ cs₁ j₂ cs0₂ ⟨⟨rfl, rfl, h0, hr, hs⟩, hg, -⟩ a -
           have hg' := of_decide_eq_true hg
           exact ⟨⟨rfl, rfl, by omega, by omega, by rw [size_rcons, hs]⟩, rfl⟩
-        ec_auto
+        equiv_auto
         rintro j₁ cs₁ cs0₁ j₂ cs0₂ cs₂ ⟨⟨⟨rfl, rfl⟩, rfl⟩, rfl⟩
         refine ⟨⟨⟨rfl, rfl, le_refl _, ge0_r, rfl⟩, rfl⟩, ?_⟩
         intro τ₁ τ₂ _ _ hI hg _
@@ -1891,9 +1891,9 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
         · intro τ₁ τ τ₂ h1 h2; rw [h1, h2]
         · equiv_call (_ : True ==> ={res})
           · exact BlockGen_loop_direct
-          · ec_auto
+          · equiv_auto
         · stmt_inline{1} (BlockGen.direct)
-          ec_auto
+          equiv_auto
     -- EC: wp; simplify; sp; elim*=> bs_l.
     --     exists* HybridIROEager.mp{1}; elim*=> mp1; exists* i{1}; elim*=> i1.
     · stmt_wp; stmt_sp; equiv_elim* => bs_l
@@ -1954,7 +1954,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       -- EC: progress; auto.
       · while_ll_phoare
         intro σ₂
-        ec_auto
+        phoare_auto
       -- EC: move=> |> &hr ge0_i1 m_min_i1_eq_r sz_bs_eq_i1_plus_r il_le_i _ ee mp_ran_eq lt_im.
       --     split. split; first smt().
       --     split; first smt(eager_eq_except_upd2_eq_in).
@@ -1966,7 +1966,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --     rewrite mp_ran_eq /#.
       --     smt().
       · intro σ₂ z
-        ec_auto
+        hoare_auto
         rintro m bs i xs mp ⟨⟨h0, hm, hsz, hi1, him, ee, hran⟩, hlt, hz⟩
         simp only [decide_eq_true_eq] at hlt
         refine ⟨⟨h0, hm, hsz, by omega, by omega,
@@ -1996,7 +1996,7 @@ theorem next_block_split_BlockSpongeTrans (i2 : ℤ) :
       --     have -> : size(blocks2bits bs{2}) = i2 * r
       --       by rewrite size_blocks2bits /#.
       --     have -> // : j < i2 * r = false by smt().
-      ec_auto
+      equiv_auto
       rintro xs₁ i₁ m₁ bs₁ mpE bs₁1 r₁ x0₁ mpI x0₂ bs₂ r₂ mp₂
         ⟨rfl, hi2, rfl, h3, hm, hb, hsz2, hsz1, rfl, ei⟩
       have hr := gt0_r
@@ -2118,13 +2118,13 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
   | base =>
     stmt_sp
     stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
       intro xs n mp i bs h
       obtain ⟨⟨⟨⟨⟨-, rfl, -⟩, rfl⟩, -⟩, -⟩, -⟩ := h
       simp
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
-    ec_auto
+    · intro σ₁; hoare_auto
+    equiv_auto
     rintro xs₁ n₁ mp₁ i₁ bs₁ xs₂ n₂ mp₂ i₂ bs₂ ⟨⟨⟨⟨⟨⟨-, -⟩, -, ei⟩, rfl⟩, rfl⟩, rfl⟩, rfl⟩
     exact ⟨(zero_mul _).symm, rfl, by simp [size], by simp [blocks2bits], ei⟩
   | succ n' ge0_n' IH =>
@@ -2199,12 +2199,12 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
         equiv_while (={xs, i, bs, HybridIROEager.mp} ∧ §n{1} = n' + 1 ∧ §n{2} = n')
         · stmt_wp
           equiv_call (_ : ={HybridIROEager.mp})
-          ec_auto
+          equiv_auto
           rintro xs₁ i₁ bs₁ mp₁ n₁ xs₂ i₂ bs₂ mp₂ n₂ ⟨⟨⟨rfl, rfl, rfl, rfl⟩, rfl, rfl⟩, -⟩
           refine ⟨⟨rfl, rfl⟩, ?_⟩
           rintro r₁ g₁ r₂ g₂ ⟨rfl, hmp⟩
           exact ⟨⟨⟨rfl, rfl, rfl, hmp⟩, rfl, rfl⟩, splitwhile_guard _ _⟩
-        ec_auto
+        equiv_auto
         rintro xs₁ mp₁ n₁ xs₂ mp₂ n₂ ⟨⟨rfl, rfl⟩, rfl, rfl⟩
         refine ⟨⟨⟨⟨rfl, rfl⟩, rfl, rfl⟩, ?_⟩,
           fun τ₁ τ₂ ⟨⟨_, hi, hbs, hmp⟩, _, _⟩ _ _ => ⟨hbs, hi, hmp⟩⟩
@@ -2259,20 +2259,20 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
             §n{1} = n' ∧ §n{2} = n' + 1)
           · stmt_wp
             equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
-            ec_auto
-          ec_auto
+            equiv_auto
+          equiv_auto
     clear IH
     -- EC: unroll{2} 1. rcondt{2} 1; first auto; progress; smt().
     stmt_unroll{2} 1
     stmt_rcondt{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     -- EC: rcondf{2} 4. auto. call (_ : true). if=> //. auto.
     stmt_rcondf{2} 4
     · intro σ₁
       stmt_wp
       hoare_call (: True ==> True)
-      · hoare_proc; ec_auto
-      · ec_auto
+      · hoare_proc; hoare_auto
+      · hoare_auto
     -- EC: transitivity{1}
     --       { (bs, i) <@ HybridIROEagerTrans.next_block(xs, i, (n' + 1) * r, bs); }
     --       (={xs, i, bs, HybridIROEager.mp} /\ n{1} = n' + 1 ==>
@@ -2315,8 +2315,8 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
         §bs{1} = §bs0{2} ∧ ={HybridIROEager.mp})
       · stmt_wp
         equiv_call (_ : ={HybridIROEager.mp})
-        ec_auto
-      ec_auto
+        equiv_auto
+      equiv_auto
     -- EC: transitivity{2}
     --       { (bs, i) <@ BlockSpongeTrans.next_block(xs, i, bs); }
     --       (={xs} /\ i{1} = n' * r /\ i{2} = n' /\
@@ -2350,7 +2350,7 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
       -- EC: call (HybridIROEagerTrans_BlockSpongeTrans_next_block n').
       --     skip; progress; smt().
       · equiv_call (HybridIROEagerTrans_BlockSpongeTrans_next_block n')
-        ec_auto
+        equiv_auto
         ec_progress
         ring
       -- EC: inline BlockSpongeTrans.next_block.
@@ -2359,7 +2359,7 @@ theorem HybridIROEagerTrans_BlockSpongeTrans_loop (n' : ℤ) :
       · stmt_inline{1} (BlockSpongeTrans.next_block)
         stmt_wp; stmt_sp
         equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
-        ec_auto
+        equiv_auto
 
 /-! ### `HybridIROEager.f` and `BlockSponge.BIRO.IRO.f` (EC l. 1614–1871) -/
 
@@ -2425,34 +2425,34 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
     §n{2} * r = §m{1} ∧ §i{1} = 0 ∧ §i{2} = 0 ∧ §bs{1} = [] ∧
     §bs{2} = [] ∧
     eager_invar §BlockSponge.BIRO.IRO.mp{2} §HybridIROEager.mp{1})
-  · ec_auto
+  · equiv_auto
   -- EC: if=> //.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: case (n1 < 0).
   equiv_case (n1 < 0)
   -- EC: rcondf{1} 1; first auto; progress; smt().
   · stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
       rintro n xs m i bs mp ⟨⟨⟨rfl, -, -, -, -, rfl, -⟩, -⟩, hn⟩
       exact decide_eq_false (by omega)
     -- EC: rcondf{2} 1; first auto; progress;
     --       by rewrite -lezNgt needed_blocks_non_pos ltzW.
     stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
       rintro x n i bs mp ⟨⟨⟨h1, -, -, rfl, -, -, rfl, -⟩, -⟩, hn⟩
       exact decide_eq_false (not_lt.mpr (needed_blocks_non_pos _ (by omega)))
     -- EC: rcondf{1} 1; first auto; progress;
     --       by rewrite -lezNgt pmulr_lle0 1:gt0_r needed_blocks_non_pos ltzW.
     stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
       rintro n xs m i bs mp ⟨⟨⟨rfl, -, -, h4, rfl, rfl, -⟩, -⟩, hn⟩
       have h := needed_blocks_non_pos n1 (by omega)
       rw [← h4] at h
       exact decide_eq_false (not_lt.mpr (by nlinarith [ge0_r, h]))
     -- EC: by auto; progress; smt(needed_blocks0).
-    ec_auto
+    equiv_auto
     rintro n₁ xs₁ m₁ i₁ bs₁ mp₁ x₂ n₂ i₂ bs₂ mp₂
       ⟨⟨⟨-, -, -, -, -, -, -, rfl, rfl, ei⟩, -⟩, hn⟩
     exact ⟨ei, fun _ => ⟨fun _ => ⟨rfl, rfl⟩, fun h => absurd h (by omega)⟩,
@@ -2566,12 +2566,12 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         0 ≤ n1)
       · stmt_wp
         equiv_call (_ : ={HybridIROEager.mp})
-        ec_auto
+        equiv_auto
         rintro i₁ xs₁ mp₁ bs₁ n₁ i₂ xs₂ mp₂ bs₂ ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl, h0⟩, -⟩
         refine ⟨⟨rfl, rfl⟩, ?_⟩
         rintro r₁ g₁ r₂ g₂ ⟨rfl, hmp⟩
         exact ⟨⟨⟨rfl, rfl, hmp⟩, rfl, rfl, h0⟩, splitwhile_guard_left _ _⟩
-      ec_auto
+      equiv_auto
       rintro i₁ xs₁ mp₁ bs₁ n₁ i₂ xs₂ mp₂ bs₂ ⟨⟨rfl, rfl, rfl⟩, rfl, rfl, h0⟩
       exact ⟨⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl, h0⟩, splitwhile_guard_left _ _⟩,
         fun τ₁ τ₂ _ _ ⟨⟨hi, hx, hmp⟩, hbs, _, _⟩ _ _ => ⟨⟨hi, hx, hmp⟩, hbs⟩⟩
@@ -2631,12 +2631,12 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
           §n{2} = (n1 + r - 1) / r)
         · stmt_wp
           equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
-          ec_auto
+          equiv_auto
           rintro i₁ x₁ mp₁ bs₁ i₂ x₂ mp₂ bs₂ n₂ ⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl⟩, -⟩
           refine ⟨⟨rfl, rfl⟩, ?_⟩
           rintro r₁ g₁ r₂ g₂ ⟨rfl, hmp⟩
           exact ⟨⟨⟨rfl, rfl, hmp⟩, rfl, rfl⟩, (splitwhile_guard_right _ _).symm⟩
-        ec_auto
+        equiv_auto
         rintro i₁ x₁ mp₁ bs₁ i₂ x₂ mp₂ bs₂ n₂ ⟨⟨rfl, rfl, rfl⟩, rfl, rfl⟩
         exact ⟨⟨⟨⟨rfl, rfl, rfl⟩, rfl, rfl⟩, (splitwhile_guard_right _ _).symm⟩,
           fun τ₁ τ₂ _ _ ⟨⟨hi, hx, hmp⟩, hbs, _⟩ _ _ => ⟨⟨hi, hx, hmp⟩, hbs⟩⟩
@@ -2693,8 +2693,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
           §xs{1} = §xs0{2} ∧ §n{2} = n1 / r)
         · stmt_wp
           equiv_call (_ : ={HybridIROEager.mp})
-          ec_auto
-        ec_auto
+          equiv_auto
+        equiv_auto
       -- EC: (transitivity{2}
       --        { (i, bs) <@ BlockSpongeTrans.loop(n1 %/ r, x); }
       --        (xs{1} = x{2} /\ 0 <= n1 /\
@@ -2735,12 +2735,12 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
             §xs{1} = §x{2} ∧ §bs0{1} = §bs{2})
           · stmt_wp
             equiv_call (_ : ={BlockSponge.BIRO.IRO.mp})
-            ec_auto
-          ec_auto
+            equiv_auto
+          equiv_auto
         -- EC: call (HybridIROEagerTrans_BlockSpongeTrans_loop (n1 %/ r)).
         --     skip; progress; smt(divz_ge0 gt0_r).
         equiv_call (HybridIROEagerTrans_BlockSpongeTrans_loop (n1 / r))
-        ec_auto
+        equiv_auto
         ec_progress
         exact Int.ediv_nonneg (by assumption) ge0_r
   -- (* either nothing more to do on either side, or a single block to add
@@ -2776,18 +2776,18 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   --     rcondf{1} 1; first auto; progress; smt().
   --     rcondf{1} 1; first auto; progress; smt().
   · stmt_rcondf{2} 1
-    · intro σ₁; ec_auto
+    · intro σ₁; hoare_auto
     stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
     -- EC: auto=> |> &1 &2 ? ? sz_eq ? ? need_blks_eq.
     --     split.
     --     have -> : n1 = size (blocks2bits bs{2})
     --       by rewrite size_blocks2bits sz_eq -mulzC divzK 1:needed_blocks_eq_div_r.
     --     by rewrite take_size.
     --     by rewrite sz_eq need_blks_eq.
-    ec_auto
+    equiv_auto
     rintro n₁ xs₁ m₁ i₁ bs₁ mp₁ x₂ n₂ i₂ bs₂ mp₂
       ⟨⟨-, h0, -, hn2, -, -, -, hi2, hsz, rfl, ei, -⟩, hin⟩
     have hdvd : r ∣ n1 := (needed_blocks_eq_div_r n1).mpr (by rw [← hi2, ← hn2]; exact hin)
@@ -2798,7 +2798,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   -- (* i{2} <> n{2}, so i{2} + 1 = n{2}, m{1} - i{1} = r and i{1} <= m{1} *)
   -- EC: rcondt{2} 1; first auto; progress; smt().
   stmt_rcondt{2} 1
-  · intro σ₁; ec_auto
+  · intro σ₁; hoare_auto
     rintro x n i bs mp ⟨⟨-, -, -, -, -, -, -, -, -, -, -, hor⟩, hne⟩
     exact decide_eq_true (by omega)
   -- EC: rcondf{2} 4.
@@ -2807,8 +2807,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   · intro σ₁
     stmt_wp
     hoare_call (: True ==> True)
-    · hoare_proc; ec_auto
-    · ec_auto
+    · hoare_proc; hoare_auto
+    · hoare_auto
   -- EC: conseq
   --       (_ :
   --        n1 = n{1} /\ 0 <= n1 /\ xs{1} = x{2} /\ 0 <= i{2} /\ i{1} = i{2} * r /\
@@ -2843,8 +2843,8 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
   case hoare =>
     stmt_wp
     hoare_call (: True ==> True)
-    · hoare_proc; ec_auto
-    · ec_auto
+    · hoare_proc; hoare_auto
+    · hoare_auto
       intro bs n h r' g
       rw [size_rcons, h]; ring
   -- EC: transitivity{1}
@@ -2906,7 +2906,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         §i{1} ≤ n1 ∧ size §bs{1} = §i{1})
       · stmt_wp
         equiv_call (_ : ={HybridIROEager.mp})
-        ec_auto
+        equiv_auto
         rintro mp₁ xs₁ bs₁ i₁ m₁ n₁ mp₂ xs₂ bs₂ i₂ m₂
           ⟨⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, hnm, hin, hsz⟩, hg, -⟩
         have hg' := of_decide_eq_true hg
@@ -2914,7 +2914,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
         rintro r₁ g₁ r₂ g₂ ⟨rfl, hmp⟩
         exact ⟨⟨⟨hmp, rfl, rfl, rfl, rfl⟩, rfl, hnm, by omega, by rw [size_rcons, hsz]⟩,
           splitwhile_guard_le _ _ _ hnm⟩
-      ec_auto
+      equiv_auto
       rintro m₁ i₁ xs₁ mp₁ bs₁ n₁ m₂ i₂ xs₂ mp₂ bs₂
         ⟨⟨rfl, rfl, rfl, rfl⟩, rfl, rfl, hin, hnm, hsz⟩
       refine ⟨⟨⟨⟨rfl, rfl, rfl, rfl, rfl⟩, rfl, hnm, hin, hsz⟩,
@@ -2938,7 +2938,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       n1 ≤ size §bs{2} ∧ §bs{1} = take n1 §bs{2})
     · stmt_wp
       equiv_call (_ : ={HybridIROEager.mp})
-      ec_auto
+      equiv_auto
       rintro mp₁ xs₁ i₁ m₁ bs₁ mp₂ xs₂ i₂ m₂ bs₂
         ⟨⟨⟨rfl, rfl, rfl, rfl⟩, hnm, hni, him, hsz, rfl⟩, hg, -⟩
       have hg' := of_decide_eq_true hg
@@ -2951,7 +2951,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       · rfl
       · have h' : n1 = size bs₂ := by omega
         rw [h', sub_self, take0, cats0, take_size]
-    ec_auto
+    equiv_auto
     smt_close [take_size]
   -- (* now we can use HybridIROEagerTrans_BlockSpongeTrans_next_block *)
   -- EC: transitivity{1}
@@ -3025,7 +3025,7 @@ theorem HybridIROEager_f_BlockIRO_f (n1 : ℤ) (x2 : List block) :
       equiv_exists* §i{2}
       intro i2
       equiv_call (HybridIROEagerTrans_BlockSpongeTrans_next_block i2)
-      ec_auto
+      equiv_auto
 
 /-! ### `LowerHybridIRO(HybridIROEager).f` and `BlockSponge.BIRO.IRO.f` (EC l. 1873–1909) -/
 
@@ -3143,9 +3143,9 @@ theorem Sponge_Raise_BlockSponge_f :
   equiv_proc; stmt_inline{2} (BlockSponge.Sponge(Perm).f)
   equiv_seq 5 6 : (={n, sa, sc, i, glob Perm} ∧ §xs{1} = §xs0{2} ∧ §z{1} = [] ∧ §z0{2} = [] ∧
       §n0{2} = (§n{1} + r - 1) / r ∧ valid_block §xs0{2})
-  · ec_auto; smt_close [valid_pad2blocks]
+  · equiv_auto; smt_close [valid_pad2blocks]
   · stmt_rcondt{2} 1
-    · ec_auto
+    · hoare_auto
     stmt_wp
     equiv_seq 1 1 : (={n, sa, sc, i, glob Perm} ∧ §xs{1} = §xs0{2} ∧ §z{1} = [] ∧ §z0{2} = [] ∧
         §n0{2} = (§n{1} + r - 1) / r)
@@ -3155,27 +3155,27 @@ theorem Sponge_Raise_BlockSponge_f :
         -- EC: wp. call (_ : ={glob Perm}). sim. auto.
         --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
         stmt_wp; equiv_call (_ : ={glob Perm})
-        ec_auto
-      case hpre => ec_auto
+        equiv_auto
+      case hpre => equiv_auto
     · equiv_while (={n, sa, sc, i, glob Perm} ∧ blocks2bits §z0{2} = §z{1} ∧
           §n0{2} = (§n{1} + r - 1) / r)
       case body =>
         equiv_case (§i{1} + 1 < (§n{1} + r - 1) / r)
         · stmt_rcondt{1} 3
-          · ec_auto
+          · hoare_auto
           stmt_rcondt{2} 3
-          · ec_auto
+          · hoare_auto
           -- EC: call (_ : ={glob Perm}); first sim.
           --     (EC's `sim`: the two callees are one procedure, `Perm.f`; the call rule's own)
           equiv_call (_ : ={glob Perm})
           -- EC's `auto; progress; by rewrite -cats1 blocks2bits_cat blocks2bits_sing`
-          ec_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
+          equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
         · stmt_rcondf{1} 3
-          · ec_auto
+          · hoare_auto
           stmt_rcondf{2} 3
-          · ec_auto
-          ec_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
-      case hpre => ec_auto
+          · hoare_auto
+          equiv_auto; intros; simp_all [rcons, blocks2bits_cat, blocks2bits_sing]
+      case hpre => equiv_auto
 
 /-! ## The main result (EC l. 1913–2146)
 
@@ -3216,9 +3216,9 @@ theorem RealIndif_Sponge_BlockSponge (m : VariableAssignment) :
   · equiv_proc; sim
   -- EC: conseq Sponge_Raise_BlockSponge_f=> //.
   · equiv_conseq Sponge_Raise_BlockSponge_f
-    all_goals auto_close
+    all_goals ec_close
   -- EC: auto.
-  ec_auto
+  equiv_auto
 
 -- EC's module type `BlockSponge.SIMULATOR` lists the oracles of each procedure (`proc init() :
 -- unit { }`, `proc f(_ : block * capacity) : block * capacity { F.f }`, likewise `fi`).  A
@@ -3248,7 +3248,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
     ec_unfold RaiseSim
     stmt_inline*; stmt_wp
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ True)
-    ec_auto
+    equiv_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ IRO.mp{1} = empty /\
   --       HIRO.HybridIROLazy.mp{2} = empty ==> ={res}).
   --     proc (={glob BlockSim} /\ HIRO.lazy_invar IRO.mp{1} HIRO.HybridIROLazy.mp{2})=> //.
@@ -3268,7 +3268,7 @@ theorem Ideal_IRO_Experiment_HybridLazy (m : VariableAssignment) :
   -- EC: progress [-delta]; apply HIRO.lazy_invar0.  (EC's second goal of `proc (I)`: here the
   --     last, with the code before the call)
   --     auto.
-  ec_auto
+  equiv_auto
   ec_prep
   exact ⟨lazy_invar0, fun _ _ _ _ h => by rw [h.1]⟩
 
@@ -3316,7 +3316,7 @@ theorem Experiment_HybridIROExper_Lazy (m : VariableAssignment) :
     --     the call's invariant says what the swap would: `init` keeps the map just emptied)
     stmt_wp
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIRO.HybridIROLazy.mp{2} = FMap.empty)
-    ec_auto
+    equiv_auto
   -- EC: sim.
   sim
 
@@ -3339,7 +3339,7 @@ theorem HybridIROExper_Experiment_Eager (m : VariableAssignment) :
     --     (GAP 14, as in `Experiment_HybridIROExper_Lazy`)
     stmt_wp
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ §HybridIRO.HybridIROEager.mp{1} = FMap.empty)
-    ec_auto
+    equiv_auto
   -- EC: sim.
   sim
 
@@ -3392,7 +3392,7 @@ theorem RaiseHybridIRO_HybridIROEager_RaiseFun_BlockIRO_f :
   equiv_call (HybridIRO.HybridIROEager_f_BlockIRO_f n' xs2)
   ec_globs
   -- EC: skip=> |> &1 &2 ? res1 res2 mp1 mp2 ? vb_imp not_vb_imp.
-  ec_auto
+  equiv_auto
   rintro x₁ tg₁ mp₁ bs₁ n₁ imp₁ x₂ tg₂ imp₂ bs₂ n₂ mp₂ ⟨⟨⟨⟨⟨⟨rfl, rfl⟩, hinv⟩, rfl⟩, hx⟩, rfl⟩, rfl⟩
   obtain ⟨rfl, rfl⟩ := Prod.mk.inj hx
   refine ⟨⟨rfl, rfl, rfl, rfl, hinv⟩, ?_⟩
@@ -3435,7 +3435,7 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
   · -- EC: inline*; wp; call (_ : true); auto.
     stmt_inline*; stmt_wp
     equiv_call (_ : ={glob Dist, glob BlockSim} ∧ True)
-    ec_auto
+    equiv_auto
   -- EC: call (_ : ={glob Dist, glob BlockSim} /\ HIRO.HybridIROEager.mp{1} = empty /\
   --       BlockSponge.BIRO.IRO.mp{2} = empty ==> ={res}).
   --     proc (={glob BlockSim} /\
@@ -3457,7 +3457,7 @@ theorem Experiment_HybridEager_Ideal_BlockIRO (m : VariableAssignment) :
   -- EC: progress [-delta]; apply HIRO.eager_invar0.  (EC's second goal of `proc (I)`: here the
   --     last, with the code before the call)
   --     auto.
-  ec_auto
+  equiv_auto
   ec_prep
   exact ⟨eager_invar0, fun _ _ _ _ h => by rw [h.1]⟩
 

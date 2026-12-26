@@ -66,7 +66,7 @@ example : ∀ a : ℤ, (∃ w, w = a ∧ Q w) → P a := by
   trace_state
   sorry
 
--- after `ec_auto`: the precondition taken apart, the test a proposition
+-- after `hoare_auto`: the precondition taken apart, the test a proposition
 /--
 trace: P Q : ℤ → Prop
 x : ℤ
@@ -81,7 +81,7 @@ example : hoare[ P §x ∧ 0 ≤ §x ==> Q §y ] {
       var x : ℤ, y : ℤ;
       if (decide ($x < 3)) { y <- $x; } else { y <- 3; }
     } := by
-  ec_auto
+  hoare_auto
   ec_prep
   trace_state
   sorry
@@ -257,14 +257,14 @@ a✝ : P a
 example : ∀ a : ℤ, P a → Q a := by
   ec_close
 
-/-! ## `ec_auto` on a goal about values: `ec_close` (EC's `auto` over goals of both kinds) -/
+/-! ## Logical goals and mixed goal lists -/
 
 example (a b : ℤ) (h : a = b) : ∀ c : ℤ, c = b → c = a := by
-  ec_auto
+  ec_close
 
 -- the goal as it is, not introduced first: `ec_close` takes the hypotheses apart itself
 example : ∀ a b : ℤ, (P a ∧ a = b) ∧ Q b → P b ∧ Q b := by
-  ec_auto
+  ec_close
 
 -- not closed: the error of `ec_close`, nothing changed
 /--
@@ -276,7 +276,7 @@ a✝ : P a
 -/
 #guard_msgs in
 example : ∀ a : ℤ, P a → Q a := by
-  ec_auto
+  ec_close
 
 -- EC's `1,2: auto` over a value goal and a judgment
 example : (∀ a : ℤ, a = a) ∧ hoare[ P §x ==> P §x ] {
@@ -284,12 +284,13 @@ example : (∀ a : ℤ, a = a) ∧ hoare[ P §x ==> P §x ] {
       skip;
     } := by
   refine ⟨?_, ?_⟩
-  on_goals 1, 2 => ec_auto
+  · ec_close
+  · hoare_auto
 
-/-! ## `ec_auto`: a closing attempt that runs into a runtime limit leaves the goal -/
+/-! ## `hoare_auto`: a closing attempt that runs into a runtime limit leaves the goal -/
 
 -- `simp_all` on `x = f x` rewrites without end (maximum recursion depth, which `try` does not
--- catch); EC's `auto` leaves what it cannot close, and so does `ec_auto`: the goal as `ec_skip`
+-- catch); EC's `auto` leaves what it cannot close, and so does `hoare_auto`: the goal as `ec_skip`
 -- left it
 /--
 trace: P Q : ℤ → Prop
@@ -302,11 +303,19 @@ warning: declaration uses `sorry`
 #guard_msgs in
 set_option maxRecDepth 200 in
 example (f : ℕ → ℕ) (R : ℕ → Prop) : hoare[ §x = f §x ==> R §x ] { var x : ℕ; skip; } := by
-  ec_auto
+  hoare_auto
   trace_state
   sorry
 
 /-! ## Pairs and the memories' equation -/
+
+-- A destructured argument can be used as the value of the whole pair.
+-- The two original names must remain available for the rest of the proof.
+example (R : ℤ × ℤ → Prop) (a b : ℤ) (h : R (a, b)) :
+    ∀ p : ℤ × ℤ, (a, b) = p → R p := by
+  ec_prep -splitPairs
+  guard_target =ₛ R (a, b)
+  exact h
 
 -- a pair's components known equal (`={sa, sc}` taken apart at `x <- (sa, sc)`): the pair put back
 -- together (`pair_ext_hyps`, in `ec_prep`)
@@ -381,8 +390,8 @@ example : equiv[ ={b} ==> ={y} ] {
       if ($b) { y <- 0; } else { y <- 2; }
     } := by
   stmt_if!
-  case «then» => ec_auto
-  case «else» => ec_auto
+  case «then» => equiv_auto
+  case «else» => equiv_auto
 
 -- A common postcondition does not imply that the two tests agree.
 example : equiv[ True ==> ={y} ] {
@@ -393,6 +402,6 @@ example : equiv[ True ==> ={y} ] {
       if ($b) { y <- 1; } else { y <- 1; }
     } := by
   fail_if_success stmt_if!
-  stmt_if{1} <;> stmt_if{2} <;> ec_auto
+  stmt_if{1} <;> stmt_if{2} <;> equiv_auto
 
 end GaudisCrypt.ECProgressTest

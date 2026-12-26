@@ -53,7 +53,7 @@ Gap list:
   procedure from its termination and its Hoare triple, is `phoare_conseq st0_spec_ll st0_spec_h`
   (`Logic/PHoareConseqProc.lean`).
 * GAP 2 (closed 2026-12-07): EasyCrypt's `have Wbnds := W64.to_uint_cmp.` before `proc` made
-  `stmt_sp` and `ec_auto` reach the recursion limit: their closers called Lean's `trivial`,
+  `stmt_sp` and `equiv_auto` reach the recursion limit: their closers called Lean's `trivial`,
   whose `contradiction` evaluates a closed hypothesis by `decide` (here over the `2 ^ 64` words).
   They call `ec_trivial` now (`Logic/ECTrivial.lean`), and the fact is stated as in EasyCrypt.
 -/
@@ -91,12 +91,12 @@ theorem st0_spec_h : hoare[ M.st0 () : True ==> §res = st0 ] := by
   --      case: (k < i{hr}) => E.
   --       by rewrite set_neqiE 1,2:/# H1 /#.
   --      by rewrite set_eqiE /#.
-  · ec_auto
+  · hoare_auto
     smt_close [BArray200.get64_set64]
   -- EC: skip; progress; first smt().
   --     move: H2; have ->: i0 = 25 by smt().
   --     by move=> H2; apply Array25.ext_eq => ??; rewrite (H2 x) // /st0 createiE.
-  ec_auto
+  hoare_auto
   refine ⟨fun k h0 h => by omega, fun τ ⟨_, h25, hinv⟩ hlt => ?_⟩
   have hi : 25 ≤ (localVarLens "i" ℤ).get τ := by simpa using hlt
   apply BArray200.ext_eq64
@@ -145,7 +145,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
       §state = addstate8 st
         (absorb_split (memread §Glob.mem (W64.to_uint in_) (8 * W64.to_uint §i))).1)
   -- EC:  wp; skip; rewrite ultE; progress.
-  · ec_auto
+  · hoare_auto
     rintro in_0 inlen r8 r64 i state mem ⟨⟨rfl, rfl, rfl, hptr, hr8, hr64, hi, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
@@ -170,7 +170,7 @@ theorem add_full_block_spec_h (st : Spec1600.state) (in_ inlen_ r8_ : W64.t) :
       rw [W64.to_uintM_small _ _ (by rw [e8]; omega), e8]
     rw [W64.to_uintD_small _ _ (by rw [hM]; omega), hM]
   -- EC: skip; progress.
-  ec_auto
+  hoare_auto
   rintro state in_0 inlen r8 r64 i mem ⟨⟨⟨hst0, hin, hinlen, hr8e, hptr, hr8⟩, hr64e⟩, hie⟩
   subst hst0 hin hinlen hr8e hr64e hie
   -- EC: + by rewrite to_uint_shr /#.
@@ -273,7 +273,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     --         1..3:/#.
     --       rewrite addstate64_getE_out ?size_memread64 // 1:/#.
     --       by rewrite to_uintD_small to_uintM of_uintK !modz_small // /#.
-    · ec_auto
+    · hoare_auto
       rintro in_0 inlen trail_byte r8 inlen8 i state mem
         ⟨⟨rfl, rfl, rfl, hr8, hlen, hptr, hinlen8, hi, rfl⟩, hlt⟩
       rw [W64.ultE, decide_eq_true_eq] at hlt
@@ -298,7 +298,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     --      + move: H7; rewrite to_uint_shr 1:/# /= => ?.
     --        move: H2; rewrite ultE to_uint_shr 1:/# /= => ?.
     --        by rewrite (: to_uint i0 = to_uint inlen{hr} %/ 8) /#.
-    ec_auto
+    hoare_auto
     rintro state in_0 inlen trail_byte r8 mem ⟨hst0, hin, hinlen, htb, hr8, hlen, hptr⟩
     subst hst0 hin hinlen htb
     have hshr : W64.to_uint (JWord.shr inlen (W8.of_int 3)) = W64.to_uint inlen / 8 := by
@@ -347,7 +347,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     --         rewrite memreadS 1:/# addstate8_rcons size_memread 1..3:/#.
     --         rewrite upd8_state_xor8 ?size_memread 1..3:/#.
     --         by rewrite to_uintD_small /#.
-    · ec_auto
+    · hoare_auto
       rintro mem in_0 inlen trail_byte r8 i state
         ⟨⟨hst', rfl, rfl, rfl, hr8, hlen, hptr, hlo, hhi, hdiv, rfl⟩, hlt⟩
       rw [W64.ultE, decide_eq_true_eq] at hlt
@@ -364,7 +364,7 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
     --        by rewrite -H0 (mulzC 8) w8L2w64L2state.
     --      + by move: H5; rewrite -W64.uleNgt uleE /#.
     --      + by move: H5; rewrite -W64.uleNgt uleE /#.
-    ec_auto
+    hoare_auto
     rintro i state mem in_0 inlen trail_byte r8 inlen8
       ⟨⟨hi, hst, hin, hinlen, htb, hr8, hlen, hptr, hin8⟩, hst'⟩
     subst hst hin hinlen htb
@@ -397,13 +397,13 @@ theorem add_final_block_spec_h (st : Spec1600.state) (in_ inlen_ : W64.t) (trail
   -- EC:  wp; skip => ?[?[[?]]]; progress.
   --      rewrite upd8_state_xor8 ?size_memread 1..3:/#.
   --      by rewrite H H4.
-  · ec_auto
+  · hoare_auto
   -- EC: wp; skip => ?[[?[?]]] |> *.
   --     rewrite /addfinalbit /absorb_final H /state_xor_u8 /state_xor8.
   --     have ->: (to_uint (r8{hr} - W64.one)) = rate8-1.
   --      by rewrite to_uintB ?uleE /#.
   --     by rewrite cats1 -(addstate8_rconsE) 1:size_memread /#.
-  ec_auto
+  hoare_auto
   rintro mem in_0 inlen trail_byte r8 i state
     ⟨hst'', -, rfl, rfl, rfl, hr8, hlen, hptr, hi, rfl⟩
   have hr : W64.to_uint (r8 - W64.of_int 1) = rate8 - 1 := by
@@ -497,7 +497,7 @@ theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ o
   --       by rewrite size_take 1:/# size_squeezestate64 /#.
   --      rewrite /squeezestate64 nth_take 1,2:/# -get_to_list.
   --      by apply nth_inside; rewrite size_to_list /#.
-  · ec_auto
+  · hoare_auto
     rintro state out outlen r64 i Glob_mem ⟨⟨rfl, rfl, rfl, hptr, hr64, hi0, hi, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
@@ -521,7 +521,7 @@ theorem xtr_full_block_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ o
   --       by rewrite take_take min_ler //.
   --     + by rewrite to_uintD_small H0.
   --     + by rewrite to_uintB ?uleE /#.
-  ec_auto
+  hoare_auto
   rintro Glob_mem state out outlen rate ⟨hmem, hst, hout, houtlen, hlen, hrate, hptr⟩
   subst hmem hst hout houtlen
   have hshr : W64.to_uint (JWord.shr rate (W8.of_int 3)) = rate64 := by
@@ -603,7 +603,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
   --      rewrite stores8_rcons; congr.
   --       by rewrite to_uintD_small 1:/# size_take ?size_squeezestate /#.
   --       by rewrite state_get8P nth_take /#.
-  · ec_auto
+  · hoare_auto
     rintro state outlen out i Glob_mem ⟨⟨rfl, hlen, hptr, rfl, rfl, hlo, hhi, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
     have hS := to_uintS_lt _ _ hlt
@@ -636,7 +636,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
   --         by rewrite size_take ?size_squeezestate64 /#.
   --        rewrite nth_take 1,2:/# -Array25.get_to_list.
   --        by apply nth_inside; rewrite Array25.size_to_list /#.
-  · ec_auto
+  · hoare_auto
     rintro state out outlen i outlen8 Glob_mem
       ⟨⟨rfl, rfl, rfl, hlen, hptr, hi0, hi, -, hout8, rfl⟩, hlt⟩
     rw [W64.ultE, decide_eq_true_eq] at hlt
@@ -666,7 +666,7 @@ theorem xtr_bytes_spec_h (mem : global_mem_t) (st : Spec1600.state) (out_ outlen
   --        by move: H1; rewrite ultE to_uint_shr of_uintK //= /#.
   --       by rewrite squeezestateE (mulzC _ 8) take_w64L2w8L.
   --     + by move: H5; rewrite ultE //= /#.
-  ec_auto
+  hoare_auto
   rintro Glob_mem state out outlen ⟨hmem, hst, hout, houtlen, hlen, hptr⟩
   subst hmem hst hout houtlen
   have hl := Wbnds outlen
@@ -800,7 +800,7 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
     equiv_ecall{2} (xtr_full_block_spec §Glob.mem{2} §state{2} §out{2} §outlen{2})
     stmt_wp
     equiv_ecall{2} (permutation_instantiation §Glob.mem{2} §state{2})
-    stmt_wp; ec_skip
+    stmt_wp; equiv_skip
     rintro st₁ result₁ outlen₁ state₂ rate₂ s_out₂ outlen₂ s_outlen₂ mem₂
       ⟨⟨rfl, hrate, hsout, houtlen, rfl, hptr, rfl⟩, hg₁, hg₂⟩ r g hg ⟨-, rfl⟩
     rw [decide_eq_true_eq] at hg₁
@@ -841,7 +841,7 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
     stmt_wp
     equiv_ecall{2} (add_full_block_spec §state{2} §in_0{2} §inlen{2} §rate{2})
     -- (EC's `wp` finds nothing before the call)
-    ec_skip
+    equiv_skip
     rintro st₁ m₁ outlen₁ state₂ rate₂ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂
       ⟨⟨rfl, hrate, rfl, hptr, rfl, rfl⟩, hg₁, hg₂⟩
     have hil := Wbnds inlen₂
@@ -880,7 +880,7 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
   -- two loops' frames and invariants, those between them and those after the squeeze loop)
   stmt_wp
   equiv_call{2} st0_spec
-  stmt_wp; ec_skip
+  stmt_wp; equiv_skip
   rintro m₁ outlen₁ trail_byte₁ rate₁ inlen₁ in_0₁ state₁ s_trail_byte₁ s_out₁ s_outlen₁ out₁
     outlen₁' mem₁ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂ s_trail_byte₂ rate₂ st₂ trail_byte₂ m₂
     result₂ outlen₂ out₂ outlen₂'

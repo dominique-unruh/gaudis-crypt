@@ -788,10 +788,10 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace `Gaud
 
 ### EC-fidelity pilot (`notes/SHA3/Refactor.md`)
 
-EC's judgments in EC's scripts, over the old port's declarations.  Section `Ideal` is complete
-(2026-11-14); `ideal_equiv` is on the older tactics, the rest on the strict ones (`ec_auto`,
-`ec_close`, `ec_progress`, `ec_prep`).  The local modules `L`, `L2`, `L3`, `L4` are aliases
-(`abbrev`) in the pilot's namespace, so that `proc` opens them.  Gap list in the file's header.
+The pilot follows the EasyCrypt judgments and proof order. The current proof
+uses the [judgment-specific automation commands](../Automation.md). The local
+modules `L`, `L2`, `L3` and `L4` are aliases in the pilot namespace so that
+`proc` opens them. The file header records remaining differences.
 
 Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace
 `GaudisCrypt.SHA3.Gconcl_list`.
@@ -996,7 +996,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3Indiff.lean`, namespace `GaudisCrypt.SHA3.S
 | 155 | lemma | `drestr_commute1` | section . | `drestr_commute1` (from `dc_dist`: the equal-outside abstract call over `cL = (Cntr.c, BlockSponge.C.c)`, `cI`; oracle steps `dc_F_f`, `dc_P_f`, `dc_P_fi`) | done |
 | 185 | lemma | `drestr_commute2` | section . | `drestr_commute2` (from `dc_dist`) | done |
 | 223 | op | `wit_pair` | section . | `wit_pair` | def |
-| 225 | local equiv | `equiv_sim_f` | section . | `equiv_sim_f` (`={glob F, glob BIRO2.IRO} /\ ={m, mi, paths}(S, Simulator)` as equal outside `sL` with `sI`; `parseK`/`formatK` as `formatK`; `rcondt{1}` by `equiv_if{1}` + `prhlStmt_false`) | done |
+| 225 | local equiv | `equiv_sim_f` | section . | `equiv_sim_f` (`={glob F, glob BIRO2.IRO} /\ ={m, mi, paths}(S, Simulator)` as equal outside `sL` with `sI`; `parseK`/`formatK` as `formatK`; `stmt_rcondt{1} 5`) | done |
 | 245 | local equiv | `equiv_sim_fi` | section . | `equiv_sim_fi` (as `equiv_sim_f`) | done |
 | 255 | local lemma | `replace_simulator` | section . | `replace_simulator` (equal-outside abstract call over `sL`; oracle steps `rs_PC_f`, `rs_PC_fi`) | done |
 | 270 | lemma | `security` | section . | `security` (+ `Gext0Fresh`, E13; the `glob Dist` instance of `security_at`: `Dist` lossless over a region `G` (`Dist_lossless_at`, `SecurityRegion`, E14), `Real_Ideal`+`Simplify_simulator` as `Gconcl_list.Inefficient_Real_Ideal_at`; `SimLast_ECModule` by `SIMULATOR.representable_of_init`; `bound_eq`) | exc |
@@ -1039,7 +1039,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SHA3_OIndiff.lean`, namespace `GaudisCrypt.SHA3
 | 175 | local module | `DFSome` | section . | `DFSome` | def |
 | 183 | module | `DPSome` | section . | `DPSome` | def |
 | 196 | local module | `OD` | section . | `OD` (`D` a Lean parameter) | def |
-| 205 | lemma | `SHA3OIndiff` | section . | `SHA3OIndiff` (+ `OGext0Fresh`, E13). The two `have … byequiv` are `real_equiv`, `ideal_equiv`: equal-outside abstract calls over `ocL = (Counter.c, Cntr.c)` with `ocI`. Oracle steps: the counters `opc_f`, `opc_fi`, `ofc_f` (EC's `rcondt{2}` as `equiv_if{2}` + `prhlStmt_false`), and below them `SomeEquiv`: `real_F` (`Sponge_f_equiv`, `poget_psome_f`), `psome_f(i)`, `fsome_f`, `osim_f`, `osim_fi`. Then `security (OD(Dist))`: `fvP_OD`, `Counter_DistRestrictions`; `OD(Dist)` lossless by `h` and `OPC_DPSome_f(i)_ll`, `OFC_DFSome_f_ll` (pHL) | exc |
+| 205 | lemma | `SHA3OIndiff` | section . | `SHA3OIndiff` (+ `OGext0Fresh`, E13). The two `have … byequiv` are `real_equiv`, `ideal_equiv`: equal-outside abstract calls over `ocL = (Counter.c, Cntr.c)` with `ocI`. Oracle steps: the counters `opc_f`, `opc_fi`, `ofc_f` (`stmt_rcondt{2} 1`), and below them `SomeEquiv`: `real_F` (`Sponge_f_equiv`, `poget_psome_f`), `psome_f(i)`, `fsome_f`, `osim_f`, `osim_fi`. Then `security (OD(Dist))`: `fvP_OD`, `Counter_DistRestrictions`; `OD(Dist)` lossless by `h` and `OPC_DPSome_f(i)_ll`, `OFC_DFSome_f_ll` (pHL) | exc |
 
 **EC-fidelity port** (`GaudisCrypt/Examples/SHA3/SHA3_OIndiff.lean`, namespace
 `GaudisCrypt.SHA3.SHA3_OIndiff`, over the first port's modules of the file; complete):

@@ -288,11 +288,11 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).di
   --       call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
       C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: if=> //;2:by sim.
     equiv_proc; stmt_if!
     on_goals 2 => sim
@@ -305,7 +305,7 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).di
         G1.mh, G1.mhi, G1.chandle, G1.paths, C.c, C.queries} ∧
       §t{1} = decide (FMap.in_dom_with §FRO.m{1}
         (oget (FMap.get §G1.mh{1} ((§x{1}).1, §hx2{1}))).2 Unknown))
-    · stmt_inline*; ec_auto; ec_close
+    · stmt_inline*; equiv_auto; ec_close
     -- EC: seq 3 4:(={y,x,FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
     --       2:by sim.
     equiv_seq 3 4 : (={y, x, FRO.m, F.RO.m, G1.m, G1.mi, G1.mh,
@@ -321,26 +321,26 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).di
         §t{1} = decide (FMap.in_dom_with §FRO.m{1}
           (oget (FMap.get §G1.mh{1} ((§x{1}).1, §hx2{1}))).2
           Unknown))
-      · stmt_inline*; ec_auto
+      · stmt_inline*; equiv_auto
       -- EC: case (((x.`1, hx2) \in G1.mh /\ t){1});
       --       [rcondt{1} 3;2:rcondt{2} 3| rcondf{1} 3;2:rcondf{2} 3];
       --       1,2,4,5:(by move=>?;conseq (_:true);auto);2:by sim.
       equiv_case (FMap.dom §G1.mh{1} ((§x{1}).1, §hx2{1}) ∧
         §t{1} = true)
       · stmt_rcondt{1} 3
-        · ec_auto
+        · hoare_auto
         stmt_rcondt{2} 3
-        · ec_auto
+        · hoare_auto
         -- EC: inline *;rcondt{1} 6;1:by auto=>/>.
         stmt_inline*; stmt_rcondt{1} 6
-        · ec_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
+        · hoare_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
         -- EC: by auto => /> *; rewrite !get_setE.
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         all_goals simp only [FMap.get_set_sameE, oget_some]
       · stmt_rcondf{1} 3
-        · ec_auto
+        · hoare_auto
         stmt_rcondf{2} 3
-        · ec_auto
+        · hoare_auto
         sim
     -- EC: case (((x.`1, hx2) \in G1.mh /\ t){1});
     --       [rcondt{1} 4;2:rcondt{2} 4| rcondf{1} 4;2:rcondf{2} 4];
@@ -348,30 +348,30 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).di
     · equiv_case (FMap.dom §G1.mh{1} ((§x{1}).1, §hx2{1}) ∧
         §t{1} = true)
       · stmt_rcondt{1} 4
-        · ec_auto
+        · hoare_auto
         stmt_rcondt{2} 4
-        · ec_auto
+        · hoare_auto
         -- EC: inline *;rcondt{1} 7;1:by auto=>/>.
         stmt_inline*; stmt_rcondt{1} 7
-        · ec_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
+        · hoare_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
         -- EC: by wp;rnd;auto;rnd{1};auto => /> *; rewrite !get_setE.
         --     (our `auto` takes EC's `rnd{1}` as well)
-        stmt_wp; equiv_rnd; ec_auto; ec_progress
+        stmt_wp; equiv_rnd; equiv_auto; ec_progress
         all_goals simp only [FMap.get_set_sameE, oget_some]
       · stmt_rcondf{1} 4
-        · ec_auto
+        · hoare_auto
         stmt_rcondf{2} 4
-        · ec_auto
+        · hoare_auto
         sim
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
       C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: if=> //;2:sim.
     equiv_proc; stmt_if!
     on_goals 2 => sim
@@ -384,42 +384,42 @@ theorem G2_G3 : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ G3(D, F.LRO).di
         G1.mh, G1.mhi, G1.chandle, G1.paths, C.c, C.queries} ∧
       §t{1} = decide (FMap.in_dom_with §FRO.m{1}
         (oget (FMap.get §G1.mhi{1} ((§x{1}).1, §hx2{1}))).2 Unknown))
-    · stmt_inline*; ec_auto; ec_close
+    · stmt_inline*; equiv_auto; ec_close
     -- EC: case (((x.`1, hx2) \in G1.mhi /\ t){1});
     --       [rcondt{1} 3;2:rcondt{2} 3| rcondf{1} 3;2:rcondf{2} 3];
     --       1,2,4,5:(by move=>?;conseq (_:true);auto);2:by sim.
     equiv_case (FMap.dom §G1.mhi{1} ((§x{1}).1, §hx2{1}) ∧
       §t{1} = true)
     · stmt_rcondt{1} 3
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 3
-      · ec_auto
+      · hoare_auto
       -- EC: inline *;rcondt{1} 6;1:by auto=>/>.
       stmt_inline*; stmt_rcondt{1} 6
-      · ec_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
+      · hoare_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
       -- EC: by auto => /> *; rewrite !get_setE.
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       all_goals simp only [FMap.get_set_sameE, oget_some]
     · stmt_rcondf{1} 3
-      · ec_auto
+      · hoare_auto
       stmt_rcondf{2} 3
-      · ec_auto
+      · hoare_auto
       sim
   -- EC: proc;sp;if=>//;auto;if;[1,3:by auto];sim 2 2.
   --     call (_: ={FRO.m,F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.chandle,G1.paths,C.c,C.queries});
   --       2:by auto.
   --     by inline*;sim.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 2 2
     equiv_call (_ : ={FRO.m, F.RO.m, G1.m, G1.mi, G1.mh, G1.mhi, G1.chandle, G1.paths, C.c,
       C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     equiv_proc; stmt_inline*; sim
   -- EC: last by auto.
-  · equiv_auto; auto_close
+  · equiv_auto; ec_close
 
 -- EC's local `G4(RO).C`
 module G4.C using (RO : F.RO_T) : DFUNCTIONALITY {
@@ -503,10 +503,10 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: if => //;2:sim.
     equiv_proc; stmt_if!
     on_goals 2 => sim
@@ -519,25 +519,25 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
     sim
     equiv_seq 5 0 : (={x, y1, y2, y, G1.m, G1.mi, G1.paths, F.RO.m,
       C.c, C.queries})
-    · stmt_inline*; ec_auto
+    · stmt_inline*; equiv_auto
     -- EC: by if{1};sim;inline *;auto.
     stmt_if{1}
     all_goals sim
-    stmt_inline*; ec_auto
+    stmt_inline*; equiv_auto
   -- EC: + proc;sp;if=>//;sim 1 1.
   --       call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 1 1
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: if => //;2:sim.
     equiv_proc; stmt_if!
     on_goals 2 => sim
     -- EC: seq 5 0: (={x,G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});1:by inline *;auto.
     equiv_seq 5 0 : (={x, G1.m, G1.mi, G1.paths, F.RO.m, C.c,
       C.queries})
-    · stmt_inline*; ec_auto
+    · stmt_inline*; equiv_auto
     -- EC: seq 3 3: (={x,y1,y2,y,G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});1:by sim.
     equiv_seq 3 3 : (={x, y1, y2, y, G1.m, G1.mi, G1.paths,
       F.RO.m, C.c, C.queries})
@@ -545,31 +545,31 @@ theorem G3_G4 : equiv[ G3(D, F.RO).distinguish ~ G4(D, F.RO).distinguish :
     -- EC: by if{1};sim;inline *;auto.
     stmt_if{1}
     all_goals sim
-    stmt_inline*; ec_auto
+    stmt_inline*; equiv_auto
   -- EC: proc;sp;if=>//;auto;if=>//;sim 2 2.
   --     call (_: ={G1.m,G1.mi,G1.paths,F.RO.m,C.c,C.queries});last by auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 2 2
     equiv_call (_ : ={G1.m, G1.mi, G1.paths, F.RO.m, C.c, C.queries})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: sp;sim; while(={i,p,F.RO.m})=>//.
     equiv_proc; stmt_sp; sim
     equiv_while (={i, p, F.RO.m})
     -- EC: inline F.RO.sample F.RO.get;if{1};1:by auto.
     · stmt_inline*
       stmt_if{1}
-      · ec_auto
+      · equiv_auto
       -- EC: if{1};2:by auto.
       stmt_if{1}
-      on_goals 2 => ec_auto
+      on_goals 2 => equiv_auto
       -- EC: by sim;inline *;auto;progress;smt(DCapacity.dunifin_ll).
-      sim; ec_auto
-    · ec_auto
+      sim; equiv_auto
+    · equiv_auto
   -- EC: last by auto.
-  · ec_auto; ec_close
+  · equiv_auto; ec_close
 
 set_option maxHeartbeats 4000000 in
 /-- EC's `local equiv G4_Ideal : G4(F.LRO).distinguish ~ IdealIndif(IF,S,DRestr(D)).main :
@@ -587,12 +587,12 @@ theorem G4_Ideal : equiv[ G4(D, F.LRO).distinguish ~ IdealIndif(IF, S, DRestr(D)
   · equiv_proc; sim
   -- EC: + proc;sp;if=>//;auto;if=>//;auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals -1 => ec_auto
+    on_goals -1 => equiv_auto
     stmt_sp; stmt_if!
-    on_goals -1 => ec_auto
+    on_goals -1 => equiv_auto
     -- EC: call (_: ={F.RO.m});2:by auto.
     stmt_wp; equiv_call (_ : ={F.RO.m})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: inline F.LRO.get F.FRO.sample;wp 7 2;sim.
     equiv_proc; stmt_inline*; stmt_wp 7 2; sim
     -- EC: by while{1} (true) (size p - i){1};auto;1:inline*;auto=>/#.
@@ -601,10 +601,10 @@ theorem G4_Ideal : equiv[ G4(D, F.LRO).distinguish ~ IdealIndif(IF, S, DRestr(D)
       intro σ₂
       phoare_auto
     · intro σ₂ k
-      ec_auto
-    ec_auto
+      hoare_auto
+    equiv_auto
   -- EC: by auto.
-  · ec_auto; ec_close
+  · equiv_auto; ec_close
 
 end
 

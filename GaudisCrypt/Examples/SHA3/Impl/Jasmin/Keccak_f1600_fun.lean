@@ -57,7 +57,7 @@ theorem keccakRhoOffsets_fun :
     dsimp only
     funl_auto
     funl_while (ctr "t" 24)
-    case hV => intro z; ec_auto
+    case hV => intro z; hoare_auto
     case hb => funl_auto
   · intro _ _; unfold M.keccakRhoOffsets.procedure; rfl
 
@@ -79,8 +79,8 @@ theorem rho_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.rho) F := by
       · stmt_wp
         hoare_call
         hoare_call
-        ec_auto
-      ec_auto
+        hoare_auto
+      hoare_auto
     case hb =>
       funl_auto
       funl_while (ctr "y" 5)
@@ -89,7 +89,7 @@ theorem rho_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.rho) F := by
         stmt_wp
         hoare_call
         hoare_call
-        ec_auto
+        hoare_auto
       case hb =>
         funl_auto
         · funl_call hi
@@ -109,27 +109,27 @@ theorem theta_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.theta) F := 
         intro z
         stmt_wp
         hoare_while (True)
-        · ec_auto
-        ec_auto
+        · hoare_auto
+        hoare_auto
       case hb =>
         funl_auto
         funl_while (ctr "y" 5)
-        case hV => intro z; ec_auto
+        case hV => intro z; hoare_auto
         case hb => funl_auto
     · funl_while (ctr "x" 5)
-      case hV => intro z; ec_auto
+      case hV => intro z; hoare_auto
       case hb => funl_auto
     · funl_while (ctr "x" 5)
       case hV =>
         intro z
         stmt_wp
         hoare_while (True)
-        · ec_auto
-        ec_auto
+        · hoare_auto
+        hoare_auto
       case hb =>
         funl_auto
         funl_while (ctr "y" 5)
-        case hV => intro z; ec_auto
+        case hV => intro z; hoare_auto
         case hb => funl_auto
   · intro _ _; unfold M.theta.procedure; rfl
 
@@ -143,7 +143,7 @@ theorem pi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.pi) F := by
     dsimp only
     funl_auto
     · funl_while (ctr "i" 25)
-      case hV => intro z; ec_auto
+      case hV => intro z; hoare_auto
       case hb => funl_auto
     · funl_while (ctr "x" 5)
       case hV =>
@@ -152,8 +152,8 @@ theorem pi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.pi) F := by
         hoare_while (True)
         · stmt_wp
           hoare_call
-          ec_auto
-        ec_auto
+          hoare_auto
+        hoare_auto
       case hb =>
         funl_auto
         funl_while (ctr "y" 5)
@@ -161,7 +161,7 @@ theorem pi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.pi) F := by
           intro z
           stmt_wp
           hoare_call
-          ec_auto
+          hoare_auto
         case hb =>
           funl_auto
           funl_call hi
@@ -181,7 +181,7 @@ theorem chi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.chi) F := by
       intro z
       stmt_wp
       hoare_while (True)
-      · ec_auto
+      · hoare_auto
       stmt_wp
       hoare_while (True)
       · stmt_wp
@@ -190,8 +190,8 @@ theorem chi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.chi) F := by
         hoare_call
         stmt_wp
         hoare_call
-        ec_auto
-      ec_auto
+        hoare_auto
+      hoare_auto
     case hb =>
       funl_auto
       · funl_while (ctr "x" 5)
@@ -203,12 +203,12 @@ theorem chi_fun : ∃ F, Procedure.IsFun (Module.Proc.procedure M.chi) F := by
           hoare_call
           stmt_wp
           hoare_call
-          ec_auto
+          hoare_auto
         case hb =>
           funl_auto
           all_goals funl_call hi
       · funl_while (ctr "x" 5)
-        case hV => intro z; ec_auto
+        case hV => intro z; hoare_auto
         case hb => funl_auto
   · intro _ _; unfold M.chi.procedure; rfl
 
@@ -271,7 +271,7 @@ theorem keccak_f1600_ref_fun :
         intro z
         stmt_wp
         hoare_call
-        ec_auto
+        hoare_auto
       case hb =>
         funl_auto
         funl_call hr

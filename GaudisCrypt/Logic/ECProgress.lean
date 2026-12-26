@@ -16,31 +16,27 @@ The closer works in two phases.
 **First the states go** (`ec_values`): a goal `∀ σ, P` or `∀ σ₁ σ₂, P` about program states (the
 side goal of a rule: the guards of an `if`, a `conseq`) is brought to the read normal form and
 every read is generalized to a value, as `ec_skip` does (`Logic/ReadNorm.lean`); **a state that
-survives is an error** naming the place.  A goal that is not of that shape (after `ec_auto` or
-`ec_skip` it is already about values) is left as it is.  The same is done at states bound further
+survives is an error** naming the place. Goals already about values, such as those left by
+`hoare_auto`, `equiv_auto` or `ec_skip`, stay as they are. The same is done at states bound further
 in (EC's final memories, `P → ∀ τ₁ τ₂, frames → Q`, of a `while` or `conseq`), when the
 introduction reaches them.  A memory that is in the context (EC's `&m`; the other side's memory
 in the side goal of a one-sided `rcond`) is not bound by the goal: its reads, in the goal and the
 hypotheses, are made values after the introduction (`generalize_reads_all`), without the check
 that it does not survive.
 
-**Then logic**, on a goal about values.  What `auto_prep` (`Logic/ECClose.lean`) does about
-states (reads through writes, frames, `glob`, renamings) has nothing to do there, and what is
-left of it is logic.  `ec_prep` is that part alone, in `auto_prep`'s order:
+**Preparing the logical goal.** `ec_prep` introduces values under their binder names
+and hypotheses anonymously. It simplifies composite reads and reads through writes
+before generalizing reads from memories in the context. This keeps frame equalities
+available when one side reads a pair and the other reads its components.
 
-* introduce everything: a value under the name of its binder (`x`, `RO_m`, `x₁`: the names the
-  strict `skip` gave, usable in the proof), a hypothesis without a name;
-* take the hypotheses apart (`∧`, `∃`, `∨`), use an implication whose premise is a hypothesis
-  (`mp_hyps`), substitute the equations of variables (a named one stays, `subst_named`), a tuple
-  of variables by components (`(p, n) = e` as `p = e.1`, `n = e.2`, `split_pair_eqs`: what EC's
-  `sp` leaves for `(p, n) <- e`; `auto_prep` does not have this step);
-* the tests back to propositions (`decide … = true`), indicators of events, pair equations;
-* take apart and substitute what that made.
+It then takes hypotheses apart (`∧`, `∃`, `∨`), uses implications with known premises,
+substitutes frame equalities and variables, and simplifies tests and indicators.
+For the tuple assignment `(p, n) <- e`, it turns `(p, n) = e` into `p = e.1` and
+`n = e.2`. Use `ec_prep -splitPairs` to substitute a whole pair and keep the
+components of a destructured argument available by name.
 
-No step of the second phase looks at a state.
-
-The old tactics (`auto_prep`, `auto_progress`, `auto_close`) are unchanged
-(`notes/SHA3/TacticReview.md`, step 3).
+Use `ec_prep`, `ec_progress` and `ec_close` in proof scripts. The older helpers
+in `Logic/ECClose.lean` are used internally by simulation and `smt_close`.
 -/
 
 namespace GaudisCrypt.ECProgress
@@ -298,24 +294,34 @@ elab "pair_ext_hyps" : tactic => withMainContext do
   unless added do throwError "pair_ext_hyps: no pair's components"
 
 open Lean Elab Tactic in
-/-- Calls and consequences can leave reads through writes to a global memory.
-Simplify these before generalizing any of its reads, or a read before a disjoint
-write and the same read after it would become unrelated values. -/
+/-- Normalize composite reads before generalization. A frame can equate two
+individual variables while the goal reads their pair. The pair must be
+exposed before we turn the reads into independent values. -/
 elab "normalize_frame_reads" : tactic => withMainContext do
-  let hasWrite (e : Expr) := (e.find? (·.isAppOf ``GaudisCrypt.Setter.set)).isSome
-  if hasWrite (← instantiateMVars (← getMainTarget)) ||
-      (← getLCtx).any (fun d => !d.isImplementationDetail && hasWrite d.type) then
+  let mentions (name : Name) (e : Expr) := (e.find? (·.isAppOf name)).isSome
+  let ty ← instantiateMVars (← getMainTarget)
+  let ctx ← getLCtx
+  let occurs (name : Name) :=
+    mentions name ty || ctx.any fun d => !d.isImplementationDetail && mentions name d.type
+  let hasWrite := occurs ``GaudisCrypt.Setter.set
+  if hasWrite || occurs ``GaudisCrypt.Getter.get then
     evalTactic (← `(tactic| (
       try simp_reads_all
-      all_goals try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
-        GaudisCrypt.Module.glob_get_set_of_le_compl, GaudisCrypt.touched_getter_get_ite,
-        GaudisCrypt.Module.glob_get_ite, ite_self] at *)))
+      all_goals try glob_tuples)))
+  if hasWrite then
+    evalTactic (← `(tactic| all_goals try simp (disch := fp_disjoint) only
+      [GaudisCrypt.touched_set_of_le_compl, GaudisCrypt.Module.glob_get_set_of_le_compl,
+       GaudisCrypt.touched_getter_get_ite, GaudisCrypt.Module.glob_get_ite, ite_self] at *))
 
-/-- **The preparation of a goal about values**: see the module docstring. -/
-macro "ec_prep" : tactic => `(tactic| (
+/-- Prepare a goal about values. Use `ec_prep -splitPairs` to substitute whole pairs
+when a proof continues with the components of a destructured argument. -/
+macro "ec_prep" noSplit:("-splitPairs")? : tactic => do
+  let split ← if noSplit.isSome then `(tactic| skip) else `(tactic| try split_pair_eqs)
+  `(tactic| (
   (try mem_eq_reads)
   ec_values
-  ec_intros
+  -- Procedure argument getters can be hidden behind local let bindings.
+  (try dsimp only []) <;> ec_intros
   -- the memories' equation that `sp` leaves, read off for the goal's reads before they become
   -- values (`mem_eq_reads`)
   all_goals try mem_eq_reads
@@ -326,7 +332,8 @@ macro "ec_prep" : tactic => `(tactic| (
   all_goals try casesm* _ ∧ _, ∃ _, _, _ ∨ _
   all_goals try mp_hyps
   all_goals try casesm* _ ∧ _
-  all_goals try split_pair_eqs
+  all_goals try subst_frames
+  all_goals $split:tactic
   all_goals try subst_named
   all_goals try subst_vars
   all_goals try simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true',

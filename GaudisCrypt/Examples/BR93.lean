@@ -18,7 +18,7 @@ import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
-import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECCallUpto
@@ -76,7 +76,7 @@ Gap list (what keeps the file from reading as EC's):
 * GAP 3: the restriction is `{-LRO, -Log, -Game1, -Game2, -OWr}`: EC's `{-LRO, -Log}`, and the
   section's local modules, which EC keeps apart from `A` by declaring them after it.
 * GAP 4: `1: by sim` on the oracle's judgment is `equiv_proc; stmt_inline*; equiv_auto;
-  auto_progress` (`sim` finds no equality set for the cloned oracle), and `OW_OWr`'s
+  ec_progress` (`sim` finds no equality set for the cloned oracle), and `OW_OWr`'s
   `by byequiv=> //=; sim` is the inverter's call by hand.
 * GAP 5: `call (LRO_o_ll _); auto; apply: dptxt_ll` for the logged oracle's losslessness is
   `islossless` (applying `LRO_o_ll` does not unify through the clone's accessor).
@@ -102,9 +102,6 @@ Gap list (what keeps the file from reading as EC's):
   `A_CPA(A)` by hand (`⟨by fp_disjoint⟩`, `RestrictedRegion.glob_declared A` with
   `⟨by fp_disjoint⟩`), with `Module.ECGlob (A_CPA A) (globalsOfModule A)` (`A_CPA`'s globals are
   `A`'s) given by hand too (see the TODO at `Module.ECGlob.self`).
-* GAP 14 (instance): the first bridge's last goals need the invariant `H.Lazy.LRO.m{1} =
-  LRO.m{2}` rewritten by hand (EC's `auto=> />` substitutes it; `auto_progress` leaves an
-  equation between two reads alone).
 * `[Countable rand]` is an assumption EC does not state (the samplings into `rand`).
 -/
 
@@ -213,27 +210,27 @@ theorem BR93_correct (m : VariableAssignment) (m₀ : ptxt) :
   --     (`proc` first: the two judgments are about the body)
   byphoare; phoare_proc; phoare_conseq (: _ ==> True) (: _ ==> _)
   · -- EC: + proc; inline *.
-    hoare_inline*; stmt_split_params
+    stmt_inline*; stmt_split_params
     -- EC: rcondf 17.
     stmt_rcondf 17
     · -- EC: + auto=> /> &hr [pk sk] kp_in_dkeys r _ y _ /=.
       --       rewrite fK //; split=> [_ _ _|-> //].
       --       by rewrite mem_set.
       hoare_auto
-      rintro σ m1 M ⟨rfl, -⟩ ⟨pk, sk⟩ kp_in_dkeys r _ y _ _ _
+      rintro _ _ ⟨rfl, rfl⟩ ⟨pk, sk⟩ kp_in_dkeys r _ y _ _ _
       simp only [ite_self, fK pk sk r kp_in_dkeys]
-      by_cases h : M.dom r <;> simp [h, FMap.mem_set]
+      split_ifs <;> simp_all [FMap.mem_set]
     -- EC: auto=> /> &hr [pk sk] kp_in_dkeys r _ y _ /=.
     --     rewrite fK //; split=> [_ y' _|].
     --     + by rewrite get_set_sameE -addA addKp.
     --     rewrite domE; case: (LRO.m{hr}.[r])=> [|p] //= _ _.
     --     by rewrite -addA addKp.
     hoare_auto
-    rintro σ m1 M ⟨rfl, -⟩ ⟨pk, sk⟩ kp_in_dkeys r _ y _ _ _
+    rintro _ _ ⟨rfl, rfl⟩ ⟨pk, sk⟩ kp_in_dkeys r _ y _ _ _
     simp only [ite_self, fK pk sk r kp_in_dkeys, ← addA, addKp, decide_true]
   -- EC: by proc; inline *; auto=> />; rewrite dkeys_ll drand_ll dptxt_ll.
-  phoare_inline*; phoare_auto
-  exact fun _ _ _ _ =>
+  stmt_inline*; phoare_auto
+  exact fun _ _ _ =>
     ⟨dkeys_ll, fun _ _ => ⟨drand_ll, fun _ _ => ⟨dptxt_ll, fun _ _ => dptxt_ll⟩⟩⟩
 
 end Correctness
@@ -408,10 +405,10 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
     equiv_call (_ : ={Log.qs, LRO.m} ∧ ∀ x, x ∈ §Log.qs{1} ↔ FMap.dom §LRO.m{1} x)
     · -- EC: + proc; inline LRO.o.
       --       by auto=> /> &2 log_is_dom y _; smt(@FMap).
-      equiv_proc; stmt_inline*; equiv_auto; auto_progress
+      equiv_proc; stmt_inline*; equiv_auto; ec_progress
       smt_close [FMap.mem_set]
     -- EC: by inline *; auto=> /> _ _ x; rewrite mem_empty.
-    stmt_inline*; equiv_auto; auto_progress
+    stmt_inline*; equiv_auto; ec_progress
   -- EC: call (_: Game1.r \in Log.qs,
   --          eq_except (pred1 Game1.r{2}) LRO.m{1} LRO.m{2}).
   equiv_call (_ : §Game1.r ∈ §Log.qs, FMap.eq_except (pred1 §Game1.r{2}) §LRO.m{1} §LRO.m{2})
@@ -419,7 +416,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
   · exact A_a2_ll
   -- EC: + proc; inline LRO.o.
   --       auto=> /> &1 &2 _ m1_eqe_m2 yL y_in_dptxt; split. …
-  · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+  · equiv_proc; stmt_inline*; equiv_auto; ec_progress
     all_goals
       simp only [FMap.eq_except, pred1, FMap.domE, List.mem_cons, not_or, FMap.get_setE] at *
     all_goals solve
@@ -431,7 +428,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
   --       conseq (: true ==> true: =1%r) (: Game1.r \in Log.qs ==> Game1.r \in Log.qs)=> //=.
   --       + by auto=> />.
   --       by auto=> />; exact/dptxt_ll.
-  · phoare_proc; phoare_inline*; phoare_auto
+  · phoare_proc; stmt_inline*; phoare_auto
     intro qs r x LRO_m hr
     exact ⟨dptxt_ll, fun v _ => by split_ifs <;> exact List.mem_cons_of_mem _ hr⟩
   · islossless
@@ -441,7 +438,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
     --       + by move=> /> &1 &2 _ _ rR _ _ _ _ _ h /h [] -> //.
     --       by auto=> /> &2 <- ->.
     equiv_conseq (: _ ==> ={b} ∧ §Game1.r{2} ∈ §Log.qs{2})
-    · auto_progress
+    · ec_progress
     equiv_auto
   -- EC: rcondt{1} 3; 1:by auto.
   stmt_rcondt{1} 3
@@ -450,7 +447,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
   --     split.
   --     + by move=> _; rewrite eq_exceptP /pred1=> x; rewrite get_setE eq_sym=> ->.
   --     by move=> _ rR aL mL aR qsR mR h /h [] ->.
-  equiv_auto; auto_progress
+  equiv_auto; ec_progress
   all_goals
     refine Or.inr ⟨by simp [oget], fun y hy => ?_, by simp_all⟩
     simp [FMap.get_setE, show y ≠ _ from hy]
@@ -464,20 +461,20 @@ theorem eq_Game1_Game2 :
   equiv_proc
   -- EC: call (: ={glob Log, glob LRO}); 1: by sim.
   equiv_call (_ : ={glob A, Log.qs, LRO.m})
-  · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+  · equiv_proc; stmt_inline*; equiv_auto; ec_progress
   -- EC: wp; rnd (fun x=> x +^ (b?m0:m1){2}).
   stmt_wp
   equiv_rnd (fun x => x +^ (if §b{2} then §m0{2} else §m1{2}))
     (fun x => x +^ (if §b{2} then §m0{2} else §m1{2}))
   -- EC: auto; call (: ={glob Log, glob LRO}); 1: by sim.
   equiv_auto; equiv_call (_ : ={glob A, Log.qs, LRO.m})
-  · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+  · equiv_proc; stmt_inline*; equiv_auto; ec_progress
   -- EC: inline *; auto=> /> _ _ rR b _ rL _; split=> [|_].
   --     + by move=> hR _; rewrite addpK.
   --     split=> [|_].
   --     + by move=> hR _; exact/dptxt_funi.
   --     by move=> hL _; rewrite dptxt_fu /= addpK.
-  stmt_inline*; equiv_auto; auto_progress
+  stmt_inline*; equiv_auto; ec_progress
   all_goals first
     | exact (addpK _ _).symm
     | exact congrArg ENNReal.toReal (dptxt_funi _ _)
@@ -506,7 +503,7 @@ theorem pr_Game2 (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] 
   -- EC: inline *; call (_: true).
   --     + exact A_a2_ll. (* adversary *)
   --     + by proc; call (LRO_o_ll _); auto=> /=; apply: dptxt_ll. (* oracle *)
-  phoare_inline*; phoare_call (@A_a2_ll _ ?_ ?_)
+  stmt_inline*; phoare_call (@A_a2_ll _ ?_ ?_)
   · islossless
   -- EC: auto; call (_: true).
   --     + exact A_a1_ll. (* adversary *)
@@ -524,7 +521,7 @@ theorem OW_OWr (m : VariableAssignment) : ∀ (I <: Inverter {-OWr}),
   --     (`sim` would keep all globals equal, and `OWr.x` is written on the right only: the
   --     inverter's call by hand)
   intro I _; byequiv; equiv_proc
-  equiv_call (_ : True); equiv_auto; auto_progress
+  equiv_call (_ : True); equiv_auto; ec_progress
 
 set_option maxHeartbeats 2000000 in
 -- (GAP 8: the script needs more than the default heartbeats)
@@ -547,22 +544,21 @@ theorem pr_Game2_OW (m : VariableAssignment) :
   --       apply/(fI pk).
   --       + by exists sk.
   --       by rewrite h.
-  · auto_progress
-    rename_i x_in_qs _ _ _ vk _ hr _ _ _ hy
-    have h := nth_find default (fun p => decide (f _ p = _)) _
-      ⟨_, x_in_qs, decide_eq_true hy.symm⟩
-    rw [← hr]
-    exact (fI _ _ _ ⟨_, vk⟩ ((of_decide_eq_true h).trans hy)).symm
+  · ec_progress
+    rename_i vk x_in_qs
+    have h := nth_find default (fun p => decide (f pk0₂ p = f pk0₂ x₂)) qs₂
+      ⟨x₂, x_in_qs, decide_eq_true rfl⟩
+    exact (fI _ _ _ ⟨_, vk⟩ (of_decide_eq_true h)).symm
   -- EC: call (: ={glob Log, glob LRO}); 1: by sim.
   equiv_call (_ : ={glob A, Log.qs, LRO.m})
-  · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+  · equiv_proc; stmt_inline*; equiv_auto; ec_progress
   -- EC: swap{1} 6 -2.
   stmt_swap{1} 6 -2
   -- EC: auto; call (: ={glob Log, glob LRO}); 1: by sim.
   equiv_auto; equiv_call (_ : ={glob A, Log.qs, LRO.m})
-  · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+  · equiv_proc; stmt_inline*; equiv_auto; ec_progress
   -- EC: by auto=> /> [pk sk] ->.
-  equiv_auto; auto_progress
+  equiv_auto; ec_progress
   exact (is_lossless_iff_expected _).mp dbool_ll
 
 include A_a1_ll A_a2_ll in
@@ -837,7 +833,7 @@ theorem Reduction (m : VariableAssignment) :
     -- EC: wp; call (: H.Lazy.LRO.m{1} = LRO.m{2}).
     --     + by proc; inline *; auto.
     stmt_wp; equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2})
-    · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+    · equiv_proc; stmt_inline*; equiv_auto; ec_progress
     -- EC: inline BR93(H.Lazy.LRO).enc BR(LRO).enc H.Lazy.LRO.o LRO.o; auto.
     stmt_inline (BR93(Instance.H.Lazy.LRO).enc) (BR(LRO).enc) (Instance.H.Lazy.LRO.o) (LRO.o)
     equiv_auto
@@ -846,15 +842,11 @@ theorem Reduction (m : VariableAssignment) :
     -- EC: call (: H.Lazy.LRO.m{1} = LRO.m{2}).
     --     + by proc; inline *; auto.
     stmt_wp; equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2})
-    · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+    · equiv_proc; stmt_inline*; equiv_auto; ec_progress
     -- EC: inline *; auto=> /> [pk sk] _ [m0 m1] c b _ r _ h _ /=.
     --     by rewrite addC /= addC.
-    stmt_inline*; equiv_auto; auto_progress
-    -- GAP 14: EC's `/>` rewrites with the invariant `H.Lazy.LRO.m{1} = LRO.m{2}`;
-    -- `auto_progress` leaves an equation between two reads alone
-    all_goals
-      simp only [‹Instance.H.Lazy.LRO.m.get _ = LRO.m.get _›]
-      exact congrArg _ (BitWord.xorwC _ _)
+    stmt_inline*; equiv_auto; ec_progress
+    all_goals exact congrArg _ (BitWord.xorwC _ _)
   -- EC: have <-:   Pr[OW_rand.OW(I(A_CPA(A))).main() @ &m: res]
   --              = Pr[Exp_OW(Self.I(A,LRO)).main() @ &m: res].
   have h2 : Pr[ OW_rand.OW(Instance.I(A_CPA(A))).main () @ &m : §res ] =
@@ -865,14 +857,14 @@ theorem Reduction (m : VariableAssignment) :
     --     + by sim.
     stmt_inline*; equiv_auto
     equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2} ∧ §Log.qs{1} = §I.qs{2})
-    · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+    · equiv_proc; stmt_inline*; equiv_auto; ec_progress
     -- EC: auto; call (: H.Lazy.LRO.m{1} = LRO.m{2} /\ ={qs}(Log,Self.I)).
     --     + by sim.
     equiv_auto
     equiv_call (_ : ={glob A} ∧ §Instance.H.Lazy.LRO.m{1} = §LRO.m{2} ∧ §Log.qs{1} = §I.qs{2})
-    · equiv_proc; stmt_inline*; equiv_auto; auto_progress
+    · equiv_proc; stmt_inline*; equiv_auto; ec_progress
     -- EC: by auto.
-    equiv_auto; auto_progress
+    equiv_auto; ec_progress
   rw [← h1, ← h2]
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
   --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as

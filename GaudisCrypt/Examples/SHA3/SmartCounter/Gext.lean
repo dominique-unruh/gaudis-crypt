@@ -381,7 +381,7 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
     · stmt_inline (G1((DRestr D)).S.f) (G2((DRestr D), FRO).S.f); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
       stmt_if!
-      on_goals -1 => ec_auto
+      on_goals -1 => equiv_auto
       -- EC: seq 2 2: (={F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.paths,G1.chandle,FRO.m,x,x0,y0,
       --                 C.queries,C.c} /\
       --               inv_ext1 G1.bext{1} G1.bext{2} G1.m{2} G1.mi{2} FRO.m{2} /\ x{1} = x0{1} /\
@@ -395,8 +395,8 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
           inv_ext1 §G1.bext{1} §G1.bext{2} §G1.m{2} §G1.mi{2} §FRO.m{2} ∧
           (∀ h, FMap.dom §FRO.m{1} h → h < §G1.chandle{1}) ∧ ¬ FMap.dom §G1.m{1} §x0{1})
       · stmt_if!
-        · ec_auto; equiv_call (_ : ={F.RO.m}); ec_auto
-        · ec_auto
+        · equiv_auto; equiv_call (_ : ={F.RO.m}); equiv_auto
+        · equiv_auto
       -- EC: seq 3 5:
       --       (={F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.paths,G1.chandle,FRO.m,hx2,x,x0,y0,hx2,C.queries,
       --          C.c} /\
@@ -415,7 +415,7 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
       -- EC: + inline *; auto=> |> &ml &mr Hi Hhand.
       --       rewrite -dom_restr rng_restr !rngE /= negb_exists=> /= |> x_notin_G1.
       --       … (the cases of `rng FRO.m (x0.`2, Known)`)
-      · stmt_inline*; ec_auto; ec_prep
+      · stmt_inline*; equiv_auto; ec_prep
         simp only [GaudisCrypt.SHA3.Gext.rng_restr] at *
         split_ifs
         · exact ⟨⟨trivial, trivial, rfl⟩, decide_eq_decide.mpr Iff.rfl,
@@ -431,20 +431,20 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
           FRO.m, C.queries, C.c} ∧
           inv_ext1 §G1.bext{1} §G1.bext{2} §G1.m{2} §G1.mi{2} §FRO.m{2} ∧
           ∀ h, FMap.dom §FRO.m{1} h → h < §G1.chandle{1})
-      on_goals 2 => ec_auto
+      on_goals 2 => equiv_auto
       -- EC: if=>//.
       stmt_if!
       -- EC: + inline *;rcondt{2} 4.
       --       + by move=> &m;auto;rewrite /in_dom_with.
       · stmt_inline*; stmt_rcondt{2} 4
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           exact ‹FMap.in_dom_with _ _ _›.1
         -- EC: auto;progress.
         --     + rewrite /inv_ext1=>/H{H}[->//|[|[[x1 x2] h [Hx Hh]]]]. … (the witness at `hy2`
         --       hits `G1.bext`'s update, any other stays)
         --     by move:H5 H2;rewrite /in_dom_with mem_set /#.
         --     (the old port's `inv_ext1_hit`)
-        ec_auto; ec_prep
+        equiv_auto; ec_prep
         refine ⟨
           GaudisCrypt.SHA3.Gext.inv_ext1_hit ‹_› (by simp [FMap.fdom_set]) (fun z hz => ?_) _,
           fun h hd => ?_⟩
@@ -456,19 +456,19 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
       -- EC: inline *;auto;progress;last by move:H3;rewrite mem_set /#.
       --     rewrite /inv_ext1=> /H [->//|[|[x' h [Hx Hh]]]]. …
       --     (the old port's `inv_ext1_of_weak`, `get_set_fresh`, `fresh_set`)
-      · stmt_inline*; ec_auto; ec_prep
+      · stmt_inline*; equiv_auto; ec_prep
         refine ⟨GaudisCrypt.SHA3.Gext.inv_ext1_of_weak ‹_› (by simp [FMap.fdom_set])
           (fun z hz => ?_) (GaudisCrypt.SHA3.Gext.get_set_fresh ‹_› _),
           GaudisCrypt.SHA3.Gext.fresh_set ‹_› _⟩
         simp only [FMap.fdom_set, Finset.mem_union, Finset.mem_insert] at hz ⊢
         tauto
-    · ec_auto
+    · equiv_auto
   -- EC: + proc;sp;if;auto;inline G1(DRestr(D)).S.fi G2(DRestr(D), FRO).S.fi;sp;wp.
   · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline (G1((DRestr D)).S.fi) (G2((DRestr D), FRO).S.fi); stmt_sp; stmt_wp
       -- EC: if=>//;last by auto.
       stmt_if!
-      on_goals -1 => ec_auto
+      on_goals -1 => equiv_auto
       -- EC: seq 6 8:
       --       (={F.RO.m,G1.m,G1.mi,G1.mh,G1.mhi,G1.paths,G1.chandle,FRO.m,hx2,x,x0,y0,hx2,C.queries,
       --          C.c} /\
@@ -488,7 +488,7 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
       -- EC: + inline *; auto=> |> &ml &mr Hi Hhand.
       --       rewrite -dom_restr rng_restr !rngE /= negb_exists=> /= |> c_le_msize x_notin_G1.
       --       … (the cases of `rng FRO.m (x.`2, Known)`)
-      · stmt_inline*; ec_auto; ec_prep
+      · stmt_inline*; equiv_auto; ec_prep
         simp only [GaudisCrypt.SHA3.Gext.rng_restr] at *
         split_ifs
         · exact ⟨⟨trivial, trivial, rfl⟩, decide_eq_decide.mpr Iff.rfl,
@@ -501,12 +501,12 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
       -- EC: + inline *;rcondt{2} 4.
       --       + by move=> &m;auto;rewrite /in_dom_with.
       · stmt_inline*; stmt_rcondt{2} 4
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           exact ‹FMap.in_dom_with _ _ _›.1
         -- EC: auto;progress.
         --     + rewrite /inv_ext1=>/H{H}[->//|[|[[x1 x2] h [Hx Hh]]]]. …
         --     by move:H5 H1;rewrite /in_dom_with mem_set /#.
-        ec_auto; ec_prep
+        equiv_auto; ec_prep
         refine ⟨
           GaudisCrypt.SHA3.Gext.inv_ext1_hit ‹_› (by simp [FMap.fdom_set]) (fun z hz => ?_) _,
           fun h hd => ?_⟩
@@ -517,19 +517,19 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
           · exact ‹∀ (h : handle), FMap.dom _ h → h < _› _ ‹FMap.in_dom_with _ _ _›.1
       -- EC: inline *;auto;progress;last by move:H3;rewrite mem_set /#.
       --     rewrite /inv_ext1=> /H [->//|[|[x' h [Hx Hh]]]]. …
-      · stmt_inline*; ec_auto; ec_prep
+      · stmt_inline*; equiv_auto; ec_prep
         refine ⟨GaudisCrypt.SHA3.Gext.inv_ext1_of_weak ‹_› (by simp [FMap.fdom_set])
           (fun z hz => ?_) (GaudisCrypt.SHA3.Gext.get_set_fresh ‹_› _),
           GaudisCrypt.SHA3.Gext.fresh_set ‹_› _⟩
         simp only [FMap.fdom_set, Finset.mem_union, Finset.mem_insert] at hz ⊢
         tauto
-    · ec_auto
+    · equiv_auto
   -- EC: + proc;sp;if;auto;sp;if;auto;sp.
   --       inline G1(DRestr(D)).M.f G2(DRestr(D), FRO).M.f;sp;wp.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals -1 => ec_auto
+    on_goals -1 => equiv_auto
     stmt_sp; stmt_if!
-    on_goals -1 => ec_auto
+    on_goals -1 => equiv_auto
     --     (EC's third `sp` has nothing to do here)
     stmt_inline (G1((DRestr D)).M.f) (G2((DRestr D), FRO).M.f); stmt_sp; stmt_wp
     -- EC: conseq (_: ={sa,G1.mh,G1.mhi,F.RO.m, G1.chandle, FRO.m,C.queries,C.c} /\
@@ -549,17 +549,17 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
         inv_ext1 §G1.bext{1} §G1.bext{2} §G1.m{2} §G1.mi{2} §FRO.m{2} ∧ §p{2} = §bs{2} ∧
         ∀ h0, FMap.dom §FRO.m{1} h0 → h0 < §G1.chandle{1})
     case hpre =>
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
     -- EC: if=>//;inline *;1:by auto.
     stmt_if; on_goals 1 => ec_close
     all_goals stmt_inline*
-    on_goals 1 => ec_auto
+    on_goals 1 => equiv_auto
     -- EC: if;1,3:auto;progress.
-    stmt_if
-    on_goals 1, 3 => ec_auto
+    stmt_if!
+    on_goals 2 => equiv_auto
     -- EC: rcondt{2} 3;1:by auto=>/#.
     stmt_rcondt{2} 3
-    · ec_auto; ec_prep
+    · hoare_auto; ec_prep
       have hf := ‹∀ (h0 : handle), FMap.dom _ h0 → h0 < _›
       exact fun hd => lt_irrefl _ (hf _ hd)
     -- EC: auto;progress.
@@ -568,13 +568,13 @@ theorem G1_G2 : equiv[ G1((DRestr D)).main ~ Eager(G2.distinguish((DRestr D))).m
     --       by move:(H0 h);rewrite domE Hh /#.
     --     + smt(mem_set).
     --     (the old port's `inv_ext_set_fresh` and `fresh_set`)
-    ec_auto; ec_prep
+    equiv_auto; ec_prep
     exact ⟨fun hb => (‹inv_ext1 _ _ _ _ _› hb).imp_right (Gext.inv_ext_set_fresh ‹_› _),
       Gext.fresh_set ‹_› _⟩
   -- EC: inline *;auto;progress.
   --     smt(mem_set mem_empty).
-  · ec_auto; ec_prep
-    refine ⟨⟨‹_›, fun h => absurd h Bool.false_ne_true, fun h hd => ?_⟩, ?_⟩
+  · equiv_auto; ec_prep
+    refine ⟨⟨fun h => absurd h Bool.false_ne_true, fun h hd => ?_⟩, ?_⟩
     · rcases (FMap.mem_set _ _ _ _).mp hd with hd | rfl
       · exact absurd hd (FMap.mem_empty _)
       · exact (by decide : (0 : ℤ) < 1)
@@ -901,7 +901,7 @@ theorem RROset_inv_lt : equiv[ (ROhandle.FRO_T.set RRO) ~
     ={res, FRO.m} ∧ inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ] := by
   -- EC: proc;auto=> &ml&mr[#]3!-> /= @/inv_lt [*].
   --     rewrite restr_set /=;smt w=(size_set_le size_rem_le).
-  equiv_proc; ec_auto; ec_prep
+  equiv_proc; equiv_auto; ec_prep
   obtain ⟨h1, h2, h3, h4⟩ := ‹inv_lt _ _ _ _ _›
   refine ⟨h1, h2, ?_, h4⟩
   rw [FMap.restr_set, if_neg (by decide)]
@@ -925,7 +925,7 @@ theorem Pr_ext (m : VariableAssignment) :
   --     inlined, so that the adversary `D` is the callee; the resampling stays a call)
   byphoare (: True ==> _)
   · phoare_proc
-    phoare_inline 1
+    stmt_inline 1
     fel §ReSample.count (fun _ => ((2 * max_size).toNat : ENNReal) / (2 ^ c.toNat : ENNReal))
       max_size (§G1.bext)
       [ReSample.f : (((FMap.fdom §G1.m).card : ℤ) ≤ max_size ∧ ((FMap.fdom §G1.mi).card : ℤ) ≤ max_size ∧
@@ -946,7 +946,7 @@ theorem Pr_ext (m : VariableAssignment) :
       rw [e1, e2, e3, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast, ENNReal.ofReal_natCast]
       push_cast; rfl
     -- (EC's `2:by auto`)
-    · stmt_inline*; ec_auto
+    · stmt_inline*; hoare_auto
     -- EC: + proc;rcondt 2;1:by auto.
     --       wp; rnd (mem (image snd (fdom G1.m `|` fdom G1.mi))); skip=> /> &hr h1 h2 h3 h4 h5.
     --       rewrite (Mu_mem.mu_mem (image snd (fdom G1.m{hr} `|` fdom G1.mi{hr}))
@@ -957,7 +957,7 @@ theorem Pr_ext (m : VariableAssignment) :
     --       move:(fcard_image_leq snd (fdom G1.m{hr}))(fcard_image_leq snd (fdom G1.mi{hr})).
     --       smt(fcard_ge0).
     --     (`Mu_mem.mu_mem` for `cdistr`: the old port's `cdistr_expected_mem`)
-    · phoare_proc; ec_auto
+    · phoare_proc; phoare_auto
       ec_intro
       rintro ⟨hb, hg⟩
       simp only [Bool.not_eq_true] at hb
@@ -976,15 +976,15 @@ theorem Pr_ext (m : VariableAssignment) :
             exact ENNReal.div_le_div_right (by exact_mod_cast (show S.card ≤ (2 * max_size).toNat
               by have := hg.1; have := hg.2.1; omega)) _
     -- EC: + by move=>c1;proc;auto=> &hr [^H 2->]/#.
-    · intro c1; hoare_proc; ec_auto
+    · intro c1; hoare_proc; hoare_auto
     -- EC: + by move=> b1 c1;proc;auto=> /#.
-    · intro c1; hoare_proc; ec_auto; ec_close
+    · intro c1; hoare_proc; hoare_auto; ec_close
     -- (`keep`: `bad` persists)
-    · hoare_proc; ec_auto
+    · hoare_proc; hoare_auto
     -- EC: + proc;rcondt 2;1:by auto.
     --       wp;rnd (mem (image snd (fdom G1.m `|` fdom G1.mi) `|` fset1 x));skip=> /> &hr ?????. …
     --     (as for `ReSample.f`, the set one larger)
-    · phoare_proc; ec_auto
+    · phoare_proc; phoare_auto
       ec_intro
       rintro ⟨hb, hg⟩
       simp only [Bool.not_eq_true] at hb
@@ -1006,11 +1006,11 @@ theorem Pr_ext (m : VariableAssignment) :
             exact ENNReal.div_le_div_right (by exact_mod_cast (show S.card ≤ (2 * max_size).toNat
               by have := hg.1; have := hg.2.1; omega)) _
     -- EC: + by move=>c1;proc;auto=> &hr [^H 2->]/#.
-    · intro c1; hoare_proc; ec_auto
+    · intro c1; hoare_proc; hoare_auto
     -- EC: by move=> b1 c1;proc;auto=> /#.
-    · intro c1; hoare_proc; ec_auto; ec_close
+    · intro c1; hoare_proc; hoare_auto; ec_close
     -- (`keep`)
-    · hoare_proc; ec_auto
+    · hoare_proc; hoare_auto
   · exact mul_nonneg (by exact_mod_cast max_ge0)
       (div_nonneg (by exact_mod_cast (show (0 : ℤ) ≤ 2 * max_size by have := max_ge0; omega))
         (by positivity))
@@ -1055,7 +1055,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
   -- EC: + rcondt{2} 3.
   --       + move=> &m;auto=> &m'[#] 6!-> /= + _ _;case (l{m'})=>//=; smt w=List.size_ge0.
   · stmt_rcondt{2} 3
-    · ec_auto; ec_prep
+    · hoare_auto; ec_prep
       exact ⟨‹_›, ‹_›, by have := size_pos_of_isEmpty ‹_›; omega⟩
     -- EC: auto=> &ml&mr[#]6!->;case(l{mr})=>[//|h1 l1/=Hle Hext c ?/=];split.
     --     + smt w=(drop0 size_ge0).
@@ -1063,7 +1063,7 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
     --     rewrite get_setE;case (h=h1)=> [/=->Hin->_ | Hneq ???].
     --     + by right;apply (mem_image snd _ x).
     --     by rewrite Hext 2://;right;exists x h;rewrite Hneq.
-    ec_auto; ec_prep
+    equiv_auto; ec_prep
     exact ⟨‹_›, ‹_›, resample_step ‹_› ‹_› ‹_›⟩
   -- EC: wp; call (_: ={F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,
   --                    C.c,C.queries} /\
@@ -1086,17 +1086,17 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
             ={res, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle, G1.bext, C.c,
               C.queries} ∧
             inv_le §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
-        on_goals 2 => (ec_auto; simp only [inv_lt, inv_le] at *; ec_close)
+        on_goals 2 => (equiv_auto; simp only [inv_lt, inv_le] at *; ec_close)
         -- EC: proc;if=>//;last by auto=>/#.
         equiv_proc; stmt_if!
-        on_goals -1 => (ec_auto; simp only [inv_lt, inv_le] at *; ec_close)
+        on_goals -1 => (equiv_auto; simp only [inv_lt, inv_le] at *; ec_close)
         -- EC: seq 8 9 : (={x, y, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
         --                  G1.bext, C.c, C.queries} /\
         --                inv_le G1.m{2} G1.mi{2} C.c{1} FRO.m{2} ReSample.count{2});2:by auto.
         equiv_seq 8 9 : (={x, y, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle,
             G1.bext, C.c, C.queries} ∧
             inv_le §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
-        on_goals 2 => ec_auto
+        on_goals 2 => equiv_auto
         -- EC: seq 2 3 :
         --       (={y,x,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,
         --          C.c,C.queries} /\
@@ -1106,8 +1106,8 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
             G1.bext, C.c, C.queries} ∧
             inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
         · stmt_if!
-          · ec_auto; equiv_call (_ : ={F.RO.m}); ec_auto
-          · ec_auto
+          · equiv_auto; equiv_call (_ : ={F.RO.m}); equiv_auto
+          · equiv_auto
         -- EC: seq 5 5 :
         --       (={t,y,x,hx2,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,
         --          C.c,C.queries} /\
@@ -1125,10 +1125,10 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
         · stmt_inline (RRO.queried); stmt_wp; equiv_call (_ : ={FRO.m})
           stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if!
           --     (`in_dom_with` and `RRO.queried`'s `is_` unfolded: EC's `auto` sees through them)
-          · stmt_wp; equiv_call RROset_inv_lt; ec_auto
+          · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             ec_close
-          · ec_auto
+          · equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             ec_close
         -- EC: if=>//;wp.
@@ -1138,18 +1138,18 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
         --       rcondt{2} 10. by auto;progress;rewrite mem_set.
         · stmt_wp; stmt_inline*
           stmt_rcondt{1} 4
-          · ec_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
+          · hoare_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
           --     (our inliner binds `ReSample.f1`'s two parameters in one assignment: EC's
           --     positions 5 and 10 are 4 and 9)
           stmt_rcondt{2} 4
-          · ec_auto; simp only [inv_lt] at *; ec_close
+          · hoare_auto; simp only [inv_lt] at *; ec_close
           stmt_rcondt{2} 9
-          · ec_auto; ec_prep
+          · hoare_auto; ec_prep
             exact (FMap.mem_set _ _ _ _).mpr (Or.inr rfl)
           -- EC: wp;rnd{2};auto=> /= ??[#]!-> @/inv_lt @/inv_le [#] mlt milt clt cle Hin 4? /=.
           --     move => ? _;rewrite /bad_ext !get_setE /= set_set_eqE //=.
           --     rewrite !(imageU,inE) restr_set /= size_rem dom_restr Hin //=; smt w=size_set_le.
-          stmt_wp; equiv_rnd{2}; ec_auto; ec_prep
+          stmt_wp; equiv_rnd{2}; equiv_auto; ec_prep
           simp only [FMap.get_set_sameE, GaudisCrypt.SHA3.Gext.set_set_same, oget,
             Option.getD_some]
           have hin := ‹_ = true → FMap.in_dom_with _ _ _›
@@ -1158,12 +1158,12 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
             ⟨⟨trivial, trivial, trivial, trivial, GaudisCrypt.SHA3.Gext.bext_eq _ _ _ _ _⟩,
               ext_hit hin ‹_›⟩
         -- EC: by call RROset_inv_lt;auto;smt w=size_set_le.
-        · stmt_wp; equiv_call RROset_inv_lt; ec_auto
+        · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
           --     (EC's `smt w=size_set_le`: the step `inv_lt.step` with `size_set_le` at `inv_le`)
           ec_prep
           refine ⟨‹_›, fun r₁ g₁ r₂ g₂ _ _ ⟨hF, hI⟩ => ⟨by ec_close,
             Gext.inv_lt.step hI (Gext.size_set_le _ _ _) (Gext.size_set_le _ _ _) le_rfl⟩⟩
-      · ec_auto
+      · equiv_auto
     -- EC: + proc;sp;if=> //;swap -1.
     --       call (_: ={x,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,C.c} /\
     --                inv_lt  G1.m{2} G1.mi{2} C.c{1} FRO.m{2}  ReSample.count{2} ==>
@@ -1176,10 +1176,10 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
             inv_lt §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2} ==>
             ={res, F.RO.m, FRO.m, G1.paths, G1.mh, G1.mhi, G1.m, G1.mi, G1.chandle, G1.bext, C.c} ∧
             inv_le §G1.m{2} §G1.mi{2} §C.c{1} §FRO.m{2} §ReSample.count{2})
-        on_goals 2 => (ec_auto; simp only [inv_lt, inv_le] at *; ec_close)
+        on_goals 2 => (equiv_auto; simp only [inv_lt, inv_le] at *; ec_close)
         -- EC: proc;if=>//;last by auto=>/#.
         equiv_proc; stmt_if!
-        on_goals -1 => (ec_auto; simp only [inv_lt, inv_le] at *; ec_close)
+        on_goals -1 => (equiv_auto; simp only [inv_lt, inv_le] at *; ec_close)
         -- EC: seq 8 8 :
         --       (={t,y,x,hx2,F.RO.m,FRO.m,G1.paths,G1.mh,G1.mhi,G1.m,G1.mi,G1.chandle,G1.bext,
         --          C.c} /\
@@ -1194,12 +1194,12 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
         -- EC: + inline RRO.queried; auto;call (_: ={FRO.m});1:by sim.
         --       inline RRO.allKnown;sp 1 1;if=>//.
         --       by wp;call RROset_inv_lt;auto.
-        · stmt_inline (RRO.queried); ec_auto; equiv_call (_ : ={FRO.m})
+        · stmt_inline (RRO.queried); equiv_auto; equiv_call (_ : ={FRO.m})
           stmt_inline (RRO.allKnown); stmt_sp 1 1; stmt_if!
-          · stmt_wp; equiv_call RROset_inv_lt; ec_auto
+          · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             ec_close
-          · ec_auto
+          · equiv_auto
             simp only [FMap.in_dom_with, PROM.is_, oget, inv_lt] at *
             ec_close
         -- EC: if=>//;wp.
@@ -1213,13 +1213,13 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
         --     (as in `S.f`: EC's positions 5, 10 are 4, 9)
         · stmt_wp; stmt_inline*
           stmt_rcondt{1} 4
-          · ec_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
+          · hoare_auto; simp only [FMap.in_dom_with, PROM.is_, oget] at *; ec_close
           stmt_rcondt{2} 4
-          · ec_auto; simp only [inv_lt] at *; ec_close
+          · hoare_auto; simp only [inv_lt] at *; ec_close
           stmt_rcondt{2} 9
-          · ec_auto; ec_prep
+          · hoare_auto; ec_prep
             exact (FMap.mem_set _ _ _ _).mpr (Or.inr rfl)
-          stmt_wp; equiv_rnd{2}; ec_auto; ec_prep
+          stmt_wp; equiv_rnd{2}; equiv_auto; ec_prep
           simp only [FMap.get_set_sameE, GaudisCrypt.SHA3.Gext.set_set_same, oget,
             Option.getD_some]
           have hin := ‹_ = true → FMap.in_dom_with _ _ _›
@@ -1228,20 +1228,20 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
             ⟨⟨trivial, trivial, trivial, trivial, GaudisCrypt.SHA3.Gext.bext_eq _ _ _ _ _⟩,
               ext_hit hin ‹_›⟩
         -- EC: by call RROset_inv_lt;auto;smt w=size_set_le.
-        · stmt_wp; equiv_call RROset_inv_lt; ec_auto
+        · stmt_wp; equiv_call RROset_inv_lt; equiv_auto
           --     (EC's `smt w=size_set_le`: `inv_lt.step` with `size_set_le`)
           ec_prep
           refine ⟨‹_›, fun r₁ g₁ r₂ g₂ _ _ ⟨hF, hI⟩ => ⟨by ec_close,
             Gext.inv_lt.step hI (Gext.size_set_le _ _ _) (Gext.size_set_le _ _ _) le_rfl⟩⟩
-      · ec_auto
+      · equiv_auto
     -- EC: + proc;sp 1 1;if;auto;if;auto=>//.
     --       inline G2(DRestr(D), RRO).M.f Gext.M.f.
     --       sp 6 6;elim *=> c0L c0R.
     --       wp;call (_: ={F.RO.m});1:by sim.
     · equiv_proc; stmt_sp 1 1; stmt_if!
-      on_goals -1 => ec_auto
+      on_goals -1 => equiv_auto
       stmt_if!
-      on_goals -1 => ec_auto
+      on_goals -1 => equiv_auto
       stmt_inline (G2((DRestr D), RRO).M.f) (Gext.M.f)
       stmt_sp 6 6; equiv_elim* => c0L c0R
       --     (`={C.c}` before: the two sides' values are one, `c0L`, EC's `c0R` too)
@@ -1284,19 +1284,19 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
           inv_le §G1.m{2} §G1.mi{2} (c0L + §counter{2}) §FRO.m{2} §ReSample.count{2})
       -- EC: + by auto=> />;smt(List.size_ge0 prefix_sizel).
       case hpre =>
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         all_goals smt_close [inv_le, EC.size_ge0, prefix_sizel]
       -- EC: if=> //;1:by auto=>/#.
       stmt_if; on_goals 1 => ec_close
-      on_goals 1 => (ec_auto; ec_close)
+      on_goals 1 => (equiv_auto; ec_close)
       -- EC: if=> //;2:by auto=>/#.
       stmt_if!
-      on_goals 2 => (ec_auto; ec_close)
+      on_goals 2 => (equiv_auto; ec_close)
       -- EC: auto;call (_: ={F.RO.m});1:by sim.
-      ec_auto; equiv_call (_ : ={F.RO.m})
+      equiv_auto; equiv_call (_ : ={F.RO.m})
       -- EC: inline *;auto=> &ml&mr [#]!->@/inv_le Hi0[#] _ H_c_0 H_c_max H1 [#]H_size_m H_size_mi
       --       H_count H2 H3/=.
-      stmt_inline*; ec_auto; ec_prep
+      stmt_inline*; equiv_auto; ec_prep
       refine ⟨by glob_tuples; assumption,
         fun r₁ g₁ r₂ g₂ ⟨hr, hF⟩ h₁ h₂ => ?_⟩
       ec_prep
@@ -1318,10 +1318,10 @@ theorem EG2_Gext : equiv[ Eager(G2.distinguish((DRestr D))).main2 ~ Gext(D).dist
     --     + smt(). + smt(). + smt().
     --     + by elim H7=>// [[x h] [#]];rewrite -memE mem_fdom dom_restr /in_dom_with domE=> _ ->.
     --     by apply H10.
-    · ec_auto; ec_prep
-      refine ⟨⟨‹_›, ?_⟩, ?_⟩
+    · equiv_auto; ec_prep
+      refine ⟨?_, ?_⟩
       · simp [inv_le, FMap.restr_set, FMap.restr0, max_ge0]
-      · intro r₁ g₁ r₂ g₂ h; auto_prep
+      · intro r₁ g₁ r₂ g₂ h; ec_prep
         obtain ⟨h1, h2, h3, h4⟩ := ‹inv_le _ _ _ _ _›
         have hs (m : handles) : size (FMap.fdom (FMap.restr Unknown m)).toList =
             ((FMap.fdom (FMap.restr Unknown m)).card : ℤ) := by simp [size]

@@ -86,7 +86,7 @@ example (h : ∀ (X <: POr {-A}), islossless X.o → islossless A(X).run) :
   · change prhlProc (fun x _ y _ => ¬False ∧ x = y ∧ _ = _) _ _ _
     equiv_proc; equiv_auto; auto_close
   · phoare_proc; phoare_auto
-  · phoare_proc; phoare_auto; phoare_skip; simp
+  · phoare_proc; phoare_auto
   · phoare_proc; phoare_auto
   · equiv_auto; auto_close
 

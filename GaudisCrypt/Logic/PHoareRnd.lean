@@ -362,16 +362,22 @@ def eventRnd (g : MVarId) : MetaM (Option MVarId) := do
   let some r ← openEventRule ``phoareStmt_rnd_lossless_eq_one g | return none
   return some (← simpEvent (← r.close))
 
+-- Reuse registered mass facts without rewriting unknown losslessness obligations
+-- into expectation equalities. The event proof can still name these directly.
+private theorem lossless_of_mass_one {α : Type} (d : SubProbability α)
+    (h : d.expected (fun _ => 1) = 1) : EC.is_lossless d :=
+  (EC.is_lossless_iff_expected d).mpr h
+
 /-- EC's `auto` on `phoare[ c : P ==> Q ] = 1`, `Q` an event: backwards over the code to the
-last call (an assignment or a conditional by `wp`, a sampling by `rnd`), the judgment an event
-throughout; `skip` when the code is used up.  `false` if the goal is not such a judgment. -/
+last call (an assignment or a conditional by `wp`, a sampling by `rnd`), then `skip`.
+Return false to continue with ordinary expectation rules on the remaining code.
+A conditional containing a draw can turn an event into a general expectation. -/
 def eventAuto : TacticM Bool := do
   let some g ← boundOne (← getMainGoal) | return false
-  let some g ← foldEvent g (one := true) | return false
   replaceMainGoal [g]
   for _ in [0:1000] do
     let g ← getMainGoal
-    let some g ← foldEvent g (one := true) | break
+    let some g ← foldEvent g (one := true) | return false
     replaceMainGoal [g]
     let ty ← instantiateMVars (← g.getType)
     match ← ECSim.lastKind (ty.getArg! 1) with
@@ -384,10 +390,14 @@ def eventAuto : TacticM Bool := do
       try replaceMainGoal [← Judgment.wpOne g none]
       catch _ => s.restore; break
   let g ← getMainGoal
-  let some g ← foldEvent g (one := true) | return true
+  let some g ← foldEvent g (one := true) | return false
   let ty ← instantiateMVars (← g.getType)
   unless (← ECSim.lastKind (ty.getArg! 1)) == .skip do
     replaceMainGoal [g]
+    -- Discharge known masses before a loop or call takes over the postcondition.
+    evalTactic (← `(tactic| try simp (config := Lean.Meta.Simp.neutralConfig) only
+      [lossless_of_mass_one, clone_distr, ec_lossless, eq_self, implies_true,
+        and_true, true_and, forall_const, indicatorE_true]))
     return true
   let gs ← g.apply (← mkConstWithFreshMVarLevels ``phoareStmt_skip_event)
   let [g] := gs | throwError "phoare_auto: `phoareStmt_skip_event` left {gs.length} goals"
@@ -395,7 +405,8 @@ def eventAuto : TacticM Bool := do
     g.replaceTargetDefEq (← Core.betaReduce (← instantiateMVars (← g.getType)))
   replaceMainGoal [← TacticMisc.generalizeReadsOr "phoare_auto" g]
   -- the trivial conjuncts (`∀ v ∈ d, True` of a sampling whose value the event does not read)
-  evalTactic (← `(tactic| try simp only [implies_true, and_true, true_and, forall_const]))
+  evalTactic (← `(tactic| try simp only [implies_true, and_true, true_and, forall_const,
+    lossless_of_mass_one, clone_distr, ec_lossless, eq_self]))
   return true
 
 end PHoareRnd
@@ -488,17 +499,18 @@ elab_rules : tactic
       rest := rest ++ [m]
     replaceMainGoal (rest ++ [g])
 
-open Lean Meta Elab Tactic in
-/-- **EC's `auto`** on `phoare[ c : P ==> Q ] = 1`, `Q` an event (`PHoareRnd.eventAuto`): the
-goal `P → Q'`, `Q'` with a conjunct `is_lossless d` and a quantifier over the support for each
-sampling.  Other judgments go to `phoare_auto` of `Logic/ECAuto.lean`. -/
-elab_rules : tactic
-  | `(tactic| phoare_auto) => do
-    let s ← saveState
-    unless ← PHoareRnd.eventAuto do
-      s.restore; throwUnsupportedSyntax
-    -- what EC's `auto` closes by itself
+open Lean Elab Tactic ECAuto in
+/-- Work backwards over a probabilistic statement. At exact probability one,
+preserve an event and its support obligations. For other judgments, use
+expectations. Select the rule before stepping, independently of other imports. -/
+elab "phoare_auto" : tactic => do
+  let self ← getRef
+  requireJudgment "phoare_auto" ``phoareStmt
+  if ← PHoareRnd.eventAuto then
     evalTactic (← `(tactic| try (intros; ec_trivial)))
+    return
+  wpUnary
+  finish self
 
 /-- **EC's `conseq (: P' ==> Q')`** on a lower bound `phoare[ c : P ==> Q ] ≥ r`: a weaker
 precondition and a stronger event; what the precondition says may be used for the events. -/

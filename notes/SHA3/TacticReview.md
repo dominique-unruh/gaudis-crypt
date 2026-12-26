@@ -1,5 +1,8 @@
 # Review of the EC-fidelity tactic layer (2026-11-12)
 
+> This review records earlier versions of the tactics. For the current commands,
+> see [Choosing an automation tactic](../Automation.md).
+
 Scope: `GaudisCrypt/Logic/` as used by the pilots (the EC-fidelity port of SHA-3, then in
 `GaudisCrypt/Examples/SHA3/Pilot/`; promoted to `GaudisCrypt/Examples/SHA3/` on 2026-11-15, and
 the file paths below are the promoted ones)

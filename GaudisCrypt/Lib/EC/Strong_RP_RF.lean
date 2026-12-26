@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Lib.EC.PRP
 import GaudisCrypt.Lib.EC.Dexcepted
 import GaudisCrypt.Logic.PRHLWp
@@ -294,7 +295,7 @@ theorem PRP_indirect_bad_f_ARP_f
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» =>
       equiv_skip
@@ -309,7 +310,7 @@ theorem PRP_indirect_bad_f_ARP_f
         equiv_skip
         rintro _ _ _ _ _ _ _ _ ⟨⟨rfl, ⟨_, rfl, rfl⟩, _⟩, _⟩
         simp_all
-      · equiv_if{1}
+      · stmt_if{1}
         case «then» =>
           stmt_wp{1} 2
           equiv_skip
@@ -348,7 +349,7 @@ theorem PRP_indirect_bad_fi_ARP_fi
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» =>
       equiv_skip
@@ -363,7 +364,7 @@ theorem PRP_indirect_bad_fi_ARP_fi
         equiv_skip
         rintro _ _ _ _ _ _ _ _ ⟨⟨rfl, ⟨_, rfl, rfl⟩, _⟩, _⟩
         simp_all
-      · equiv_if{1}
+      · stmt_if{1}
         case «then» =>
           stmt_wp{1} 2
           equiv_skip
@@ -391,30 +392,30 @@ theorem PRP_indirect_bad_f_bad [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
   hoare_proc_to_stmt
   have := (inferInstance : Lens.Disjoint PRP_indirect_bad_bad PRPi.m).symm
   have := (inferInstance : Lens.Disjoint PRP_indirect_bad_bad PRPi.mi).symm
-  repeat hoare_inline 0
-  hoare_wp 1
+  repeat stmt_inline 0
+  stmt_wp 1
   hoare_split 1
   refine hoare_seq (B := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_
   · refine hoare_pre (hoare_if_wp (At := fun σ => PRP_indirect_bad_bad.get σ.globals = true)
       (Ae := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_)
       fun _ h => ⟨fun _ => h, fun _ => h⟩
-    · hoare_wp 3
+    · stmt_wp 3
       hoare_split 1
       refine hoare_seq (B := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_
       · refine hoare_pre (hoare_if_wp (At := fun σ => PRP_indirect_bad_bad.get σ.globals = true)
           (Ae := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_)
           fun _ h => ⟨fun _ => h, fun _ => h⟩
-        · hoare_wp 2
+        · stmt_wp 2
           hoare_skip
           intros; simp_all
         · hoare_skip
           intros; simp_all
-      · hoare_wp 3
+      · stmt_wp 3
         hoare_skip
         intros; simp_all
     · hoare_skip
       intros; simp_all
-  · hoare_wp 2
+  · stmt_wp 2
     hoare_skip
     intros; simp_all
 
@@ -427,30 +428,30 @@ theorem PRP_indirect_bad_fi_bad [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
   hoare_proc_to_stmt
   have := (inferInstance : Lens.Disjoint PRP_indirect_bad_bad PRPi.m).symm
   have := (inferInstance : Lens.Disjoint PRP_indirect_bad_bad PRPi.mi).symm
-  repeat hoare_inline 0
-  hoare_wp 1
+  repeat stmt_inline 0
+  stmt_wp 1
   hoare_split 1
   refine hoare_seq (B := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_
   · refine hoare_pre (hoare_if_wp (At := fun σ => PRP_indirect_bad_bad.get σ.globals = true)
       (Ae := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_)
       fun _ h => ⟨fun _ => h, fun _ => h⟩
-    · hoare_wp 3
+    · stmt_wp 3
       hoare_split 1
       refine hoare_seq (B := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_
       · refine hoare_pre (hoare_if_wp (At := fun σ => PRP_indirect_bad_bad.get σ.globals = true)
           (Ae := fun σ => PRP_indirect_bad_bad.get σ.globals = true) ?_ ?_)
           fun _ h => ⟨fun _ => h, fun _ => h⟩
-        · hoare_wp 2
+        · stmt_wp 2
           hoare_skip
           intros; simp_all
         · hoare_skip
           intros; simp_all
-      · hoare_wp 3
+      · stmt_wp 3
         hoare_skip
         intros; simp_all
     · hoare_skip
       intros; simp_all
-  · hoare_wp 2
+  · stmt_wp 2
     hoare_skip
     intros; simp_all
 
@@ -460,8 +461,8 @@ theorem ARP_f_coll (b : Bool) :
       (PRP.f ARP).procedure
       (fun _ g => ARP.coll.get g = true ∧ (b = true ↔ ARP.coll.get g = true)) := by
   hoare_proc_to_stmt
-  hoare_inline 0
-  hoare_wp 1
+  stmt_inline 0
+  stmt_wp 1
   hoare_split 1
   refine hoare_seq (B := fun σ => ARP.coll.get σ.globals = true ∧
     (b = true ↔ ARP.coll.get σ.globals = true)) ?_ ?_
@@ -469,12 +470,12 @@ theorem ARP_f_coll (b : Bool) :
         (b = true ↔ ARP.coll.get σ.globals = true))
       (Ae := fun σ => ARP.coll.get σ.globals = true ∧ (b = true ↔ ARP.coll.get σ.globals = true))
       ?_ ?_) fun _ h => ⟨fun _ => h, fun _ => h⟩
-    · hoare_wp 4
+    · stmt_wp 4
       hoare_skip
       intros; simp_all
     · hoare_skip
       intros; simp_all
-  · hoare_wp 2
+  · stmt_wp 2
     hoare_skip
     intros; simp_all
 
@@ -484,8 +485,8 @@ theorem ARP_fi_coll (b : Bool) :
       (PRP.fi ARP).procedure
       (fun _ g => ARP.coll.get g = true ∧ (b = true ↔ ARP.coll.get g = true)) := by
   hoare_proc_to_stmt
-  hoare_inline 0
-  hoare_wp 1
+  stmt_inline 0
+  stmt_wp 1
   hoare_split 1
   refine hoare_seq (B := fun σ => ARP.coll.get σ.globals = true ∧
     (b = true ↔ ARP.coll.get σ.globals = true)) ?_ ?_
@@ -493,12 +494,12 @@ theorem ARP_fi_coll (b : Bool) :
         (b = true ↔ ARP.coll.get σ.globals = true))
       (Ae := fun σ => ARP.coll.get σ.globals = true ∧ (b = true ↔ ARP.coll.get σ.globals = true))
       ?_ ?_) fun _ h => ⟨fun _ => h, fun _ => h⟩
-    · hoare_wp 4
+    · stmt_wp 4
       hoare_skip
       intros; simp_all
     · hoare_skip
       intros; simp_all
-  · hoare_wp 2
+  · stmt_wp 2
     hoare_skip
     intros; simp_all
 
@@ -507,7 +508,7 @@ theorem ARP_f_ll :
     (PRP.f ARP).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  phoare_inline 0
+  stmt_inline 0
   phoare_ewp
   have h1 := (is_lossless_iff_expected uD).mp uD_ll
   split_ifs <;> simp [h1]
@@ -517,7 +518,7 @@ theorem ARP_fi_ll :
     (PRP.fi ARP).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  phoare_inline 0
+  stmt_inline 0
   phoare_ewp
   have h1 := (is_lossless_iff_expected uD).mp uD_ll
   split_ifs <;> simp [h1]
@@ -528,7 +529,7 @@ theorem PRP_indirect_bad_f_ll :
     (PRP_indirect_bad.f).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  repeat phoare_inline 0
+  repeat stmt_inline 0
   phoare_ewp
   rename_i σ _
   have h1 := (is_lossless_iff_expected uD).mp uD_uf_fu.1
@@ -543,7 +544,7 @@ theorem PRP_indirect_bad_fi_ll :
     (PRP_indirect_bad.fi).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  repeat phoare_inline 0
+  repeat stmt_inline 0
   phoare_ewp
   rename_i σ _
   have h1 := (is_lossless_iff_expected uD).mp uD_uf_fu.1
@@ -613,8 +614,9 @@ theorem PRPi'_Indirect_f_bad_f [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
     equiv_skip
     rintro g₁ g₂ a₁ a₂ ⟨rfl, h⟩
     exact ⟨rfl, h⟩
-  · equiv_if
+  · stmt_if
     case guard =>
+      ec_values
       rintro g₁ g₂ a₁ a₂ ⟨rfl, h⟩
       rw [h.get_disjoint (X := PRPi.m)]
     case «else» =>
@@ -630,7 +632,7 @@ theorem PRPi'_Indirect_f_bad_f [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
         equiv_skip
         rintro g₁ g₂ a₁ a₂ ⟨⟨rfl, h⟩, -⟩ _ _
         exact ⟨by rw [h.get_disjoint (X := PRPi.m)], rfl, h⟩
-      · equiv_if
+      · stmt_if
         case guard =>
           rintro σ₁ σ₂ ⟨h1, h2, -, -⟩
           exact decide_eq_decide.mpr (by rw [h1]; exact Iff.of_eq (congrFun h2 _))
@@ -671,8 +673,9 @@ theorem PRPi'_Indirect_fi_bad_fi [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
     equiv_skip
     rintro g₁ g₂ a₁ a₂ ⟨rfl, h⟩
     exact ⟨rfl, h⟩
-  · equiv_if
+  · stmt_if
     case guard =>
+      ec_values
       rintro g₁ g₂ a₁ a₂ ⟨rfl, h⟩
       rw [h.get_disjoint (X := PRPi.mi)]
     case «else» =>
@@ -688,7 +691,7 @@ theorem PRPi'_Indirect_fi_bad_fi [Lens.Disjoint PRP_indirect_bad_bad PRPi.m]
         equiv_skip
         rintro g₁ g₂ a₁ a₂ ⟨⟨rfl, h⟩, -⟩ _ _
         exact ⟨by rw [h.get_disjoint (X := PRPi.mi)], rfl, h⟩
-      · equiv_if
+      · stmt_if
         case guard =>
           rintro σ₁ σ₂ ⟨h1, h2, -, -⟩
           exact decide_eq_decide.mpr (by rw [h1]; exact Iff.of_eq (congrFun h2 _))
@@ -1012,10 +1015,10 @@ theorem FBounder_f_ll (O : SPRP_Oracles) (hO : (SPRP_Oracles.f O).procedure.IsLo
     (SPRP_Oracles.f (Module.app DBounder.FBounder O)).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc] at hO ⊢
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 3
+  stmt_inline 0
+  stmt_wp 3
   phoare_simp [hO]
-  phoare_wp 2
+  stmt_wp 2
   phoare_skip
   simp
 
@@ -1024,10 +1027,10 @@ theorem FBounder_fi_ll (O : SPRP_Oracles) (hO : (SPRP_Oracles.fi O).procedure.Is
     (SPRP_Oracles.fi (Module.app DBounder.FBounder O)).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc] at hO ⊢
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 3
+  stmt_inline 0
+  stmt_wp 3
   phoare_simp [hO]
-  phoare_wp 2
+  stmt_wp 2
   phoare_skip
   simp
 
@@ -1038,9 +1041,9 @@ theorem DBounder_ll (Dist : Distinguisher) (O : SPRP_Oracles)
     (Module.app (DBounder.distinguish Dist) O).procedure.IsLossless := by
   rw [Procedure.isLossless_iff_phoareProc]
   phoare_proc_to_stmt
-  phoare_inline 0
-  phoare_wp 1
-  phoare_wp 3
+  stmt_inline 0
+  stmt_wp 1
+  stmt_wp 3
   phoare_skip
   intro σ _
   exact hll.ewp_const _ _ _
@@ -1182,7 +1185,7 @@ theorem DBounder_ARP_f_potential (hfu : is_funiform uD) :
       (fun _ g => collPotential q (uD.1 {default})
         (DBounder.FBounder.c.get g, ARP.m.get g, ARP.mi.get g, ARP.coll.get g)) := by
   phoare_proc_to_stmt
-  repeat phoare_inline 0
+  repeat stmt_inline 0
   phoare_ewp
   rename_i σ _
   exact collPotential_step hfu q _ _ _ _ _
@@ -1199,7 +1202,7 @@ theorem DBounder_ARP_fi_potential (hfu : is_funiform uD) :
       (fun _ g => collPotential q (uD.1 {default})
         (DBounder.FBounder.c.get g, ARP.m.get g, ARP.mi.get g, ARP.coll.get g)) := by
   phoare_proc_to_stmt
-  repeat phoare_inline 0
+  repeat stmt_inline 0
   phoare_ewp
   rename_i σ _
   exact collPotential_step hfu q _ _ _ _ _
@@ -1229,8 +1232,8 @@ theorem IND_ARP_DBounder_potential [Countable D] (hfu : is_funiform uD)
     refine hDd.trans (Footprint.compl_antimono (le_of_eq ?_))
     ac_rfl
   phoare_proc_to_stmt
-  phoare_inline 0
-  repeat phoare_inline 0
+  stmt_inline 0
+  repeat stmt_inline 0
   intro σ _
   simp only [Stmt.ewp_seq, Stmt.ewp_assign]
   simp_reads
@@ -1428,7 +1431,7 @@ theorem eq_PRPi_PRPi'_f_Direct :
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» => equiv_skip; intros; simp_all
     case «then» =>
@@ -1454,7 +1457,7 @@ theorem eq_PRPi'_f_Direct_Indirect :
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» => equiv_skip; intros; simp_all
     case «then» =>
@@ -1479,7 +1482,7 @@ theorem eq_PRPi_PRPi'_fi_Direct :
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» => equiv_skip; intros; simp_all
     case «then» =>
@@ -1504,7 +1507,7 @@ theorem eq_PRPi'_fi_Direct_Indirect :
   · stmt_wp
     equiv_skip
     intros; simp_all
-  · equiv_if
+  · stmt_if
     case guard => intros; simp_all
     case «else» => equiv_skip; intros; simp_all
     case «then» =>

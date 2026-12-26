@@ -936,7 +936,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
     -- `size_pad2blocks8` and `size_absorb_split2`)
     · stmt_wp 1 2
       equiv_ecall{1} (perm_correct §st{2})
-      ec_auto
+      equiv_auto
       rintro n₁ sa₁ sc₁ xs₁ outlen₂ trail_byte₂ st₂ m₂
         ⟨⟨hn, htb, hmb, hms, rfl, hol, hsz⟩, hg₁, hg₂⟩
       rw [decide_eq_true_eq] at hg₂
@@ -971,7 +971,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
     --      + by rewrite ltzE /= size_pad2blocks8_ge /#.
     --      + rewrite size_pad2blocks8 // divz_small //.
     --        by apply bound_abs; smt(size_ge0).
-    ec_auto
+    equiv_auto
     rintro x₁ bs₁ n₁ sa₁ sc₁ xs₁ outlen₁ trail_byte₁ st₁ m₁ m₂ outlen₂ trail_byte₂ st₂ n₂ sa₂ sc₂
       xs₂ ⟨⟨⟨⟨⟨⟨hx, htb, hmb⟩, hol⟩, hbn⟩, hsasc⟩, rfl⟩, rfl⟩
     obtain ⟨rfl, rfl⟩ : bs₁ = w8L2bits m₂ ++ mbits ∧ n₁ = 8 * outlen₂ := by
@@ -1006,7 +1006,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
   stmt_unroll{1} 1
   stmt_rcondt{1} 1
   · intro σ₂
-    ec_auto
+    hoare_auto
     rintro n sa sc xs ⟨-, -, -, -, -, -, hs⟩
     rw [isEmpty_eq_false_of_size _ (by omega)]
     rfl
@@ -1014,7 +1014,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
   · intro σ₂
     stmt_wp
     hoare_call
-    ec_auto
+    hoare_auto
     rintro n sa sc xs ⟨-, -, -, -, -, -, hs⟩ r g
     unfold size at hs
     cases xs with
@@ -1062,9 +1062,9 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
           §i{1} + 1 ≤ (§n{1} + r - 1) / r)
       · stmt_rcondt{1} 3
         · intro σ₂
-          ec_auto
+          hoare_auto
         equiv_ecall{1} (perm_correct §st{2})
-        ec_auto
+        equiv_auto
         rintro n₁ i₁ sa₁ sc₁ z₁ trail_byte₂ outlen₂ st₂ result₂
           ⟨⟨htb, hmb, hn, hol, hms, hz, hsr, hi⟩, hg₁, hg₂⟩
         rw [Bool.and_eq_true, decide_eq_true_eq, decide_eq_true_eq] at hg₁
@@ -1099,7 +1099,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
       -- (the first two are `match_state_final`)
       stmt_wp 1 1
       equiv_ecall{1} (perm_correct §st{2})
-      ec_auto
+      equiv_auto
       rintro n₁ sa₁ sc₁ xs₁ trail_byte₁ outlen₁ st₁ result₁ outlen₂ trail_byte₂ st₂ m₂ n₂ i₂ sa₂
         sc₂ z₂ ⟨⟨hol, hn, htb, hmb, hms, hxs, hsz⟩, hpos⟩
       subst hol hn htb hxs
@@ -1134,16 +1134,16 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
     --     …
     stmt_rcondt{1} 1
     · intro σ₂
-      ec_auto
+      hoare_auto
       rintro n i sa sc z ⟨-, -, -, -, -, -, -, hi⟩
       exact decide_eq_true (by omega)
     stmt_rcondf{1} 3
     · intro σ₂
-      ec_auto
+      hoare_auto
     stmt_rcondf{1} 3
     · intro σ₂
-      ec_auto
-    ec_auto
+      hoare_auto
+    equiv_auto
     rintro n₁ i₁ sa₁ sc₁ z₁ trail_byte₂ outlen₂ st₂ result₂
       ⟨htb, hmb, hn, hol, hms, hz, hsr, hi⟩
     have hms' : (sa₁, sc₁) = (state_r _, state_c _) := hms
@@ -1164,14 +1164,14 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
   --      + by rewrite take_le0 /#.
   · stmt_rcondf{2} 3
     · intro σ₁
-      ec_auto
+      hoare_auto
       rintro outlen trail_byte st m ⟨⟨rfl, -⟩, hneg⟩
       exact decide_eq_false (by omega)
     stmt_rcondf{1} 5
     · intro σ₂
       stmt_wp
       hoare_call
-      ec_auto
+      hoare_auto
       rintro n sa sc xs ⟨⟨hol, hn, -⟩, hneg⟩ r g
       subst hn
       refine decide_eq_false (fun h => hneg ?_)
@@ -1179,7 +1179,7 @@ theorem spec_correct : ∀ (IdealizedPerm <: DPRIMITIVE {}),
       omega
     stmt_wp 1 2
     equiv_ecall{1} (perm_correct §st{2})
-    ec_auto
+    equiv_auto
     rintro n₁ sa₁ sc₁ xs₁ outlen₂ trail_byte₂ st₂ m₂
       ⟨⟨hol, hn, htb, hmb, hms, hxs, hsz⟩, hneg⟩
     subst hol hn htb hxs

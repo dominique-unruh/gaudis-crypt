@@ -35,7 +35,7 @@ example (g₁ g₂ : VariableAssignment) (_h : gA.get g₁ = gA.get g₂) : True
   fail_if_success subst_states
   trivial
 
--- `ec_auto` after `sp` over the same initializations on both sides, from equal states: the
+-- `equiv_auto` after `sp` over the same initializations on both sides, from equal states: the
 -- states are equal again (EC's `auto`; Gconcl_list's lazy/eager steps need `={glob D2(D)}` there)
 module Init0 {
   proc main () : Unit {
@@ -48,6 +48,6 @@ module Init0 {
 
 #guard_msgs in
 example : equiv[ Init0.main ~ Init0.main : ={allGlobals} ==> ={allGlobals} ] := by
-  equiv_proc; stmt_sp; ec_auto
+  equiv_proc; stmt_sp; equiv_auto
 
 end GaudisCrypt.StateEqTest

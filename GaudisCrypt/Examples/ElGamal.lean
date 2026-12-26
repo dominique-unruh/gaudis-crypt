@@ -11,7 +11,7 @@ import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
-import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECConseq
@@ -163,7 +163,7 @@ theorem ddh1_gb (m : VariableAssignment) :
   --     - by rewrite expD expgK.
   --     (`progress` closes the bijection's two equations, in the field `exp`, itself; it splits
   --     the conditional, so EC's third goal comes once per value of `b`)
-  equiv_auto; auto_progress
+  equiv_auto; ec_progress
   all_goals rw [expD, expgK]
 
 include Ac_ll Ag_ll in

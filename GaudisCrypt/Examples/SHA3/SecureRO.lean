@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.Mu
 import GaudisCrypt.Syntax.PrSyntax
@@ -228,18 +229,18 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) (
         case first_E =>
           phoare_call (: True ==> FMap.rng §RO.m h)
           · phoare_proc
-            phoare_inline*
+            stmt_inline*
             fel §Bounder.bounder (fun _ => sampleto.1 {h}) bound (FMap.rng §RO.m h)
               [§Bounder.bounder < bound] True
             case sum => exact le_rfl
             case init =>
-              ec_auto
+              hoare_auto
               intros
               simp [FMap.rng_empty]
             case step =>
               phoare_proc
-              phoare_inline*
-              ec_auto
+              stmt_inline*
+              phoare_auto
               ec_intro
               rintro ⟨hr, _⟩
               simp only [indicatorE_of_not hr]
@@ -252,17 +253,17 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) (
             case incr =>
               intro c
               hoare_proc
-              hoare_inline*
-              ec_auto
+              stmt_inline*
+              hoare_auto
             case same =>
               intro c
               hoare_proc
-              hoare_inline*
-              ec_auto
+              stmt_inline*
+              hoare_auto
             case keep =>
               hoare_proc
-              hoare_inline*
-              ec_auto
+              stmt_inline*
+              hoare_auto
               ec_intro
               intro hr
               split_ifs <;> simp_all [FMap.rng_set_of_rng]
@@ -270,7 +271,7 @@ theorem RO_is_preimage_resistant [Countable «from»] (m : VariableAssignment) (
             intros
             exact le_rfl
         case second_notE =>
-          phoare_inline*
+          stmt_inline*
           phoare_auto
           rintro ROm hash c x ⟨hr, rfl⟩
           split_ifs with _ hd
@@ -445,20 +446,20 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
             hoare_call (: §m1 = mess1 ==> FMap.dom §RO.m mess1)
             · -- EC's `call (: … /\ mess1 \in RO.m)` on `FEL`: `mess1` is in `RO.m` afterwards
               hoare_proc
-              hoare_inline*
+              stmt_inline*
               hoare_call (: FMap.dom §RO.m mess1)
               case oracle =>
                 -- `Bounder(RO).get` keeps a key in `RO.m`
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 intro hd
                 have hdom : ∀ x a, FMap.dom (FMap.set RO_m x a) mess1 :=
                   fun _ _ => (FMap.mem_set _ _ _ _).mpr (Or.inl hd)
                 split_ifs <;> simp_all
               case pre =>
-                ec_auto
+                hoare_auto
                 intro m1 hm1 a _
                 subst hm1
                 refine ⟨?_, fun _ _ h => h⟩
@@ -471,7 +472,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                 FMap.rng (FMap.rem §RO.m mess1) (oget ((§RO.m).get mess1)))
             · -- EC's `fel 2 Bounder.bounder (fun _, mu1 sampleto witness) bound …`
               phoare_proc
-              phoare_inline*
+              stmt_inline*
               fel §Bounder.bounder (fun _ => sampleto.1 {default}) bound
                 (FMap.rng (FMap.rem §RO.m mess1) (oget ((§RO.m).get mess1)))
                 [§Bounder.bounder < bound]
@@ -479,7 +480,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case sum => exact le_rfl
               case init =>
                 -- `F.sample(m1)` on the empty `RO.m`: `mess1` in it, nothing else
-                ec_auto
+                hoare_auto
                 intro m1 hm1 a _
                 subst hm1
                 have he : (!decide (FMap.dom (FMap.empty : FMap «from» «to») m1)) = true := by
@@ -493,8 +494,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
                     Finmap.lookup_insert_of_ne _ hk1] at hk
               case step =>
                 phoare_proc
-                phoare_inline*
-                ec_auto
+                stmt_inline*
+                phoare_auto
                 ec_intro
                 rintro ⟨hd, hr, _⟩
                 simp only [indicatorE_of_not hr]
@@ -516,8 +517,8 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case incr =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨hd, hr, hb, hc⟩
                 have hdom : ∀ x a, FMap.dom (FMap.set RO_m x a) mess1 :=
@@ -526,12 +527,12 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
               case same =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
               case keep =>
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨hd, hr⟩
                 have key : ∀ (x : «from») (a : «to»), ¬ FMap.dom RO_m x →
@@ -545,7 +546,7 @@ theorem RO_is_second_preimage_resistant [Countable «from»] [Countable «to»]
             · phoare_skip
               exact fun _ h => le_of_eq (if_pos h)
           case second_notE =>
-            phoare_inline*
+            stmt_inline*
             phoare_auto
             intro ROm m1 c m2 ⟨hr, hd, hm⟩
             subst hm
@@ -688,19 +689,19 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
             · -- EC's `fel 1 Bounder.bounder (fun i, i%r * mu1 sampleto witness) bound (collision
               -- RO.m) …`
               phoare_proc
-              phoare_inline*
+              stmt_inline*
               fel §Bounder.bounder (fun i => (i.toNat : ENNReal) * sampleto.1 {default}) bound
                 (collision §RO.m) [§Bounder.bounder < bound]
                   (((FMap.fdom §RO.m).card : ℤ) ≤ §Bounder.bounder)
               case sum => exact le_rfl
               case init =>
-                ec_auto
+                hoare_auto
                 intros
                 simpa [FMap.fdom, FMap.empty] using FMap.collision_empty (α := «from») (β := «to»)
               case step =>
                 phoare_proc
-                phoare_inline*
-                ec_auto
+                stmt_inline*
+                phoare_auto
                 ec_intro
                 rintro ⟨hi, hc, _⟩
                 simp only [indicatorE_of_not hc]
@@ -723,8 +724,8 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               case incr =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨hi, hc, hb, hcc⟩
                 have hcard : ∀ x a, ¬ FMap.dom RO_m x →
@@ -739,12 +740,12 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               case same =>
                 intro c
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
               case keep =>
                 hoare_proc
-                hoare_inline*
-                ec_auto
+                stmt_inline*
+                hoare_auto
                 ec_intro
                 rintro ⟨hi, hc⟩
                 have hcard : ∀ x a, ¬ FMap.dom RO_m x →
@@ -763,7 +764,7 @@ theorem RO_is_collision_resistant [Countable «from»] (m : VariableAssignment) 
               intros
               exact le_rfl
           case second_notE =>
-            phoare_inline*
+            stmt_inline*
             phoare_auto
             intro ROm c m1 m2 hnc
             have hfu := sampleto_fu

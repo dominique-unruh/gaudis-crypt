@@ -12,7 +12,7 @@ import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
-import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECConseq
@@ -153,7 +153,7 @@ theorem schnorr_proof_of_knowledge_completeness (h : group) (w' : exp) (m : Vari
   byphoare (: §x = h ∧ §w = w' ==> _)
   -- EC: proc; inline*; swap 3 -2; swap 8 -7.
   --     (GAP 1)
-  phoare_proc; phoare_inline*; stmt_split_params; stmt_swap 3 -2; stmt_swap 8 -7
+  phoare_proc; stmt_inline*; stmt_split_params; stmt_swap 3 -2; stmt_swap 8 -7
   -- EC: auto=> &hr />.
   --     by rewrite dt_ll => /> *; algebra.
   --     (EC's `algebra`: the verification's equation by `expD`, `expM`; then `dt` is lossless)
@@ -181,7 +181,7 @@ theorem schnorr_proof_of_knowledge_special_soundness (h : group) (msg : group)
   -- EC: byphoare (_: h = x /\ msg = m /\ ch = e /\ ch' = e' /\ r = z /\ r' = z' ==> _) => //.
   byphoare (: §x = h ∧ §m = msg ∧ §e = ch ∧ §e' = ch' ∧ §z = r ∧ §z' = r' ==> _)
   -- EC: proc; simplify; inline*.
-  phoare_proc; phoare_inline*
+  phoare_proc; stmt_inline*
   -- EC: auto; rewrite /R /R_DL /oget => &hr /> hne 2!-> /=.
   --     rewrite expM !expB accepting_transcript_1 accepting_transcript_2.
   --     rewrite invM (mulcC m{hr}) -mulcA (mulcA m{hr}) mulcV mulcA mulc1 -expB -expM.
@@ -232,7 +232,8 @@ theorem schnorr_proof_of_knowledge_shvzk : ∀ (D <: SigmaTraceDistinguisher),
     --     and verifies, by `expM`, `expD`)
     equiv_seq 2 2 : (={allGlobals, w0})
     · equiv_auto
-    equiv_auto; auto_progress
+    equiv_auto
+    rintro _ _ _ _ ⟨rfl, rfl⟩; ec_progress
     · congr 1
       refine Prod.ext ?_ (Prod.ext rfl ?_)
       · rw [← expM, ← expD]; congr 1; ring_nf

@@ -467,25 +467,23 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
       (∀ x, FMap.dom §C.queries{2} x → FMap.dom §Redo.prefixes{2} x) ∧
       prefix_inv §C.queries{2} §Redo.prefixes{2} ∧ §DBounder.FBounder.c{2} = §C.c{2})
   -- `P.f`
-  · equiv_proc; stmt_sp; equiv_if
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline*
       stmt_rcondt{2} 3
-      · ec_auto
+      · hoare_auto
       sim
-    · ec_skip; ec_close
-    · ec_close
+    · equiv_skip; ec_close
   -- `P.fi`
-  · equiv_proc; stmt_sp; equiv_if
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline*
       stmt_rcondt{2} 3
-      · ec_auto
+      · hoare_auto
       sim
-    · ec_skip; ec_close
-    · ec_close
+    · equiv_skip; ec_close
   -- `F.f`
-  · equiv_proc; stmt_sp; equiv_if
+  · equiv_proc; stmt_sp; stmt_if!
     · stmt_inline*
-      equiv_if
+      stmt_if!
       · stmt_wp
         stmt_splitwhile{1} 5 : FMap.dom §Redo.prefixes (take (§i + 1) §p)
         stmt_splitwhile{2} 5 : FMap.dom §Redo.prefixes (take (§i + 1) §p)
@@ -521,11 +519,11 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
               (∀ y, FMap.dom §Redo.prefixes{1} y ↔
                 (FMap.dom §pref{1} y ∨ ∃ j, 0 ≤ j ∧ j ≤ §i{1} ∧ y = take j §bs{1})) ∧
               §DBounder.FBounder.c{2} = §C.c{2} - size §bs{1} + §i{1})
-          · equiv_if
-            · stmt_wp; ec_skip; smt_close [FMap.domE]
+          · stmt_if!
+            · stmt_wp; equiv_skip; smt_close [FMap.domE]
             · stmt_sp
               stmt_rcondt{2} 1
-              · ec_auto; ec_prep
+              · hoare_auto; ec_prep
                 simp only [Switching.q.op_eq] at *; omega
               sim
               ec_progress
@@ -535,7 +533,6 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
                 | (apply db_loop_prefix_closed <;> first | assumption | omega)
                 | (apply db_loop_next (h := by assumption) <;> first | assumption | omega)
                 | (apply db_loop_dom <;> first | assumption | omega)
-            · ec_close
           · stmt_sp
             equiv_conseq (: _ ==> ={sa, Redo.prefixes, glob D, glob P, i, C.c, p, sc, bs} ∧
                 §p{1} = §bs{1} ∧ §Redo.prefixes{2} = §pref{2} ∧
@@ -571,27 +568,25 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
                 FMap.get §Redo.prefixes{1} (take §i{1} §bs{1}) = some (§sa{1}, §sc{1}) ∧
                 §DBounder.FBounder.c{2} = §k{2})
             · stmt_rcondt{1} 1
-              · ec_auto
+              · hoare_auto
               stmt_rcondt{2} 1
-              · ec_auto
-              ec_auto
+              · hoare_auto
+              equiv_auto
               ec_progress
               all_goals first
                 | (apply db_first_step <;> assumption)
                 | (apply db_first_get; assumption)
-            · ec_skip
+            · equiv_skip
               ec_progress
               all_goals first
                 | exact prefix_ge0 _ _
                 | (apply db_first_init <;> assumption)
                 | (apply db_first_exit <;> assumption)
-      · ec_skip; ec_close
-      · ec_close
-    · stmt_wp; ec_skip; ec_close
-    · ec_close
+      · equiv_skip; ec_close
+    · stmt_wp; equiv_skip; ec_close
   stmt_wp
   equiv_call (_ : ={glob D, glob P})
-  ec_skip
+  equiv_skip
   ec_progress
   all_goals first
     | smt_close [FMap.mem_set, FMap.mem_empty, FMap.get_setE]
@@ -615,17 +610,15 @@ theorem Real_GReal' (m : VariableAssignment) :
   equiv_call (_ : ={C.c, glob Perm, Redo.prefixes} ∧ prefix_inv §C.queries{2} §Redo.prefixes{1} ∧
       FMap.get §Redo.prefixes{1} [] = some (b0, c0) ∧ all_prefixes §Redo.prefixes{1})
   -- `P.f`
-  · equiv_proc; stmt_inline*; stmt_sp; equiv_if
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     · sim
     · sim
-    · ec_close
   -- `P.fi`
-  · equiv_proc; stmt_inline*; stmt_sp; equiv_if
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
     · sim
     · sim
-    · ec_close
   -- `F.f`
-  · equiv_proc; stmt_inline*; stmt_sp; equiv_if{2}
+  · equiv_proc; stmt_inline*; stmt_sp; stmt_if{2}
     · stmt_sp; stmt_wp
       stmt_splitwhile{1} 1 : FMap.dom §Redo.prefixes (take (§i + 1) §p)
       stmt_splitwhile{2} 1 : FMap.dom §Redo.prefixes (take (§i + 1) §p0)
@@ -662,10 +655,10 @@ theorem Real_GReal' (m : VariableAssignment) :
           (∀ l, FMap.dom §Redo.prefixes{2} l →
             FMap.dom §pref{2} l ∨ ∃ j, 0 ≤ j ∧ j ≤ §i{2} ∧ l = take j §p0{2}))
       · stmt_rcondf{1} 1
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           apply rc_loop_notin <;> assumption
         stmt_rcondf{2} 1
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           apply rc_loop_notin <;> assumption
         sim
         ec_progress
@@ -695,15 +688,15 @@ theorem Real_GReal' (m : VariableAssignment) :
             §i{2} ≤ «prefix» §p0{2} (get_max_prefix §p0{2} (elems (FMap.fdom §C.queries{2}))) ∧
             FMap.get §Redo.prefixes{2} (take §i{2} §p0{2}) = some (§sa0{2}, §sc{2}))
         · stmt_rcondt{1} 1
-          · ec_auto
+          · hoare_auto
           stmt_rcondt{2} 1
-          · ec_auto
-          ec_auto
+          · hoare_auto
+          equiv_auto
           ec_progress
           all_goals first
             | (apply db_first_step <;> assumption)
             | (apply db_first_get; assumption)
-        · ec_skip
+        · equiv_skip
           ec_progress
           all_goals first
             | exact prefix_ge0 _ _
@@ -726,17 +719,17 @@ theorem Real_GReal' (m : VariableAssignment) :
       · while_ll_phoare
         intro σ₂
         stmt_rcondt 1
-        · ec_auto; smt_close [prefix_inv]
-        ec_auto
+        · hoare_auto; smt_close [prefix_inv]
+        phoare_auto
       · intro σ₂ k
         stmt_rcondt 1
-        · ec_auto; smt_close [prefix_inv]
-        ec_auto
+        · hoare_auto; smt_close [prefix_inv]
+        hoare_auto
         smt_close
-      · ec_skip
+      · equiv_skip
         ec_progress
         all_goals first | smt_close | smt_close [size, take]
-  stmt_wp; ec_skip
+  stmt_wp; equiv_skip
   ec_progress
   all_goals first
     | smt_close [FMap.mem_set, FMap.mem_empty, FMap.get_setE]
@@ -803,7 +796,7 @@ theorem Real_Concrete (m : VariableAssignment) :
   · linarith [(abs_le.1 this).2]
   case D'_ll =>
     intro O _ O_f_ll O_fi_ll
-    phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+    phoare_proc; stmt_inline*; stmt_sp; stmt_wp
     phoare_call (@D_ll _ ?_ _ ?_ ?_ ?_ ?_)
     · phoare_auto
     · phoare_proc; stmt_sp; stmt_if
@@ -812,7 +805,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     · phoare_proc; stmt_sp; stmt_if
       · phoare_auto; phoare_call O_fi_ll; phoare_auto
       · phoare_auto
-    · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+    · phoare_proc; stmt_inline*; stmt_sp; stmt_if
       · stmt_if
         · stmt_wp
           phoare_while True ((size §p - §i).toNat)

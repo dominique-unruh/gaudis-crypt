@@ -11,7 +11,7 @@ import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECAutoStrict
-import GaudisCrypt.Logic.ECClose
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECConseq
@@ -142,7 +142,7 @@ hoare[Correctness(Pedersen).main: true ==> res]`. -/
 theorem pedersen_correctness :
     hoare[ Correctness(Pedersen).main : True ==> §res ] := by
   -- EC: proc; inline *;auto.
-  hoare_proc; hoare_inline*; hoare_auto
+  hoare_proc; stmt_inline*; hoare_auto
 
 /-- EC's `local lemma hi_ll (U<:Unhider): islossless U.choose => islossless U.guess =>
 islossless FakeCommit(U).main`. -/
@@ -187,7 +187,7 @@ theorem phi_hi : ∀ (U <: Unhider), ∀ m : VariableAssignment,
   -- EC: by wp; rnd; call (_: true); auto => />; progress; algebra.
   --     (`progress` closes the bijection's two equations itself and splits the conditional;
   --     EC's `algebra` on the commitment's equation is `expD`, `expM`)
-  stmt_wp; equiv_rnd; equiv_call (_ : True); equiv_auto; auto_progress
+  stmt_wp; equiv_rnd; equiv_call (_ : True); equiv_auto; ec_progress
   all_goals rw [expD, expM]
 
 /-- Perfect hiding - QED.  EC's `lemma pedersen_perfect_hiding (U<:Unhider) &m:
@@ -212,9 +212,10 @@ theorem pedersen_computational_binding : ∀ (B <: Binder), ∀ m : VariableAssi
   equiv_proc; stmt_inline*
   -- EC: wp; call (_: true); auto => /> x _ [ c m d m' d'] /= comm comm' m_neq_m'.
   --     (GAP 6: the names; EC's `/>` closes the case where the binder's output does not verify)
-  stmt_wp; equiv_call (_ : True); equiv_auto; auto_progress
-  · rename_i _ x _ r _ _ comm comm' m_neq_m'
-    obtain ⟨c, μ, d, μ', d'⟩ := r
+  stmt_wp; equiv_call (_ : True); equiv_auto; ec_progress
+  · rename_i comm comm' m_neq_m'
+    rename' a => x
+    obtain ⟨c, μ, d, μ', d'⟩ := r₂
     simp only at comm comm' m_neq_m' ⊢
     -- EC: rewrite eq_sym eqT.
     --     have ->: (d - d') * inv (m' - m) = x <=> (d - d') = x * (m' - m).

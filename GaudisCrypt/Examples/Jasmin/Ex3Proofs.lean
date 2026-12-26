@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Examples.Jasmin.Ex3
 import GaudisCrypt.Lib.Jasmin.JTactics
 
@@ -73,7 +74,7 @@ theorem bn_eq_spec (a0 b0 : BArray32.t) :
     smt_close [orw_eq0, xorw_eq0, bnkS_eq_iff]
   hoare_auto
   simp only [jasmin_simp, BitVec.and_self, BitVec.ofNat_eq_ofNat]
-  auto_progress <;> smt_close [bnk0]
+  ec_progress <;> smt_close [bnk0]
 
 /-- `bn_addc`: the sum of the two numbers, with its carry out. -/
 theorem bn_addc_spec (a0 b0 : BArray32.t) :

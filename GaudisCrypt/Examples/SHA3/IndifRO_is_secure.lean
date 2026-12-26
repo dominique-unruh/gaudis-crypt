@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Examples.SHA3.SecureRO
 import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Syntax.Clone
@@ -170,7 +171,7 @@ theorem coll_resistant_if_indifferentiable [Countable f_in] (m : VariableAssignm
                 equiv_call{1} (S_ll RO ?_) / glob A
                 · sim
                 · phoare_proc; phoare_auto
-                  exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
+                  exact sampleto_ll
           _ ≤ _ := RO_is_collision_resistant(A) m
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
 
@@ -227,7 +228,7 @@ theorem preimage_resistant_if_indifferentiable [Countable f_in] (m : VariableAss
                 equiv_call{1} (S_ll RO ?_) / glob A, DPre.h
                 · sim
                 · phoare_proc; phoare_auto
-                  exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
+                  exact sampleto_ll
 
           _ ≤ _ := RO_is_preimage_resistant(A) m hash
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
@@ -289,7 +290,7 @@ theorem second_preimage_resistant_if_indifferentiable [Countable f_in] [Countabl
                 equiv_call{1} (S_ll RO ?_) / glob A, D2Pre.m2
                 · sim
                 · phoare_proc; phoare_auto
-                  exact fun _ => (is_lossless_iff_expected _).mp sampleto_ll
+                  exact sampleto_ll
           _ ≤ _ := RO_is_second_preimage_resistant(A) m mess
       linarith [(abs_le.mp Hbound).1, (abs_le.mp Hbound).2]
 

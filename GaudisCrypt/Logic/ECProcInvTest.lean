@@ -82,7 +82,7 @@ example : hoare[ §pOther = 0 ==> §pOther = 0 ] {
     } := by
   hoare_call (: True ==> True) / pOther
   trace_state
-  ec_auto
+  hoare_auto
 
 /-! ## `clear_decl_hyps` (what the closers do in front of `simp_all`) -/
 
@@ -225,16 +225,16 @@ example :
     equiv[ Game(Left, D).main ~ Game(Left, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
   equiv_proc
   equiv_call (_ : §cCount{1} = §cCount{2})
-  · equiv_proc; ec_auto
-  · equiv_proc; ec_auto
-  ec_auto
+  · equiv_proc; equiv_auto
+  · equiv_proc; equiv_auto
+  equiv_auto
 
 example (D_init : Module.DependsOnlyOn D Oracle.init.utilities.accessorModule) :
     equiv[ Game(Left, D).main ~ Game(Left, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
   equiv_proc
   equiv_call (_ : §cCount{1} = §cCount{2})
-  · equiv_proc; ec_auto
-  ec_auto
+  · equiv_proc; equiv_auto
+  equiv_auto
 
 -- The initializers disagree on cCount. Only the get calls can be equivalent.
 variable (D_get : Module.DependsOnlyOn D Oracle.get.utilities.accessorModule)
@@ -243,8 +243,8 @@ example :
     equiv[ Game(Left, D).main ~ Game(Right, D).main : ={glob D, cCount} ==> ={res, cCount} ] := by
   equiv_proc
   equiv_call (_ : §cCount{1} = §cCount{2})
-  · equiv_proc; ec_auto
-  ec_auto
+  · equiv_proc; equiv_auto
+  equiv_auto
 end
 
 moduletype Entries {
@@ -276,15 +276,15 @@ example (getOnly : Module.DependsOnlyOn (Module.comp Entries.query.utilities.acc
     equiv[ S(Left).query ~ S(Right).query :
       ={x, glob S, cCount} ==> ={res, glob S, cCount} ] := by
   equiv_proc (§cCount{1} = §cCount{2})
-  · equiv_proc; ec_auto
+  · equiv_proc; equiv_auto
 
 -- A promise about start alone leaves both obligations for query.
 include noCalls in
 example : equiv[ S(Left).query ~ S(Left).query :
     ={x, glob S, cCount} ==> ={res, glob S, cCount} ] := by
   equiv_proc (§cCount{1} = §cCount{2})
-  · equiv_proc; ec_auto
-  · equiv_proc; ec_auto
+  · equiv_proc; equiv_auto
+  · equiv_proc; equiv_auto
 end
 
 end Restricted

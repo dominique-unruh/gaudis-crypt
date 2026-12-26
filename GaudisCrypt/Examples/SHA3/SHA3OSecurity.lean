@@ -62,7 +62,7 @@ Translation:
   hand `simp only [ODPRIMITIVE_f_mk]` lines left over from before went on 2026-11-21;
 * GAP 4 (closed 2026-11-21): after `sp` through a game's initializations, `glob A` is equal in
   the two memories by the memories' equation, which was taken out by hand; `ec_progress` reads it
-  off now (`mem_eq_read`), and `ec_auto` reads `glob A` past other modules' writes;
+  off now (`mem_eq_read`), and `equiv_auto` reads `glob A` past other modules' writes;
 * GAP 5 (closed 2026-11-21): `equiv_call (_ : ={x₁, …})` on the adversary put `={glob A}` into
   the oracles' judgments (EC's do not have it), on which `inline` did not end; it now gives EC's
   oracle judgments, so the invariants are EC's single equality sets;
@@ -623,7 +623,7 @@ RFList.get ~ RFWhile.get : ={arg, glob RFList} ==> ={res, glob RFWhile}`. -/
 theorem rw_RF_List_While :
     equiv[ RFList.get (x) ~ RFWhile.get (x) : ={x, RFList.m} ==> ={res, RFList.m} ] := by
   -- EC: proc; if; 1, 3: auto; wp.
-  equiv_proc; stmt_if; on_goals 1, 3 => ec_auto
+  equiv_proc; stmt_if!; on_goals 2 => equiv_auto
   stmt_wp
   -- EC: conseq(:_==> z{1} = l{2})=> />.
   equiv_conseq (: _ ==> §z{1} = §l{2})
@@ -639,7 +639,7 @@ theorem rw_RF_List_While :
     exact h₁.trans h₂
   -- EC: + by inline*; auto.
   · stmt_inline*
-    ec_auto
+    equiv_auto
   -- EC: transitivity{1} { z <@ LoopSnoc.sample(size_out); } (true ==> ={z})
   --       (true ==> z{1} = l{2})=>/>; last first.
   equiv_trans{1} {
@@ -653,11 +653,11 @@ theorem rw_RF_List_While :
   --       by while(={l, i} /\ n{1} = size_out); auto; smt(cats1).
   · stmt_inline*; stmt_wp
     equiv_while (={i} ∧ §l0{1} = §l{2} ∧ §n{1} = size_out)
-    · ec_auto; ec_close
-    ec_auto
+    · equiv_auto; ec_close
+    equiv_auto
   -- EC: by call(Sample_LoopSnoc_eq); auto.
   · equiv_call PBool.Sample_LoopSnoc_eq
-    ec_auto
+    equiv_auto
 
 -- EC's `op inv` (l. 331) is the first port's
 open GaudisCrypt.SHA3.SHA3OSecurity (inv)
@@ -675,7 +675,7 @@ theorem eq_IRO_RFWhile :
   -- EC: proc; inline*; sp.
   equiv_proc; stmt_inline*; stmt_sp
   -- EC: rcondt{1} 1; 1: by auto.
-  stmt_rcondt{1} 1; on_goals 1 => ec_auto
+  stmt_rcondt{1} 1; on_goals 1 => hoare_auto
   -- EC: if{2}; sp; last first.
   stmt_if{2}
   swap
@@ -716,7 +716,7 @@ theorem eq_IRO_RFWhile :
       ((size_out - §i{1}).toNat)
     · while_ll_phoare
       intro σ₂
-      ec_auto
+      phoare_auto
       intros; split_ifs
       · exact (is_lossless_iff_expected _).mp dbool_ll
       · rfl
@@ -724,14 +724,14 @@ theorem eq_IRO_RFWhile :
     · intro σ₂ k
       stmt_sp
       stmt_rcondf 1
-      · ec_auto; ec_prep
+      · hoare_auto; ec_prep
         simp [(‹inv IRO_mp v›).2.2.1 _ ‹v.dom x0› n0 ⟨‹0 ≤ n0›, ‹n0 < size_out›⟩]
       --       move=> &h H0 H1 H2 H3 H4 H5 H6 H7 H8.
       --       rewrite size_rcons //=; do!split; 1, 2, 4: smt(size_ge0).
       --       rewrite (take_nth witness) 1:spec_dout 1:size_ge0//=.
       --       rewrite - H7; congr; rewrite H5=> //=.
       --       by apply H4=> //=.
-      ec_auto; ec_progress
+      hoare_auto; ec_progress
       · rw [size_rcons, ‹size (take n0 _) = n0›]
       · have hdom := (‹inv IRO_mp v›).2.2.1 _ ‹v.dom x0› n0 ⟨‹0 ≤ n0›, ‹n0 < size_out›⟩
         rw [take_nth default n0 (to_list (oget (v.get x0))) ⟨‹0 ≤ n0›,
@@ -740,7 +740,7 @@ theorem eq_IRO_RFWhile :
           (‹inv IRO_mp v›).2.2.2 _ _ hdom]
         rfl
     -- EC: smt(size_out_gt0 size_ge0 take0).
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
   -- EC: auto=> //=.
   --     conseq(:_==> l{2} = bs{1} /\ size bs{1} = i{1} /\ i{1} = n{1} /\ n{1} = size_out /\
@@ -801,12 +801,12 @@ theorem eq_IRO_RFWhile :
       stmt_rcondt{1} 1
       --       - smt().
       · intro σ₂
-        ec_auto; ec_prep
+        hoare_auto; ec_prep
         exact fun h => lt_irrefl _
           ((‹∀ j, mp.dom (x0, j) → 0 ≤ j ∧ j < _› _ h).2)
       --       move=> &l &r H0 H1 H2 H3 H4 H5 H6 H7 H8 H9 H10 rL _.
       --       rewrite get_setE /= size_rcons /=; do!split; 1,2: smt(size_ge0).
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       · rw [FMap.get_set_sameE]; rfl
       · rw [size_rcons]
       --       - smt(mem_set).
@@ -840,7 +840,7 @@ theorem eq_IRO_RFWhile :
           exact ‹∀ j, 0 ≤ j ∧ j < size l₂ → mp₁.get (x0₁, j) = some (nth default l₂ j)› j
             ⟨‹0 ≤ j›, hlt⟩
     -- EC: by auto; smt(size_out_gt0).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     · exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
     · exact absurd ((‹inv mp₁ m₂›).2.1 _ _ ‹mp₁.dom (x₂, j)›) ‹¬m₂.dom x₂›
     · exact absurd ((‹inv mp₁ m₂›).2.1 _ _ ‹mp₁.dom (x₂, j)›) ‹¬m₂.dom x₂›
@@ -878,13 +878,13 @@ theorem eq_extend :
   -- EC: proc; inline*; auto; sp.
   equiv_proc; stmt_inline*; stmt_wp; stmt_sp
   -- EC: rcondt{2} 1; 1: auto.
-  stmt_rcondt{2} 1; on_goals 1 => ec_auto
+  stmt_rcondt{2} 1; on_goals 1 => hoare_auto
   -- EC: if{1}; sp.
   stmt_if{1}
   · stmt_sp
     -- EC: - rcondt{1} 1; auto.
     stmt_rcondt{1} 1
-    · ec_auto
+    · hoare_auto
     -- EC: rcondf{2} 8; 1: auto.
     --     - conseq(:_==> true); 1: smt().
     --       by while(true); auto.
@@ -894,8 +894,8 @@ theorem eq_extend :
       hoare_conseq (: _ ==> True)
       · smt_close
       hoare_while (True)
-      · ec_auto
-      ec_auto
+      · hoare_auto
+      hoare_auto
     -- EC: auto=> /=.
     stmt_wp
     -- EC: conseq(:_==> ={bs, k} /\ size bs{1} = size_out /\
@@ -921,7 +921,7 @@ theorem eq_extend :
       · ec_progress
         simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
           ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›]
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · rw [size_rcons]
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›).1 _ _
@@ -932,15 +932,15 @@ theorem eq_extend :
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
             (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂›
             ‹size bs₂ < size_out›).2.2 _ _ ‹_›
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ size bs₂›, ‹size bs₂ < size_out›⟩]
         · rw [size_rcons]
     -- EC: by auto=> />; smt(size_eq0 size_out_gt0).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
   · stmt_sp
     -- EC: rcondt{1} 1; 1: auto.
-    stmt_rcondt{1} 1; on_goals 1 => ec_auto
+    stmt_rcondt{1} 1; on_goals 1 => hoare_auto
     -- EC: splitwhile{1} 1 : i0 < size_out; auto=> /=.
     stmt_splitwhile{1} 1 : §i0 < size_out
     stmt_wp
@@ -958,7 +958,7 @@ theorem eq_extend :
       · ec_progress
         simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_ge
           ‹eq_extend_size mp₁ mp₂ m₂› ‹size_out ≤ i₂›]
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · rw [FMap.get_set_sameE, FMap.get_set_sameE]
           simp [rcons]
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_ge a
@@ -967,7 +967,7 @@ theorem eq_extend :
             ‹eq_extend_size mp₁ mp₂ m₂› ‹size_out ≤ i₂›).2.1 _ _ ‹size_out ≤ j›
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_ge
             (m3 := m₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹size_out ≤ i₂›).2.2 _ _ ‹_›
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         rw [(‹eq_extend_size mp₁ mp₂ m₂›).2.1 _ _ ‹size_out ≤ i₂›]
         simp [rcons]
     -- EC: auto=> //=.
@@ -997,7 +997,7 @@ theorem eq_extend :
       · ec_progress
         simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
           ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›]
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · rw [size_rcons]
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›).1 _ _
@@ -1012,7 +1012,7 @@ theorem eq_extend :
           by_cases h : size bs₂ + 1 < size_out
           · simp [h, show size bs₂ + 1 < n1₁ by omega]
           · simp [h]
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ size bs₂›, ‹size bs₂ < size_out›⟩]
         · rw [size_rcons]
         · have hn := ‹size_out ≤ n1₁›
@@ -1020,7 +1020,7 @@ theorem eq_extend :
           · simp [h, show size bs₂ + 1 < n1₁ by omega]
           · simp [h]
     -- EC: by auto=> />; smt(size_out_gt0).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     · exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
     · have h0 : (0 : ℤ) < size_out := GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0
       have h2 := ‹size_out < xk₂.2›
@@ -1064,15 +1064,15 @@ theorem eq_eager_ideal :
   -- EC: proc; inline*; sp; rcondt{1} 1; auto.
   equiv_proc; stmt_inline*; stmt_sp
   stmt_rcondt{1} 1
-  · ec_auto
+  · hoare_auto
   -- EC: while{2}(bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2})(size_out - i{2}).
   equiv_while{2} (§bs{1} = §l{2} ∧ §IRO.mp{1} = §Eager.RO.m{2}) ((size_out - §i{2}).toNat)
   · while_ll_phoare
     intro σ₁
-    ec_auto
+    phoare_auto
   -- EC: + by auto=> />; smt().
   · intro σ₁ k
-    ec_auto
+    hoare_auto
   -- EC: conseq(:_==> bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}); 1: smt().
   equiv_conseq (: _ ==> §bs{1} = §l{2} ∧ §IRO.mp{1} = §Eager.RO.m{2}); on_goals 1 => ec_close
   -- EC: while(={i, n, x} /\ bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}).
@@ -1083,16 +1083,16 @@ theorem eq_eager_ideal :
     -- EC: - by rcondt{2} 2; auto=> />.
     · stmt_rcondt{2} 2
       · intro σ₁
-        ec_auto
-      ec_auto
+        hoare_auto
+      equiv_auto
     -- EC: by rcondf{2} 2; auto=> />; smt(dbool_ll).
     · stmt_rcondf{2} 2
       · intro σ₁
-        ec_auto
-      ec_auto; ec_progress
+        hoare_auto
+      equiv_auto; ec_progress
       exact (is_lossless_iff_expected _).mp dbool_ll
   -- EC: by auto.
-  ec_auto
+  equiv_auto
 
 /-- The list step of `eq_eager_ideal2`'s second loop (EC's `smt(cats1 take_cat cats0 take_size)`,
 twice). -/
@@ -1119,7 +1119,7 @@ theorem eq_eager_ideal2 :
   · stmt_sp
     -- EC: + rcondt{1} 1; auto=> /=/>.
     stmt_rcondt{1} 1
-    · ec_auto
+    · hoare_auto
     stmt_wp
     --     (EC's `x2`{1} is `x1`)
     -- EC: conseq(:_==> take k{1} bs{1} = l{2} /\ BIRO.IRO.mp{1} = RO.m{2}).
@@ -1132,7 +1132,7 @@ theorem eq_eager_ideal2 :
     -- EC: + rcondf{2} 1; 1: by auto; smt().
     · stmt_rcondf{2} 1
       · intro σ₁
-        ec_auto; ec_close
+        hoare_auto; ec_close
       -- EC: conseq(:_==> BIRO.IRO.mp{1} = RO.m{2} /\ ={i} /\ n{1} = size_out /\
       --       x2{1} = x0{2})=> />.
       equiv_conseq (: _ ==> §IRO.mp{1} = §Eager.RO.m{2} ∧ ={i} ∧ §n{1} = size_out ∧
@@ -1150,16 +1150,16 @@ theorem eq_eager_ideal2 :
         --   - by rcondt{2} 2; auto=> />.
         · stmt_rcondt{2} 2
           · intro σ₁
-            ec_auto
-          ec_auto
+            hoare_auto
+          equiv_auto
         --   by rcondf{2} 2; auto=> />; smt(dbool_ll).
         · stmt_rcondf{2} 2
           · intro σ₁
-            ec_auto
-          ec_auto; ec_progress
+            hoare_auto
+          equiv_auto; ec_progress
           exact (is_lossless_iff_expected _).mp dbool_ll
       -- EC: by auto=> />.
-      ec_auto
+      equiv_auto
     -- EC: splitwhile{1} 1 : i < k.
     stmt_splitwhile{1} 1 : §i < §k
     -- EC: while(={i} /\ n{1} = size_out /\ x2{1} = x0{2} /\  BIRO.IRO.mp{1} = RO.m{2} /\
@@ -1174,15 +1174,15 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />; smt(dbool_ll cats1 take_cat cats0 take_size size_rcons).
       · stmt_rcondt{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto; ec_progress
+          hoare_auto
+        equiv_auto; ec_progress
         · exact take_rcons_le _ _ _ (by rw [‹size bs₁ = _›]; exact ‹k₁ ≤ _›)
         · rw [size_rcons, ‹size bs₁ = _›]
       --   by rcondf{2} 2; auto=> />; smt(dbool_ll cats1 take_cat cats0 take_size size_rcons).
       · stmt_rcondf{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto; ec_progress
+          hoare_auto
+        equiv_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp dbool_ll
         · exact take_rcons_le _ _ _ (by rw [‹size bs₁ = _›]; exact ‹k₁ ≤ _›)
         · rw [size_rcons, ‹size bs₁ = _›]
@@ -1207,8 +1207,8 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />; smt(size_rcons).
       · stmt_rcondt{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto; ec_progress
+          hoare_auto
+        equiv_auto; ec_progress
         · rw [size_rcons, ‹size l₂ = _›]
         · have hn := ‹n₂ ≤ size_out›
           by_cases h : x1₂.2 + 1 < n₂
@@ -1217,8 +1217,8 @@ theorem eq_eager_ideal2 :
       --   by rcondf{2} 2; auto=> />; smt(size_rcons dbool_ll).
       · stmt_rcondf{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto; ec_progress
+          hoare_auto
+        equiv_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp dbool_ll
         · rw [size_rcons, ‹size l₂ = _›]
         · have hn := ‹n₂ ≤ size_out›
@@ -1226,13 +1226,13 @@ theorem eq_eager_ideal2 :
           · simp [h, show x1₂.2 + 1 < size_out by omega]
           · simp [h]
     -- EC: by auto=> />; smt(size_ge0 size_out_gt0).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     have h0 : (0 : ℤ) < size_out := GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0
     simp [h0]
   · stmt_sp
     -- EC: rcondt{1} 1; auto.
     stmt_rcondt{1} 1
-    · ec_auto
+    · hoare_auto
     stmt_wp
     -- EC: rcondf{2} 2; 1: auto.
     --     + conseq(:_==> i = n)=> [/> /#|].
@@ -1242,8 +1242,8 @@ theorem eq_eager_ideal2 :
       hoare_conseq (: _ ==> §i = §n)
       · smt_close
       hoare_while (§i ≤ §n)
-      · ec_auto
-      ec_auto; smt_close [size_out_gt0]
+      · hoare_auto
+      hoare_auto; smt_close [size_out_gt0]
     -- EC: while(i0{1} = i{2} /\ x3{1} = x0{2} /\ n0{1} = n{2} /\ bs0{1} = l{2} /\
     --       BIRO.IRO.mp{1} = RO.m{2}).
     equiv_while (§i0{1} = §i{2} ∧ §x4{1} = §x0{2} ∧ §n1{1} = §n{2} ∧ §bs0{1} = §l{2} ∧
@@ -1254,16 +1254,16 @@ theorem eq_eager_ideal2 :
       --   - by rcondt{2} 2; auto=> />.
       · stmt_rcondt{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto
+          hoare_auto
+        equiv_auto
       --   by rcondf{2} 2; auto; smt(dbool_ll).
       · stmt_rcondf{2} 2
         · intro σ₁
-          ec_auto
-        ec_auto; ec_progress
+          hoare_auto
+        equiv_auto; ec_progress
         exact (is_lossless_iff_expected _).mp dbool_ll
     -- EC: by auto=> />.
-    ec_auto
+    equiv_auto
 
 -- EC's local `module Dist (F : RO)`, with its alias `proc distinguish = OIndif(…).main`, the
 -- section's `A` a Lean parameter
@@ -1349,8 +1349,8 @@ theorem eager_ideal (m : VariableAssignment) :
       stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator} /\ BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
@@ -1360,7 +1360,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
         stmt_if!
@@ -1372,11 +1372,11 @@ theorem eager_ideal (m : VariableAssignment) :
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
             equiv_call eq_eager_ideal
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -1384,14 +1384,14 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       --     by call eq_eager_ideal; auto.
       stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       equiv_call eq_eager_ideal
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -1421,8 +1421,8 @@ theorem eager_ideal (m : VariableAssignment) :
       stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator} /\ BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
       Gconcl_list.BIRO2.IRO.mp} ∧ §IRO.mp{1} = §Eager.RO.m{2})
@@ -1432,7 +1432,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
         stmt_if!
@@ -1443,11 +1443,11 @@ theorem eager_ideal (m : VariableAssignment) :
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -1455,12 +1455,12 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: by call eq_eager_ideal2; auto.
       stmt_wp
       equiv_call eq_eager_ideal2
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: rewrite eq_sym; byequiv=> //=; proc.
   symm
@@ -1468,7 +1468,7 @@ theorem eager_ideal (m : VariableAssignment) :
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
-  stmt_inline*; ec_auto
+  stmt_inline*; equiv_auto
 
 -- EC: have->:Pr[SORO.Preimage(SORO_P1(A), RFList).main() @ &m : res] =
 --       Pr[SORO.Preimage(SORO_P1(A), RFWhile).main() @ &m : res].
@@ -1501,8 +1501,8 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
   -- EC: - sp; if; auto; call(rw_RF_List_While); auto.
   · stmt_sp
     stmt_if!
-    · equiv_call rw_RF_List_While; ec_auto
-    · ec_auto
+    · equiv_call rw_RF_List_While; equiv_auto
+    · equiv_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log}); auto.
   equiv_call (_ : ={SORO.Bounder.bounder, RFList.m, Simulator.m, Simulator.mi,
     Simulator.paths, Gconcl_list.BIRO2.IRO.mp, Counter.c, Log.m})
@@ -1514,7 +1514,7 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
       stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
@@ -1526,13 +1526,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
           stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
-          · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
+          · stmt_wp; equiv_call rw_RF_List_While; equiv_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
-          · ec_auto; ec_close
+          · equiv_auto; ec_close
         -- EC: by move=> /> &1 &2 <- /> <- />.
         · sim; ec_close
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by sim.
   · equiv_proc; sim
   -- EC: proc; sim 1 1.
@@ -1546,10 +1546,10 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_if!
-      · sim 2 2; equiv_call rw_RF_List_While; ec_auto
-      · ec_auto
-    · ec_auto
-  ec_auto
+      · sim 2 2; equiv_call rw_RF_List_While; equiv_auto
+      · equiv_auto
+    · equiv_auto
+  equiv_auto
 
 -- EC: have->:Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
 --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -1579,10 +1579,10 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
       stmt_if!
       · stmt_sp
         stmt_rcondt{1} 1
-        · ec_auto
+        · hoare_auto
         stmt_rcondt{2} 1
         · intro σ₁
-          ec_auto
+          hoare_auto
         stmt_wp
         equiv_while (={i, n, bs, x3} ∧ size §bs{1} = §i{1} ∧
           eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2} ∧ §n{1} = size_out ∧ 0 ≤ §i{1} ∧
@@ -1591,7 +1591,7 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
           · ec_progress
             simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
               ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›]
-          · ec_auto; ec_progress
+          · equiv_auto; ec_progress
             · rw [size_rcons]
             · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
                 ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂› ‹size bs₂ < size_out›).1 _ _
@@ -1602,31 +1602,31 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
             · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
                 (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ size bs₂›
                 ‹size bs₂ < size_out›).2.2 _ _ ‹_›
-          · ec_auto; ec_progress
+          · equiv_auto; ec_progress
             · rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ size bs₂›, ‹size bs₂ < size_out›⟩]
             · rw [size_rcons]
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
       · stmt_sp
         stmt_rcondt{1} 1
-        · ec_auto
+        · hoare_auto
         stmt_rcondt{2} 1
         · intro σ₁
-          ec_auto
+          hoare_auto
         stmt_wp
         equiv_while (={i0, n1})
         · stmt_sp
           stmt_if{1}
           · stmt_if{2}
-            · ec_auto
-            · ec_auto; ec_progress
+            · equiv_auto
+            · equiv_auto; ec_progress
               exact (is_lossless_iff_expected _).mp dbool_ll
           · stmt_if{2}
-            · ec_auto; ec_progress
+            · equiv_auto; ec_progress
               exact (is_lossless_iff_expected _).mp dbool_ll
-            · ec_auto
-        ec_auto
-    · ec_auto
+            · equiv_auto
+        equiv_auto
+    · equiv_auto
   -- EC: call(: ={glob OSimulator, glob OFC} /\
   --       eq_extend_size BIRO.IRO.mp{1} BIRO.IRO.mp{2} Log.m{2}); last first; auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
@@ -1639,32 +1639,32 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · stmt_sp
           stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
-            equiv_call eq_extend; ec_auto; ec_close
+            equiv_call eq_extend; equiv_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> &1 &2 <- /> <- />.
           · equiv_conseq />; sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   · equiv_proc; stmt_sp
     stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if <;> ec_auto
-    · ec_auto
+      stmt_if! <;> equiv_auto
+    · equiv_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -1674,7 +1674,7 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · ec_progress
           simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›]
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
               ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›).1 _ _
               ⟨‹0 ≤ j›, ‹j < size_out›⟩
@@ -1684,12 +1684,12 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
               (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂›
               ‹n0₂ < size_out›).2.2 _ _ ‹_›
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ n0₂›, ‹n0₂ < size_out›⟩]
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
-    · ec_auto
-  ec_auto; ec_progress
+    · equiv_auto
+  equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- The last equivalence inlines the games and relates all three adversary oracles.
@@ -1743,30 +1743,30 @@ theorem rw_ideal_2 (m : VariableAssignment) :
           equiv_while{2} (True) ((size_out - §i{2}).toNat)
           · while_ll_phoare
             intro σ₁
-            ec_auto; ec_progress
-            exact (is_lossless_iff_expected _).mp dbool_ll
+            phoare_auto; ec_progress
+            exact dbool_ll
           · intro σ₁ k
-            ec_auto
-          ec_auto
-        · ec_auto
-      · ec_auto
+            hoare_auto
+          equiv_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: rcondt{2} 1; 1: by auto=> />; smt(divz_ge0 gt0_r size_ge0).
     --     (EC's `smt`: the first port's `lt_increase_counter`)
     stmt_rcondt{2} 1
     · intro σ₁
-      ec_auto; ec_progress
+      hoare_auto; ec_progress
       exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
         (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
     -- EC: inline{1} 1; sp; auto.
     --     rcondt{1} 1; auto=> /=.
     stmt_inline{1} 0; stmt_sp; stmt_wp
     stmt_rcondt{1} 1
-    · ec_auto; ec_close
+    · hoare_auto; ec_close
     -- EC: inline{1} 1; sp; auto.
     --     by call(eq_IRO_RFWhile); auto; smt(take_oversize).
     stmt_inline{1} 0; stmt_sp; stmt_wp
     equiv_call eq_IRO_RFWhile
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     have h := ‹(if _ then _ else _) = some hash₂›
     simp only [Option.map_some, ne_eq, reduceCtorEq, not_false_eq_true, if_true, oget_some] at h
     rwa [take_oversize _ _
@@ -1797,7 +1797,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             stmt_rcondt{2} 1
             · intro σ₁
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
             -- EC: sp.
             --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -1817,22 +1817,22 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             -- EC: inline{1} 1; auto.
             --     by call(eq_IRO_RFWhile); auto=> /> &1 &2 + <- /> <- /#.
             stmt_inline{1} 0; stmt_wp
-            equiv_call eq_IRO_RFWhile; ec_auto; ec_close
+            equiv_call eq_IRO_RFWhile; equiv_auto; ec_close
           -- EC: + by conseq (: ={y, glob OSimulator}); [|sim]=> /> &1 &2 <- /> <- /#.
           · equiv_conseq (: _ ==> ={y, Simulator.m, Simulator.mi, Simulator.paths,
               Gconcl_list.BIRO2.IRO.mp})
             · ec_close
             sim; ec_close
-        · ec_auto; ec_close
-      · ec_auto; ec_close
-    · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto; ec_close
+    · equiv_auto
   -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
     · stmt_sp; stmt_if!
-      · ec_auto; ec_close
-      · ec_auto; ec_close
-    · ec_auto
+      · equiv_auto; ec_close
+      · equiv_auto; ec_close
+    · equiv_auto
   -- EC: proc.
   --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
   · equiv_proc
@@ -1842,7 +1842,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       -- EC: inline{1} 1; auto.
       stmt_inline{1} 0; stmt_wp
       -- EC: rcondf{2} 4; 1: auto.
@@ -1851,13 +1851,13 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       --     (the call does not write what the condition reads: the framed `hoare_call`)
       stmt_rcondf{2} 4
       · intro σ₁
-        stmt_wp; hoare_call (: True ==> True) / Log.m; ec_auto
+        stmt_wp; hoare_call (: True ==> True) / Log.m; hoare_auto
       -- EC: inline{2} 1; sp.
       --     rcondt{2} 1; 1: by auto; smt(divz_ge0 gt0_r size_ge0).
       stmt_inline{2} 0; stmt_sp
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto; ec_progress
+        hoare_auto; ec_progress
         exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
       -- EC: auto; call eq_IRO_RFWhile; auto=> />.
@@ -1870,17 +1870,17 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       --     (the first port's `to_list_oget_of_list`, `lt_increase_counter`)
       stmt_wp
       equiv_call eq_IRO_RFWhile
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       · have hk : to_list (oget (of_list r₁)) = r₁ :=
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
         rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
         rfl
       · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
-    · ec_auto
+    · equiv_auto
   -- EC: + by inline*; auto; smt(mem_empty).
   --     (`inv` of the empty maps)
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
   all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
@@ -1925,14 +1925,14 @@ theorem rw_ideal (m : VariableAssignment) :
       stmt_if{1}
       · stmt_wp
         equiv_rnd (fun l => oget (of_list l))
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
         · exact congrArg (fun o => some (oget o)) ‹_ = some hash₂›
       -- EC: by auto=> />; smt(dout_ll).
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
         · rw [‹RO_m₂.get x1₂ = some hash₂›]; rfl
-    · ec_auto
+    · equiv_auto
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
@@ -1979,26 +1979,26 @@ theorem rw_ideal (m : VariableAssignment) :
               stmt_if{1}
               · stmt_wp
                 equiv_rnd (fun l => oget (of_list l))
-                ec_auto; ec_progress
+                equiv_auto; ec_progress
                 · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
                 · rw [FMap.get_set_sameE]; rfl
               -- EC: by auto=> /> + + + <- /> <-; smt(dout_ll).
-              · ec_auto; ec_progress
+              · equiv_auto; ec_progress
                 · exact (is_lossless_iff_expected _).mp
                     GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
                 · obtain ⟨v, hv⟩ :=
                     Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹RO_m₂.dom _›)
                   rw [hv]; rfl
-            · ec_auto; ec_close
+            · equiv_auto; ec_close
           · sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
   --       * rcondt{2} 2; auto.
@@ -2018,18 +2018,18 @@ theorem rw_ideal (m : VariableAssignment) :
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
           · rw [FMap.get_set_sameE]; rfl
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: by auto=> />; smt(dout_ll).
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 /-- EC's `local lemma leq_ideal &m`. -/
 theorem leq_ideal (m : VariableAssignment) :
@@ -2076,7 +2076,7 @@ theorem rw_real (m : VariableAssignment) :
       equiv_conseq (: _ ==> ={z0, n})
       · ec_close
       sim
-    · ec_auto
+    · equiv_auto
   stmt_inline*
   stmt_swap{1} 4; stmt_sp
   -- EC: + call(: ={glob Perm} /\ Bounder.bounder{1} = Counter.c{2})=> //=.
@@ -2084,13 +2084,13 @@ theorem rw_real (m : VariableAssignment) :
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - proc; inline*; sp; if; auto; sp=> />.
   --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
   · equiv_proc
@@ -2102,9 +2102,9 @@ theorem rw_real (m : VariableAssignment) :
       equiv_conseq (: _ ==> ={z0, glob Perm})
       · ec_close
       sim
-    · ec_auto
+    · equiv_auto
   -- EC: by auto.
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_P1Adv(A)`
@@ -2136,7 +2136,7 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) :
     exact (add_le_add_iff_left _).mpr h2
   -- EC: + move=> F P Hp Hpi Hf; proc; inline*; sp; auto; call Hf; auto.
   · intro F P Hp Hpi Hf
-    phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+    phoare_proc; stmt_inline*; stmt_sp; stmt_wp
     --     (the adversary's call in the middle: pHL `seq`, as in `SHA3Security.lean`)
     phoare_seq_lossless 2 : (True)
     -- EC: call(A_ll (DFSetSize(F)) P _ Hp Hpi); auto.
@@ -2248,16 +2248,16 @@ theorem toto :
   stmt_if!
   · stmt_inline*; stmt_sp
     stmt_rcondt{1} 1
-    · ec_auto
+    · hoare_auto
     stmt_rcondt{2} 1
     · intro σ₁
-      ec_auto
+      hoare_auto
     stmt_sp
     stmt_rcondt{1} 1
-    · ec_auto
+    · hoare_auto
     stmt_rcondt{2} 1
     · intro σ₁
-      ec_auto
+      hoare_auto
     stmt_wp
     equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
     · ec_close
@@ -2267,7 +2267,7 @@ theorem toto :
       · ec_progress
         simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
           ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›]
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›).1 _ _
             ⟨‹0 ≤ j›, ‹j < size_out›⟩
@@ -2277,11 +2277,11 @@ theorem toto :
         · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
             (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂›
             ‹n0₂ < size_out›).2.2 _ _ ‹_›
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ n0₂›, ‹n0₂ < size_out›⟩]
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
-  · ec_auto
+  · equiv_auto
 
 set_option maxHeartbeats 4000000 in
 -- one declaration: the two cases of the counter's test
@@ -2326,30 +2326,30 @@ theorem titi (mess : List Bool) (c : ℤ) :
         equiv_while{2} (True) ((size_out - §i{2}).toNat)
         · while_ll_phoare
           intro σ₁
-          ec_auto; ec_progress
-          exact (is_lossless_iff_expected _).mp dbool_ll
+          phoare_auto; ec_progress
+          exact dbool_ll
         · intro σ₁ k
-          ec_auto
-        ec_auto
-      · ec_auto
-    · ec_auto
+          hoare_auto
+        equiv_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: rcondt{2} 1; 1: by auto=> />; smt(divz_ge0 gt0_r size_ge0).
   --     (EC's `smt`: the first port's `lt_increase_counter`)
   stmt_rcondt{2} 1
   · intro σ₁
-    ec_auto; ec_progress
+    hoare_auto; ec_progress
     exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
       (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
   -- EC: inline{1} 1; sp; auto.
   --     rcondt{1} 1; auto=> /=.
   stmt_inline{1} 0; stmt_sp; stmt_wp
   stmt_rcondt{1} 1
-  · ec_auto; ec_close
+  · hoare_auto; ec_close
   -- EC: inline{1} 1; sp; auto.
   --     by call(eq_IRO_RFWhile); auto; smt(take_oversize).
   stmt_inline{1} 0; stmt_sp; stmt_wp
   equiv_call eq_IRO_RFWhile
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
   · have hne : of_list r₁ ≠ none :=
       GaudisCrypt.SHA3.SHA3OSecurity.Params.spec2_dout r₁ ‹size r₁ = size_out›
     obtain ⟨y, hy⟩ := Option.ne_none_iff_exists'.mp hne
@@ -2450,15 +2450,15 @@ theorem eager_ideal (m : VariableAssignment) :
         stmt_if!
         · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
           equiv_call eq_eager_ideal
-          ec_auto
-        · ec_auto
+          equiv_auto
+        · equiv_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator, glob Dist_of_P2Adv} /\
     --       BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
@@ -2469,7 +2469,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
         stmt_if!
@@ -2481,11 +2481,11 @@ theorem eager_ideal (m : VariableAssignment) :
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
             equiv_call eq_eager_ideal
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -2493,14 +2493,14 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       --     by call eq_eager_ideal; auto.
       stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       equiv_call eq_eager_ideal
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -2534,15 +2534,15 @@ theorem eager_ideal (m : VariableAssignment) :
         stmt_if!
         · stmt_wp
           equiv_call eq_eager_ideal2
-          ec_auto
-        · ec_auto
+          equiv_auto
+        · equiv_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator, glob Dist_of_P2Adv} /\
     --       BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
@@ -2553,7 +2553,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
         stmt_if!
@@ -2564,11 +2564,11 @@ theorem eager_ideal (m : VariableAssignment) :
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -2576,12 +2576,12 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: by call eq_eager_ideal2; auto.
       stmt_wp
       equiv_call eq_eager_ideal2
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: rewrite eq_sym; byequiv=> //=; proc.
   symm
@@ -2589,7 +2589,7 @@ theorem eager_ideal (m : VariableAssignment) :
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
-  stmt_inline*; ec_auto
+  stmt_inline*; equiv_auto
 
 -- EC: have->:Pr[SORO.SecondPreimage(SORO_P2(A), RFList).main(mess) @ &m : res] =
 --       Pr[SORO.SecondPreimage(SORO_P2(A), RFWhile).main(mess) @ &m : res].
@@ -2620,12 +2620,12 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
     swap
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
-      · equiv_call rw_RF_List_While; ec_auto
-      · ec_auto
+      · equiv_call rw_RF_List_While; equiv_auto
+      · equiv_auto
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
     stmt_if!
-    · equiv_call rw_RF_List_While; ec_auto
-    · ec_auto
+    · equiv_call rw_RF_List_While; equiv_auto
+    · equiv_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log,
   --       glob Dist_of_P2Adv}); auto.
   equiv_call (_ : ={SORO.Bounder.bounder, RFList.m, Dist_of_P2Adv.m, Simulator.m,
@@ -2638,7 +2638,7 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
       stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
@@ -2650,13 +2650,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
           stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
-          · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
+          · stmt_wp; equiv_call rw_RF_List_While; equiv_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
-          · ec_auto; ec_close
+          · equiv_auto; ec_close
         -- EC: by move=> /> &1 &2 <- /> <- />.
         · sim; ec_close
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by sim.
   · equiv_proc; sim
   -- EC: proc; sim 1 1.
@@ -2670,10 +2670,10 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) (mess : List Bool) :
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_if!
-      · sim 2 2; equiv_call rw_RF_List_While; ec_auto
-      · ec_auto
-    · ec_auto
-  ec_auto
+      · sim 2 2; equiv_call rw_RF_List_While; equiv_auto
+      · equiv_auto
+    · equiv_auto
+  equiv_auto
 
 -- EC: have->:Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
 --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -2716,32 +2716,32 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · stmt_sp
           stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
-            equiv_call eq_extend; ec_auto; ec_close
+            equiv_call eq_extend; equiv_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
           · equiv_conseq />; sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   · equiv_proc; stmt_sp
     stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if <;> ec_auto
-    · ec_auto
+      stmt_if! <;> equiv_auto
+    · equiv_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -2751,7 +2751,7 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · ec_progress
           simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›]
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
               ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›).1 _ _
               ⟨‹0 ≤ j›, ‹j < size_out›⟩
@@ -2761,13 +2761,13 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
               (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂›
               ‹n0₂ < size_out›).2.2 _ _ ‹_›
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ n0₂›, ‹n0₂ < size_out›⟩]
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
-    · ec_auto
+    · equiv_auto
   -- EC: + smt(mem_empty).
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- The last equivalence inlines the games and relates all three adversary oracles.
@@ -2815,7 +2815,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
         intro mess2 mess1 c
         equiv_call (titi mess2 (SHA3_OIndiff.increase_counter c mess1 size_out))
         equiv_call (titi mess1 c)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         all_goals
           have ha := ‹if _ then _ else _›
           rw [if_pos (show _ ≤ sigma from ‹_ ≤ SHA3Indiff.limit›)] at ha
@@ -2832,7 +2832,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       --     conseq(:_==> true); auto.
       · stmt_inline*; stmt_sp
         stmt_rcondf{1} 1
-        · ec_auto
+        · hoare_auto
         stmt_sp
         equiv_conseq (: _ ==> True)
         · ec_close
@@ -2850,33 +2850,33 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
           · stmt_sp; stmt_if{1}
             · stmt_sp
               stmt_rcondt{1} 1
-              · ec_auto
+              · hoare_auto
               stmt_wp
               equiv_while{1} (True) ((§n3{1} - §i1{1}).toNat)
               · while_ll_phoare
                 intro σ₂
-                ec_auto
+                phoare_auto
                 intros; split_ifs
                 · exact (is_lossless_iff_expected _).mp dbool_ll
                 · rfl
               · intro σ₂ k
-                ec_auto
-              ec_auto
+                hoare_auto
+              equiv_auto
             · stmt_sp
               stmt_rcondt{1} 1
-              · ec_auto
+              · hoare_auto
               stmt_wp
               equiv_while{1} (True) ((§n5{1} - §i2{1}).toNat)
               · while_ll_phoare
                 intro σ₂
-                ec_auto
+                phoare_auto
                 intros; split_ifs
                 · exact (is_lossless_iff_expected _).mp dbool_ll
                 · rfl
               · intro σ₂ k
-                ec_auto
-              ec_auto
-          · ec_auto
+                hoare_auto
+              equiv_auto
+          · equiv_auto
         -- EC: seq 0 1 : true.
         --     - if{2}; auto; sp; if{2}; auto; sp.
         --       by while{2}(true)(size_out-i{2}); auto; smt(dbool_ll).
@@ -2887,13 +2887,13 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
               equiv_while{2} (True) ((size_out - §i{2}).toNat)
               · while_ll_phoare
                 intro σ₁
-                ec_auto; ec_progress
-                exact (is_lossless_iff_expected _).mp dbool_ll
+                phoare_auto; ec_progress
+                exact dbool_ll
               · intro σ₁ k
-                ec_auto
-              ec_auto
-            · ec_auto
-          · ec_auto
+                hoare_auto
+              equiv_auto
+            · equiv_auto
+          · equiv_auto
         -- EC: sp; if{2}; auto; sp; if{2}; auto; sp.
         --     by while{2}(true)(size_out-i0{2}); auto; smt(dbool_ll).
         stmt_sp; stmt_if{2}
@@ -2902,13 +2902,13 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
             equiv_while{2} (True) ((size_out - §i0{2}).toNat)
             · while_ll_phoare
               intro σ₁
-              ec_auto; ec_progress
-              exact (is_lossless_iff_expected _).mp dbool_ll
+              phoare_auto; ec_progress
+              exact dbool_ll
             · intro σ₁ k
-              ec_auto
-            ec_auto
-          · ec_auto
-        · ec_auto
+              hoare_auto
+            equiv_auto
+          · equiv_auto
+        · equiv_auto
     -- EC: conseq(:_==> ={glob A, glob OFC, glob OSimulator, Log.m} /\
     --       m'{1} = mi{2} /\
     --       inv BIRO.IRO.mp{1} RFList.m{2} /\ SORO.Bounder.bounder{2} <= Counter.c{1}).
@@ -2942,7 +2942,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
               stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
               stmt_rcondt{2} 1
               · intro σ₁
-                ec_auto; ec_progress
+                hoare_auto; ec_progress
                 exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
               -- EC: sp.
               --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -2962,22 +2962,22 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
               -- EC: inline{1} 1; auto.
               --     by call(eq_IRO_RFWhile); auto=> /> &1 &2 + <- /> <- /#.
               stmt_inline{1} 0; stmt_wp
-              equiv_call eq_IRO_RFWhile; ec_auto; ec_close
+              equiv_call eq_IRO_RFWhile; equiv_auto; ec_close
             -- EC: + by conseq (: ={y, glob OSimulator}); [|sim]=> /> &1 &2 <- /> <- /#.
             · equiv_conseq (: _ ==> ={y, Simulator.m, Simulator.mi, Simulator.paths,
                 Gconcl_list.BIRO2.IRO.mp})
               · ec_close
               sim; ec_close
-          · ec_auto; ec_close
-        · ec_auto; ec_close
-      · ec_auto
+          · equiv_auto; ec_close
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
     · equiv_proc; stmt_inline*; stmt_sp
       stmt_if!
       · stmt_sp; stmt_if!
-        · ec_auto; ec_close
-        · ec_auto; ec_close
-      · ec_auto
+        · equiv_auto; ec_close
+        · equiv_auto; ec_close
+      · equiv_auto
     -- EC: proc.
     --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
     · equiv_proc
@@ -2987,7 +2987,7 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
       --     rcondt{1} 1; 1: auto.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
         stmt_rcondt{1} 1
-        · ec_auto
+        · hoare_auto
         -- EC: inline{1} 1; auto.
         stmt_inline{1} 0; stmt_wp
         -- EC: rcondf{2} 4; 1: auto.
@@ -2996,13 +2996,13 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
         --     (the call does not write what the condition reads: the framed `hoare_call`)
         stmt_rcondf{2} 4
         · intro σ₁
-          stmt_wp; hoare_call (: True ==> True) / Log.m; ec_auto
+          stmt_wp; hoare_call (: True ==> True) / Log.m; hoare_auto
         -- EC: inline{2} 1; sp.
         --     rcondt{2} 1; 1: by auto; smt(divz_ge0 gt0_r size_ge0).
         stmt_inline{2} 0; stmt_sp
         stmt_rcondt{2} 1
         · intro σ₁
-          ec_auto; ec_progress
+          hoare_auto; ec_progress
           exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
             (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
         -- EC: auto; call eq_IRO_RFWhile; auto=> />.
@@ -3015,17 +3015,17 @@ theorem rw_ideal_2 (m : VariableAssignment) (mess : List Bool) :
         --     (the first port's `to_list_oget_of_list`, `lt_increase_counter`)
         stmt_wp
         equiv_call eq_IRO_RFWhile
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · have hk : to_list (oget (of_list r₁)) = r₁ :=
             GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
           rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
           rfl
         · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
             (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
-      · ec_auto
+      · equiv_auto
     -- EC: + by move=> |>; smt(mem_empty).
     --     (`inv` of the empty maps)
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
@@ -3068,28 +3068,28 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
         stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
           · rw [FMap.get_set_sameE]; rfl
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹FMap.dom _ _›)
             rw [hv]; rfl
-      · ec_auto
+      · equiv_auto
     stmt_inline*; stmt_sp; stmt_wp
     stmt_if!
     · stmt_sp; stmt_wp
       stmt_if{1}
       · stmt_wp
         equiv_rnd (fun l => oget (of_list l))
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
         · rw [FMap.get_set_sameE]; rfl
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
         · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹FMap.dom _ _›)
           rw [hv]; rfl
-    · ec_auto
+    · equiv_auto
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
@@ -3136,26 +3136,26 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
               stmt_if{1}
               · stmt_wp
                 equiv_rnd (fun l => oget (of_list l))
-                ec_auto; ec_progress
+                equiv_auto; ec_progress
                 · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
                 · rw [FMap.get_set_sameE]; rfl
               -- EC: by auto=> /> + + + <- /> <-; smt(dout_ll).
-              · ec_auto; ec_progress
+              · equiv_auto; ec_progress
                 · exact (is_lossless_iff_expected _).mp
                     GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
                 · obtain ⟨v, hv⟩ :=
                     Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹RO_m₂.dom _›)
                   rw [hv]; rfl
-            · ec_auto; ec_close
+            · equiv_auto; ec_close
           · sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
   --       * rcondt{2} 2; auto.
@@ -3175,18 +3175,18 @@ theorem rw_ideal (m : VariableAssignment) (mess : List Bool) :
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
           · rw [FMap.get_set_sameE]; rfl
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: (the `auto` of `call(…); auto`)
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 /-- EC's `local lemma leq_ideal &m mess`. -/
 theorem leq_ideal (m : VariableAssignment) (mess : List Bool) :
@@ -3250,7 +3250,7 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
           equiv_conseq (: _ ==> ={z0, n})
           · ec_close
           sim
-        · ec_auto
+        · equiv_auto
       -- EC: inline*; sp; if; auto; swap{1} 9; auto; sp=> /=.
       --     by conseq(:_==>  m1{1} = Dist_of_P2Adv.m{2} /\ m2{1} = m'{2} /\
       --       of_list (oget (Some (take n{1} z0{1}))) =
@@ -3265,7 +3265,7 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
           equiv_conseq (: _ ==> ={z0, glob Perm})
           · ec_close
           sim
-        · ec_auto
+        · equiv_auto
     stmt_inline*
     stmt_sp
     -- EC: + call(: ={glob Perm} /\ Bounder.bounder{1} = Counter.c{2})=> //=.
@@ -3274,13 +3274,13 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
     -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
     · equiv_proc; stmt_inline*; stmt_sp
       stmt_if!
-      · stmt_sp; stmt_if <;> ec_auto
-      · ec_auto
+      · stmt_sp; stmt_if! <;> equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
     · equiv_proc; stmt_inline*; stmt_sp
       stmt_if!
-      · stmt_sp; stmt_if <;> ec_auto
-      · ec_auto
+      · stmt_sp; stmt_if! <;> equiv_auto
+      · equiv_auto
     -- EC: - proc; inline*; sp; if; auto; sp=> />.
     --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
     · equiv_proc
@@ -3292,9 +3292,9 @@ theorem rw_real (m : VariableAssignment) (mess : List Bool) :
         equiv_conseq (: _ ==> ={z0, glob Perm})
         · ec_close
         sim
-      · ec_auto
+      · equiv_auto
     -- EC: by auto; smt().
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_P2Adv(A)`
@@ -3346,7 +3346,7 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
         exact (add_le_add_iff_left _).mpr h2
       -- EC: + move=> F P Hp Hpi Hf; proc; inline*; sp; auto; call Hf; auto; call Hf; auto.
       · intro F P Hp Hpi Hf
-        phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+        phoare_proc; stmt_inline*; stmt_sp; stmt_wp
         --     (the adversary's call first: pHL `seq`, as in section `Preimage`)
         phoare_seq_lossless 1 : (True)
         -- EC: call(A_ll (DFSetSize(F)) P _ Hp Hpi); auto.
@@ -3506,15 +3506,15 @@ theorem eager_ideal (m : VariableAssignment) :
         stmt_if!
         · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
           equiv_call eq_eager_ideal
-          ec_auto
-        · ec_auto
+          equiv_auto
+        · equiv_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         equiv_call eq_eager_ideal
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator} /\
     --       BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
@@ -3525,7 +3525,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto|2:sim 4 4]; sp.
         stmt_if!
@@ -3537,11 +3537,11 @@ theorem eager_ideal (m : VariableAssignment) :
           --       by call eq_eager_ideal; auto=> /> &1 &2 <- /> <- />.
           · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
             equiv_call eq_eager_ideal
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -3549,14 +3549,14 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       --     by call eq_eager_ideal; auto.
       stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       equiv_call eq_eager_ideal
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   -- EC: have->:
   --       Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
   --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -3590,15 +3590,15 @@ theorem eager_ideal (m : VariableAssignment) :
         stmt_if!
         · stmt_wp
           equiv_call eq_eager_ideal2
-          ec_auto
-        · ec_auto
+          equiv_auto
+        · equiv_auto
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
       · stmt_wp
         equiv_call eq_eager_ideal2
-        ec_auto
-      · ec_auto
+        equiv_auto
+      · equiv_auto
     -- EC: call(: ={glob OFC, glob OSimulator} /\
     --       BIRO.IRO.mp{1} = RO.m{2}); auto.
     equiv_call (_ : ={Counter.c, Simulator.m, Simulator.mi, Simulator.paths,
@@ -3609,7 +3609,7 @@ theorem eager_ideal (m : VariableAssignment) :
       -- EC: inline{1} 1; inline{2} 1; sp; sim 1 1.
       · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
         -- EC: if; [1,3:by auto]; sim 1 1.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         stmt_wp
         -- EC: if; [1,3:by auto]; sim 4 4; sp.
         stmt_if!
@@ -3620,11 +3620,11 @@ theorem eager_ideal (m : VariableAssignment) :
           -- EC: * by call eq_eager_ideal2; auto=> /> &1 &2 <- /> <- />.
           · stmt_wp
             equiv_call eq_eager_ideal2
-            ec_auto; ec_close
+            equiv_auto; ec_close
           -- EC: by move=> /> &1 &2 <- /> <- />.
           · sim; ec_close
-        · ec_auto
-      · ec_auto
+        · equiv_auto
+      · equiv_auto
     -- EC: - by proc; inline*; sim.
     · equiv_proc; stmt_inline*; sim
     -- EC: proc; sim 1 1.
@@ -3632,12 +3632,12 @@ theorem eager_ideal (m : VariableAssignment) :
     · equiv_proc; stmt_wp
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       -- EC: if; [1,3:by auto]; sim 1 1.
-      stmt_if; on_goals 1, 3 => ec_auto
+      stmt_if!; on_goals 2 => equiv_auto
       -- EC: by call eq_eager_ideal2; auto.
       stmt_wp
       equiv_call eq_eager_ideal2
-      ec_auto
-    ec_auto; ec_progress
+      equiv_auto
+    equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: rewrite eq_sym; byequiv=> //=; proc.
   symm
@@ -3645,7 +3645,7 @@ theorem eager_ideal (m : VariableAssignment) :
   -- EC: call(RO_LRO_D Dist _); first by rewrite dbool_ll.
   equiv_call (Eager.FullEager.RO_LRO_D (Dist.distinguish A) fun _ => dbool_ll)
   -- EC: by inline*; auto=> />.
-  stmt_inline*; ec_auto
+  stmt_inline*; equiv_auto
 
 -- EC: have->:Pr[SORO.Collision(SORO_Coll(A), RFList).main() @ &m : res] =
 --       Pr[SORO.Collision(SORO_Coll(A), RFWhile).main() @ &m : res].
@@ -3675,12 +3675,12 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     swap
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
       stmt_if!
-      · equiv_call rw_RF_List_While; ec_auto
-      · ec_auto
+      · equiv_call rw_RF_List_While; equiv_auto
+      · equiv_auto
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; stmt_wp
     stmt_if!
-    · equiv_call rw_RF_List_While; ec_auto
-    · ec_auto
+    · equiv_call rw_RF_List_While; equiv_auto
+    · equiv_auto
   -- EC: call(: ={glob SORO.Bounder, glob RFList, glob OSimulator, glob OPC, glob Log}); auto.
   equiv_call (_ : ={SORO.Bounder.bounder, RFList.m, Simulator.m,
     Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp, Counter.c, Log.m})
@@ -3692,7 +3692,7 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
       stmt_if!
       · sim 1 1
         -- EC: if; [1,3:by auto]; sim 4 4.
-        stmt_if; on_goals 1, 3 => ec_auto
+        stmt_if!; on_goals 2 => equiv_auto
         sim 4 4
         -- EC: sp; if; [1:by auto=> /> &1 &2 <- /> <- />|2:sim 3 3|3:sim].
         stmt_sp
@@ -3704,13 +3704,13 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
           stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
           stmt_if!
           --       - by call(rw_RF_List_While); auto=> /> &1 &2 <- /> <- />.
-          · stmt_wp; equiv_call rw_RF_List_While; ec_auto; ec_close
+          · stmt_wp; equiv_call rw_RF_List_While; equiv_auto; ec_close
           --       by move=> /> &1 &2 <- /> <- />.
-          · ec_auto; ec_close
+          · equiv_auto; ec_close
         -- EC: by move=> /> &1 &2 <- /> <- />.
         · sim; ec_close
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by sim.
   · equiv_proc; sim
   -- EC: proc; sim 1 1.
@@ -3724,10 +3724,10 @@ private theorem rfList_eq_rfWhile (m : VariableAssignment) :
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp; sim 1 1
       stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_if!
-      · sim 2 2; equiv_call rw_RF_List_While; ec_auto
-      · ec_auto
-    · ec_auto
-  ec_auto
+      · sim 2 2; equiv_call rw_RF_List_While; equiv_auto
+      · equiv_auto
+    · equiv_auto
+  equiv_auto
 
 -- EC: have->:Pr[SHA3_OIndiff.OIndif.OIndif(ExtendSample(FSome(BIRO.IRO)),
 --         OSimulator(ExtendSample(FSome(BIRO.IRO))),
@@ -3770,32 +3770,32 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · stmt_sp
           stmt_if!
           · stmt_wp; equiv_rnd; stmt_wp
-            equiv_call eq_extend; ec_auto; ec_close
+            equiv_call eq_extend; equiv_auto; ec_close
           -- EC: - by conseq=> />; sim=> /> + + <- /> <-.
           · equiv_conseq />; sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   · equiv_proc; stmt_sp
     stmt_if!
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
-      stmt_if <;> ec_auto
-    · ec_auto
+      stmt_if! <;> equiv_auto
+    · equiv_auto
   · equiv_proc
     stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
     stmt_if!
     · stmt_inline*; stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto
+        hoare_auto
       stmt_wp
       equiv_conseq (: _ ==> ={bs} ∧ eq_extend_size §IRO.mp{1} §IRO.mp{2} §Log.m{2})
       · ec_close
@@ -3805,7 +3805,7 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
         · ec_progress
           simp [GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_dom_lt
             ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›]
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt a
               ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂› ‹n0₂ < size_out›).1 _ _
               ⟨‹0 ≤ j›, ‹j < size_out›⟩
@@ -3815,13 +3815,13 @@ private theorem extendSample_eq_extendOutputSize (m : VariableAssignment) :
           · exact (GaudisCrypt.SHA3.SHA3OSecurity.Preimage.eq_extend_size_set_lt
               (m2 := mp₂) a ‹eq_extend_size mp₁ mp₂ m₂› ‹0 ≤ n0₂›
               ‹n0₂ < size_out›).2.2 _ _ ‹_›
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           rw [(‹eq_extend_size mp₁ mp₂ m₂›).1 _ _ ⟨‹0 ≤ n0₂›, ‹n0₂ < size_out›⟩]
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact GaudisCrypt.SHA3.SHA3OSecurity.Params.size_out_gt0.le
-    · ec_auto
+    · equiv_auto
   -- EC: + smt(mem_empty).
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- The last equivalence inlines the games and relates all three adversary oracles.
@@ -3859,7 +3859,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       intro mess2 mess1 c
       equiv_call (titi mess2 (SHA3_OIndiff.increase_counter c mess1 size_out))
       equiv_call (titi mess1 c)
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       all_goals
         have ha := ‹if _ then _ else _›
         rw [if_pos (show _ ≤ sigma from ‹_ ≤ SHA3Indiff.limit›)] at ha
@@ -3876,7 +3876,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     conseq(:_==> true); auto.
     · stmt_inline*; stmt_sp
       stmt_rcondf{1} 1
-      · ec_auto
+      · hoare_auto
       stmt_sp
       equiv_conseq (: _ ==> True)
       · ec_close
@@ -3894,33 +3894,33 @@ theorem rw_ideal_2 (m : VariableAssignment) :
         · stmt_sp; stmt_if{1}
           · stmt_sp
             stmt_rcondt{1} 1
-            · ec_auto
+            · hoare_auto
             stmt_wp
             equiv_while{1} (True) ((§n3{1} - §i1{1}).toNat)
             · while_ll_phoare
               intro σ₂
-              ec_auto
+              phoare_auto
               intros; split_ifs
               · exact (is_lossless_iff_expected _).mp dbool_ll
               · rfl
             · intro σ₂ k
-              ec_auto
-            ec_auto
+              hoare_auto
+            equiv_auto
           · stmt_sp
             stmt_rcondt{1} 1
-            · ec_auto
+            · hoare_auto
             stmt_wp
             equiv_while{1} (True) ((§n5{1} - §i2{1}).toNat)
             · while_ll_phoare
               intro σ₂
-              ec_auto
+              phoare_auto
               intros; split_ifs
               · exact (is_lossless_iff_expected _).mp dbool_ll
               · rfl
             · intro σ₂ k
-              ec_auto
-            ec_auto
-        · ec_auto
+              hoare_auto
+            equiv_auto
+        · equiv_auto
       -- EC: seq 0 1 : true.
       --     - if{2}; auto; sp; if{2}; auto; sp.
       --       by while{2}(true)(size_out-i{2}); auto; smt(dbool_ll).
@@ -3931,13 +3931,13 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             equiv_while{2} (True) ((size_out - §i{2}).toNat)
             · while_ll_phoare
               intro σ₁
-              ec_auto; ec_progress
-              exact (is_lossless_iff_expected _).mp dbool_ll
+              phoare_auto; ec_progress
+              exact dbool_ll
             · intro σ₁ k
-              ec_auto
-            ec_auto
-          · ec_auto
-        · ec_auto
+              hoare_auto
+            equiv_auto
+          · equiv_auto
+        · equiv_auto
       -- EC: sp; if{2}; auto; sp; if{2}; auto; sp.
       --     by while{2}(true)(size_out-i0{2}); auto; smt(dbool_ll).
       stmt_sp; stmt_if{2}
@@ -3946,13 +3946,13 @@ theorem rw_ideal_2 (m : VariableAssignment) :
           equiv_while{2} (True) ((size_out - §i0{2}).toNat)
           · while_ll_phoare
             intro σ₁
-            ec_auto; ec_progress
-            exact (is_lossless_iff_expected _).mp dbool_ll
+            phoare_auto; ec_progress
+            exact dbool_ll
           · intro σ₁ k
-            ec_auto
-          ec_auto
-        · ec_auto
-      · ec_auto
+            hoare_auto
+          equiv_auto
+        · equiv_auto
+      · equiv_auto
   -- EC: conseq(:_==> ={glob A, glob OFC, glob OSimulator, Log.m, m1, m2} /\
   --       inv BIRO.IRO.mp{1} RFList.m{2} /\ SORO.Bounder.bounder{2} <= Counter.c{1}).
   --     auto; call(: ={glob OSimulator, glob Counter, glob Log} /\
@@ -3982,7 +3982,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
             stmt_rcondt{2} 1
             · intro σ₁
-              ec_auto; ec_progress
+              hoare_auto; ec_progress
               exact lt_of_le_of_lt ‹bounder ≤ _› (Int.lt_of_add_one_le ‹_ + 1 ≤ SHA3Indiff.limit›)
             -- EC: sp.
             --     seq 3 2 : (={x0, x1, o1, k0, Log.m, suffix, glob OSimulator} /\
@@ -4002,22 +4002,22 @@ theorem rw_ideal_2 (m : VariableAssignment) :
             -- EC: inline{1} 1; auto.
             --     by call(eq_IRO_RFWhile); auto=> /> &1 &2 + <- /> <- /#.
             stmt_inline{1} 0; stmt_wp
-            equiv_call eq_IRO_RFWhile; ec_auto; ec_close
+            equiv_call eq_IRO_RFWhile; equiv_auto; ec_close
           -- EC: + by conseq (: ={y, glob OSimulator}); [|sim]=> /> &1 &2 <- /> <- /#.
           · equiv_conseq (: _ ==> ={y, Simulator.m, Simulator.mi, Simulator.paths,
               Gconcl_list.BIRO2.IRO.mp})
             · ec_close
             sim; ec_close
-        · ec_auto; ec_close
-      · ec_auto; ec_close
-    · ec_auto
+        · equiv_auto; ec_close
+      · equiv_auto; ec_close
+    · equiv_auto
   -- EC: + by proc; inline*; sp; if; auto; sp; if; auto=> />; smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
     · stmt_sp; stmt_if!
-      · ec_auto; ec_close
-      · ec_auto; ec_close
-    · ec_auto
+      · equiv_auto; ec_close
+      · equiv_auto; ec_close
+    · equiv_auto
   -- EC: proc.
   --     inline{1} 1; inline{2} 1; sp; if; auto=> /=.
   · equiv_proc
@@ -4027,7 +4027,7 @@ theorem rw_ideal_2 (m : VariableAssignment) :
     --     rcondt{1} 1; 1: auto.
     · stmt_inline{1} 0; stmt_inline{2} 0; stmt_sp
       stmt_rcondt{1} 1
-      · ec_auto
+      · hoare_auto
       -- EC: inline{1} 1; auto.
       stmt_inline{1} 0; stmt_wp
       -- EC: rcondf{2} 4; 1: auto.
@@ -4036,13 +4036,13 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       --     (the call does not write what the condition reads: the framed `hoare_call`)
       stmt_rcondf{2} 4
       · intro σ₁
-        stmt_wp; hoare_call (: True ==> True) / Log.m; ec_auto
+        stmt_wp; hoare_call (: True ==> True) / Log.m; hoare_auto
       -- EC: inline{2} 1; sp.
       --     rcondt{2} 1; 1: by auto; smt(divz_ge0 gt0_r size_ge0).
       stmt_inline{2} 0; stmt_sp
       stmt_rcondt{2} 1
       · intro σ₁
-        ec_auto; ec_progress
+        hoare_auto; ec_progress
         exact lt_of_le_of_lt ‹bounder ≤ _› (lt_of_lt_of_le
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _) ‹_ ≤ SHA3Indiff.limit›)
       -- EC: auto; call eq_IRO_RFWhile; auto=> />.
@@ -4055,17 +4055,17 @@ theorem rw_ideal_2 (m : VariableAssignment) :
       --     (the first port's `to_list_oget_of_list`, `lt_increase_counter`)
       stmt_wp
       equiv_call eq_IRO_RFWhile
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       · have hk : to_list (oget (of_list r₁)) = r₁ :=
           GaudisCrypt.SHA3.SHA3OSecurity.to_list_oget_of_list _ ‹size r₁ = size_out›
         rw [hk, ‹xk₂.2 = size_out›, List.append_nil]
         rfl
       · exact Int.add_one_le_of_lt (lt_of_le_of_lt ‹bounder₂ ≤ _›
           (GaudisCrypt.SHA3.SHA3OSecurity.lt_increase_counter _ _ _))
-    · ec_auto
+    · equiv_auto
   -- EC: + by move=> |>; smt(mem_empty).
   --     (`inv` of the empty maps)
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
   all_goals clear_decl_hyps; simp_all only [FMap.mem_empty]
 
 set_option maxHeartbeats 40000000 in
@@ -4105,28 +4105,28 @@ theorem rw_ideal (m : VariableAssignment) :
         stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
           · rw [FMap.get_set_sameE]; rfl
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹FMap.dom _ _›)
             rw [hv]; rfl
-      · ec_auto
+      · equiv_auto
     stmt_inline*; stmt_sp; stmt_wp
     stmt_if!
     · stmt_sp; stmt_wp
       stmt_if{1}
       · stmt_wp
         equiv_rnd (fun l => oget (of_list l))
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
         · rw [FMap.get_set_sameE]; rfl
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
         · obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹FMap.dom _ _›)
           rw [hv]; rfl
-    · ec_auto
+    · equiv_auto
   -- EC: + call(: ={glob SHA3Indiff.Simulator, glob SORO.Bounder, glob Counter, glob Log} /\
   --       RFList.m{1} = SORO.RO.RO.m{2}); auto.
   equiv_call (_ : ={Simulator.m, Simulator.mi, Simulator.paths, Gconcl_list.BIRO2.IRO.mp,
@@ -4173,26 +4173,26 @@ theorem rw_ideal (m : VariableAssignment) :
               stmt_if{1}
               · stmt_wp
                 equiv_rnd (fun l => oget (of_list l))
-                ec_auto; ec_progress
+                equiv_auto; ec_progress
                 · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
                 · rw [FMap.get_set_sameE]; rfl
               -- EC: by auto=> /> + + + <- /> <-; smt(dout_ll).
-              · ec_auto; ec_progress
+              · equiv_auto; ec_progress
                 · exact (is_lossless_iff_expected _).mp
                     GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
                 · obtain ⟨v, hv⟩ :=
                     Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp ‹RO_m₂.dom _›)
                   rw [hv]; rfl
-            · ec_auto; ec_close
+            · equiv_auto; ec_close
           · sim; ec_close
-        · ec_auto
-      · ec_auto
-    · ec_auto
+        · equiv_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: - by proc; inline*; sp; if; auto; sp; if; auto.
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - proc; inline*; sp; if; auto; sp; if; auto; sp; sim.
   --       if{1}.
   --       * rcondt{2} 2; auto.
@@ -4212,18 +4212,18 @@ theorem rw_ideal (m : VariableAssignment) :
       · stmt_sp; stmt_if{1}
         · stmt_wp
           equiv_rnd (fun l => oget (of_list l))
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           · exact GaudisCrypt.SHA3.SHA3OSecurity.Preimage.dlist_dout
           · rw [FMap.get_set_sameE]; rfl
-        · ec_auto; ec_progress
+        · equiv_auto; ec_progress
           · exact (is_lossless_iff_expected _).mp GaudisCrypt.SHA3.SHA3OSecurity.Params.dout_ll
           · have hd := ‹RO_m₂.dom xk₂.1›
             obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ((FMap.domE _ _).mp hd)
             rw [hv]; rfl
-      · ec_auto
-    · ec_auto
+      · equiv_auto
+    · equiv_auto
   -- EC: (the `auto` of `call(…); auto`)
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 /-- EC's `local lemma leq_ideal &m`. -/
 theorem leq_ideal (m : VariableAssignment) :
@@ -4277,7 +4277,7 @@ theorem rw_real (m : VariableAssignment) :
         equiv_conseq (: _ ==> ={z0, n})
         · ec_close
         sim
-      · ec_auto
+      · equiv_auto
     -- EC: inline*; sp; if; auto; swap{1} 9; auto; sp=> /=.
     --     by conseq(:_==>  ={m1, m2} /\ of_list (oget (Some (take n{1} z0{1}))) =
     --       of_list (oget (Some (take n{2} z0{2}))) /\ ={Perm.mi, Perm.m})=> //=; sim.
@@ -4291,7 +4291,7 @@ theorem rw_real (m : VariableAssignment) :
         equiv_conseq (: _ ==> ={z0, glob Perm})
         · ec_close
         sim
-      · ec_auto
+      · equiv_auto
   stmt_inline*
   stmt_sp
   -- EC: + call(: ={glob Perm} /\ Bounder.bounder{1} = Counter.c{2})=> //=.
@@ -4299,13 +4299,13 @@ theorem rw_real (m : VariableAssignment) :
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - by proc; inline*; sp; if; auto; 2:sim=> />; 1: smt().
   · equiv_proc; stmt_inline*; stmt_sp
     stmt_if!
-    · stmt_sp; stmt_if <;> ec_auto
-    · ec_auto
+    · stmt_sp; stmt_if! <;> equiv_auto
+    · equiv_auto
   -- EC: - proc; inline*; sp; if; auto; sp=> />.
   --       by conseq(:_==> ={z0, glob Perm})=> />; sim.
   · equiv_proc
@@ -4317,9 +4317,9 @@ theorem rw_real (m : VariableAssignment) :
       equiv_conseq (: _ ==> ={z0, glob Perm})
       · ec_close
       sim
-    · ec_auto
+    · equiv_auto
   -- EC: by auto; smt().
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 set_option maxHeartbeats 40000000 in
 -- one declaration: EC's restriction checks and the losslessness of `Dist_of_CollAdv(A)`
@@ -4351,7 +4351,7 @@ theorem Sponge_collision_resistant (m : VariableAssignment) :
     exact (add_le_add_iff_left _).mpr h2
   -- EC: + move=> F P Hp Hpi Hf; proc; inline*; sp; auto; call Hf; auto; call Hf; auto.
   · intro F P Hp Hpi Hf
-    phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+    phoare_proc; stmt_inline*; stmt_sp; stmt_wp
     --     (the adversary's call first: pHL `seq`, as in section `Preimage`)
     phoare_seq_lossless 1 : (True)
     -- EC: call(A_ll (DFSetSize(F)) P _ Hp Hpi); auto.

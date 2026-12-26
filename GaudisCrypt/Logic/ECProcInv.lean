@@ -39,7 +39,7 @@ The abstract procedure is one of
 Goals: the oracles' judgments, EC's `={arg} ∧ I ==> ={res} ∧ I` when the oracles' writes keep the
 region (`glob` of the modules, read off the goal's precondition), else with the region in them;
 then `pre`, EC's two implications (the goal's precondition gives the invariant, the invariant the
-postcondition), as one statement about no code, unless `ec_auto` closes it.
+postcondition), as one statement about no code, unless `equiv_auto` closes it.
 
 The same rules serve EC's `call (_ : I)` on such a procedure as the last statement:
 `equiv_call (_ : ={glob M, …} ∧ I)` (goals: the oracles' judgments, then the code before).
@@ -467,7 +467,8 @@ elab_rules (kind := equivProcInv) : tactic
     let mut out : Array MVarId := #[]
     for g in gs do
       if (← g.getTag) == `pre then
-        if let some g' ← ECProcInv.tryClose g (← `(tactic| (ec_auto; done))) then out := out.push g'
+        if let some g' ← ECProcInv.tryClose g (← `(tactic| (equiv_auto; done))) then
+          out := out.push g'
       else out := out.push g
     setGoals out.toList
 

@@ -2,6 +2,21 @@
 
 Read this as a lookup table. The forms below are schematic. Replace `P`, `Q`, `I`, `H`, procedure paths and positions with terms from the current goal. `{i}` denotes `{1}` or `{2}`. Use [proof construction](proofs.md) to choose a rule and diagnose its side goals.
 
+## Choose the spelling from the goal
+
+Read the **current** judgment after every step. A one-sided rule in an equivalence proof can generate a Hoare goal. Use the same column for `proc`, `call`, `seq`, `while`, `skip` and `auto` until the judgment changes. The arguments of each rule are described below.
+
+| EasyCrypt | `hoare` | `phoare` | `equiv` |
+| --- | --- | --- | --- |
+| `proc` | `hoare_proc` | `phoare_proc` | `equiv_proc` |
+| `call` | `hoare_call` | `phoare_call` | `equiv_call` |
+| `seq` | `hoare_seq` | `phoare_seq` | `equiv_seq` |
+| `while` | `hoare_while` | `phoare_while` | `equiv_while` |
+| `skip` | `hoare_skip` | `phoare_skip` | `equiv_skip` |
+| `auto` | `hoare_auto` | `phoare_auto` | `equiv_auto` |
+
+For `inline`, `wp`, `sp` and `if`, use the shared `stmt_` commands for all three judgments. A side selector such as `{2}` limits the step to that program. Once the goal is a logical formula, use the [logical closers](#goal-control-and-closers).
+
 ## Find the imports
 
 Most tactics live under `GaudisCrypt.Logic`. Start with the imports of a small working example. A parse error at a tactic can mean its syntax module is missing. Search the definition and its tests, for example `rg -n 'equiv_ecall' GaudisCrypt/Logic`. Import the defining module for specialized forms. Some names have several elaborators.
@@ -39,7 +54,7 @@ For notation inspect `GaudisCrypt.Syntax` modules `Syntax`, `Theory`, `ModuleVar
 
 | EasyCrypt | Gaudí | Details |
 | --- | --- | --- |
-| `inline*` | `stmt_inline*`, `stmt_inline*{i}`, `hoare_inline*`, `phoare_inline*` | Inspect introduced parameters and fresh local names |
+| `inline*` | `stmt_inline*`, `stmt_inline*{i}` | Inspect introduced parameters and fresh local names |
 | `inline{1} M.f N.g` | `stmt_inline{1} (M.f) (N.g)` | Use parentheses for paths. Named calls exposed by other inlinings are also eligible |
 | Individual parameter assignments | `stmt_split_params` | Use after inlining when EC counts separate assignments and Gaudí has a tuple assignment |
 | `sp`, `sp n m` | `stmt_sp`, `stmt_sp n m` | Propagate a deterministic prefix |
@@ -115,9 +130,14 @@ For a failure event charged inside nested oracle calls, see `SmartCounter/Gcol.l
 | Apply the next tactic to every generated goal | `t <;> u`. Lean's `t; u` continues on the first goal |
 | `1,3: t`, `2..-2: t`, `-1: t` | `on_goals 1, 3 => t`, `on_goals 2..-2 => t`, `on_goals -1 => t`. Focus the parent with a bullet first |
 | `last first`, `first last` | `rotate_right`, `rotate_left` |
-| `auto`, `skip` | `ec_auto`, `ec_skip`. Existing scripts also use `equiv_auto`, `hoare_auto`, `phoare_auto` |
+| `auto` on `hoare` or `equiv` | `hoare_auto` or `equiv_auto` from `GaudisCrypt.Logic.ECAuto` |
+| `auto` on `phoare` | `phoare_auto` from `GaudisCrypt.Logic.PHoareRnd`. At exact probability one, an event gives obligations for losslessness and the support. Other bounds use expectations. |
+| `auto` on a logical goal | `ec_close` from `GaudisCrypt.Logic.ECProgress`. For synchronized branches, `stmt_if! <;> equiv_auto` first proves guard agreement and then processes both programs. |
+| `skip` on empty code | `hoare_skip`, `phoare_skip` or `equiv_skip` according to the current judgment |
 | Introduce program values | `ec_values` then `rintro …`, or `ec_intros` |
 | Prepare a hand proof | `ec_prep`, then `obtain`, `refine`, `rw`, `simp` or arithmetic |
 | `progress`, `/#`, `smt(…)` | `ec_progress`, `ec_close`, `smt_close [h₁, h₂]` |
+
+When a proof destructures an argument with `move=> [a b]` and later uses `a` or `b`, use `ec_prep -splitPairs` to substitute the whole pair. The default `ec_prep` splits a pair equality into component equations and may replace the components by projections. Use `intros; ec_prep -splitPairs` when the remaining binders should be anonymous and the earlier components should retain their names.
 
 For `ec_region`, `ec_exists_module`, `ec_glob`, `ec_globs` and `ec_depends`, see [modules and access restrictions](modules.md). Use `ec_unfold M, N` to expand module abbreviations and composed functors, and `module_norm` to expose a procedure selected through a module view.

@@ -123,9 +123,9 @@ theorem rho_ct :
       equiv_call keccakRhoOffsets_ct
       stmt_wp
       equiv_call index_ct
-      ec_auto
-    ec_auto
-  equiv_auto
+      equiv_auto
+    equiv_auto
+  stmt_wp; equiv_skip; ec_close
 
 /-- `M.pi` leaks nothing about its state. -/
 theorem pi_ct :
@@ -137,12 +137,12 @@ theorem pi_ct :
     equiv_while (={x, y, leak, leak_cond, _b, leak_0, leak_cond_0, _b_0})
     · stmt_wp
       equiv_call index_ct
-      ec_auto
-    ec_auto
+      equiv_auto
+    equiv_auto
   stmt_wp
   equiv_while (={i, leak, leak_cond, _b})
-  · ec_auto
-  ec_auto
+  · equiv_auto
+  equiv_auto
 
 /-- `M.chi` leaks nothing about its state. -/
 theorem chi_ct :
@@ -152,7 +152,7 @@ theorem chi_ct :
   equiv_while (={y, leak, leak_cond, _b})
   · stmt_wp
     equiv_while (={x, y, leak, leak_cond, _b, leak_0, leak_cond_0, _b_0})
-    · ec_auto
+    · equiv_auto
     stmt_wp
     equiv_while (={x, y, leak, leak_cond, _b, leak_0, leak_cond_0, _b_0})
     · stmt_wp
@@ -161,9 +161,9 @@ theorem chi_ct :
       equiv_call index_ct
       stmt_wp
       equiv_call index_ct
-      ec_auto
-    ec_auto
-  equiv_auto
+      equiv_auto
+    equiv_auto
+  stmt_wp; equiv_skip; ec_close
 
 /-- `M.keccakP1600_round` leaks nothing about its state and constant. -/
 theorem keccakP1600_round_ct :
@@ -180,7 +180,7 @@ theorem keccakP1600_round_ct :
   equiv_call rho_ct
   stmt_wp
   equiv_call theta_ct
-  ec_auto
+  equiv_auto
 
 /-- **The permutation is constant time**: `M.__keccak_f1600_ref` leaks nothing about its state. -/
 theorem keccak_f1600_ref_ct :
@@ -191,10 +191,10 @@ theorem keccak_f1600_ref_ct :
   equiv_while (={round, leak, leak_cond, _b})
   · stmt_wp
     equiv_call keccakP1600_round_ct
-    ec_auto
+    equiv_auto
   stmt_wp
   equiv_call keccakRoundConstants_ct
-  ec_auto
+  equiv_auto
 
 set_option maxHeartbeats 4000000 in
 -- two loops and seven calls: the steps together exceed the default budget
@@ -215,7 +215,7 @@ theorem keccak_1600_ct :
     equiv_call xtr_full_block_ct
     stmt_wp
     equiv_call keccak_f1600_ref_ct
-    ec_auto
+    equiv_auto
   stmt_wp
   equiv_call add_final_block_ct
   stmt_wp
@@ -224,10 +224,10 @@ theorem keccak_1600_ct :
     equiv_call keccak_f1600_ref_ct
     stmt_wp
     equiv_call add_full_block_ct
-    ec_auto
+    equiv_auto
   stmt_wp
   equiv_call st0_ct
-  ec_auto
+  equiv_auto
 
 /-- **The exported function is constant time**: the leakage of `M.keccak_1600` depends on its
 pointers and lengths and on the rate it reads at the configuration pointer. -/
@@ -241,6 +241,6 @@ theorem keccak_1600_export_ct :
   equiv_proc
   stmt_wp
   equiv_call keccak_1600_ct
-  ec_auto
+  equiv_auto
 
 end GaudisCrypt.SHA3.Impl.Jasmin.Keccak_1600_ref_CT_proof

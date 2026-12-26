@@ -199,7 +199,7 @@ set_option ec.strict true
   `cdistr_expected_one`).  Left: a `conseq`'s postcondition closed by `ec_progress` (EC's `smt`
   with `dunifin_ll`) keeps `bdistr`'s mass: `lossless_simp`, `exact Handle0.bdistr_expected_one` (two
   places).
-* (GAP 3, fixed: after `sp`, `ec_auto`'s `skip` simplifies the reads through writes before it
+* (GAP 3, fixed: after `sp`, `hoare_auto`'s `skip` simplifies the reads through writes before it
   generalizes the reads, so a test's reads and the precondition's are the same values.)
 * In the side goals of `prefix_le1`, name the values introduced by `ec_prep` or
   use a hypothesis by type. Reconstructing reads can give `omega` distinct atoms
@@ -261,7 +261,7 @@ set_option ec.strict true
 * EC's `List` lemmas the scripts cite (`take0`, `size_take`, `nth_take`, `size_cat`, `last_nseq`,
   …) were missing or in the first port's files under other names: `Lib/EC/ListLemmas.lean`.
 
-The equivalences, including `ideal_equiv`, use the strict tactics `ec_auto`, `ec_close`,
+The equivalences, including `ideal_equiv`, use the strict tactics `equiv_auto`, `ec_close`,
 `ec_progress` and `ec_prep` from `Logic/ECAutoStrict.lean` and `Logic/ECProgress.lean`.
 -/
 
@@ -320,14 +320,14 @@ local macro "l3l4_round" : tactic => `(tactic| (
   hoare_while (§i < §n)
   · stmt_sp; stmt_if
     · stmt_sp; stmt_if
-      · ec_auto; hoare_while (§i < §n)
-        · ec_auto <;> ec_close
-        · ec_auto <;> ec_close
-      · ec_auto; hoare_while (§i < §n)
-        · ec_auto <;> ec_close
-        · ec_auto <;> ec_close
-    · ec_auto <;> ec_close
-  · ec_auto <;> ec_close))
+      · hoare_auto; hoare_while (§i < §n)
+        · hoare_auto <;> ec_close
+        · hoare_auto <;> ec_close
+      · hoare_auto; hoare_while (§i < §n)
+        · hoare_auto <;> ec_close
+        · hoare_auto <;> ec_close
+    · hoare_auto <;> ec_close
+  · hoare_auto <;> ec_close))
 
 set_option hygiene false in
 /-- EC's `auto` and `by while(i<n);auto;smt(parse_valid parse_gt0).`, the side goal of an `rcond`
@@ -335,10 +335,10 @@ on the last round of a sampling loop in `equiv_L3_L4`'s simulator oracle: the lo
 and `n` is positive (`parse_gt0`).  (No hygiene: `§i`, `§n` are the program's variables.) -/
 local macro "l3l4_i_lt_n" : tactic => `(tactic| (
   intro σ
-  (try ec_auto)
+  (try hoare_auto)
   hoare_while (§i < §n)
-  · ec_auto <;> ec_close
-  · ec_auto <;> smt_close [parse_valid, parse_gt0]))
+  · hoare_auto <;> ec_close
+  · hoare_auto <;> smt_close [parse_valid, parse_gt0]))
 
 set_option hygiene false in
 /-- EC's `smt(size_cat size_nseq)` on a guard of `equiv_sponge`'s split loops: the sizes of the
@@ -355,11 +355,11 @@ local macro "sponge_round" : tactic => `(tactic| (
   (try stmt_wp)
   hoare_while (§i < §n)
   · stmt_sp; stmt_if
-    · ec_auto; stmt_sp; hoare_while (§i < §n)
-      · ec_auto <;> ec_close
-      · ec_auto <;> ec_close
-    · ec_auto <;> ec_close
-  · ec_auto <;> ec_close))
+    · hoare_auto; stmt_sp; hoare_while (§i < §n)
+      · hoare_auto <;> ec_close
+      · hoare_auto <;> ec_close
+    · hoare_auto <;> ec_close
+  · hoare_auto <;> ec_close))
 
 set_option hygiene false in
 /-- EC's `by auto; while(i1 < size p1);auto;1:if;2:(sp;if);auto;smt(size_cat size_nseq size_ge0)`,
@@ -368,10 +368,10 @@ the side goal of the `rcondt`s on the last block of `format p (i + 1)` in `equiv
 empty.  (No hygiene: `§i1`, `§p1` are the program's variables.) -/
 local macro "sponge_last" : tactic => `(tactic| (
   intro σ
-  (try ec_auto)
+  (try hoare_auto)
   hoare_while (§i1 < size §p1)
-  · ec_auto <;> ec_close
-  · ec_auto <;> smt_close [size_format, size_ge0]))
+  · hoare_auto <;> ec_close
+  · hoare_auto <;> smt_close [size_format, size_ge0]))
 
 set_option hygiene false in
 /-- EC's `seq 1 : (i1 = size p1 - 1); 1:(auto; while(i1 < size p1);auto;1:if;2:(sp;if);auto;
@@ -382,9 +382,9 @@ local macro "sponge_last_seq" : tactic => `(tactic| (
   intro σ
   hoare_seq 1 : (§i1 = size §p1 - 1)
   · hoare_while (§i1 < size §p1)
-    · ec_auto <;> ec_close
-    · ec_auto <;> smt_close [size_format, size_ge0]
-  · ec_auto <;> ec_close))
+    · hoare_auto <;> ec_close
+    · hoare_auto <;> smt_close [size_format, size_ge0]
+  · hoare_auto <;> ec_close))
 
 set_option hygiene false in
 /-- EC's `by while(i<n);auto;2:smt();sp;if;auto;sp;if;auto.`, the side goal of each `rcond` on the
@@ -394,8 +394,8 @@ local macro "sponge_round_r" : tactic => `(tactic| (
   intro σ
   (try stmt_wp)
   hoare_while (§i < §n)
-  · ec_auto <;> ec_close
-  · ec_auto <;> ec_close))
+  · hoare_auto <;> ec_close
+  · hoare_auto <;> ec_close))
 
 /-- The bound of `concl` and `Real_Ideal`. -/
 noncomputable def bound : ℝ :=
@@ -516,7 +516,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       SLCommon.IdealIndif(IF, S, A(D)).main : ={glob D} ==> ={glob D, res} ] := by
   intro D _
   -- EC: proc;inline*;auto;sp.
-  equiv_proc; stmt_inline*; ec_auto; stmt_sp
+  equiv_proc; stmt_inline*; equiv_auto; stmt_sp
   -- EC: call(: ={glob IF, glob S, glob A} /\ SLCommon.C.c{1} <= C.c{1}
   --     /\ SLCommon.C.queries{1} <= F.RO.m{2});auto;last first.
   -- The rule already keeps glob D. A(D) adds the counter C. IF aliases F.RO,
@@ -526,11 +526,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   --     (EC's `last first`: the precondition is our last goal)
   -- EC: + proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if=>//=;2:auto=>/#.
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_rcondt{1} 1
-    · ec_auto; ec_close
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_rcondt{1} 1
+    · hoare_auto; ec_close
     stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: wp 7 6;conseq(:_==> ={y} /\ ={F.RO.m} /\ ={S.paths, S.mi, S.m}
     --     /\ SLCommon.C.queries{1} <= F.RO.m{2});1:smt().
     stmt_wp 7 6
@@ -539,25 +539,25 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     case post => ec_close
     -- EC: if;auto;smt(leq_add_nin).
     stmt_if!
-    all_goals ec_auto
+    all_goals equiv_auto
     -- Only the map equations matter here. Keep the module's restriction out of grind.
     clear_decl_hyps
     smt_close [leq_add_nin]
   -- EC: + by proc;inline*;sp;if;auto;sp;rcondt{1}1;1:auto=>/#;sp;if;auto;smt().
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_rcondt{1} 1
-    · ec_auto; ec_close
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_rcondt{1} 1
+    · hoare_auto; ec_close
     stmt_sp; stmt_if!
     --     (EC's `smt()`: nothing left after `auto`)
-    all_goals ec_auto
+    all_goals equiv_auto
   -- EC: proc;inline*;sp;if;auto;swap 6;auto;sp;if;auto;2:smt(size_ge0).
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if
-    · ec_auto
-    on_goals 2 => ec_auto
-    ec_auto; stmt_swap 6; ec_auto; stmt_sp; stmt_if
-    · ec_auto
-    on_goals 2 => (ec_auto; smt_close [size_ge0])
+    · ec_close
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_swap 6; equiv_auto; stmt_sp; stmt_if
+    · ec_close
+    on_goals 2 => (equiv_auto; smt_close [size_ge0])
     --     (EC's `auto` on the branch: nothing to do here)
     -- EC: case(0 < n{1});last first.
     equiv_case (0 < §n{1})
@@ -567,24 +567,24 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       stmt_sp; stmt_rcondf{1} 3
       on_goals 2 => stmt_rcondf{2} 4
       --     (EC's `by if;auto;if;auto` on the first: closed by `auto` already)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
       -- EC: if {1}; first last.
       --     + by auto=> |> &1 &2; smt(size_ge0).
       stmt_if{1}; rotate_left
       --     (GAP 2: EC's `auto` knows `r <$ dout` lossless; ours leaves `bdistr`'s mass, and
       --     `smt_close` with it as a hint fails on an unknown free variable: `simp` first.  EC's
       --     `smt` selects `domE`, `valid_spec` and `<=`'s definition itself)
-      · ec_auto
+      · equiv_auto
         smt_close [size_ge0, «<=», FMap.domE, valid_spec]
       -- EC: if {1}; first last.
       --     + by auto=> |> &1 &2; smt(prefix_ge0).
       stmt_if{1}; rotate_left
-      · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+      · equiv_auto; smt_close [SLCommon.Prefix.prefix_ge0]
       -- EC: by auto=> |> &1 &2; smt(prefix_ge0 get_setE).
       --     (EC's `smt` selects `<=`'s definition, `mem_set`, `domE`, `valid_spec`, the `oget` of a
       --     known key itself)
-      ec_auto
+      equiv_auto
       clear_decl_hyps
       smt_close [SLCommon.Prefix.prefix_ge0, FMap.get_setE, «<=», FMap.mem_set, FMap.domE,
         valid_spec, get_eq_some_oget]
@@ -598,11 +598,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     -- EC: * by while(i < n);auto;sp;if;auto;sp;if;auto;if;auto.
     --     * by while(i < n);auto;sp;if;auto;sp;if;auto;if;auto.
     · intro σ; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     · intro σ; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     -- EC: rcondf{1}8;2:rcondf{2}8;auto.
     stmt_rcondf{1} 8
     on_goals 2 => stmt_rcondf{2} 8
@@ -613,11 +613,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     * while(i < n);auto;2:smt();sp;if;auto;sp;if;auto;if;auto.
     --     (our `while` needs the loop last: `wp` over the unrolled round's head first)
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     -- EC: rcondf{1}8;2:rcondf{2}8;auto.
     --     * while(i < n);auto.
     --         by sp;if;auto;sp;if;auto;if;auto.
@@ -626,13 +626,13 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     stmt_rcondf{1} 8
     on_goals 2 => stmt_rcondf{2} 8
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     · intro σ; stmt_wp; hoare_while (§i < §n)
-      · ec_auto
-      · ec_auto
+      · hoare_auto
+      · hoare_auto
     --     (EC's `auto` on the judgment: the unrolled round's head, after the loops)
-    ec_auto
+    equiv_auto
     -- EC: conseq(:_==> ={b,lres,F.RO.m,S.paths,S.mi,S.m}
     --       /\ i{1} = n{1} - 1
     --       /\ SLCommon.C.c{1} <= C.c{1} + size bl{1} + i{1}
@@ -658,8 +658,8 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     -- EC: sp;rcondt{1}1;2:rcondt{2}1;1,2:auto;sp.
     · stmt_sp; stmt_rcondt{1} 1
       on_goals 2 => stmt_rcondt{2} 1
-      · ec_auto; ec_close
-      · ec_auto; ec_close
+      · hoare_auto; ec_close
+      · hoare_auto; ec_close
       stmt_sp
       -- EC: case((x0 \in F.RO.m){2});last first.
       --     (EC's `x0` of the right's inlined `F.RO.get` is our `x2`)
@@ -667,11 +667,11 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       rotate_left
       -- EC: * rcondt{2}2;1:auto;rcondt{1}1.
       · stmt_rcondt{2} 2
-        · ec_auto
+        · hoare_auto
         stmt_rcondt{1} 1
         -- EC: + auto => /> &hr iR 9?; apply leq_nin_dom => //.
         --       by rewrite -size_eq0 size_cat size_nseq; smt(size_ge0).
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           refine leq_nin_dom _ _ _ ‹«<=» _ _› (format_ne_nil (valid_spec _ ‹_›) _) ?_
           simp_all
         -- EC: rcondt{1}1;1:auto.
@@ -679,19 +679,19 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         --       have//= /#:= prefix_le1 bl{m} SLCommon.C.queries{hr} i h1 _.
         --       by rewrite domE h3.
         stmt_rcondt{1} 1
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
             ((FMap.domE _ _).mpr (by rw [‹FMap.get _ _ = some _›]; exact Option.some_ne_none _))
           simp only [Bool.and_eq_true, decide_eq_true_eq] at *
           omega
         -- EC: sp;rcondt{1}2;auto;progress.
         stmt_sp; stmt_rcondt{1} 2
-        · ec_auto; ec_close
+        · hoare_auto; ec_close
         --     - smt().
         --     - smt().
         --     - by rewrite!get_setE/=.
         --     (closed by `progress` already)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         --     - have//= /#:= prefix_le1 bl{2} SLCommon.C.queries{1} i_R H _.
         --       by rewrite domE H1.
         · have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
@@ -706,7 +706,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       --         have//= /#:= prefix_le1 bl{m} SLCommon.C.queries{hr} i h1 _.
       --         by rewrite domE h3.
       · stmt_rcondt{1} 1
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
             ((FMap.domE _ _).mpr (by rw [‹FMap.get _ _ = some _›]; exact Option.some_ne_none _))
           simp only [Bool.and_eq_true, decide_eq_true_eq] at *
@@ -714,13 +714,13 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         -- EC: sp;rcondf{1}2;2:rcondf{2}2;auto;progress.
         stmt_sp; stmt_rcondf{1} 2
         on_goals 2 => stmt_rcondf{2} 2
-        · ec_auto; ec_close
-        · ec_auto; ec_close
+        · hoare_auto; ec_close
+        · hoare_auto; ec_close
         --     - smt().
         --     - smt().
         --     - by rewrite!get_setE/=.
         --     (closed by `progress` already)
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         --     - have//= /#:= prefix_le1 bl{2} SLCommon.C.queries{1} i_R H _.
         --       by rewrite domE H1.
         · have h := prefix_le1 _ _ _ ‹(0:ℤ) ≤ _›
@@ -730,14 +730,14 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
         · exact leq_add_in _ _ _ ‹_› ‹_› _ ‹_› ‹_›
       -- EC: rcondf{2}2;auto;progress.
       stmt_rcondf{2} 2
-      · ec_auto
+      · hoare_auto
       --     - smt(size_cat size_nseq size_eq0 size_ge0).
       --     - smt().
       --     - smt().
       --     - by move: H11; rewrite domE; case: (SLCommon.C.queries{1}.[format bl{2} (i_R + 2)]).
       --     - smt().
       --     (two left after `progress`: the known entry's value, and its `oget`)
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       · simp only [Bool.not_false, decide_eq_true_eq] at *
         rw [‹«<=» _ _› _ (format_ne_nil (valid_spec _ ‹_›) _) ‹_›]
       · simp only [Bool.not_false, decide_eq_true_eq] at *
@@ -763,7 +763,7 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     -- EC: + rcondf{2}2;1:auto.
     --       sp;if{1}.
     · stmt_rcondf{2} 2
-      · ec_auto
+      · hoare_auto
       --     (EC's `sp`: nothing to do here)
       stmt_if{1}
       -- EC: - rcondt{1}1;1:auto;1:smt(prefix_ge0).
@@ -772,26 +772,26 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
       --       * smt(prefix_ge0).
       --       * smt(leq_add_in domE).
       · stmt_rcondt{1} 1
-        · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+        · hoare_auto; smt_close [SLCommon.Prefix.prefix_ge0]
         stmt_sp; stmt_rcondf{1} 2
-        · ec_auto; smt_close []
-        ec_auto; ec_progress
+        · hoare_auto; smt_close []
+        equiv_auto; ec_progress
         all_goals smt_close [FMap.get_setE, SLCommon.Prefix.prefix_ge0, leq_add_in, FMap.domE,
           «<=», FMap.mem_set, get_eq_some_oget, size_ge0, valid_spec]
       -- EC: auto;progress.
       --     - smt(domE).
       --     - smt(domE).
       --     - smt(size_ge0).
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       all_goals smt_close [FMap.domE, size_ge0, «<=», valid_spec, get_eq_some_oget]
     -- EC: rcondt {1} 1.
     --     + by auto=> |> &0 /#.
     stmt_rcondt{1} 1
-    · ec_auto; smt_close [«<=», FMap.domE, valid_spec]
+    · hoare_auto; smt_close [«<=», FMap.domE, valid_spec]
     -- EC: rcondt {1} 1.
     --     + by auto=> |> &0; smt(prefix_ge0).
     stmt_rcondt{1} 1
-    · ec_auto; smt_close [SLCommon.Prefix.prefix_ge0]
+    · hoare_auto; smt_close [SLCommon.Prefix.prefix_ge0]
     -- EC: sp;auto;progress.
     --     + by rewrite!get_setE/=.
     --     + smt(prefix_ge0).
@@ -799,12 +799,12 @@ theorem ideal_equiv : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     --     + by rewrite!get_setE/=.
     --     + smt(prefix_ge0).
     --     + exact leq_add_in.
-    stmt_sp; ec_auto; ec_progress
+    stmt_sp; equiv_auto; ec_progress
     all_goals smt_close [FMap.get_setE, SLCommon.Prefix.prefix_ge0, leq_add2, leq_add_in, «<=»,
       FMap.mem_set, FMap.domE, get_eq_some_oget, size_ge0, valid_spec]
   -- EC (the precondition, EC's `last first`): + progress.
   --   by move=>x;rewrite get_setE/=mem_set-mem_fdom fdom0 in_fset0//==>->.
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
   smt_close [FMap.get_setE, FMap.mem_set, FMap.mem_empty]
 
 -- EC's `local module IF'(F : F.RO) = { proc init = F.init  proc f (x) = { … } }`
@@ -862,70 +862,70 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob S, glob C, glob F.RO});auto.
   equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO})
-  on_goals 4 => ec_auto
+  on_goals 4 => equiv_auto
   -- EC: + proc;sp;if;auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     -- EC: call(: ={glob S,glob F.RO});auto.
     equiv_call (_ : ={S.m, S.mi, S.paths, SLCommon.F.RO.m})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: sp;if;auto;if;auto;sp.
     --     (EC's first `sp`: nothing to do here)
     stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_if!
+    on_goals 2 => equiv_auto
     --     (EC's `auto` on the branch: nothing to do here)
     stmt_sp
     -- EC: call(: ={glob F.RO});2:auto;2:smt().
     equiv_call (_ : ={glob SLCommon.F.RO})
-    on_goals 2 => (ec_auto; ec_close)
+    on_goals 2 => (equiv_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: inline F.LRO.sample;call(: ={glob IF});auto;progress.
     stmt_inline (SLCommon.F.LRO.sample)
     equiv_call (_ : ={glob IF})
-    ec_auto
+    equiv_auto
     -- EC: by while{1}(true)(n{1}-i{1});auto;smt().
     equiv_while{1} (True) ((§n{1} - §i{1}).toNat)
     · while_ll_phoare
       intro σ₂
-      ec_auto
+      phoare_auto
     · intro σ₂ k
-      ec_auto
-    ec_auto
+      hoare_auto
+    equiv_auto
   -- EC: + by proc;sim.
   · equiv_proc; sim
   -- EC: proc;sp;if;auto;sp;call(: ={glob IF,glob S});auto.
   equiv_proc; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto` on the branch: nothing to do here)
   stmt_sp
   equiv_call (_ : ={glob IF, glob S})
-  on_goals 2 => (ec_auto; ec_close)
+  on_goals 2 => (equiv_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: sp;if;auto.
   stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto` on the branch: nothing to do here)
   -- EC: while(={glob S,glob IF,lres,i,n,p,b}).
   equiv_while (={glob S, glob IF, lres, i, n, p, b})
   -- EC: + sp;if;auto.
   · stmt_sp; stmt_if!
-    on_goals 2 => (ec_auto; ec_close)
+    on_goals 2 => (equiv_auto; ec_close)
     --     (EC's `auto` on the branch: nothing to do here)
     -- EC: call(: ={glob IF});auto.
     equiv_call (_ : ={glob IF})
-    on_goals 2 => (ec_auto; ec_close)
+    on_goals 2 => (equiv_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: call(: ={glob IF});auto.
     equiv_call (_ : ={glob IF})
-    ec_auto
+    equiv_auto
     -- EC: conseq(:_==> true);auto.
     equiv_conseq (: _ ==> True)
     case post => ec_close
@@ -935,18 +935,18 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
     equiv_while{1} (True) ((§n{1} - §i{1}).toNat)
     · while_ll_phoare
       intro σ₂
-      ec_auto
+      phoare_auto
     · intro σ₂ k
-      ec_auto
-    ec_auto
+      hoare_auto
+    equiv_auto
   -- EC: call(: ={glob IF});auto.
   equiv_call (_ : ={glob IF})
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: call(: ={glob IF});auto.
   equiv_call (_ : ={glob IF})
-  ec_auto
+  equiv_auto
   -- EC: conseq(:_==> true);auto.
   equiv_conseq (: _ ==> True)
   case post => ec_close
@@ -956,10 +956,10 @@ theorem Ideal_equiv_valid : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_while{1} (True) ((§n{1} - §i{1}).toNat)
   · while_ll_phoare
     intro σ₂
-    ec_auto
+    phoare_auto
   · intro σ₂ k
-    ec_auto
-  ec_auto
+    hoare_auto
+  equiv_auto
 
 -- the oracles' three judgments, each through the inlined simulator and squeezing loop
 set_option maxHeartbeats 4000000 in
@@ -976,26 +976,26 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   equiv_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(: ={glob F.RO, glob S, glob C});auto.
   equiv_call (_ : ={glob SLCommon.F.RO, glob S, glob C})
-  on_goals 4 => ec_auto
+  on_goals 4 => equiv_auto
   -- EC: + proc;auto;sp;if;auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     -- EC: call(: ={glob F.RO, glob S});auto.
     equiv_call (_ : ={SLCommon.F.RO.m, S.m, S.mi, S.paths})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: if; [1,3:by auto]; sim 2 2;if; auto.
     stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     sim 2 2
     stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     -- EC: call(: ={glob F.RO});2:auto.
     equiv_call (_ : ={SLCommon.F.RO.m})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: by inline*;sp;wp 2 2;sim.
@@ -1005,16 +1005,16 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   · equiv_proc; sim
   -- EC: proc;sp;if;auto;sp.
   equiv_proc; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto` on the branch: nothing to do here)
   stmt_sp
   -- EC: call(: ={glob F.RO});auto;sp;if;auto;inline*;auto;sp.
   equiv_call (_ : ={SLCommon.F.RO.m})
-  on_goals 2 => (ec_auto; ec_close)
+  on_goals 2 => (equiv_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's two `auto`s on the branch: nothing to do here)
   stmt_inline*; stmt_sp
   -- EC: case(0 < n{1});last first.
@@ -1022,20 +1022,20 @@ theorem ideal_equiv2 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S}),
   rotate_left
   -- EC: + by rcondf{2}4;1:auto;rcondf{1}5;auto.
   · stmt_rcondf{2} 4
-    · ec_auto
+    · hoare_auto
     stmt_rcondf{1} 5
-    · ec_auto
-    ec_auto
+    · hoare_auto
+    equiv_auto
   -- EC: while(={lres,F.RO.m,i,n,p,b} /\ valid p{1} /\ 0 <= i{1} <= n{1}).
   equiv_while (={lres, SLCommon.F.RO.m, i, n, p, b} ∧ valid §p{1} ∧ 0 ≤ §i{1} ∧ §i{1} ≤ §n{1})
   -- EC: + sp;if;1:auto.
   · stmt_sp; stmt_if!
     --     - by auto;smt(parse_valid parseK formatK).
-    · ec_auto; ec_close
+    · equiv_auto; ec_close
     --     by auto;smt(parse_valid parseK formatK).
-    ec_auto; ec_close
+    equiv_auto; ec_close
   -- EC: by auto;smt(parse_valid parseK formatK).
-  ec_auto; ec_close
+  equiv_auto; ec_close
 
 module IF2 using (F : SLCommon.F.RO_T, F2 : F2.RO_T) : SLCommon.FUNCTIONALITY {
   proc init () : Unit {
@@ -1203,7 +1203,7 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   have hparse : ∀ q : List block, valid q = true → parse q = (q, 1) := fun q h =>
     parse_valid q (by simpa [valid] using h)
   -- EC: proc;inline*;auto;sp.
-  equiv_proc; stmt_inline*; ec_auto; stmt_sp
+  equiv_proc; stmt_inline*; equiv_auto; stmt_sp
   -- EC: call(: ={glob S, glob C} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto;first last.
   equiv_call (_ : ={glob S, glob C} ∧
     inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
@@ -1211,54 +1211,54 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   -- EC: + proc;sp;if;auto.
   --       by call(: ={glob S});auto;sim.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     equiv_call (_ : ={S.m, S.mi, S.paths})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc; sim
   -- EC: + proc;sp;if;auto;call(: inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto;sp.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={arg} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2} ==>
       ={res} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
-    on_goals 2 => (ec_auto; ec_close)
+    on_goals 2 => (equiv_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc; stmt_sp
     -- EC: inline*;if;auto;sp.
     stmt_inline*; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `auto`: nothing to do here)
     stmt_sp
     -- EC: rcondt{1}1;1:auto;1:smt(parse_valid parseK formatK).
-    stmt_rcondt{1} 1; on_goals 1 => ec_auto
+    stmt_rcondt{1} 1; on_goals 1 => hoare_auto
     -- EC: rcondt{2}1;1:auto;1:smt(parse_valid parseK formatK).
-    stmt_rcondt{2} 1; on_goals 1 => ec_auto
+    stmt_rcondt{2} 1; on_goals 1 => hoare_auto
     -- EC: rcondt{2}1;1:auto;1:smt(parse_valid parseK formatK);sp.
-    stmt_rcondt{2} 1; on_goals 1 => ec_auto
+    stmt_rcondt{2} 1; on_goals 1 => hoare_auto
     stmt_sp
     -- EC: rcondf{1}3;1:auto;1:smt(parse_valid parseK formatK);sp.
-    stmt_rcondf{1} 3; on_goals 1 => ec_auto
+    stmt_rcondf{1} 3; on_goals 1 => hoare_auto
     -- EC: rcondf{2}3;1:auto;1:smt(parse_valid parseK formatK);sp.
-    stmt_rcondf{2} 3; on_goals 1 => ec_auto
+    stmt_rcondf{2} 3; on_goals 1 => hoare_auto
     -- EC: rcondf{1}5;2:rcondf{2}5;
     --       1,2:by auto;smt(mem_set nseq0 cats0 parse_valid).
     stmt_rcondf{1} 5
     on_goals 2 => stmt_rcondf{2} 5
-    · ec_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
-    · ec_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+    · hoare_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+    · hoare_auto; smt_close [FMap.mem_set, format_one, parse_valid, valid]
     -- EC: case(0 < n{1});auto;last first.
     equiv_case (0 < §n{1})
     rotate_left
     -- EC: - rcondf{1}7;1:auto;rcondf{2}7;1:auto.
     · stmt_rcondf{1} 7
-      · ec_auto
+      · hoare_auto
       stmt_rcondf{2} 7
-      · ec_auto
+      · hoare_auto
       -- EC: by wp;rnd;auto;progress;smt(lemma1 nseq0 cats0 lemma2 incl_dom
       --       parse_valid parseK formatK in_fsetU).
-      stmt_wp; equiv_rnd; ec_auto; ec_progress
+      stmt_wp; equiv_rnd; equiv_auto; ec_progress
       --     (EC's `smt`, by hand: `parse_valid` on the valid `p`, then one lemma per goal)
       all_goals
         have hpv : parse x₂.1 = (x₂.1, 1) :=
@@ -1276,15 +1276,15 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
     -- EC: - sp;if;1,3:auto=>/#.
     · stmt_sp; stmt_if!
-      on_goals 2 => (ec_auto; ec_close)
+      on_goals 2 => (equiv_auto; ec_close)
       -- EC: sp;rcondt{2}1;1:auto;1:smt(parse_valid parseK formatK).
       stmt_sp; stmt_rcondt{2} 1
-      · ec_auto; smt_close [parse_valid, parseK, formatK, valid]
+      · hoare_auto; smt_close [parse_valid, parseK, formatK, valid]
       -- EC: conseq(:_==> ={b} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});1:progress=>/#.
       equiv_conseq (: _ ==> ={b} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
       case post => ec_close
       -- EC: auto=>/=.
-      ec_auto
+      equiv_auto
       -- EC: conseq(:_==> inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});progress.
       equiv_conseq (: _ ==> inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
       --     * by rewrite!get_setE//=.
@@ -1328,21 +1328,21 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
         -- EC: + by rcondf{1}2;2:rcondf{2}2;auto;smt(incl_dom lemma2).
         · stmt_rcondf{1} 2
           on_goals 2 => stmt_rcondf{2} 2
-          · ec_auto
-          · ec_auto; smt_close [incl_dom, inv_L_L3.lemma2]
-          ec_auto; ec_close
+          · hoare_auto
+          · hoare_auto; smt_close [incl_dom, inv_L_L3.lemma2]
+          equiv_auto; ec_close
         -- EC: by rcondt{1}2;2:rcondt{2}2;auto;smt(lemma2 incl_dom lemma1).
         stmt_rcondt{1} 2
         on_goals 2 => stmt_rcondt{2} 2
-        · ec_auto
+        · hoare_auto
         --     (EC's `smt`, by hand)
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           exact fun h => ‹¬ FMap.dom _ _› ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl h))
-        ec_auto; ec_prep
+        equiv_auto; ec_prep
         exact lemma1 _ _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› (by omega) ‹¬ FMap.dom m₁ _›
           fun h => ‹¬ FMap.dom m₁ _› ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl h))
       -- EC: by auto;smt(parseK).
-      ec_auto; smt_close [parseK, valid]
+      equiv_auto; smt_close [parseK, valid]
     -- EC: wp;rnd;wp 2 2.
     stmt_wp; equiv_rnd; stmt_wp 2 2
     -- EC: conseq(:_==> F.RO.m{1}.[p{1}] = F.RO.m{2}.[p{2}]
@@ -1360,13 +1360,13 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --     (EC's `smt`s by hand: `parse_valid` on the valid `p`, then the invariant's lemmas)
     · stmt_rcondf{1} 2
       on_goals 2 => stmt_rcondf{2} 2
-      · ec_auto
-      · ec_auto; ec_prep
+      · hoare_auto
+      · hoare_auto; ec_prep
         have hpv := hparse _ ‹valid _ = true›
         simp only [hpv] at *
         simpa using inv_L_L3.lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› one_pos
           ‹FMap.dom _ _›
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact inv_L_L3.get_valid ‹_› (by rw [hparse _ ‹valid x₂.1 = true›]; assumption)
     -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
     --     - move:H4;rewrite/format/=nseq0 !cats0 => p0_notin_ROm_m.
@@ -1378,12 +1378,12 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --       have[]add_maps h1 h2:=H1;smt(parse_valid formatK parseK incl_dom).
     stmt_rcondt{1} 2
     on_goals 2 => stmt_rcondt{2} 2
-    · ec_auto
-    · ec_auto; ec_prep
+    · hoare_auto
+    · hoare_auto; ec_prep
       have hpv := hparse _ ‹valid _ = true›
       simp only [hpv] at *
       exact fun h => ‹¬ FMap.dom _ _› ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl h))
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     all_goals
       have hpv := hparse _ ‹valid x₂.1 = true›
       simp only [hpv, format_one] at *
@@ -1397,20 +1397,20 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
   --       - smt(mem_empty).
   --       - smt(mem_empty).
   --     (the invariant on the empty maps: the old port's `inv_L_L3_empty`)
-  · ec_auto; ec_progress
+  · equiv_auto; ec_progress
     exact inv_L_L3_empty
   -- EC: proc;sp;if;auto;call(: ={glob S} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto.
   equiv_proc; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
-  ec_auto
+  on_goals 2 => equiv_auto
+  equiv_auto
   equiv_call (_ : ={S.m, S.mi, S.paths} ∧
     inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: if;1,3:auto.
   stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   -- EC: seq 1 1 : (={x, y1, S.paths, S.mi, S.m} /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});
   --     last first.
   equiv_seq 1 1 : (={x, y1, S.paths, S.mi, S.m} ∧
@@ -1422,12 +1422,12 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     sim
   -- EC: if;auto.
   stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto`: nothing to do here)
   -- EC: call(: inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});auto;sp;inline*.
   equiv_call (_ : ={arg} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2} ==>
     ={res} ∧ inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `call (: I)` opens the callees)
   equiv_proc; stmt_sp; stmt_inline*
   -- EC: if{2}.
@@ -1451,10 +1451,10 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       --     `get_valid`, `set_valid` of the old port)
       · stmt_rcondf{1} 2
         on_goals 2 => stmt_rcondf{2} 2
-        · ec_auto
-        · ec_auto; ec_prep
+        · hoare_auto
+        · hoare_auto; ec_prep
           simpa using (inv_L_L3.dom_valid ‹inv_L_L3 _ _ _› ‹valid _ = true›).mp ‹FMap.dom _ _›
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         exact congrArg _ (inv_L_L3.get_valid ‹_› ‹valid _ = true›)
       -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
       --     + smt(incl_dom lemma2).
@@ -1463,11 +1463,11 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       --       smt(parse_gt0 lemma2 incl_dom).
       stmt_rcondt{1} 2
       on_goals 2 => stmt_rcondt{2} 2
-      · ec_auto
-      · ec_auto; ec_prep
+      · hoare_auto
+      · hoare_auto; ec_prep
         exact fun h => ‹¬ FMap.dom _ _›
           ((inv_L_L3.dom_valid ‹inv_L_L3 _ _ _› ‹valid _ = true›).mpr h)
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact inv_L_L3.set_valid ‹_› ‹valid _ = true› _
     -- EC: conseq(:_==> inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});1:smt().
     equiv_conseq (: _ ==> inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
@@ -1482,11 +1482,11 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       -- EC: - by rcondf{1}2;2:rcondf{2}2;auto;smt(lemma2).
       · stmt_rcondf{1} 2
         on_goals 2 => stmt_rcondf{2} 2
-        · ec_auto
-        · ec_auto; ec_prep
+        · hoare_auto
+        · hoare_auto; ec_prep
           simpa using inv_L_L3.lemma2 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› (by omega)
             ‹FMap.dom _ _›
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
       -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
       --     - smt(incl_dom lemma1).
       --     - smt(incl_dom lemma1).
@@ -1495,14 +1495,14 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
       --     smt(incl_dom mem_join).
       stmt_rcondt{1} 2
       on_goals 2 => stmt_rcondt{2} 2
-      · ec_auto
-      · ec_auto; ec_prep
+      · hoare_auto
+      · hoare_auto; ec_prep
         exact fun h => ‹¬ FMap.dom _ _› ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl h))
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact lemma1 _ _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = true› (by omega) ‹¬ FMap.dom m₁ _›
         fun h => ‹¬ FMap.dom m₁ _› ((incl_dom _ _ _ _ ‹inv_L_L3 _ _ _›).mpr (Or.inl h))
     -- EC: auto;smt().
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
   -- EC: seq 1 1 : (={x,p,n} /\ parse x{1} = (p,n){1} /\ ! valid p{1}
   --       /\ inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});last first.
   equiv_seq 1 1 : (={x, p, n} ∧ parse §x{1} = (§p{1}, §n{1}) ∧ valid §p{1} = false ∧
@@ -1518,10 +1518,10 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --       have[]:=H1;smt(joinE incl_dom).
     · stmt_rcondf{1} 2
       on_goals 2 => stmt_rcondf{2} 2
-      · ec_auto
-      · ec_auto; ec_prep
+      · hoare_auto
+      · hoare_auto; ec_prep
         simpa using (inv_L_L3.dom_invalid ‹inv_L_L3 _ _ _› ‹valid _ = false›).mp ‹FMap.dom _ _›
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact congrArg _ (inv_L_L3.get_invalid ‹_› ‹valid _ = false›)
     -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
     --     * have[]:=H1;smt(incl_dom).
@@ -1529,11 +1529,11 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --     by rewrite(lemma3 _ _ _ _ rL H1 _ H2)H//=.
     stmt_rcondt{1} 2
     on_goals 2 => stmt_rcondt{2} 2
-    · ec_auto
-    · ec_auto; ec_prep
+    · hoare_auto
+    · hoare_auto; ec_prep
       exact fun h => ‹¬ FMap.dom _ _›
         ((inv_L_L3.dom_invalid ‹inv_L_L3 _ _ _› ‹valid _ = false›).mpr h)
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact lemma3 _ _ _ _ _ ‹inv_L_L3 _ _ _› ‹valid _ = false› ‹¬ FMap.dom m₁ _›
   -- EC: conseq(:_==> inv_L_L3 F.RO.m{1} F.RO.m{2} F2.RO.m{2});1:smt().
   equiv_conseq (: _ ==> inv_L_L3 §SLCommon.F.RO.m{1} §SLCommon.F.RO.m{2} §F2.RO.m{2})
@@ -1554,11 +1554,11 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --       smt().
     · stmt_rcondf{1} 2
       on_goals 2 => stmt_rcondf{2} 2
-      · ec_auto
-      · ec_auto; ec_prep
+      · hoare_auto
+      · hoare_auto; ec_prep
         simpa using (inv_L_L3.dom_invalid ‹inv_L_L3 _ _ _›
           (parse_not_valid _ ‹valid _ = false› _)).mp ‹FMap.dom _ _›
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
     -- EC: rcondt{1}2;2:rcondt{2}2;auto;progress.
     --     * smt(incl_dom lemma1).
     --     * smt().
@@ -1566,15 +1566,15 @@ theorem Ideal_equiv3 : ∀ (D <: DISTINGUISHER {-SLCommon.C, -C, -IF, -S, -F2.RO
     --       by have:= parse_not_valid x{2}; rewrite H1 /= H0 /= => h; exact/(h (i_R+1)).
     stmt_rcondt{1} 2
     on_goals 2 => stmt_rcondt{2} 2
-    · ec_auto
-    · ec_auto; ec_prep
+    · hoare_auto
+    · hoare_auto; ec_prep
       exact fun h => ‹¬ FMap.dom _ _› ((inv_L_L3.dom_invalid ‹inv_L_L3 _ _ _›
         (parse_not_valid _ ‹valid _ = false› _)).mpr h)
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact lemma3 _ _ _ _ _ ‹inv_L_L3 _ _ _› (parse_not_valid _ ‹valid _ = false› _)
       ‹¬ FMap.dom m₁ _›
   -- EC: auto;smt().
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
 
 -- (`SLCommon`'s primitive where `BlockSponge`'s distinguisher's is expected, `PC(S(Valid2(F)))`
 -- in `D2`: both are `Indifferentiability`'s at `state`, whose subtyping it is)
@@ -1685,49 +1685,49 @@ theorem equiv_L3_L4 :
   have hparse : ∀ q : List block, valid q = true → parse q = (q, 1) := fun q h =>
     parse_valid q (by simpa [valid] using h)
   -- EC: proc; inline*; auto; sp.
-  equiv_proc; stmt_inline*; ec_auto; stmt_sp
+  equiv_proc; stmt_inline*; equiv_auto; stmt_sp
   -- EC: call(: ={glob S, glob C, glob F.RO, glob F2.RO}); auto;first last.
   equiv_call (_ : ={glob S, glob C, glob SLCommon.F.RO, glob F2.RO})
-  on_goals 4 => ec_auto
+  on_goals 4 => equiv_auto
   rotate_left
   -- EC: + by proc; sim.
   · equiv_proc; sim
   -- EC: + proc; sp; if; auto; call(: ={glob F.RO, glob F2.RO}); auto; sp; if; auto; inline*; sp.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={SLCommon.F.RO.m, F2.RO.m})
-    on_goals 2 => (ec_auto; ec_close)
+    on_goals 2 => (equiv_auto; ec_close)
     --     (EC's `call (: I)` opens the callees)
     equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `auto`: nothing to do here)
     stmt_inline*; stmt_sp
     -- EC: rcondt{1}1; 1:(auto; smt(parse_valid parse_gt0)); sp.
-    stmt_rcondt{1} 1; on_goals 1 => ec_auto
+    stmt_rcondt{1} 1; on_goals 1 => hoare_auto
     --     (EC's `sp`: nothing to do here)
     -- EC: rcondt{1}1; 1:(auto; smt(parse_valid parse_gt0)); sp.
-    stmt_rcondt{1} 1; on_goals 1 => ec_auto
+    stmt_rcondt{1} 1; on_goals 1 => hoare_auto
     stmt_sp
     -- EC: rcondf{1}3; 1:(auto; smt(parse_valid parse_gt0)); sp.
-    stmt_rcondf{1} 3; on_goals 1 => ec_auto
+    stmt_rcondf{1} 3; on_goals 1 => hoare_auto
     --     (EC's `sp`: nothing to do here)
     -- EC: rcondt{2}1; 1:(auto; smt(parse_valid parse_gt0 parseK formatK)); sp; wp.
-    stmt_rcondt{2} 1; on_goals 1 => ec_auto
+    stmt_rcondt{2} 1; on_goals 1 => hoare_auto
     --     (EC's `sp`: nothing to do here)
     stmt_wp
     -- EC: if{2};sp.
     stmt_if{2} <;> stmt_sp
     -- EC: - rcondf{2}3; 1:(auto; smt(parse_valid parse_gt0)); sp.
     · stmt_rcondf{2} 3
-      · ec_auto
+      · hoare_auto
       --     (EC's `sp`: nothing to do here)
       -- EC: rcondf{1}8; 1:(auto; smt(parse_valid parse_gt0)); sp.
-      stmt_rcondf{1} 8; on_goals 1 => (ec_auto; ec_close)
+      stmt_rcondf{1} 8; on_goals 1 => (hoare_auto; ec_close)
       --     (EC's `sp`: nothing to do here)
       -- EC: rcondf{1}5; 1:(auto; smt(parse_valid parse_gt0 mem_set nseq0 cats0)); sp.
       stmt_rcondf{1} 5
-      · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+      · hoare_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
       --     (EC's `sp`: nothing to do here)
       -- EC: wp 4 2;rnd{1};wp 2 2.
       stmt_wp 4 2; equiv_rnd{1}; stmt_wp 2 2
@@ -1743,7 +1743,7 @@ theorem equiv_L3_L4 :
       sim
       smt_close [format_one, parse_valid, valid]
     -- EC: rcondt{2}1; 1:(auto; smt(parse_valid parse_gt0)); sp; wp.
-    stmt_rcondt{2} 1; on_goals 1 => ec_auto
+    stmt_rcondt{2} 1; on_goals 1 => hoare_auto
     stmt_sp
     --     (EC's `wp`: nothing to do here)
     -- EC: splitwhile{1} 8 : i + 1 < n.
@@ -1771,7 +1771,7 @@ theorem equiv_L3_L4 :
     rotate_left
     -- EC: - rcondf{1}5;1:auto;1:smt(mem_set nseq0 cats0 parse_valid).
     · stmt_rcondf{1} 5
-      · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
+      · hoare_auto; clear_decl_hyps; smt_close [FMap.mem_set, format_one, parse_valid, valid]
       -- EC: wp 4 2;rnd{1};wp 2 2.
       stmt_wp 4 2; equiv_rnd{1}; stmt_wp 2 2
       -- EC: conseq(:_==> ={F.RO.m} /\ r3{1} = r0{2} /\ x9{1} \in F.RO.m{1});
@@ -1783,15 +1783,15 @@ theorem equiv_L3_L4 :
         ec_progress
         all_goals smt_close [format_one, parse_valid, valid]
       -- EC: by auto;smt(parse_valid nseq0 cats0 mem_set).
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       smt_close [FMap.mem_set]
     -- EC: sp.
     stmt_sp
     -- EC: rcondt{1}1;1:auto;sp.
-    stmt_rcondt{1} 1; on_goals 1 => (ec_auto; ec_close)
+    stmt_rcondt{1} 1; on_goals 1 => (hoare_auto; ec_close)
     stmt_sp
     -- EC: rcondt{1}1;1:(auto;smt(parse_valid parseK formatK)).
-    stmt_rcondt{1} 1; on_goals 1 => (ec_auto; smt_close [parse_valid, parseK, formatK, valid])
+    stmt_rcondt{1} 1; on_goals 1 => (hoare_auto; smt_close [parse_valid, parseK, formatK, valid])
     -- EC: splitwhile{1} 1 : i1 + 1 < n1.
     stmt_splitwhile{1} 1 : §i1 + 1 < §n1
     -- EC: rcondt{1}2;1:auto.
@@ -1799,27 +1799,27 @@ theorem equiv_L3_L4 :
     stmt_rcondt{1} 2
     · intro σ₂
       hoare_while (§i1 < §n1)
-      · ec_auto
-      · ec_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
+      · hoare_auto
+      · hoare_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
     -- EC: rcondf{1}7;1:auto.
     --     - by while(i1 < n1);auto;smt(parse_gt0 parse_valid parseK formatK).
     stmt_rcondf{1} 7
     · intro σ₂
-      ec_auto
+      hoare_auto
       hoare_while (§i1 < §n1)
-      · ec_auto
-      · ec_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
+      · hoare_auto
+      · hoare_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
     -- EC: rcondf{1}9;1:auto.
     --     - conseq(:_==> i1 + 1 = n1);1:smt(mem_set parseK parse_valid formatK).
     --       by while(i1 + 1 <= n1);auto;smt(parse_gt0 parse_valid parseK formatK).
     stmt_rcondf{1} 9
     · intro σ₂
-      ec_auto
+      hoare_auto
       hoare_conseq (: _ ==> §i1 + 1 = §n1)
       case post => clear_decl_hyps; smt_close [FMap.mem_set, parseK, parse_valid, formatK]
       hoare_while (§i1 + 1 ≤ §n1)
-      · ec_auto
-      ec_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
+      · hoare_auto
+      hoare_auto; smt_close [parse_gt0, parse_valid, parseK, formatK]
     -- EC: wp 8 2;rnd{1};wp 6 2.
     stmt_wp 8 2; equiv_rnd{1}; stmt_wp 6 2
     -- EC: conseq(:_==> n1{1} = i{2} /\ ={F.RO.m} /\ i1{1} = n1{1}
@@ -1851,7 +1851,7 @@ theorem equiv_L3_L4 :
     rotate_left
     -- EC: - auto;smt(mem_set).
     --     (EC's `smt`, by hand: `j` is at most `i`, or the new key)
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       all_goals
         have hj : j ≤ i₁ ∨ j = i₁ + 1 := by omega
       · rcases hj with h | rfl
@@ -1886,16 +1886,16 @@ theorem equiv_L3_L4 :
     --     (the key of this round is among those already sampled: by hand)
     · while_ll_phoare
       intro σ₂
-      ec_auto
+      phoare_auto
     · intro σ₂ k
       stmt_sp; stmt_rcondf 2
-      · ec_auto; ec_prep
+      · hoare_auto; ec_prep
         simp only [Bool.and_eq_true, decide_eq_true_eq, Bool.not_false] at *
         apply_assumption; constructor <;> omega
-      ec_auto; ec_close
+      hoare_auto; ec_close
     -- EC: by auto;smt(parse_gt0 parseK formatK parse_valid).
     --     (EC's `smt`, by hand: `parseK` on the valid `p`, then arithmetic)
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     all_goals
       have hK : ∀ k : ℤ, 0 < k → parse (format p0₂ k) = (p0₂, k) := fun k hk =>
         parseK _ _ hk (by simpa [valid] using ‹valid p0₂ = true›)
@@ -1905,32 +1905,32 @@ theorem equiv_L3_L4 :
       | (apply_assumption; constructor <;> omega)
   -- EC: proc; sp; if; auto; call(: ={glob S, glob F.RO, glob F2.RO}); auto.
   equiv_proc; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
-  ec_auto
+  on_goals 2 => equiv_auto
+  equiv_auto
   equiv_call (_ : ={S.m, S.mi, S.paths, SLCommon.F.RO.m, F2.RO.m})
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: if; [1,3:by auto]; sim 1 1; if; auto; sim 2 2; sp.
   stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   sim 1 1
   stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto`: nothing to do here)
   stmt_sp
   -- EC: call(: ={glob F.RO, glob F2.RO});auto;last smt().
   equiv_call (_ : ={SLCommon.F.RO.m, F2.RO.m})
-  on_goals 2 => (ec_auto; ec_close)
+  on_goals 2 => (equiv_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: inline*;auto;sp.
-  stmt_inline*; ec_auto; stmt_sp
+  stmt_inline*; equiv_auto; stmt_sp
   -- EC: if;1:auto;1:smt().
   stmt_if; on_goals 1 => ec_close
   -- EC: + rcondf{2}1;1:(auto;smt(parse_valid parse_gt0)).
   · stmt_rcondf{2} 1
-    · ec_auto; ec_prep; exact parse_gt0 _
+    · hoare_auto; ec_prep; exact parse_gt0 _
     -- EC: splitwhile{1} 1 : i + 1 < n;splitwhile{2} 1 : i + 1 < n.
     stmt_splitwhile{1} 1 : §i + 1 < §n
     stmt_splitwhile{2} 1 : §i + 1 < §n
@@ -1951,10 +1951,10 @@ theorem equiv_L3_L4 :
     --       smt(parse_valid parse_gt0 parseK mem_set formatK).
     stmt_rcondf{1} 9
     · intro σ₂
-      ec_auto
+      hoare_auto
       hoare_while (§i + 1 ≤ §n)
-      · ec_auto
-      ec_auto; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
+      · hoare_auto
+      hoare_auto; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
     -- EC: wp 8 5;rnd{1};wp 6 5.
     stmt_wp 8 5; equiv_rnd{1}; stmt_wp 6 5
     -- EC: conseq(:_==> ={F.RO.m} /\ p{2} = x0{2});progress.
@@ -1975,7 +1975,7 @@ theorem equiv_L3_L4 :
       case post => ec_progress
       sim
     -- EC: auto;conseq(:_==> ={F.RO.m,i,n} /\ p{1} = p0{2} /\ i{1} + 1 = n{2});1:smt(formatK).
-    ec_auto
+    equiv_auto
     equiv_conseq (: _ ==> ={SLCommon.F.RO.m, i, n} ∧ §p{1} = §p0{2} ∧ §i{1} + 1 = §n{2})
     case post =>
       ec_progress
@@ -1983,14 +1983,14 @@ theorem equiv_L3_L4 :
     -- EC: by while(={F.RO.m,i,n} /\ p{1} = p0{2} /\ 0 <= i{1} /\ i{1} + 1 <= n{2});
     --       auto;smt(parse_gt0).
     equiv_while (={SLCommon.F.RO.m, i, n} ∧ §p{1} = §p0{2} ∧ 0 ≤ §i{1} ∧ §i{1} + 1 ≤ §n{2})
-    · ec_auto; ec_progress
-    ec_auto; ec_progress
+    · equiv_auto; ec_progress
+    equiv_auto; ec_progress
     · exact Int.add_one_le_iff.mpr (parse_gt0 _)
   -- EC: sp;rcondf{2}1;1:(auto;smt(parse_gt0)).
   --     (EC's `sp`: nothing to do here)
-  stmt_rcondf{2} 1; on_goals 1 => (ec_auto; ec_prep; exact parse_gt0 _)
+  stmt_rcondf{2} 1; on_goals 1 => (hoare_auto; ec_prep; exact parse_gt0 _)
   -- EC: rcondf{2}1;1:auto;1:smt(parseK formatK).
-  stmt_rcondf{2} 1; on_goals 1 => (ec_auto; ec_prep; rw [formatK]; omega)
+  stmt_rcondf{2} 1; on_goals 1 => (hoare_auto; ec_prep; rw [formatK]; omega)
   -- EC: splitwhile{1} 1 : i + 1 < n;splitwhile{2} 1 : i + 1 < n.
   stmt_splitwhile{1} 1 : §i + 1 < §n
   stmt_splitwhile{2} 1 : §i + 1 < §n
@@ -2011,10 +2011,10 @@ theorem equiv_L3_L4 :
   --       smt(parse_valid parse_gt0 parseK mem_set formatK).
   stmt_rcondf{1} 9
   · intro σ₂
-    ec_auto
+    hoare_auto
     hoare_while (§i + 1 ≤ §n)
-    · ec_auto
-    ec_auto; clear_decl_hyps; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
+    · hoare_auto
+    hoare_auto; clear_decl_hyps; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
   -- EC: wp 8 5;rnd{1};wp 6 5.
   stmt_wp 8 5; equiv_rnd{1}; stmt_wp 6 5
   -- EC: conseq(:_==> ={F2.RO.m} /\ format pp{2} n{2} = x3{2}).
@@ -2035,7 +2035,7 @@ theorem equiv_L3_L4 :
     case post => ec_progress
     sim
   -- EC: auto;conseq(:_==> ={F2.RO.m,i,n} /\ i{1} + 1 = n{2});1:smt(formatK).
-  ec_auto
+  equiv_auto
   equiv_conseq (: _ ==> ={F2.RO.m, i, n} ∧ §i{1} + 1 = §n{2})
   case post =>
     ec_progress
@@ -2043,8 +2043,8 @@ theorem equiv_L3_L4 :
   -- EC: by while(={F2.RO.m,i,n} /\ p{1} = pp{2} /\ 0 <= i{1} /\ i{1} + 1 <= n{2});
   --       auto;smt(parse_gt0 parseK formatK).
   equiv_while (={F2.RO.m, i, n} ∧ §p{1} = §pp{2} ∧ 0 ≤ §i{1} ∧ §i{1} + 1 ≤ §n{2})
-  · ec_auto; ec_progress
-  ec_auto; ec_progress
+  · equiv_auto; ec_progress
+  equiv_auto; ec_progress
   · rw [formatK]
   · exact Int.add_one_le_iff.mpr (parse_gt0 _)
 
@@ -2170,7 +2170,7 @@ theorem equiv_L4_ideal :
     rintro m1 m2 m3 m4 x i ⟨-, ⟨-, -, h3, -⟩, -, -⟩ h0 hi
     exact h3 _ _ _ (hpt x i h0 hi)
   -- EC: proc; inline*; auto; sp.
-  equiv_proc; stmt_inline*; ec_auto; stmt_sp
+  equiv_proc; stmt_inline*; equiv_auto; stmt_sp
   -- EC: call(: ={glob S, glob C}
   --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});
   --       auto; -1:(progress;split;smt(mem_empty in_fset0 emptyE)).
@@ -2178,21 +2178,21 @@ theorem equiv_L4_ideal :
     INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2})
   --     (the invariant on the empty maps: the old port's `INV_L4_ideal_empty`)
   on_goals 4 =>
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact INV_L4_ideal_empty
   -- EC: + proc;sp;if;auto;call(: ={glob S}
   --         /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2}); auto.
   · equiv_proc; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     equiv_call (_ : ={S.m, S.mi, S.paths} ∧
       INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: if;1,3:auto.
     stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     -- EC: seq 1 1 : (={y1, x, glob S}
     --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});
     --     last by conseq(:_==> ={y, glob S});progress;sim.
@@ -2204,23 +2204,23 @@ theorem equiv_L4_ideal :
       sim
     -- EC: if;auto;call(: INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});auto.
     stmt_if!
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `auto`: nothing to do here)
     equiv_call (_ : ={arg} ∧
         INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2} ==>
       ={res} ∧ INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2})
-    on_goals 2 => ec_auto
+    on_goals 2 => equiv_auto
     --     (EC's `call (: I)` opens the callees)
     equiv_proc
     -- EC: inline*;auto;sp;if;auto;1:smt(parseK parse_gt0 formatK);1:sp 0 4;2:sp 0 3.
-    stmt_inline*; ec_auto; stmt_sp
+    stmt_inline*; equiv_auto; stmt_sp
     stmt_if
     --     (EC's `smt(parseK parse_gt0 formatK)`, by hand: the right's query is `parse p` again)
     · ec_prep; simp_all only [Prod.mk.eta, formatK]
     -- EC: - rcondt{2}1;1:auto;1:smt(parseK parse_gt0 formatK).
-    · ec_auto; stmt_sp 0 4
+    · equiv_auto; stmt_sp 0 4
       stmt_rcondt{2} 1
-      · ec_auto; ec_prep; simp_all only [Prod.mk.eta, formatK]
+      · hoare_auto; ec_prep; simp_all only [Prod.mk.eta, formatK]
         exact ‹valid _ = true›
       -- EC: while(lres{1} = bs{2} /\ ={i,n} /\ x{2} = p0{1} /\ valid p0{1} /\ 0 <= i{1}
       --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});progress.
@@ -2235,11 +2235,11 @@ theorem equiv_L4_ideal :
         --     - smt().
         --     - exact lemma5.
         · stmt_rcondt{1} 2
-          · ec_auto; ec_prep
+          · hoare_auto; ec_prep
             refine fun h => ‹¬ FMap.dom _ (_, _)›
               ((hdom _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid _ = true› ?_).mpr h)
             assumption
-          ec_auto; ec_progress
+          equiv_auto; ec_progress
           exact lemma5 _ _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹¬ FMap.dom _ (_, _)› ‹0 ≤ n0₂›
             ‹valid x1₂ = true›
         -- EC: rcondf{1}2;auto;progress.
@@ -2247,24 +2247,24 @@ theorem equiv_L4_ideal :
         --     - have[]h1:=H1;have[]:=h1;smt(parseK).
         --     smt().
         stmt_rcondf{1} 2
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           simp only [Bool.not_false, decide_eq_true_eq] at *
           refine (hdom _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid _ = true› ?_).mp
             ‹FMap.dom _ (_, _)›
           assumption
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         rw [hget _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid x1₂ = true› ‹0 ≤ n0₂›]
       -- EC: by if{1};auto;smt(parseK parse_gt0 formatK).
       --     (EC's `smt`, by hand: the right's query is `parse p` again)
-      stmt_if{1} <;> (ec_auto; ec_progress)
+      stmt_if{1} <;> (equiv_auto; ec_progress)
       all_goals simp_all only [Prod.mk.eta, formatK] <;> first | omega | simp_all
     -- EC: rcondf{1}1;1:auto;1:smt(parse_gt0);sp.
-    ec_auto; stmt_sp 0 3
+    equiv_auto; stmt_sp 0 3
     stmt_rcondf{1} 1
-    · ec_auto; ec_prep; exact parse_gt0 _
+    · hoare_auto; ec_prep; exact parse_gt0 _
     stmt_sp
     -- EC: rcondt{2}1;1:auto.
-    stmt_rcondt{2} 1; on_goals 1 => ec_auto
+    stmt_rcondt{2} 1; on_goals 1 => hoare_auto
     -- EC: while(lres{1} = bs0{2} /\ (i,n,pp){1} = (i0,n0,x0){2}
     --       /\ (x0{2}, n0{2}) = parse (format q{2} k{2}) /\ ! valid x0{2} /\ 0 <= i{1}
     --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});progress.
@@ -2283,10 +2283,10 @@ theorem equiv_L4_ideal :
       --       - apply lemma5bis=>//=.
       --         rewrite(parse_twice _ _ _ H)/#.
       · stmt_rcondt{1} 2
-        · ec_auto; ec_prep
+        · hoare_auto; ec_prep
           refine fun h => ‹¬ FMap.dom _ (_, _)›
             ((hdom' _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ?_ ?_).mpr h) <;> assumption
-        ec_auto; ec_progress
+        equiv_auto; ec_progress
         exact lemma5bis _ _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹¬ FMap.dom _ (_, _)› ‹0 ≤ n2₂›
           ‹valid _ = false› (hpt _ _ ‹0 ≤ n2₂› ‹n2₂ < _›)
       -- EC: rcondf{1}2;auto;progress.
@@ -2296,16 +2296,16 @@ theorem equiv_L4_ideal :
       --     - have[]_ h1 _ _:=H2;have[]h'1 _:=h1;smt(parseK parse_twice).
       --     - smt().
       stmt_rcondf{1} 2
-      · ec_auto; ec_prep
+      · hoare_auto; ec_prep
         simp only [Bool.not_false, decide_eq_true_eq] at *
         refine (hdom' _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ?_ ?_).mp ‹FMap.dom _ (_, _)› <;>
           assumption
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       rw [hget' _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹0 ≤ n2₂› ‹n2₂ < _›]
     -- EC: by rcondf{1}1;auto;smt(parseK formatK).
     stmt_rcondf{1} 1
-    · ec_auto; ec_prep; rw [formatK]; omega
-    ec_auto; ec_progress
+    · hoare_auto; ec_prep; rw [formatK]; omega
+    equiv_auto; ec_progress
     all_goals simp_all only [Prod.mk.eta, formatK] <;> first
       | omega
       | (simp_all [formatK]; done)
@@ -2318,27 +2318,27 @@ theorem equiv_L4_ideal :
   -- EC: proc;sp;if;auto;call(: INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2}
   --       F2.RO.m{1} BIRO2.IRO.mp{2});auto.
   equiv_proc; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (EC's `auto`: nothing to do here)
   equiv_call (_ : ={arg} ∧
       INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2} ==>
     ={res} ∧ INV_L4_ideal §SLCommon.F.RO.m{1} §BIRO.IRO.mp{2} §F2.RO.m{1} §BIRO2.IRO.mp{2})
-  on_goals 2 => (ec_auto; ec_close)
+  on_goals 2 => (equiv_auto; ec_close)
   --     (EC's `call (: I)` opens the callees)
   equiv_proc
   -- EC: inline*;sp;if;auto;sp.
   stmt_inline*; stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
-  ec_auto; stmt_sp
+  on_goals 2 => equiv_auto
+  equiv_auto; stmt_sp
   -- EC: rcondt{1}1;1:auto;if{1};sp.
-  stmt_rcondt{1} 1; on_goals 1 => (ec_auto; ec_close)
+  stmt_rcondt{1} 1; on_goals 1 => (hoare_auto; ec_close)
   stmt_if{1} <;> stmt_sp
   -- EC: - by rcondf{1}1;2:rcondf{2}1;auto;smt().
   · stmt_rcondf{1} 1
     on_goals 2 => stmt_rcondf{2} 1
-    · ec_auto
-    · ec_auto
-    ec_auto
+    · hoare_auto
+    · hoare_auto
+    equiv_auto
   -- EC: while(lres{1} = bs{2} /\ ={i} /\ n0{1} = n{2} /\ x{2} = p0{1} /\ valid p0{1} /\ 0 <= i{1}
   --       /\ INV_L4_ideal F.RO.m{1} BIRO.IRO.mp{2} F2.RO.m{1} BIRO2.IRO.mp{2});progress.
   --     (the right's `x`, a `List block`, is written with its type: there is an `x` of another
@@ -2354,11 +2354,11 @@ theorem equiv_L4_ideal :
     --       - smt().
     --       - exact lemma5.
     · stmt_rcondt{1} 2
-      · ec_auto; ec_prep
+      · hoare_auto; ec_prep
         refine fun h => ‹¬ FMap.dom _ (_, _)›
           ((hdom _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid _ = true› ?_).mpr h)
         assumption
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       exact lemma5 _ _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹¬ FMap.dom _ (_, _)› ‹0 ≤ n0₂›
         ‹valid x0₂ = true›
     -- EC: rcondf{1}2;auto;progress.
@@ -2366,15 +2366,15 @@ theorem equiv_L4_ideal :
     --     - have[]h1:=H1;have[]:=h1;smt(parseK).
     --     smt().
     stmt_rcondf{1} 2
-    · ec_auto; ec_prep
+    · hoare_auto; ec_prep
       simp only [Bool.not_false, decide_eq_true_eq] at *
       refine (hdom _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid _ = true› ?_).mp
         ‹FMap.dom _ (_, _)›
       assumption
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     rw [hget _ _ _ _ _ _ ‹INV_L4_ideal _ _ _ _› ‹valid x0₂ = true› ‹0 ≤ n0₂›]
   --     (EC's `progress` on the loop's entry)
-  ec_auto
+  equiv_auto
 
 -- EC's `local module D5 (D : DISTINGUISHER) (F : F.RO) =
 --   D(FC(FValid(DSqueeze2(F, F2.RO))), PC(S(Last(DSqueeze2(F, F2.RO)))))`, with `S2(…)` for EC's
@@ -2434,7 +2434,7 @@ theorem equiv_ideal :
       Pr[ L2(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D2.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D2.distinguish D) fun _ => BitWord.dunifin_ll); equiv_auto
   -- EC: have->:Pr[IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main() @ &m : res] =
   --       Pr[L4(D,F.LRO,F2.LRO).distinguish() @ &m : res].
   --     + by rewrite eq_sym;byequiv(equiv_L4_ideal D)=>//=.
@@ -2458,11 +2458,11 @@ theorem equiv_ideal :
         Pr[ L4(D, SLCommon.F.LRO, F2.RO).distinguish () @ &m : §res ] := by
       --     (EC's first `sp`: nothing to do here)
       byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-      equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
+      equiv_call (SLCommon.F.FullEager.RO_LRO_D (D5.distinguish D) fun _ => BitWord.dunifin_ll); equiv_auto
     refine e5a.trans ?_
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (F2.FullEager.RO_LRO_D (D6.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (F2.FullEager.RO_LRO_D (D6.distinguish D) fun _ => BitWord.dunifin_ll); equiv_auto
   -- EC: have<-:Pr[L3(D, F.RO).distinguish() @ &m : res] =
   --       Pr[L4(D, F.RO, F2.RO).distinguish() @ &m : res].
   --     + by byequiv(equiv_L3_L4 D)=>//=.
@@ -2484,7 +2484,7 @@ theorem equiv_ideal :
       Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] := by
     --     (EC's first `sp`: nothing to do here)
     byequiv; equiv_proc; stmt_inline*; stmt_sp; stmt_wp
-    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D3.distinguish D) fun _ => BitWord.dunifin_ll); ec_auto
+    equiv_call (SLCommon.F.FullEager.RO_LRO_D (D3.distinguish D) fun _ => BitWord.dunifin_ll); equiv_auto
   -- EC: rewrite eq_sym.
   --     by byequiv(Ideal_equiv_valid D).
   have e9 : Pr[ L(D, SLCommon.F.LRO).distinguish () @ &m : §res ] =
@@ -2875,7 +2875,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
   --       + exact max_ge0.
   --       + by split=>//=;1:split;smt(mem_empty in_fset0 mem_set get_setE).
   --       by case:H2=>//=.
-  · ec_auto; ec_progress
+  · equiv_auto; ec_progress
     · exact SLCommon.max_ge0
     --     (the old port's `INV_Real_init`)
     · exact INV_Real_init
@@ -2884,18 +2884,18 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
   -- EC: + by proc;inline*;auto;sp;if;auto;sp;if;auto;
   --         smt(INV_Real_addm_mi INV_Real_incr supp_dexcepted).
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if!
-    all_goals ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_if!
+    all_goals equiv_auto
     all_goals ec_progress
     · exact INV_Real_incr _ _ _ _ _ (INV_Real_addm_mi _ _ _ _ _ _ _ ‹INV_Real _ _ _ _ _› ‹¬ _›
         (not_of_mem_support_dexcepted ‹_›))
     · exact INV_Real_incr _ _ _ _ _ ‹_›
   -- EC: + proc;inline*;auto;sp;if;auto;sp;if;auto;progress.
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if!
-    all_goals ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_if!
+    all_goals equiv_auto
     all_goals ec_progress
     --     + apply INV_Real_incr=>//=.
     --       apply INV_Real_addm_mi=>//=.
@@ -2914,12 +2914,12 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     · exact INV_Real_incr _ _ _ _ _ ‹_›
   -- EC: + proc;inline*;sp;if;auto.
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto
     -- EC: swap 6;wp;sp=>/=;if;auto;last by progress;split;case:H0=>//=;smt(size_ge0).
     stmt_swap 6; stmt_wp; stmt_sp; stmt_if!
     on_goals 2 =>
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
       exact ⟨by have := size_ge0 x0₂.1; omega, hm, hi⟩
     -- EC: conseq(: p{2} = bl{2} /\ n{2} = nb{2} /\ lres{2} = [] /\ b{2} = b0 /\
@@ -3089,7 +3089,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --       - smt().
       --       - smt().
       --     (four left after `progress`)
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact size_ge0 _
         · rw [take0]
           obtain ⟨-, ⟨h0, -⟩, -⟩ := ‹INV_Real _ _ _ _ _›
@@ -3107,7 +3107,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --     - smt(all_prefixes_of_INV_real domE take_take size_take).
       --     (two left after `progress`: the known prefix's entry, and the step at `i0`)
       stmt_if!
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         · exact FMap.get_some _ _ ‹_›
         --     - case(j < i0{2})=>hj;1:smt().
         --       have<<-/=:j = i0{2} by smt().
@@ -3130,7 +3130,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --     (the guard: the same state on both sides)
       stmt_sp; stmt_if
       · ec_prep; simp
-      all_goals ec_auto
+      all_goals equiv_auto
       all_goals ec_progress
       --     (the facts of the invariant, by their statements)
       all_goals
@@ -3230,9 +3230,9 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     on_goals 2 =>
       stmt_rcondf{1} 1
       on_goals 2 => stmt_rcondf{2} 1
-      · intro σ₂; ec_auto
-      · intro σ₁; ec_auto
-      ec_auto; smt_close []
+      · intro σ₂; hoare_auto
+      · intro σ₁; hoare_auto
+      equiv_auto; smt_close []
     -- EC: splitwhile{1} 1 : i + 1 < n;splitwhile{2} 1 : i + 1 < n.
     stmt_splitwhile{1} 1 : §i + 1 < §n
     stmt_splitwhile{2} 1 : §i + 1 < §n
@@ -3297,13 +3297,13 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       (§n{1}, §p{1}) = (§nb{1}, §bl{1}) ∧ 0 < §i{1} + 1 ∧ §i{1} + 1 ≤ §n{1} ∧ valid §p{1} ∧
       ∃ c2, (§SLCommon.Redo.prefixes{1}).get (format §p{1} (§i{1} + 1)) = some (§b{1}, c2))
     rotate_left
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       · exact ⟨sc₁, by rw [zero_add, format_one]; assumption⟩
     -- EC: sp;rcondt{1}1;2:rcondt{2}1;auto.
     stmt_sp; stmt_rcondt{1} 1
     on_goals 2 => stmt_rcondt{2} 1
-    · intro σ₂; ec_auto; ec_close
-    · intro σ₁; ec_auto; ec_close
+    · intro σ₂; hoare_auto; ec_close
+    · intro σ₁; hoare_auto; ec_close
     -- EC: sp.
     stmt_sp
     -- EC: splitwhile{1} 1 : i1 < size p1 - 1;splitwhile{2} 1 : i1 < size p1 - 1.
@@ -3357,7 +3357,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     rotate_left
     -- EC: + if;auto;progress.
     · stmt_if!
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         --     - by split;case:H3=>//=;smt().
         · obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
           exact ⟨by omega, hm, hi⟩
@@ -3374,7 +3374,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
       --     (the guard: the same state on both sides)
       stmt_sp; stmt_if
       · ec_prep; simp
-      all_goals ec_auto
+      all_goals equiv_auto
       all_goals ec_progress
       --     (EC's `rewrite nth_last take_size last_cat last_nseq addr0`, once for all the goals:
       --     the last block of `format p (i + 1)` is `b0`, and the permutation's argument the
@@ -3483,13 +3483,13 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --         smt(take_format size_ge0 size_eq0 valid_spec size_cat size_nseq).
     · stmt_rcondt{1} 1
       on_goals 2 => stmt_rcondt{2} 1
-      · intro σ₂; ec_auto; ec_prep
+      · intro σ₂; hoare_auto; ec_prep
         exact squeeze_known_tail ‹INV_Real _ _ _ _ _› ‹FMap.dom _ (format _ _)› ‹size _ ≤ _›
           (by ec_close)
-      · intro σ₁; ec_auto; ec_prep
+      · intro σ₁; hoare_auto; ec_prep
         exact squeeze_known_tail ‹INV_Real _ _ _ _ _› ‹FMap.dom _ (format _ _)› ‹size _ ≤ _›
           (by ec_close)
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       --       + smt().
       --       + smt(size_cat size_nseq).
       --       + have->:take (i1{2} + 1) (format bl{2} (i{2} + 1)) =
@@ -3546,7 +3546,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --     - exact size_ge0.
     --     - have[]_[]:=H;smt(domE take0).
     --     - smt(size_cat size_nseq).
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       · obtain ⟨h, hm, hi⟩ := ‹INV_Real _ _ _ _ _›
         exact ⟨by omega, hm, hi⟩
       · rw [FMap.domE, ‹prefixes₂.get (format bl₂ _) = some _›]
@@ -3565,10 +3565,10 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --       smt(take_format size_ge0 size_eq0 valid_spec size_cat size_nseq).
     stmt_rcondt{1} 1
     on_goals 2 => stmt_rcondt{2} 1
-    · intro σ₂; ec_auto; ec_prep
+    · intro σ₂; hoare_auto; ec_prep
       exact squeeze_known_head ‹INV_Real _ _ _ _ _› ‹FMap.dom _ (format _ _)›
         (by ec_close)
-    · intro σ₁; ec_auto; ec_prep
+    · intro σ₁; hoare_auto; ec_prep
       exact squeeze_known_head ‹INV_Real _ _ _ _ _› ‹FMap.dom _ (format _ _)›
         (by ec_close)
     --     - smt().
@@ -3580,7 +3580,7 @@ theorem equiv_sponge : ∀ (D <: DISTINGUISHER {-Perm, -SLCommon.Redo, -C, -SLCo
     --             take (i1{2} + 1) (format bl{2} i{2})
     --         by smt(take_cat take_le0 cats0).
     --       smt(all_prefixes_of_INV_real).
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     have hg : i1₂ < size p₂ := by ec_close
     have hk := squeeze_known_head (i := i₂) ‹INV_Real _ _ _ _ _› ‹FMap.dom prefixes₂ (format p₂ i₂)›
       hg
@@ -3688,7 +3688,7 @@ theorem squeeze_squeezeless :
   -- EC: + progress.
   --       + exact max_ge0.
   --       split=>//=;1:split=>//=;smt(get_setE mem_empty emptyE in_fset0 mem_set).
-  · ec_auto; ec_progress
+  · equiv_auto; ec_progress
     · exact SLCommon.max_ge0
     --     (the old port's `INV_Real_init`)
     · exact INV_Real_init
@@ -3696,9 +3696,9 @@ theorem squeeze_squeezeless :
   --       - by rewrite INV_Real_addm_mi;2..:smt(supp_dexcepted);split;case:H0=>//=;smt().
   --       - by split;case:H0=>//=;smt().
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if!
-    all_goals ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_if!
+    all_goals equiv_auto
     all_goals ec_progress
     · exact INV_Real_addm_mi _ _ _ _ _ _ _ (INV_Real_mono ‹_› (by omega)) ‹¬ _›
         (not_of_mem_support_dexcepted ‹_›)
@@ -3709,9 +3709,9 @@ theorem squeeze_squeezeless :
   --         case:H0;smt(invm_dom_rng invmC supp_dexcepted).
   --       - by split;case:H0=>//=;smt().
   · equiv_proc; stmt_inline*; stmt_sp; stmt_if!
-    on_goals 2 => ec_auto
-    ec_auto; stmt_sp; stmt_if!
-    all_goals ec_auto
+    on_goals 2 => equiv_auto
+    equiv_auto; stmt_sp; stmt_if!
+    all_goals equiv_auto
     all_goals ec_progress
     · obtain ⟨H_c, H_m_p, H_invm⟩ := ‹INV_Real _ _ _ _ _›
       apply INV_Real_addm_mi _ _ _ _ _ _ _ ⟨by omega, H_m_p, H_invm⟩
@@ -3724,11 +3724,11 @@ theorem squeeze_squeezeless :
   --       last by progress;split;case:H0=>//=;smt(size_ge0).
   equiv_proc; stmt_inline*
   stmt_sp; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   --     (the guard: EC's `valid` is `valid_block` by definition, ours its test)
-  ec_auto; stmt_sp; stmt_if!
+  equiv_auto; stmt_sp; stmt_if!
   on_goals 2 =>
-    ec_auto; ec_progress
+    equiv_auto; ec_progress
     exact INV_Real_mono ‹_› (by have := size_ge0 x0₂.1; omega)
   -- EC: conseq(: (exists (c_R : int),
   --         C.c{2} = c_R + size bl{2} + max (nb{2} - 1) 0 /\ xs{2} = bl{2} /\
@@ -3796,7 +3796,7 @@ theorem squeeze_squeezeless :
     --     + smt(size_ge0 size_eq0).
     --     + smt(size_ge0 size_eq0).
     --     + smt().
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       · exact size_ge0 _
       · rw [take0]
         obtain ⟨-, ⟨h0, -⟩, -⟩ := ‹INV_Real _ _ _ _ _›
@@ -3814,15 +3814,15 @@ theorem squeeze_squeezeless :
     --           rewrite H1=>//=[][][]->>->>.
     --           by rewrite nth_onth (onth_nth b0)//=;smt(domE).
     --         (and four more times, on the values; `INV_Real_known_step`)
-    · ec_auto; stmt_sp; stmt_rcondf{2} 1
-      · intro σ₁; ec_auto; ec_prep
+    · equiv_auto; stmt_sp; stmt_rcondf{2} 1
+      · intro σ₁; hoare_auto; ec_prep
         have hi : (0 : ℤ) ≤ _ ∧ (_ : ℤ) < size (_ : List block) := ⟨‹_›, ‹_›⟩
         have hk := INV_Real_known_step ‹INV_Real _ _ _ _ _› hi ‹FMap.dom _ (take _ _)›
           ‹_ = some _›
         rw [head_drop_nth _ _ _ hi, Bool.not_false, decide_eq_true_eq, FMap.domE, hk,
           ← FMap.domE]
         assumption
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       all_goals
         have hi : 0 ≤ i0₁ ∧ i0₁ < size p0₁ := ⟨by assumption, by assumption⟩
         have hk := INV_Real_known_step ‹INV_Real _ _ _ _ _› hi ‹FMap.dom prefixes₁ _›
@@ -3844,14 +3844,14 @@ theorem squeeze_squeezeless :
     -- EC: sp=>//=.
     --     if;auto;progress.
     --     (GAP 8: the guard, the same state on both sides)
-    ec_auto; stmt_sp; stmt_if
+    equiv_auto; stmt_sp; stmt_if
     · ec_prep
       have hi : 0 ≤ i0₁ ∧ i0₁ < size p0₁ := ⟨by assumption, by assumption⟩
       have h1 := ‹x1₁.1 = _›
       have h2 := ‹x1₁.2 = _›
       rw [head_drop_nth b0 p0₁ i0₁ hi, ← h1, ← h2]
       simp
-    all_goals ec_auto
+    all_goals equiv_auto
     all_goals ec_progress
     all_goals
       have hi : 0 ≤ i0₁ ∧ i0₁ < size p0₁ := ⟨by assumption, by assumption⟩
@@ -3919,9 +3919,9 @@ theorem squeeze_squeezeless :
   on_goals 2 =>
     stmt_rcondf{1} 1
     on_goals 2 => stmt_rcondf{2} 1
-    · intro σ₂; ec_auto
-    · intro σ₁; ec_auto
-    ec_auto
+    · intro σ₂; hoare_auto
+    · intro σ₁; hoare_auto
+    equiv_auto
   -- EC: splitwhile{1} 1 : i + 1 < n;splitwhile{2} 1 : i + 1 < n.
   stmt_splitwhile{1} 1 : §i + 1 < §n
   stmt_splitwhile{2} 1 : §i + 1 < §n
@@ -3964,14 +3964,14 @@ theorem squeeze_squeezeless :
     (§SLCommon.Redo.prefixes{1}).get (format §p{1} (§i{1} + 1)) = some (§sa{2}, §sc{2}))
   rotate_left
   -- EC: + auto;1:smt(nseq0 cats0).
-  · ec_auto; ec_progress
+  · equiv_auto; ec_progress
     rw [zero_add, format_one]
     assumption
   -- EC: sp;if;auto;sp.
   --     (the branch `!(i < n)` contradicts the split loop's guard)
   stmt_sp; stmt_if!
-  on_goals 2 => (ec_auto; ec_close)
-  ec_auto; stmt_sp
+  on_goals 2 => (equiv_auto; ec_close)
+  equiv_auto; stmt_sp
   -- EC: splitwhile{1}1: i1 < size p1 - 1.
   stmt_splitwhile{1} 1 : §i1 < size §p1 - 1
   -- EC: rcondt{1}2;2:rcondf{1}4;1,2:auto.
@@ -4006,15 +4006,15 @@ theorem squeeze_squeezeless :
     --         + move:H5;rewrite take_oversize;1:rewrite size_cat size_nseq ler_maxr/#.
     --           move=>H_dom;rewrite domE.
     --           by have<-:=lemma4 _ _ _ _ _ _ _ _ _ H3 H H2 H_dom;rewrite-domE.
-    · ec_auto; stmt_rcondf{2} 1
-      · intro σ₁; ec_auto; ec_prep
+    · equiv_auto; stmt_rcondf{2} 1
+      · intro σ₁; hoare_auto; ec_prep
         have hd := ‹FMap.dom _ (take _ _)›
         rw [take_format_full _ _ ‹(0 : ℤ) < _›] at hd
         have h4 := lemma4 _ _ _ _ _ _ _ _ _ ‹INV_Real _ _ _ _ _› ‹(0 : ℤ) < _› ‹_ = some _› hd
         rw [Bool.not_false, decide_eq_true_eq, FMap.domE]
         rw [FMap.domE, h4] at hd
         exact hd
-      ec_auto; ec_progress
+      equiv_auto; ec_progress
       all_goals
         have hd := ‹FMap.dom prefixes₁ (take _ _)›
         rw [take_format_full p₁ i₂ ‹0 < i₂›] at hd
@@ -4032,14 +4032,14 @@ theorem squeeze_squeezeless :
         exact FMap.get_some _ _ (by rw [FMap.domE, ← h4, ← FMap.domE]; exact hd)
     -- EC: sp;if;auto;progress.
     --     (GAP 8: the guard, the same state on both sides)
-    ec_auto; stmt_sp; stmt_if
+    equiv_auto; stmt_sp; stmt_if
     · ec_prep
       have h1 := ‹x2₁.1 = _›
       have h2 := ‹x2₁.2 = _›
       rw [nth_format_pad p₁ i₂ ‹0 < i₂›, xorw_b0] at h1
       rw [← h1, ← h2]
       simp
-    all_goals ec_auto
+    all_goals equiv_auto
     all_goals ec_progress
     --     + move:H6;rewrite nth_cat nth_nseq;1:smt(size_ge0).
     --       have->/=:!size p{1} + i{2} - 1 < size p{1} by smt().
@@ -4154,16 +4154,16 @@ theorem squeeze_squeezeless :
   · while_ll_phoare
     intro σ₂
     stmt_rcondt 1
-    · ec_auto; ec_prep
+    · hoare_auto; ec_prep
       exact squeeze_known ‹INV_Real _ _ _ _ _› ‹FMap.dom prefixes (format p i)› ‹0 < i›
         (by ec_close)
-    ec_auto
+    phoare_auto
   · intro σ₂ k
     stmt_rcondt 1
-    · ec_auto; ec_prep
+    · hoare_auto; ec_prep
       exact squeeze_known ‹INV_Real _ _ _ _ _› ‹FMap.dom prefixes (format p i)› ‹0 < i›
         (by ec_close)
-    ec_auto; ec_progress
+    hoare_auto; ec_progress
     exact FMap.get_some _ _ (squeeze_known ‹INV_Real _ _ _ _ _›
       ‹FMap.dom prefixes (format p i)› ‹0 < i› (by ec_close))
   -- EC: + progress.
@@ -4173,7 +4173,7 @@ theorem squeeze_squeezeless :
   --       + by rewrite take0;have[]_[]:=H1.
   --       + smt().
   --       + smt().
-  ec_auto; ec_progress
+  equiv_auto; ec_progress
   · rw [size_format]
     have := size_ge0 p₁
     omega
@@ -4254,7 +4254,7 @@ theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-R, -C}),
       islossless A(D, F, P0).distinguish := by
   intro F _ P0 _ H H0 H1
   -- EC: progress;proc;inline*;sp;wp.
-  phoare_proc; phoare_inline*; stmt_sp; stmt_wp
+  phoare_proc; stmt_inline*; stmt_sp; stmt_wp
   -- EC: call(:true);auto.
   --     + exact D_lossless.
   phoare_call (D_lossless(FC(DSqueeze(F)), PC(P0)) ?_ ?_ ?_)
@@ -4268,7 +4268,7 @@ theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-R, -C}),
     · phoare_auto; phoare_call H0; phoare_auto
     · phoare_auto
   -- EC: proc;inline*;sp;if;auto;sp;if;auto.
-  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; stmt_inline*; stmt_sp; stmt_if
     · stmt_sp; stmt_if
       -- EC: while(true)(n-i);auto.
       --     + by sp;if;auto;1:call H1;auto;smt().
@@ -4373,7 +4373,7 @@ permutation's sampling is lossless (`useful`).  `phoare_call` on an abstract mod
 for lossless oracles only, and here `Perm.f`, `Perm.fi` are lossless in every state (the first
 port's `P_f_ll`, `P_fi_ll`: a finite map missing a key misses a value).  So the call is EC's
 `call (: true)`, the oracles' proofs keep EC's steps without the invariant, and the calls of the
-permutation are not inlined: EC's `inline*` on the functionality's oracle is `phoare_inline 0`
+permutation are not inlined: EC's `inline*` on the functionality's oracle is `stmt_inline 0`
 (the sponge's call only), so that `call P_f_ll` applies to the permutation's calls. -/
 theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).main := by
   have p_ll : islossless Perm.f :=
@@ -4385,7 +4385,7 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
     rw [Indifferentiability.DPRIMITIVE.f.mk_simp]; exact P_f_ll
   -- EC: proc;inline*;auto;call(: invm Perm.m Perm.mi);2..:auto.
   --     + exact D_lossless.
-  phoare_proc; phoare_inline*; stmt_wp
+  phoare_proc; stmt_inline*; stmt_wp
   phoare_call (D_lossless(FC(Sponge(Perm)), PC(Perm)) ?_ ?_ ?_)
   · phoare_auto
   -- EC: + proc;inline*;sp;if;auto;sp;if;auto;progress.
@@ -4401,7 +4401,7 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
     · phoare_auto; phoare_call pi_ll; phoare_auto
     · phoare_auto
   -- EC: + proc;inline*;sp;if;auto;sp;if;auto.
-  · phoare_proc; phoare_inline 0; stmt_sp; stmt_if
+  · phoare_proc; stmt_inline 0; stmt_sp; stmt_if
     · stmt_sp; stmt_if
       -- EC: while(invm Perm.m Perm.mi)(n-i);auto.
       --     - sp;if;auto;2:smt();sp;if;auto;2:smt();progress.
@@ -4422,14 +4422,11 @@ theorem Real_lossless : islossless RealIndif(Sponge, Perm, DRestr(Neg_D(D))).mai
         --     smt(size_ge0 size_eq0).
         · phoare_while True ((size §xs).toNat)
           · intro z; stmt_wp; phoare_call pv_ll; phoare_auto
-            rintro σ xs sa sc ⟨-, hne, hz⟩
-            have hlt : (size (behead xs)).toNat < z := by
-              cases xs with
-              | nil => simp at hne
-              | cons a l => subst hz; simp [size, behead]
-            simp [hlt]
+            rintro xs ⟨hne, hz⟩
+            cases xs with
+            | nil => simp at hne
+            | cons a l => subst hz; simp [size, behead]
           · phoare_auto
-            smt_close
       · phoare_auto
     -- EC: smt(emptyE).
     · phoare_auto
@@ -4453,13 +4450,13 @@ islossless IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D))).main`. -/
 theorem Ideal_lossless :
     islossless IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D))).main := by
   -- EC: proc;inline*;auto;call(D_lossless (FC(BIRO.IRO)) (PC(SimLast(S, BIRO.IRO))) _ _ _);auto.
-  phoare_proc; phoare_inline*; stmt_wp
+  phoare_proc; stmt_inline*; stmt_wp
   phoare_call (D_lossless(FC(BIRO.IRO), PC(SimLast(S, BIRO.IRO))) ?_ ?_ ?_)
   · phoare_auto
   rotate_left 2
   -- EC: proc;inline*;sp;if;auto;sp;if;auto;while(true)(n-i);auto;2:smt().
   --     by sp;if;auto;smt(DBlock.dunifin_ll).
-  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; stmt_inline*; stmt_sp; stmt_if
     · stmt_wp; stmt_sp; stmt_if
       · phoare_while True ((§n - §i).toNat)
         · intro z; stmt_sp; stmt_if
@@ -4468,8 +4465,8 @@ theorem Ideal_lossless :
             simp [variant_decr hi hz]
           · phoare_auto
             rintro i n x1 n0 x0 mp ⟨⟨⟨hi, hz⟩, -⟩, -⟩
-            exact indicatorE_of (variant_decr hi hz)
-        · phoare_auto; smt_close
+            exact variant_decr hi hz
+        · phoare_auto
       · phoare_auto
     · phoare_auto
   -- EC: + proc;inline*;sp;if;auto;sp;if;auto;sp;if;auto;
@@ -4479,7 +4476,7 @@ theorem Ideal_lossless :
   --         by sp;if;auto;smt(DBlock.dunifin_ll).
   --       while(true)(n0-i0);auto;2:smt(DBlock.dunifin_ll DCapacity.dunifin_ll).
   --       by sp;if;auto;smt(DBlock.dunifin_ll).
-  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; stmt_inline*; stmt_sp; stmt_if
     · stmt_wp; stmt_sp; stmt_if
       · stmt_wp; stmt_if
         · stmt_sp; stmt_if
@@ -4492,8 +4489,8 @@ theorem Ideal_lossless :
                   simp [variant_decr hi hz]
                 · phoare_auto
                   rintro i n x3 n0 x2 mp ⟨⟨⟨hi, hz⟩, -⟩, -⟩
-                  exact indicatorE_of (variant_decr hi hz)
-              · phoare_auto; smt_close
+                  exact variant_decr hi hz
+              · phoare_auto
             · phoare_auto
           · stmt_sp; stmt_if
             · phoare_auto
@@ -4504,14 +4501,14 @@ theorem Ideal_lossless :
                   simp [variant_decr hi hz]
                 · phoare_auto
                   rintro i n x3 n0 x2 mp ⟨⟨⟨hi, hz⟩, -⟩, -⟩
-                  exact indicatorE_of (variant_decr hi hz)
-              · phoare_auto; smt_close
+                  exact variant_decr hi hz
+              · phoare_auto
             · phoare_auto
         · phoare_auto
       · phoare_auto
     · phoare_auto
   -- EC: + by proc;inline*;sp;if;auto;sp;if;auto;smt(DBlock.dunifin_ll DCapacity.dunifin_ll).
-  · phoare_proc; phoare_inline*; stmt_sp; stmt_if
+  · phoare_proc; stmt_inline*; stmt_sp; stmt_if
     · stmt_wp; stmt_sp; stmt_if
       · phoare_auto
       · phoare_auto
@@ -4541,7 +4538,7 @@ theorem neg_D_concl (m : VariableAssignment) :
   have eI : Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] =
       Pr[ Neg_main(IdealIndif(BIRO.IRO, SimLast(S), DRestr(Neg_D(D)))).main () @ &m :
         §res ] := by
-    byequiv; equiv_proc; stmt_inline*; ec_auto
+    byequiv; equiv_proc; stmt_inline*; equiv_auto
     equiv_conseq (: _ ==> §b0{1} = §b2{2})
     case post => ec_progress
     sim
@@ -4555,7 +4552,7 @@ theorem neg_D_concl (m : VariableAssignment) :
   --     + by byequiv=>//=;proc;inline*;auto;conseq(:_==> b0{1} = b2{2});progress;sim.
   have eR : Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] =
       Pr[ Neg_main(RealIndif(Sponge, Perm, DRestr(Neg_D(D)))).main () @ &m : §res ] := by
-    byequiv; equiv_proc; stmt_inline*; ec_auto
+    byequiv; equiv_proc; stmt_inline*; equiv_auto
     equiv_conseq (: _ ==> §b0{1} = §b2{2})
     case post => ec_progress
     sim
@@ -4782,7 +4779,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
       Pr[ L(D, IRO2.RO).distinguish () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=>//=; proc; inline*; auto.
-  byequiv; equiv_proc; stmt_inline*; ec_auto
+  byequiv; equiv_proc; stmt_inline*; equiv_auto
   -- EC: call (: ={BIRO.IRO.mp,C.c} /\ ={m,mi,paths}(S,Simulator) /\
   --         BIRO2.IRO.mp{1} = IRO2.RO.m{2} /\
   --         incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}); first last.
@@ -4795,12 +4792,12 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: + by proc; inline*; conseq=>/>; sim.
   · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by auto.
-  · ec_auto; ec_close
+  · equiv_auto; ec_close
   -- EC: proc; sp; if; auto.
   equiv_proc; stmt_sp; stmt_if!
   rotate_left
-  · ec_auto
-  ec_auto
+  · equiv_auto
+  equiv_auto
   -- EC: call(: ={BIRO.IRO.mp} /\ ={m,mi,paths}(S,Simulator) /\
   --         BIRO2.IRO.mp{1} = IRO2.RO.m{2} /\
   --         incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1});auto.
@@ -4808,12 +4805,12 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     §S.paths{1} = §Simulator.paths{2} ∧ §BIRO2.IRO.mp{1} = §IRO2.RO.m{2} ∧
     SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
   rotate_left
-  · ec_auto
+  · equiv_auto
   equiv_proc
   -- EC: if; 1,3: by auto.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: seq 1 1: (={BIRO.IRO.mp,y1,x} /\ ={m,mi,paths}(S,Simulator) /\
   --           BIRO2.IRO.mp{1} = IRO2.RO.m{2} /\
   --           incl Simulator.unvalid_map{2} BIRO2.IRO.mp{1}); last first.
@@ -4823,11 +4820,11 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     SLCommon.incl §Simulator.unvalid_map{2} §BIRO2.IRO.mp{1})
   rotate_left
   -- EC: - by conseq=>/>; auto.
-  · equiv_conseq />; ec_auto
+  · equiv_conseq />; equiv_auto
   -- EC: if; 1,3: by auto.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: inline*; sp; if; 1,2: auto.
   stmt_inline*; stmt_sp; stmt_if
   -- EC: - move=> /> &1 &2 h1 h2 bl n h3 h4 h5 h6 h7 h8.
@@ -4850,7 +4847,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
       have h2 := ‹(_ : List block) = (parse (rcons _ _)).1›
       rw [h1, h2, parse_format_of_eq_parse h]
     rotate_left
-    · ec_auto; ec_close
+    · equiv_auto; ec_close
     --   by conseq(:_ ==> ={bs, BIRO.IRO.mp})=> />; sim=> />; smt(parseK formatK).
     equiv_conseq (: _ ==> ={bs, BIRO.IRO.mp})
     · ec_close
@@ -4859,25 +4856,25 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: sp; rcondt{1} 1; 1: auto; if{2}; last first.
   stmt_sp
   stmt_rcondt{1} 1
-  · intro σ₂; ec_auto
+  · intro σ₂; hoare_auto
   stmt_if{2}
   rotate_left
   -- EC: + by rcondf{1} 1; auto; smt(parseK formatK).
   · stmt_rcondf{1} 1
-    · intro σ₂; ec_auto
+    · intro σ₂; hoare_auto
       ec_prep
       have h := parse_format_of_eq_parse ‹(_, _) = parse _›
       have h3 := ‹(_ : ℤ) = (parse (format _ _)).2›
       rw [h] at h3
       rw [h3]; assumption
-    ec_auto
+    equiv_auto
     ec_prep
     exact ⟨rfl, ‹SLCommon.incl _ _›⟩
   -- EC: sp; rcondf{2} 4; 1: auto.
   stmt_sp
   stmt_rcondf{2} 4
   · intro σ₁
-    ec_auto
+    hoare_auto
     -- EC: + conseq(:_ ==> (q,k-1) \in RO.m)=> />.
     hoare_conseq (: _ ==> FMap.dom §IRO2.RO.m (§q, §k - 1))
     case post => ec_close
@@ -4886,22 +4883,22 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     -- EC: rcondt 2; 1:(auto; while (i + 1 <= k); auto; smt()).
     stmt_rcondt 2
     · hoare_while (§i + 1 ≤ §k)
-      · ec_auto
-      · ec_auto; smt_close
+      · hoare_auto
+      · hoare_auto; smt_close
     -- EC: rcondf 7; 1:(auto; while (i + 1 <= k); auto; smt()).
     stmt_rcondf 7
-    · ec_auto
+    · hoare_auto
       hoare_while (§i + 1 ≤ §k)
-      · ec_auto
-      · ec_auto; smt_close
+      · hoare_auto
+      · hoare_auto; smt_close
     -- EC: seq 1 : (i + 1 = k).
     --     - by while(i + 1 <= k); auto; smt().
     hoare_seq 1 : (§i + 1 = §k)
     · hoare_while (§i + 1 ≤ §k)
-      · ec_auto
-      · ec_auto; smt_close
+      · hoare_auto
+      · hoare_auto; smt_close
     -- EC: by auto=> />; smt(mem_set).
-    · ec_auto; clear_decl_hyps; smt_close [FMap.mem_set]
+    · hoare_auto; clear_decl_hyps; smt_close [FMap.mem_set]
   -- EC: wp; rnd{2}; wp=> /=; conseq=> />.
   stmt_wp; equiv_rnd{2}; stmt_wp; equiv_conseq />
   -- EC: conseq(:_==> i{2} = k{2} /\
@@ -4932,13 +4929,13 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
     -- EC: if{1}; 2: rcondf{2} 2; 1: rcondt{2} 2; 1,3: auto.
     stmt_if{1}
     · stmt_rcondt{2} 2
-      · intro σ₁; ec_auto
+      · intro σ₁; hoare_auto
       -- EC: - by auto=> />; smt(incl_upd_nin).
-      ec_auto; smt_close [Handle0.incl_upd_nin]
+      equiv_auto; smt_close [Handle0.incl_upd_nin]
     · stmt_rcondf{2} 2
-      · intro σ₁; ec_auto
+      · intro σ₁; hoare_auto
       -- EC: by auto; smt(DBlock.dunifin_ll).
-      ec_auto
+      equiv_auto
   -- EC: auto=> /> &1 &2 h1 h2 [#] q_L k_L h3 h4 h5 h6 h7 h8 h9 h10;split.
   --     + have:= h1; rewrite -h3 => [#] />; have:= h4; rewrite -h2 => [#] />.
   --       have:= h5.
@@ -4946,7 +4943,7 @@ theorem equal1 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   --       have-> : k{2} = (parse (rcons p{1} (v{1} +^ x{2}.`1))).`2 by smt().
   --       by rewrite (formatK (rcons p{1} (v{1} +^ x{2}.`1)))=> [#] />; smt().
   --     smt().
-  ec_auto
+  equiv_auto
   ec_prep
   have h := parse_format_of_eq_parse ‹(_, _) = parse _›
   have h1 := ‹(_ : List block) = (parse (format _ _)).1›
@@ -4968,7 +4965,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
       Pr[ L(D, IRO2.LRO).distinguish () @ &m : §res ] := by
   intro D _ m
   -- EC: byequiv=>//=; proc; inline*; auto.
-  byequiv; equiv_proc; stmt_inline*; ec_auto
+  byequiv; equiv_proc; stmt_inline*; equiv_auto
   -- EC: call (: ={BIRO.IRO.mp,C.c,Simulator.m,Simulator.mi,Simulator.paths} /\
   --         Simulator.unvalid_map{1} = IRO2.RO.m{2}); first last.
   equiv_call (_ : ={BIRO.IRO.mp, C.c, Simulator.m, Simulator.mi, Simulator.paths} ∧
@@ -4979,23 +4976,23 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: + by proc; inline*; conseq=> />; sim.
   · equiv_proc; stmt_inline*; equiv_conseq />; sim
   -- EC: + by auto=> />.
-  · ec_auto
+  · equiv_auto
   -- EC: proc; sp; if; auto.
   equiv_proc; stmt_sp; stmt_if!
   rotate_left
-  · ec_auto
-  ec_auto
+  · equiv_auto
+  equiv_auto
   -- EC: call(: ={BIRO.IRO.mp,Simulator.m,Simulator.mi,Simulator.paths} /\
   --         Simulator.unvalid_map{1} = IRO2.RO.m{2}); auto.
   equiv_call (_ : ={BIRO.IRO.mp, Simulator.m, Simulator.mi, Simulator.paths} ∧
     §Simulator.unvalid_map{1} = §IRO2.RO.m{2})
   rotate_left
-  · ec_auto
+  · equiv_auto
   equiv_proc
   -- EC: if; 1,3: auto.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   -- EC: seq 1 1: (={y1,x, BIRO.IRO.mp, Simulator.m, Simulator.mi, Simulator.paths} /\
   --       Simulator.unvalid_map{1} = RO.m{2}); 2: by (conseq=> />; sim).
   equiv_seq 1 1 : (={y1, x, BIRO.IRO.mp, Simulator.m, Simulator.mi, Simulator.paths} ∧
@@ -5005,7 +5002,7 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: if; 1,3: auto; sp.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   stmt_sp
   -- EC: conseq=> />.
   --     conseq(: ={q, k, BIRO.IRO.mp} /\ Simulator.unvalid_map{1} = RO.m{2} ==> _)=> />.
@@ -5019,24 +5016,24 @@ theorem equal2 : ∀ (D <: DISTINGUISHER {-Simulator, -SLCommon.F.RO, -BIRO.IRO,
   -- EC: if; 1,3: auto; sp.
   stmt_if!
   rotate_left
-  · ec_auto
+  · equiv_auto
   stmt_sp
   -- EC: swap{2} 4; while{2}((i<=k){2})(k{2}-i{2}); 1: by (auto; smt()).
   stmt_swap{2} 4
   equiv_while{2} (§i{2} ≤ §k{2}) ((§k{2} - §i{2}).toNat)
   · while_ll_phoare
     intro σ₁
-    ec_auto
+    phoare_auto
   · intro σ₁ z
-    ec_auto
+    hoare_auto
   -- EC: by sp; if{1}; 2: rcondf{2} 2; 1: rcondt{2} 2; auto; smt(DBlock.dunifin_ll).
   stmt_sp; stmt_if{1}
   · stmt_rcondt{2} 2
-    · intro σ₁; ec_auto
-    ec_auto; ec_close
+    · intro σ₁; hoare_auto
+    equiv_auto; ec_close
   · stmt_rcondf{2} 2
-    · intro σ₁; ec_auto
-    ec_auto; ec_close
+    · intro σ₁; hoare_auto
+    equiv_auto; ec_close
 
 set_option maxHeartbeats 4000000 in
 -- `RO_LRO_D`'s side conditions on the game's modules (`ec_module`, `fp_disjoint`)

@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.ECWhileRel
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECClose
@@ -50,7 +51,7 @@ example : equiv[ ={x} ==> §w{2} = §x{1} ] {
   equiv_while{2} (§w{2} = §z{2} ∧ §i{2} ≤ 3) (3 - §i{2})
   · while_ll_phoare
     intro σ₁
-    ec_auto
+    phoare_auto
   · intro σ₁ k
     hoare_auto
     ec_close

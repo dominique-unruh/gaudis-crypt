@@ -96,12 +96,12 @@ example : hoare[ Game(A).main : True ==> 0 < §count ] := by
   hoare_proc
   hoare_call (: 0 < §count)
   · trace_state
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · trace_state
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · trace_state
-    hoare_proc; ec_auto
-  · ec_auto
+    hoare_proc; hoare_auto
+  · hoare_auto
 
 end
 
@@ -125,16 +125,16 @@ example : hoare[ Game3(A).main : True ==> 0 < §count ] := by
   hoare_proc
   hoare_call (: 0 < §count)
   · show hoareProc _ (Third.t1 T3).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Third.t2 T3).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Reader.read R).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.inc C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.reset C).procedure _
-    hoare_proc; ec_auto
-  · ec_auto
+    hoare_proc; hoare_auto
+  · hoare_auto
 
 end
 
@@ -158,10 +158,10 @@ example : hoare[ Game1(A).main : True ==> 0 < §count ] := by
   hoare_proc
   hoare_call (: 0 < §count)
   · show hoareProc _ (Counter.inc C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.reset C).procedure _
-    hoare_proc; ec_auto
-  · ec_auto
+    hoare_proc; hoare_auto
+  · hoare_auto
 
 end
 
@@ -192,12 +192,12 @@ example : hoare[ GameG(A).main : True ==> 0 < §count ] := by
   hoare_proc
   hoare_call (: 0 < §count)
   · show hoareProc _ (Reader.read R).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.inc C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.reset C).procedure _
-    hoare_proc; ec_auto
-  · ec_auto
+    hoare_proc; hoare_auto
+  · hoare_auto
 
 end
 
@@ -225,15 +225,15 @@ example : hoare[ Game2(A).main : True ==> 0 < §count ] := by
   hoare_proc
   hoare_call (: 0 < §count)
   · show hoareProc _ (Counter.inc C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.reset C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   hoare_call (: 0 < §count)
   · show hoareProc _ (Counter.inc C).procedure _
-    hoare_proc; ec_auto
+    hoare_proc; hoare_auto
   · show hoareProc _ (Counter.reset C).procedure _
-    hoare_proc; ec_auto
-  · ec_auto
+    hoare_proc; hoare_auto
+  · hoare_auto
 
 end
 

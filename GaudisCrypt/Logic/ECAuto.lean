@@ -1,18 +1,22 @@
 import GaudisCrypt.Logic.ECSim
-import GaudisCrypt.Logic.PHoareWp
+import GaudisCrypt.Logic.ReadNorm
+import GaudisCrypt.Logic.StateEq
 import GaudisCrypt.Logic.GlobWrites
 import GaudisCrypt.Logic.ECLossless
 import GaudisCrypt.Logic.ECTrivial
 import GaudisCrypt.Logic.ScriptLookahead
 
 /-!
-# EasyCrypt's `auto` and `rnd` steps for `hoare` and `phoare`
+# Judgment-specific automation
 
-    phoare_auto, hoare_auto   -- EC's `auto`: wp over the code back to the last call, then `skip`
+* `hoare_auto` and `equiv_auto` run backwards over the code, then use the same
+  strict `ec_skip` and closing steps. A call or loop leaves a program judgment.
+* `phoare_auto` shares unary weakest preconditions with `hoare_auto`. The expectation
+  path shares the strict finish. `PHoareRnd` handles events at exact probability
+  one using the event rules.
+* For a logical goal, use `ec_close` from `ECProgress`.
 
-Our `phoare` is computed by wp, samplings included (exact averages), so EC's `rnd` steps on a
-`phoare` goal become, once `phoare_auto` has gone through the code, steps on an expectation
-`d.expected f ≤ r` left by a sampling:
+The following tactics work on expectations left by a sampling:
 
     rnd_pred1 v    -- EC's `rnd (pred1 v)`: `f a ≤ [v = a]`, bounded by `d {v}`
     rnd_bound      -- EC's `rnd` with a lossless distribution: `f a ≤ r` for every `a`
@@ -152,22 +156,10 @@ def splitPairReads (g : MVarId) : MetaM MVarId := do
   try Judgment.simpArg g 0 [``Lens.pair, ``eval_lens_global] []
   catch _ => s.restore; return g
 
-/-- `hoare_skip` with the goal beta-reduced first (as `phoare_skip` does), so that the reads are
-generalized to plain variables. -/
-def hoareSkipGen (g : MVarId) : MetaM MVarId := do
-  let gs ← g.apply (← mkConstWithFreshMVarLevels ``hoare_skip_of_imp)
-  let [g] := gs | throwError "hoare_auto: `hoare_skip_of_imp` left {gs.length} goals"
-  let g ← g.withContext do
-    g.replaceTargetDefEq (← Core.betaReduce (← instantiateMVars (← g.getType)))
-  -- the reads through writes first (`sp`'s `∃ v, P (x.set v σ)`): reads of `σ` then, generalized
-  -- with the postcondition's (else they stay reads of `σ` unrelated to the generalized values)
-  let g ← g.withContext do
-    let ty ← instantiateMVars (← g.getType)
-    try
-      let r ← Judgment.simpWithNames PRHLWp.relSimpDecls [] ty
-      applySimpResultToTarget g ty r
-    catch _ => pure g
-  TacticMisc.generalizeReadsOr "hoare_auto" g
+/-- Hoare and probabilistic Hoare statements use the same backwards traversal.
+The registered rules determine how to handle a sampling. -/
+def wpUnary : TacticM Unit :=
+  liftMetaTactic1 fun g => some <$> (wpAll g >>= splitPairReads)
 
 end ECAuto
 
@@ -183,65 +175,94 @@ is a substitution, the clone's code samples from `v`). -/
 macro "lossless_simp" : tactic => `(tactic|
   simp (config := Lean.Meta.Simp.neutralConfig) only [clone_distr, ec_lossless])
 
-open Lean Elab Tactic ECAuto in
-/-- **EC's `auto`** on a `phoare` statement judgment: wp back to the last call, then `skip` if
-the code is used up, the trivial goals (`1 = 1`) closed. -/
-elab "phoare_auto" : tactic => do
-  liftMetaTactic1 fun g => do return some (← splitPairReads (← wpAll g))
+namespace ECAuto
+
+open Lean Meta Elab Tactic
+
+/-- Check the judgment before any program transformation. One-sided rules can leave
+an outer memory binder. -/
+def requireJudgment (tac : String) (expected : Name) : TacticM Unit := do
+  evalTactic (← `(tactic| intros))
+  let ty := (← instantiateMVars (← (← getMainGoal).getType)).cleanupAnnotations
+  unless ty.isAppOf expected do
+    throwError "{tac}: expected a {expected} judgment, got{indentExpr ty}"
+
+/-- Is the code of the judgment `g` used up (`skip`, on both sides of a relational one)? -/
+def codeIsSkip (g : MVarId) : MetaM Bool := g.withContext do
+  let ty := (← instantiateMVars (← g.getType)).cleanupAnnotations
+  let isSkip (st : Lean.Expr) : MetaM Bool := do return (← ECSim.lastKind st) == .skip
+  if ty.isAppOfArity ``prhlStmt 4 then
+    return (← isSkip (ty.getArg! 1)) && (← isSkip (ty.getArg! 2))
+  if ty.isAppOf ``hoareStmt || ty.isAppOf ``phoareStmt then
+    let (d, ty') ← Judgment.descOf g none
+    return ← isSkip (ty'.getArg! d.stmtArg)
+  return false
+
+/-- Finish a Hoare, expectation or relational calculation. Keep the judgment if there
+is code left. Otherwise require every state read to become a value. -/
+def finish (self : Syntax) : TacticM Unit := do
   -- the samplings' mass where the distribution is lossless (`ec_lossless`)
   evalTactic (← `(tactic| try lossless_simp))
-  evalTactic (← `(tactic| try phoare_skip))
-  -- what EC's `auto` closes by itself: `1 = 1`, `x ≤ x` under the binders
-  evalTactic (← `(tactic| try (intros; first | rfl | exact le_rfl)))
+  -- the code used up: the strict `skip`
+  if ← codeIsSkip (← getMainGoal) then
+    liftMetaTactic1 fun g => some <$> ReadNorm.ecSkip g
+    -- `glob A` read past writes outside it (EC's `auto` reads `glob` off the code: the
+    -- initializations of other modules' variables leave it alone): `touched_set_of_le_compl`,
+    -- `Module.glob_get_set_of_le_compl`
+    let globPastWrite ← withMainContext do
+      let ty ← instantiateMVars (← getMainTarget)
+      return (ty.find? fun e => e.isAppOfArity ``GaudisCrypt.Getter.get 4 &&
+        ((e.getArg! 2).isAppOf ``GaudisCrypt.Footprint.touched_getter ||
+          (e.getArg! 2).isAppOf ``GaudisCrypt.Module.glob) &&
+        (e.getArg! 3).isAppOf ``GaudisCrypt.Setter.set).isSome
+    if globPastWrite then
+      evalTactic (← `(tactic|
+        try simp (disch := fp_disjoint) only [GaudisCrypt.touched_set_of_le_compl,
+          GaudisCrypt.Module.glob_get_set_of_le_compl]))
+    -- what EC's `auto` closes by itself (closed, or left as `ec_skip` left it; also when an
+    -- attempt runs into a runtime limit, maximum recursion depth in `simp_all` on quantified
+    -- facts about a map being set, which `try` does not catch).  Not attempted where the script
+    -- goes on with this goal: the attempt then has to fail (`Logic/ScriptLookahead.lean`)
+    if (← getUnsolvedGoals).length == 1 then
+      if ← ScriptLookahead.nextNeedsGoal self then return
+    let s ← saveState
+    tryCatchRuntimeEx (evalTactic (← `(tactic| (intros; first
+      | rfl
+      | ec_trivial
+      | exact le_rfl
+      | (clear_decl_hyps; simp_all; done)
+      | ((try simp only [decide_eq_true_eq, decide_eq_false_iff_not] at *)
+         casesm* _ ∧ _; (try subst_vars); glob_reads
+         first | assumption | (clear_decl_hyps; simp_all; done))
+      -- the states before the same initializations on both sides, equal (EC's memories after
+      -- `sp`: `={glob D}` for any `D`): `subst_states`, then the states are one
+      | (casesm* _ ∧ _, Exists _; subst_states; (try subst_vars);
+         first | rfl | (clear_decl_hyps; simp_all; done))))))
+      fun _ => s.restore
 
-open Lean Elab Tactic in
-/-- **EC's `auto`** on a relational judgment about statements: `wp`, the samplings on both
-sides by `rnd` (with `wp` after each), `skip` when the code is used up, and the trivial goals
-closed (`simp_all` only when it closes the goal). -/
+end ECAuto
+
+open Lean Elab Tactic ECAuto in
+/-- Reduce a Hoare statement to a value goal or a remaining call or loop. -/
+elab "hoare_auto" : tactic => do
+  let self ← getRef
+  requireJudgment "hoare_auto" ``hoareStmt
+  wpUnary
+  finish self
+
+open Lean Elab Tactic ECAuto in
+/-- Work backwards on both sides, coupling paired samplings before trying
+a one-sided sampling. -/
 elab "equiv_auto" : tactic => do
   let self ← getRef
+  requireJudgment "equiv_auto" ``prhlStmt
   evalTactic (← `(tactic| (
     (try stmt_wp)
-    -- the samplings: coupled when both sides end with one, else each by itself (EC's `auto`
-    -- takes a sampling of a lossless distribution on one side)
     (repeat (first
       | (equiv_rnd; try stmt_wp)
       | (equiv_rnd{1}; try stmt_wp)
-      | (equiv_rnd{2}; try stmt_wp)))
-    (try equiv_skip_ec)
-    -- the samplings' mass where the distribution is lossless (`ec_lossless`)
-    (try lossless_simp))))
-  -- the trivial goals; not attempted where the script goes on with this goal (the attempt then
-  -- has to fail, `Logic/ScriptLookahead.lean`)
-  if (← getUnsolvedGoals).length == 1 then
-    if ← ScriptLookahead.nextNeedsGoal self then return
-  evalTactic (← `(tactic| try ((try simp_reads); intros; first
-    | rfl
-    | ec_trivial
-    | (clear_decl_hyps; simp_all; done)
-    | ((try simp only [eval, Evaluatable.eval, decide_eq_true_eq, decide_eq_false_iff_not] at *)
-       casesm* _ ∧ _; (try subst_vars); glob_reads; first | assumption | (clear_decl_hyps; simp_all; done)))))
-
-open Lean Elab Tactic ECAuto in
-/-- **EC's `auto`** on a Hoare triple about a statement (the memories of a side goal
-`∀ σ₁, hoare[ … ]` introduced first; the trivial goals closed). -/
-elab "hoare_auto" : tactic => do
-  let self ← getRef
-  -- a side goal `∀ σ₁, hoare[ … ]` (EC's `forall &1`, from a one-sided rule): the memory first
-  evalTactic (← `(tactic| intros))
-  liftMetaTactic1 fun g => do return some (← splitPairReads (← wpAll g))
-  liftMetaTactic1 fun g => do
-    let s ← saveState
-    try return some (← hoareSkipGen g) catch _ => s.restore; return some g
-  -- what EC's `auto` closes by itself; not attempted where the script goes on with this goal
-  -- (the attempt then has to fail, `Logic/ScriptLookahead.lean`)
-  if (← getUnsolvedGoals).length == 1 then
-    if ← ScriptLookahead.nextNeedsGoal self then return
-  evalTactic (← `(tactic| try ((try simp_reads); intros; first
-    | ec_trivial
-    | (clear_decl_hyps; simp_all; done)
-    | ((try simp only [eval, Evaluatable.eval, decide_eq_true_eq, decide_eq_false_iff_not] at *)
-       casesm* _ ∧ _; (try subst_vars); first | assumption | (clear_decl_hyps; simp_all; done)))))
+      | (equiv_rnd{2}; try stmt_wp))))))
+  finish self
 
 -- the variables the steps introduce (`a`, `ha`) are the proof's to name: not hygienic
 set_option hygiene false

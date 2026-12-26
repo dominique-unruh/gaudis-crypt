@@ -315,7 +315,7 @@ theorem drestr_commute1 (m : VariableAssignment) :
     --   auto; progress; by rewrite size_pad2blocks.
     · equiv_seq 1 1 : (={n, Perm.m, Perm.mi} ∧ §nb{2} = (§n{2} + r - 1) / r ∧
           §bl{2} = pad2blocks §bs{1} ∧ §Cntr.c{1} = §BlockSponge.C.c{2})
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         smt_close [size_pad2blocks]
       -- EC: inline RaiseFun(BlockSponge.Sponge(Perm)).f.
       stmt_inline{1} (RaiseFun(BlockSponge.Sponge(Perm)).f)
@@ -325,12 +325,12 @@ theorem drestr_commute1 (m : VariableAssignment) :
       --     (the callees' judgment, EC's `first sim`, closed by `equiv_call`: the same procedure)
       equiv_call (_ : ={glob Perm})
       -- EC: auto.
-      ec_auto
+      equiv_auto
     -- EC: auto; progress; by rewrite blocks2bits_nil.
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       simp [blocks2bits_nil, take]
   --     (the code before the call: `auto`)
-  · ec_auto
+  · equiv_auto
 
 set_option maxHeartbeats 4000000 in
 /-- EC's `lemma drestr_commute2 &m`. -/
@@ -381,7 +381,7 @@ theorem drestr_commute2 (m : VariableAssignment) :
     · equiv_seq 1 1 : (={n, BlockSponge.BIRO.IRO.mp, Gconcl_list.BIRO2.IRO.mp, Gconcl.S.paths,
           Gconcl.S.mi, Gconcl.S.m} ∧ §nb{2} = (§n{2} + r - 1) / r ∧
           §bl{2} = pad2blocks §bs{1} ∧ §Cntr.c{1} = §BlockSponge.C.c{2})
-      · ec_auto; ec_progress
+      · equiv_auto; ec_progress
         smt_close [size_pad2blocks]
       -- EC: inline RaiseFun(BlockSponge.BIRO.IRO).f.
       stmt_inline{1} (RaiseFun(BlockSponge.BIRO.IRO).f)
@@ -391,10 +391,10 @@ theorem drestr_commute2 (m : VariableAssignment) :
       -- EC: auto.
       stmt_inline*; sim
     -- EC: by auto.
-    · ec_auto; ec_progress
+    · equiv_auto; ec_progress
       simp [blocks2bits_nil, take]
   --     (the code before the call: `auto`)
-  · ec_auto
+  · equiv_auto
 
 /-- `op wit_pair : block * capacity = witness`. -/
 def wit_pair : block × capacity := default
@@ -413,7 +413,7 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   intro F _
   -- EC: proc;inline*;if;1,3:auto=>/#.
   equiv_proc; stmt_inline*; stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   -- EC: wp;conseq(:_==> ={y1, y2, glob F, glob Gconcl_list.BIRO2.IRO}
   --   /\ ={m, mi, paths}(Gconcl.S,Simulator));progress;sim.
   stmt_wp
@@ -425,7 +425,7 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   -- EC: if;1,3:auto=>/#;wp;sp;if;1:(auto;smt(BlockSponge.parseK BlockSponge.formatK));
   --   last sim;smt(BlockSponge.parseK BlockSponge.formatK).
   stmt_if!
-  on_goals 2 => ec_auto
+  on_goals 2 => equiv_auto
   stmt_wp; stmt_sp
   stmt_if
   · smt_close [BlockSponge.parseK, BlockSponge.formatK]
@@ -436,12 +436,12 @@ theorem equiv_sim_f : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   stmt_wp; stmt_rcondt{1} 5
   -- EC: + by auto; call (: true); auto.
   --     (our code before the `if` has no call: `valid q` gives it, by definition)
-  · ec_auto
+  · hoare_auto
     smt_close [Gconcl_list.valid, valid_block]
   -- EC: by auto; call (: true); auto=> |> &1 &2; smt(BlockSponge.parseK BlockSponge.formatK).
   stmt_wp
   equiv_call (_ : ={glob F})
-  ec_auto
+  equiv_auto
   smt_close [BlockSponge.parseK, BlockSponge.formatK]
 
 set_option maxHeartbeats 4000000 in
@@ -458,8 +458,8 @@ theorem equiv_sim_fi : ∀ (F <: DFUNCTIONALITY {-Gconcl.S, -Simulator}),
   intro F _
   -- EC: by proc;inline*;if;auto=>/#.
   --     (EC's `inline*`: nothing to inline here, `proc` opens `SimLast`'s alias)
-  equiv_proc; stmt_if
-  all_goals (ec_auto; try ec_close)
+  equiv_proc; stmt_if!
+  all_goals (equiv_auto; try ec_close)
 
 set_option maxHeartbeats 4000000 in
 /-- EC's `local lemma replace_simulator &m`. -/
@@ -480,19 +480,19 @@ theorem replace_simulator (m : VariableAssignment) :
   · equiv_proc; stmt_sp; stmt_if!
     · stmt_wp
       equiv_call (hf)
-      ec_auto
-    · ec_auto
+      equiv_auto
+    · equiv_auto
   -- EC: + by proc;sp;if;auto;call(equiv_sim_fi IRO);auto.
   · equiv_proc; stmt_sp; stmt_if!
     · stmt_wp
       equiv_call (hfi)
-      ec_auto
-    · ec_auto
+      equiv_auto
+    · equiv_auto
   -- EC: by proc;sim.
   · equiv_proc; sim
   --     (EC's `auto` after the call; `glob Dist` from the equation of the two memories `sp`
   --     leaves, `mem_eq_reads`)
-  · ec_auto; ec_close
+  · equiv_auto; ec_close
 
 include Dist_lossless in
 /-- EC's `lemma security &m :
