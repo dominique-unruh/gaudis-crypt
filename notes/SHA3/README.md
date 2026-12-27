@@ -60,10 +60,11 @@ distribution packages. See [E15](Exceptions.md#e15-two-unused-axioms-on-parse-ar
   with `M`. A source-local clone can be fresh by scope. Here the corresponding
   exclusions appear in the declaration of `D`. Name the modules in scope directly,
   as in `{-Perm, -BlockSim, …}` in `Sponge.conclusion`. A wrapper can discard globals of its
-  argument. For losslessness, prove the case with the needed exclusions first,
-  then use the [oracle freshness lemmas](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean)
-  to obtain the wrapper's ordinary losslessness premise. See
-  [E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module).
+  argument. Intermediate losslessness lemmas use
+  [explicit oracle restrictions](ExplicitRestrictions.md) of the form `{-D, -Z}`.
+  The adversary `D` and the additional state `Z` share a named set of game
+  variables to avoid. [E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module)
+  describes the earlier solution using oracle freshness.
 - **Oracle access.** `Module.DependsOnlyOn` records a restriction on a particular
   entry point. `D_f` allows the hybrid distinguisher to query only `f`.
   `BlockSim_init` gives the simulator's initializer the empty oracle list.

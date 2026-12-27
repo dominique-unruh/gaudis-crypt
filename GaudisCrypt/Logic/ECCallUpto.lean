@@ -34,9 +34,10 @@ outright.
 relational): the global variables the three read become the view `L` (EC's invariants on memories,
 here on `L`'s contents), and the goals come in EC's order —
 1. `D_ll`'s statement (`∀ (F <: … {-D}) (P <: … {-D}), islossless P.f → … → islossless D(F, P)`,
-   the oracles' procedures in EC's order: the last component's first), closed by `exact D_ll`
-   (for `D` declared `with glob R`, `Logic/DeclareModule.lean`, the statement is against `R`:
-   `∀ (F <: … {-R}) …`);
+   the oracles' procedures in EC's order: the last component's first). By default, close
+   it with `exact D_ll`. Write `equiv_call (_ : bad, I) (lossless := D_ll)` to use the supplied
+   proof directly. Its binders specify the exclusions checked for each concrete
+   oracle on each side. The invariant still determines which globals stay equal.
 2. per oracle procedure, in that order: the equivalence, the left oracle's `islossless`, the right
    one's `phoare[ … : bad ∧ J ==> bad ∧ J ] = 1`, and (the deviation) the right one's
    `islossless`;
@@ -348,12 +349,12 @@ def holeComp (nprocs : Array Nat) (i : Nat) : Nat × Nat := Id.run do
 
 /-- EC's `D_ll`: `∀ (X₁ : C₁) [Module.Declared X₁ G] …, islossless (in `order`) → islossless
 D(X₁, …)`, over the oracles' component module types `Cs`. -/
-def llStatement (D G : Lean.Expr) (Cs : Array Lean.Expr) (order : Array Nat)
-    (accFn? : Option Lean.Expr := none) : MetaM Lean.Expr := do
+def llStatement (D : Lean.Expr) (regions : Array Lean.Expr) (Cs : Array Lean.Expr)
+    (order : Array Nat) (accFn? : Option Lean.Expr := none) : MetaM Lean.Expr := do
   let rec go (j : Nat) (xs : Array Lean.Expr) : MetaM Lean.Expr := do
     if h : j < Cs.size then
       withLocalDecl (Name.mkSimple s!"O{j}") .default Cs[j] fun X => do
-        let decl ← mkAppM ``Module.Declared #[X, G]
+        let decl ← mkAppM ``Module.Declared #[X, regions[j]!]
         withLocalDecl `inst .instImplicit decl fun i => do
           mkForallFVars #[X, i] (← go (j + 1) (xs.push X))
     else
@@ -391,11 +392,11 @@ namespace GaudisCrypt
 open Lean Meta Elab Tactic PRHLWp FelTactic ECCallUpto ECCall
 
 /-- **EC's `call (_: bad, I, J)`**: see the module docstring. -/
-syntax (name := equivCallUpto) "equiv_call" " (" "_" " : " term ", " term (", " term)? ")" :
-  tactic
+syntax (name := equivCallUpto) "equiv_call" " (" "_" " : " term ", " term (", " term)? ")"
+  (" (" &"lossless" " := " term ")")? : tactic
 
 elab_rules (kind := equivCallUpto) : tactic
-  | `(tactic| equiv_call (_ : $bad, $I $[, $J]?)) => withMainContext do
+  | `(tactic| equiv_call (_ : $bad, $I $[, $J]?) $[(lossless := $proof)]?) => withMainContext do
     let g ← getMainGoal
     let ty0 ← prhlGoal g "equiv_call"
     -- the conditions, as functions of the two states (`bad` on the right)
@@ -525,15 +526,6 @@ elab_rules (kind := equivCallUpto) : tactic
           rightGs := rightGs.push h
         done := done.push gr
       -- the losslessness of `D(O₁)`, `D(O₂)` from EC's `D_ll` and the oracles' losslessness
-      -- `glob D`: the region given for `D` (`declare module … with glob R`, `Module.ECGlob D R`),
-      -- else `D`'s own
-      let Gdef ← mkAppM ``globalsOfModule #[D]
-      let G ← try
-          let R ← mkFreshExprMVar (← inferType Gdef)
-          let _ ← synthInstance (← mkAppM ``Module.ECGlob #[D, R])
-          let R ← instantiateMVars R
-          if R.hasExprMVar || R.isAppOfArity ``globalsOfModule 3 then pure Gdef else pure R
-        catch _ => pure Gdef
       let llOf (p : Lean.Expr) : MetaM Lean.Expr := mkAppM ``Procedure.IsLossless #[p]
       let llL ← ecOrder.mapM fun i => do
         let m ← mkFreshExprSyntheticOpaqueMVar (← llOf procs₁[i]!) `left
@@ -544,9 +536,24 @@ elab_rules (kind := equivCallUpto) : tactic
       -- `D_ll`'s statement: `∀ (X₁ <: C₁ {-D}) …, islossless …(EC's order) → islossless D(…)`
       let accFn? := acc?.map fun (U, u) =>
         mkAppN (Lean.mkConst u.getPrefix U.getAppFn.constLevels!) U.getAppArgs
-      let llTy ← llStatement D G (comps₁.map (·.1)) ecOrder accFn?
-      let llM ← mkFreshExprSyntheticOpaqueMVar llTy `ll
-      let declProof (X : Lean.Expr) : TacticM Lean.Expr := do
+      -- With a supplied proof, infer each exclusion set by checking the whole
+      -- losslessness statement. A module's own globals are the only default.
+      let globals ← mkAppM ``globalsOfModule #[D]
+      let regions ← comps₁.mapM fun _ => do
+        if proof.isSome then mkFreshExprMVar (← inferType globals) else pure globals
+      let llTy ← llStatement D regions (comps₁.map (·.1)) ecOrder accFn?
+      let (llM, llGoals) ← match proof with
+        | none => do
+          let m ← mkFreshExprSyntheticOpaqueMVar llTy `ll
+          pure (m, #[m.mvarId!])
+        | some h => do
+          let e ← Term.elabTermEnsuringType h llTy
+          Term.synthesizeSyntheticMVarsNoPostponing
+          pure (← instantiateMVars e, #[])
+      let regions ← regions.mapM instantiateMVars
+      if regions.any (·.hasExprMVar) then
+        throwError "equiv_call: could not infer oracle exclusions from the losslessness proof"
+      let declProof (X G : Lean.Expr) : TacticM Lean.Expr := do
         let e ← Term.elabTermEnsuringType
           (← `((by fp_disjoint)))
           (← mkAppM ``Module.Declared #[X, G])
@@ -555,9 +562,9 @@ elab_rules (kind := equivCallUpto) : tactic
       for (tag, comps, lls) in [(`ll₁, comps₁, llL), (`ll₂, comps₂, llR)] do
         if let some gll ← byTag tag then
           let mut args : Array Lean.Expr := #[]
-          for (_, X) in comps do
+          for (_, X) in comps, G in regions do
             args := args.push X
-            args := args.push (← declProof X)
+            args := args.push (← declProof X G)
           args := args ++ lls.map (·.2)
           let pf := mkAppN llM args
           unless ← isDefEq (← gll.getType) (← inferType pf) do
@@ -588,7 +595,7 @@ elab_rules (kind := equivCallUpto) : tactic
       -- before the calls
       let others ← (← getGoals).filterM fun g => do
         return !done.contains g && some g != pre && !(← g.isAssigned)
-      let mut out : Array MVarId := #[llM.mvarId!]
+      let mut out : Array MVarId := llGoals
       for j in [0:k] do
         out := out.push oracleGs[j]!
         out := out.push llL[j]!.2.mvarId!

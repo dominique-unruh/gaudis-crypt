@@ -471,7 +471,7 @@ theorem SHA3OIndiff (m : VariableAssignment) :
     equiv_auto
   rw [h1, h2]
   -- EC: apply (security (OD(Dist)) _ &m).
-  refine SHA3Indiff.security(OD(Dist)) ?_ m
+  refine SHA3Indiff.security(OD(Dist), (Module.varset ∅)) ?_ m
   -- EC: move=> F P hp hpi hf; proc; inline*; sp.
   intro F _ P _ hp hpi hf
   phoare_proc; stmt_inline*; stmt_sp

@@ -461,6 +461,9 @@ parameters, as `Sponge`'s `HybridIRO` section does (E6), and pick them fresh in 
 
 ## E14 — Losslessness for a wrapper around a declared module
 
+> This section describes the approach in `c8be13d`. See the
+> [explicit restriction experiment](ExplicitRestrictions.md) for the alternative on this branch.
+
 **Resolved for the SHA-3 proofs on `glob-definition2` (2026-12-27).** Each generic
 lemma now states its losslessness premise with a direct exclusion. For example,
 the counting section of `SLCommon` uses

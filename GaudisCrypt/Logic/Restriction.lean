@@ -494,8 +494,8 @@ partial def memP (fuel : Nat) (v S : Lean.Expr) : MetaM Lean.Expr := do
       mkExpectedTypeHint (← memP (fuel - 1) v S') (← mkAppM ``Membership.mem #[S, v])
   | .subset .. | .atom => throwError "restriction: cannot show {v} ∈ {S}"
 
-/-- A proof of `b ⊆ S` with `b` a joinand of `S` (through unions and definitions), or an atom
-whose region (`Module.ECGlob`) is. -/
+/-- A proof of `b ⊆ S` with `b` a joinand of `S` (through unions, definitions and equalities),
+or an atom whose region (`Module.ECGlob`) is. -/
 partial def joinandP (ctx : Ctx) (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
   if ← sameSet b S then return ← mkAppM ``subset_refl #[b]
@@ -505,13 +505,17 @@ partial def joinandP (ctx : Ctx) (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Exp
         (do mkAppM ``subset_union_right #[s₁, ← joinandP ctx fuel b s₂])
   | .defeq S' => do
       mkExpectedTypeHint (← joinandP ctx (fuel - 1) b S') (← mkAppM ``HasSubset.Subset #[b, S])
-  | _ =>
+  | other =>
       -- a module with a region: the region a joinand
       for (A, R, pf) in ctx.ecGlobs do
         if ← sameSet A b then
           let st ← saveState
           try return ← mkAppM ``subset_trans #[pf, ← joinandP ctx (fuel - 1) R S]
           catch _ => st.restore
+      -- Keep the original set available for region matches above. Only an
+      -- equality can expose more joinands on the right, never an upper bound.
+      if let .rewrite S' heq := other then
+        return ← mkAppM ``subset_eq_right #[heq, ← joinandP ctx (fuel - 1) b S']
       throwError "restriction: {b} is not among{indentExpr S}"
 
 /-- A proof of `b ⊆ S`: `b` a joinand of `S`, or taken apart, each part in `S`. -/

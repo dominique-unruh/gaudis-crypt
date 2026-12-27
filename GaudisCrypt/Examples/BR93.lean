@@ -11,7 +11,7 @@ import GaudisCrypt.Syntax.PrSyntax
 import GaudisCrypt.Syntax.ModuleVar
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Logic.DeclareModule
-import GaudisCrypt.Logic.ECModuleBinders
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Logic.ECProc
@@ -55,9 +55,8 @@ Translation:
   theory's `clone import ROM as H`, `clone import OW as OW_rand` are clones of cloneable theories
   (`Lib/EC/ROM.lean`, `Lib/EC/OW.lean`), with their own module variables.
 * `module type Adv (ARO : POracle) = { proc a1 …  proc a2 … }` is
-  `abbrev Adv := POracle →ₘ AdvProcs`; `declare module A <: Adv {…}`,
-  `declare axiom A_a1_ll (O <: POracle {-A}) : islossless O.o => islossless A(O).a1` are
-  `declare module` and a section `variable` with the same binder.
+  `abbrev Adv := POracle →ₘ AdvProcs`. The hypotheses `A_a1_ll` and `A_a2_ll` quantify over
+  oracles that avoid the adversary's globals and any extra state supplied by the caller.
 * A module's `var x` is `module_var M.x : T` before the module.
 * `x \in LRO.m` is `FMap.dom §LRO.m x`; `witness` is `default`.
 * The instance: `op k`, `op l`, `type pkey, skey`, `op dkeys`, `f`, `fi` and their axioms are
@@ -82,12 +81,11 @@ Gap list (what keeps the file from reading as EC's):
   `islossless` (applying `LRO_o_ll` does not unify through the clone's accessor).
 * GAP 6: the pure goals after `auto=> />` are closed by hand where EC names the pieces with an
   intro pattern (`rename_i`, `rintro`), and EC's `smt(@FMap)` is `smt_close [FMap.mem_set]`.
-* GAP 7: `rewrite (OW_OWr &m (I(A)))` needs `I(A)`'s restriction `{-OWr}` as an instance,
-  stated by hand (`haveI : Module.Declared (Module.app I A) …`); EC checks it itself.
+* GAP 7 (closed): `OW_OWr(m, I(A))` checks the inverter restriction at the application.
 * GAP 8: three lemmas, and the instance's `Reduction`, need more than the default heartbeats.
-* GAP 9: the section is `declare module A <: Adv {…} with glob R` with `{-R}` for `{-A}` in
-  `A_a1_ll`, `A_a2_ll` (`notes/SHA3/Exceptions.md`, E14), so that the instance can apply
-  `Reduction` to `A_CPA(A)`: `glob A_CPA(A)` is known from above only.
+* GAP 9: the abstract reduction uses `{-A, -Z}` for the oracles in both losslessness
+  hypotheses. At the concrete application, `Z` protects all globals of the original adversary
+  even if `A_CPA(A)` omits some of them. The concrete hypotheses retain EC's `{-A}`.
 * GAP 10 (instance): closed 2026-11-28 (branch `clone-sections`): each clone of `ROM` has its own
   `LRO.m`, and the bridges keep EC's `H.Lazy.LRO.m{1} = LRO.m{2}` (here
   `§Instance.H.Lazy.LRO.m{1} = §LRO.m{2}`, with `={glob A}`, which EC adds itself).
@@ -98,10 +96,8 @@ Gap list (what keeps the file from reading as EC's):
 * GAP 12 (instance): EC's `module QRO` inside `I` is the module `I.QRO` next to it; EC's
   procedure alias `proc a1 = A(H).a1` in `A_CPA` is a procedure with one call (one more
   `inline` in the first bridge).
-* GAP 13 (instance): `apply/(Reduction (A_CPA(A)) _ _ &m)` states EC's restriction checks of
-  `A_CPA(A)` by hand (`⟨by fp_disjoint⟩`, `RestrictedRegion.glob_declared A` with
-  `⟨by fp_disjoint⟩`), with `Module.ECGlob (A_CPA A) (globalsOfModule A)` (`A_CPA`'s globals are
-  `A`'s) given by hand too (see the TODO at `Module.ECGlob.self`).
+* GAP 13 (closed): the cloned reduction takes the wrapper and the extra exclusions in
+  the ordinary module application syntax. Gaudí checks both restrictions.
 * `[Countable rand]` is an assumption EC does not state (the samplings into `rand`).
 -/
 
@@ -283,10 +279,6 @@ module Log using (H : Oracle) : Oracle {
   };
 }
 
-/-- `glob Log`: its list `Log.qs` (read off the code; for the footprint tactics). -/
-@[fp_bound] theorem fvP_Log : FVP.fvP Log ≤ Log.qs.footprint := by
-  fp_module Log.qs
-
 module BR93_CPA using (A : Adv) {
   proc main () : Bool {
     var pk : pkey, sk : skey, m0 : ptxt, m1 : ptxt, c : rand × ptxt, b : Bool, b' : Bool;
@@ -371,13 +363,16 @@ module OWr using (I : Inverter) {
 
 section
 
--- All lemmas in this section hold for all (valid) CPA adversary A
--- (GAP 3: `Game1`, `Game2`, `OWr` are EC's local modules, declared after `A`; GAP 9: the
--- region `R` for `glob A`)
-declare module A <: Adv {-LRO, -Log, -Game1, -Game2, -OWr} with glob R
+-- EC declares Game1, Game2 and OWr after A. Both A and the extra state Z must
+-- avoid the game variables, including those local to EC's section.
+noncomputable abbrev gameVars : Finset VariableName := by
+  ec_region LRO, Log, Game1, Game2, OWr
 
-variable (A_a1_ll : ∀ (O <: POracle {-R}), islossless O.o → islossless A(O).a1)
-  (A_a2_ll : ∀ (O <: POracle {-R}), islossless O.o → islossless A(O).a2)
+variable (A : Adv) [Module.Declared A gameVars]
+variable (Z : Module.Varset) [Module.Declared Z gameVars]
+
+variable (A_a1_ll : ∀ (O <: POracle {-A, -Z}), islossless O.o → islossless A(O).a1)
+  (A_a2_ll : ∀ (O <: POracle {-A, -Z}), islossless O.o → islossless A(O).a2)
 
 set_option maxHeartbeats 4000000 in
 -- (GAP 8: the script needs more than the default heartbeats)
@@ -412,8 +407,7 @@ theorem pr_Game0_Game1 (m : VariableAssignment) :
   -- EC: call (_: Game1.r \in Log.qs,
   --          eq_except (pred1 Game1.r{2}) LRO.m{1} LRO.m{2}).
   equiv_call (_ : §Game1.r ∈ §Log.qs, FMap.eq_except (pred1 §Game1.r{2}) §LRO.m{1} §LRO.m{2})
-  -- EC: + exact/A_a2_ll.
-  · exact A_a2_ll
+    (lossless := A_a2_ll)
   -- EC: + proc; inline LRO.o.
   --       auto=> /> &1 &2 _ m1_eqe_m2 yL y_in_dptxt; split. …
   · equiv_proc; stmt_inline*; equiv_auto; ec_progress
@@ -503,12 +497,12 @@ theorem pr_Game2 (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] 
   -- EC: inline *; call (_: true).
   --     + exact A_a2_ll. (* adversary *)
   --     + by proc; call (LRO_o_ll _); auto=> /=; apply: dptxt_ll. (* oracle *)
-  stmt_inline*; phoare_call (@A_a2_ll _ ?_ ?_)
+  stmt_inline*; phoare_call (A_a2_ll(Log(LRO)) ?_)
   · islossless
   -- EC: auto; call (_: true).
   --     + exact A_a1_ll. (* adversary *)
   --     + by proc; call (LRO_o_ll _); auto=> /=; apply: dptxt_ll. (* oracle *)
-  phoare_auto; phoare_call (@A_a1_ll _ ?_ ?_)
+  phoare_auto; phoare_call (A_a1_ll(Log(LRO)) ?_)
   · islossless
   -- EC: auto=> />; rewrite dkeys_ll drand_ll dptxt_ll /predT /=.
   --     by move=> _ _ _ _ _ _ r; rewrite dbool1E.
@@ -529,9 +523,7 @@ theorem pr_Game2_OW (m : VariableAssignment) :
     Pr[ Game2(A).main () @ &m : §Game2.r ∈ §Log.qs ] ≤
       Pr[ OW(I(A)).main () @ &m : §res ] := by
   -- EC: rewrite (OW_OWr &m (I(A))). (* Note: we proved it forall (abstract) I *)
-  --     (EC checks `I(A)` against `{-OWr}` itself)
-  haveI : Module.Declared (Module.app I A) {Lens.globalVarName OWr.x} := ⟨by fp_disjoint⟩
-  rw [OW_OWr m (Module.app I A)]
+  rw [OW_OWr(m, I(A))]
   -- EC: byequiv => //=; proc; inline *; wp.
   byequiv; equiv_proc; stmt_inline*; stmt_wp
   -- EC: conseq (_ : _ ==> support dkeys (pk0{2}, sk{2}) /\ Game2.r{1} = OWr.x{2} /\
@@ -565,7 +557,7 @@ include A_a1_ll A_a2_ll in
 theorem Reduction (m : VariableAssignment) :
     Pr[ BR93_CPA(A).main () @ &m : §res ] - 1 / 2 ≤ Pr[ OW(I(A)).main () @ &m : §res ] := by
   -- EC: smt(pr_Game0_Game1 pr_Game1_Game2 pr_bad_Game1_Game2 pr_Game2 pr_Game2_OW).
-  smt_close [pr_Game0_Game1, pr_Game1_Game2, pr_bad_Game1_Game2, pr_Game2, pr_Game2_OW]
+  smt_close [pr_Game0_Game1 m, pr_Game1_Game2, pr_bad_Game1_Game2, pr_Game2 m, pr_Game2_OW]
 
 end
 
@@ -797,16 +789,6 @@ module A_CPA (A : Adv) using (H : POracle) : Instance.AdvProcs {
   };
 }
 
-/-- `A_CPA(A)` touches what `A` does.  Not an EC lemma. -/
-theorem fvP_A_CPA (A : Adv) : FVP.fvP (A_CPA A) ≤ FVP.fvP A := by
-  (fp_module)
-
-set_option synthInstance.checkSynthOrder false in
-/-- EC's `glob A_CPA(A)`: `glob A` (`A_CPA` has no variables). -/
-instance instECGlobA_CPA (A : Adv)
-    {R : Finset VariableName} [h : Module.ECGlob A R] : Module.ECGlob (A_CPA A) R :=
-  ⟨(show globalsOfModule (A_CPA A) ⊆ globalsOfModule A by fp_disjoint).trans h.le⟩
-
 section
 
 -- (GAP 11: EC's `{-LRO, -I}`, and the variables of the clone `Instance`, which EC makes after
@@ -867,19 +849,13 @@ theorem Reduction (m : VariableAssignment) :
     equiv_auto; ec_progress
   rw [← h1, ← h2]
   -- EC: apply/(Reduction (A_CPA(A)) _ _ &m).
-  --     (EC's two restriction checks of `A_CPA(A)`, and `glob A_CPA(A)` written out as
-  --     `glob A`: GAP 13)
-  -- (the region `Module.ECGlob (A_CPA A) _` and `Module.Declared A _` given by hand: see the TODO
-  -- at `Module.ECGlob.self`)
-  refine @Instance.Reduction _ _ _ _ _ _ (A_CPA A) ⟨by fp_disjoint⟩ _
-    (instECGlobA_CPA A (h := Module.ECGlob.self A))
-    (@RestrictedRegion.glob_declared _ _ A _ ⟨by fp_disjoint⟩) ?_ ?_ m
+  refine Instance.Reduction(A_CPA(A), (Module.varset (by ec_region A))) ?_ ?_ m
   -- EC: + by move=> O O_o_ll; exact/(A_a1_ll O O_o_ll).
   · intro O _ O_o_ll
-    islossless; exact A_a1_ll O O_o_ll
+    islossless; exact A_a1_ll(O) O_o_ll
   -- EC: by move=> O O_o_ll; proc; call (A_a2_ll O O_o_ll).
   · intro O _ O_o_ll
-    phoare_proc; phoare_call (A_a2_ll O O_o_ll); phoare_auto
+    phoare_proc; phoare_call (A_a2_ll(O) O_o_ll); phoare_auto
 
 end
 

@@ -615,13 +615,16 @@ that `Real_G2` excludes. -/
 
 section REAL
 
-declare module D <: DISTINGUISHER {-C, -Perm, -F.RO, -F.FRO, -S.m, -S.mi, -S.paths, -Redo, -G1,
-  -G2, -PF, -FRO.m, -ROhandle.RO, -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
-  -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
-  -ConcreteF1.Switching.PRPi.PRPi}
+noncomputable abbrev conclusionGameVars : Finset VariableName := by
+  ec_region C, Perm, F.RO, F.FRO, S.m, S.mi, S.paths, Redo, G1, G2, PF, FRO.m, ROhandle.RO,
+    Gext.ReSample.count, Gext.Gcol0.Gcol.sample_c, ConcreteF1.Switching.DBounder,
+    ConcreteF1.Switching.ARP, ConcreteF1.Switching.PRPi.PRPi
+
+variable (D : DISTINGUISHER) [Module.Declared D conclusionGameVars]
+variable (Z : Module.Varset) [Module.Declared Z conclusionGameVars]
 
 -- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D, -Z}), ∀ (P <: DPRIMITIVE {-D, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
@@ -637,7 +640,7 @@ theorem Real_Ideal (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G2 D D_ll &m)).
-  refine le_trans (Gext.Real_G2(D) D_ll m) ?_
+  refine le_trans (Gext.Real_G2(D, Z) D_ll m) ?_
   -- EC: rewrite !(ler_add2l, ler_add2r);apply lerr_eq.
   suffices e : Pr[ Eager(G2.distinguish((DRestr D))).main2 (()) @ &m : §res ] =
       Pr[ IdealIndif(IF, S, DRestr(D)).main () @ &m : §res ] by

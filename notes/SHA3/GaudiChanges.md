@@ -61,21 +61,21 @@ proves that their full names differ. This lets `SHA3Indiff.security` apply
 
 The [switching proof](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean) accepts a finite
 set of variable names and uses `Module.Declared` for oracle restrictions.
-SHA-3 uses the default set for the distinguisher. The new
+SHA-3 passes the state to protect explicitly. Intermediate lemmas exclude
+both the adversary and an extra set `Z`. The two share a named restriction.
+The solver follows proved equalities on the right of a subset goal, which
+keeps the conversions out of proof scripts. See the
+[comparison of the three encodings](ExplicitRestrictions.md). The earlier
 [oracle freshness proof](../../GaudisCrypt/Lib/EC/OracleFreshness.lean)
-transfers losslessness by simulating an oracle in fresh state. The
-[three interface lemmas](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean)
-let SHA-3 use direct exclusions throughout. See
-[E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module).
+remains available separately.
 
 ## Verification
 
-All 41 SHA-3 targets and the root `GaudisCrypt` module built. The SHA-3 run
-rebuilt 26 targets in 27 min 11 s with six Lean threads and reused the other
-15 from cache. Compared with `7faa4a7`, Lean verified 21 identical statements
-and 16 direct specializations. It also checked proofs of all 16 previous
-signatures from the new lemmas. All 42 axiom checks reported only `propext`,
-`Classical.choice` and `Quot.sound`.
+All 40 SHA-3 targets and the complete Gaudí build passed, including BR93
+and Pedersen. Lean checked 16,753 theorem types against the first explicit
+version. Across the same 30 recompiled SHA-3 modules the sum of module times
+rose 1.7%. See [verification and timing](ExplicitRestrictions.md#verification).
 
-The earlier framework regression run covered 63 targets including BR93
-and Pedersen. It also checked generation of `Gcol.globals_eq` and `G2.globals_eq`.
+Against `c8be13d`, 21 selected statements work directly and 16 intermediate
+lemmas recover their previous statements with empty `Z`. The 38 axiom checks
+reported only `propext`, `Classical.choice` and `Quot.sound`.

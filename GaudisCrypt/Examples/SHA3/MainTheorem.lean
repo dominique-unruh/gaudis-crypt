@@ -36,19 +36,7 @@ open GaudisCrypt.SHA3.Sponge.BIRO GaudisCrypt.SHA3.SHA3Indiff
 
 variable [SLCommon.Params]
 
-declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
-  -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
-  -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator,
-  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
-  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
-  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
-  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
+variable (Dist : DISTINGUISHER) [Module.Declared Dist indiffGameVars]
 
 /-- EasyCrypt's `lemma SHA3Indiff`, for the parser `Realization.parse`: the sponge over an ideal
 permutation is indifferentiable from the infinite random oracle `IRO`, with the simulator

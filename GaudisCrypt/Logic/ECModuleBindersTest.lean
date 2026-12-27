@@ -74,4 +74,26 @@ example (A : Observer) {R : Finset VariableName} [Module.ECGlob A R] :
     Module.ECGlob (Twice A) (R ∪ {seen.var}) := by
   fp_disjoint
 
+-- A caller can pass several exclusions as a single module of variable names.
+example (C D O : Coin)
+    [Module.Declared O (globalsOfModule (Module.varset (globalsOfModule C ∪ globalsOfModule D)))]
+    (h : ∀ (F <: Coin {-D}), islossless F.flip) : islossless O.flip :=
+  h(O)
+
+-- Equality of global sets also applies to products. A supplied region can
+-- refer to the product itself, before the equality is used.
+example (C D : Coin) : globalsOfModule C ⊆ globalsOfModule (Module.pair C D) := by
+  fp_disjoint
+
+example (A C D : Coin) [Module.ECGlob A (globalsOfModule (Module.pair C D))] :
+    globalsOfModule A ⊆ globalsOfModule (Module.pair C D) := by
+  fp_disjoint
+
+-- Application gives only an upper bound. An argument can be ignored.
+example (F : Coin →ₘ Coin) (C : Coin) :
+    globalsOfModule (Module.app F C) ⊆ globalsOfModule F ∪ globalsOfModule C := by
+  fail_if_success
+    have : globalsOfModule C ⊆ globalsOfModule (Module.app F C) := by fp_disjoint
+  fp_disjoint
+
 end GaudisCrypt.ECModuleBindersTest

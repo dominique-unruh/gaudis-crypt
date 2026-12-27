@@ -4034,12 +4034,15 @@ section AUX
 
 -- (`Real_G1` uses `ConcreteF`'s `Real_Concrete`, whose `D` stays outside the section's local
 -- `clone Strong_RP_RF as Switching`: in EC a local clone is fresh, here its modules are named)
-declare module D <: DISTINGUISHER {-PF, -F.RO, -ROhandle.RO, -G1, -Redo, -C, -Perm,
-  -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
-  -ConcreteF1.Switching.PRPi.PRPi}
+noncomputable abbrev handleGameVars : Finset VariableName := by
+  ec_region PF, F.RO, ROhandle.RO, G1, Redo, C, Perm, ConcreteF1.Switching.DBounder,
+    ConcreteF1.Switching.ARP, ConcreteF1.Switching.PRPi.PRPi
+
+variable (D : DISTINGUISHER) [Module.Declared D handleGameVars]
+variable (Z : Module.Varset) [Module.Declared Z handleGameVars]
 
 -- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D, -Z}), ∀ (P <: DPRIMITIVE {-D, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 attribute [local ec_lossless] bdistr_expected_one cdistr_expected_one in
@@ -4056,8 +4059,7 @@ theorem CF_G1 : equiv[ CF((DRestr D)).main ~ G1((DRestr D)).main :
     ={glob C} ∧
       INV_CF_G1 §FRO.m{2} §G1.chandle{2} §PF.m{1} §PF.mi{1} §G1.m{2} §G1.mi{2} §G1.mh{2}
         §G1.mhi{2} §F.RO.m{2} §G1.paths{2} §Redo.prefixes{1} §C.queries{2},
-    FMap.dom §C.queries{2} [])
-  · exact D_ll
+    FMap.dom §C.queries{2} []) (lossless := D_ll)
   -- proofs for G1.S.f
   -- equivalence up to bad of PF.f and G1.S.f
   -- EC: + conseq (_: !G1.bcol{2} /\ !G1.bext{2} /\ ={x, glob C} /\ INV_CF_G1 … ==>
@@ -4154,7 +4156,7 @@ theorem Real_G1 (m : VariableAssignment) :
         Pr[ G1((DRestr D)).main () @ &m : §G1.bext ] := by
   -- EC: apply (@RealOrder.ler_trans _ _ _ (Real_Concrete D _ &m))=>//=.
   --     + exact: D_ll.
-  refine le_trans (ConcreteF1.Real_Concrete(D) D_ll m) ?_
+  refine le_trans (ConcreteF1.Real_Concrete(D, Z) D_ll m) ?_
   -- EC: have : Pr[CF(DRestr(D)).main() @ &m : res] <=
   --           Pr[G1(DRestr(D)).main() @ &m : res] +
   --           Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext].

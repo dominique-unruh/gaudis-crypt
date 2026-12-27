@@ -1350,13 +1350,16 @@ modules of `Gcol` and `ConcreteF` (fresh in EC) that `Pr_G1col` and `Real_G1` ex
 
 section REAL
 
-declare module D <: DISTINGUISHER {-C.c, -C.queries, -PF, -G1, -G2, -Perm, -ROhandle.RO.m, -Redo,
-  -ReSample.count, -F.RO, -ROhandle.RO, -Gcol0.Gcol.sample_c,
-  -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
-  -ConcreteF1.Switching.PRPi.PRPi}
+noncomputable abbrev extendedGameVars : Finset VariableName := by
+  ec_region C.c, C.queries, PF, G1, G2, Perm, ROhandle.RO.m, Redo, ReSample.count, F.RO,
+    ROhandle.RO, Gcol0.Gcol.sample_c, ConcreteF1.Switching.DBounder, ConcreteF1.Switching.ARP,
+    ConcreteF1.Switching.PRPi.PRPi
+
+variable (D : DISTINGUISHER) [Module.Declared D extendedGameVars]
+variable (Z : Module.Varset) [Module.Declared Z extendedGameVars]
 
 -- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D, -Z}), ∀ (P <: DPRIMITIVE {-D, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
@@ -1372,7 +1375,7 @@ theorem Real_G2 (m : VariableAssignment) :
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) +
         (max_size : ℝ) * (((2 * max_size : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ)) := by
   -- EC: apply (ler_trans _ _ _ (Real_G1 D D_ll &m)).
-  refine le_trans (Handle0.Real_G1(D) D_ll m) ?_
+  refine le_trans (Handle0.Real_G1(D, Z) D_ll m) ?_
   have e12 := ROhandle.FullEager.Eager.main2_eq_main1 (fun _ => BitWord.dunifin_ll)
     (G2.distinguish (DRestr D))
   -- EC: do !apply ler_add => //.

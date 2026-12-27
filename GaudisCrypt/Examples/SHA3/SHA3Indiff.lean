@@ -1,4 +1,3 @@
-import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleAgreement
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
@@ -16,11 +15,9 @@ The proof first applies the block-sponge result and then replaces its simulator.
 `SimLast_init` discharges the empty oracle list for initialization. In `replace_simulator`,
 `ec_glob` checks that agreement on the functionality is agreement on its sole map.
 
-* EC's section `declare module Dist <: DISTINGUISHER {-…}` and `declare axiom Dist_lossless` are a
-  `declare module` and a variable; the restriction also names the modules of the files whose
-  lemmas the proofs use (fresh in EC). In `SHA3Indiff` the oracles exclude `Dist` directly.
-  The same restriction works for `security`. The losslessness proof for `LowerDist(Dist)`
-  uses `OracleFreshness.distinguisher_lossless` to apply `Dist_lossless`.
+* `indiffGameVars` lists the game state excluded by the declaration of `Dist`, including
+  the modules that are fresh by scope in EC. In `SHA3Indiff` the oracles exclude `Dist` directly.
+  The auxiliary lemma `security` also excludes any extra state `Z` needed by a caller.
 -/
 
 /-!
@@ -259,22 +256,23 @@ section
 
 -- (after EC's list: the modules of the files `security` goes through, fresh for `Dist` in EC,
 -- where they are local to their sections or defined after `Dist`'s restriction is checked)
-declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
-  -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
-  -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator,
-  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
-  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
-  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
-  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
+noncomputable abbrev indiffGameVars : Finset VariableName := by
+  ec_region Perm, Gconcl_list.SimLast, IRO, Cntr, BlockSponge.BIRO.IRO, Simulator, BlockSponge.C,
+    Gconcl.S, SLCommon.F.RO, SLCommon.F.FRO, SLCommon.Redo, SLCommon.C, Gconcl_list.BIRO2.IRO,
+    Gconcl_list.F2.RO, Gconcl_list.F2.FRO, Gconcl_list.Simulator,
+    Sponge.HybridIRO.HybridIROLazy.mp, Sponge.HybridIRO.HybridIROEager.mp,
+    Sponge.HybridIRO.ERO.RO.m, Sponge.HybridIRO.ERO.FRO.m,
+    Gconcl_list.Simplify_Simulator.IRO2.RO.m, Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
+    Gext.Gcol0.Handle0.G1, Gext.G2, Gext.Gcol0.Handle0.ConcreteF1.PF,
+    Gext.Gcol0.Handle0.ROhandle.FRO.m, Gext.Gcol0.Handle0.ROhandle.RO, Gext.ReSample.count,
+    Gext.Gcol0.Gcol.sample_c, Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder,
+    Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP, Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi
 
--- EC's `declare axiom Dist_lossless` with the caller's bound on the globals of `Dist`.
-variable (Dist_lossless : ∀ (F <: DFUNCTIONALITY {-Dist}), ∀ (P <: DPRIMITIVE {-Dist}),
+variable (Dist : DISTINGUISHER) [Module.Declared Dist indiffGameVars]
+variable (Z : Module.Varset) [Module.Declared Z indiffGameVars]
+
+-- In the auxiliary lemma the oracles also avoid the caller's extra state Z.
+variable (Dist_lossless : ∀ (F <: DFUNCTIONALITY {-Dist, -Z}), ∀ (P <: DPRIMITIVE {-Dist, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless Dist(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
@@ -516,8 +514,7 @@ theorem security (m : VariableAssignment) :
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
   rw [Sponge.conclusion(Gconcl_list.SimLast(Gconcl.S), DRestr(Dist)) SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
-  have h := Gconcl_list.Real_Ideal(LowerDist(Dist))
-    (OracleFreshness.distinguisher_lossless _ (by ec_region Dist) ?_) m
+  have h := Gconcl_list.Real_Ideal(LowerDist(Dist), (Module.varset (by ec_region Dist, Z))) ?_ m
   -- EC: + move=>F P hp hpi hf'//=.
   --       have hf:islossless RaiseFun(F).f.
   --       - proc;call hf';auto.
@@ -540,19 +537,7 @@ end
 
 section
 
-declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
-  -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
-  -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
-  -Gconcl_list.Simulator,
-  -Sponge.HybridIRO.HybridIROLazy.mp, -Sponge.HybridIRO.HybridIROEager.mp,
-  -Sponge.HybridIRO.ERO.RO.m, -Sponge.HybridIRO.ERO.FRO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.RO.m,
-  -Gconcl_list.Simplify_Simulator.IRO2.FRO.m,
-  -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
-  -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
-  -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
+variable (Dist : DISTINGUISHER) [Module.Declared Dist indiffGameVars]
 
 /-- EC's `lemma SHA3Indiff (Dist <: DISTINGUISHER{-Perm, -IRO, -BlockSponge.BIRO.IRO, -Cntr,
 -Simulator, -Gconcl_list.SimLast(Gconcl.S), -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO,
@@ -574,7 +559,7 @@ theorem SHA3Indiff (m : VariableAssignment) :
       ((4 * limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) := by
   -- EC: move=>h;apply (security Dist h &m).
   intro h
-  exact security(Dist) h m
+  exact security(Dist, (Module.varset ∅)) (fun F _ P _ => h(F, P)) m
 
 end
 

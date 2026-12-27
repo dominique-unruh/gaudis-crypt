@@ -581,28 +581,35 @@ declare module A <: ADV {-cCount, -cFlag} with glob R
 
 variable (A_ll : ∀ (O <: Orc {-R}), islossless O.get → islossless A(O).run)
 
--- `call (_ : bad, I)`: `A_ll`'s statement is against the region
+-- The default stays on A's own globals even in the presence of an ECGlob instance.
 include A_ll in
-/--
-trace: case ll
-A : ADV
-inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
-R : Finset VariableName
-inst✝¹ : Module.ECGlob A R
-inst✝ : RestrictedRegion R ({cCount.var} ∪ {cFlag.var})
-A_ll : ∀ (O : Orc) [Module.Declared O R], O.get.procedure.IsLossless → A(O).procedure.IsLossless
-⊢ ∀ (O0 : Orc) [inst : Module.Declared O0 R], O0.get.procedure.IsLossless → A(O0).procedure.IsLossless
----
-warning: declaration uses `sorry`
--/
-#guard_msgs in
-example : equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
-    ={glob A, cCount} ==> ¬ (10 < §cCount{2}) → ={res} ] := by
+example (own_ll : ∀ (O <: Orc {-A}), islossless O.get → islossless A(O).run) :
+    equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
+    ={glob A, cCount} ∧ §cCount{2} ≤ 10 ==> ¬ (10 < §cCount{2}) → ={res} ] := by
   equiv_proc
   equiv_call (_ : 10 < §cCount, ={cCount})
-  · trace_state
-    exact A_ll
-  all_goals sorry
+  · fail_if_success exact A_ll
+    exact own_ll
+  · equiv_proc; equiv_auto; ec_close
+  · phoare_proc; phoare_auto
+  · phoare_proc; phoare_auto; ec_close
+  · phoare_proc; phoare_auto
+  · equiv_auto; ec_close
+
+-- Inc writes cCount, so a proof requiring disjointness from cCount cannot apply.
+-- The explicit proof against R should discharge the losslessness premise.
+include A_ll in
+example (_tooStrong : ∀ (O <: Orc {-cCount}), islossless O.get → islossless A(O).run) :
+    equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
+    ={glob A, cCount} ∧ §cCount{2} ≤ 10 ==> ¬ (10 < §cCount{2}) → ={res} ] := by
+  equiv_proc
+  fail_if_success equiv_call (_ : 10 < §cCount, ={cCount}) (lossless := _tooStrong)
+  equiv_call (_ : 10 < §cCount, ={cCount}) (lossless := A_ll)
+  · equiv_proc; equiv_auto; ec_close
+  · phoare_proc; phoare_auto
+  · phoare_proc; phoare_auto; ec_close
+  · phoare_proc; phoare_auto
+  · equiv_auto; ec_close
 
 -- EC's `A_ll (Inc) _`: a lemma about a declared module at a concrete one, `A_ll(Inc)`; the
 -- restriction `{-R}` is shown for `Inc` (`fp_disjoint`), not given by hand

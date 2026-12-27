@@ -7,7 +7,7 @@ import GaudisCrypt.Syntax.Clone
 import GaudisCrypt.Syntax.ModuleSubtype
 import GaudisCrypt.Syntax.PrSyntax
 import GaudisCrypt.Logic.DeclareModule
-import GaudisCrypt.Logic.ECModuleBinders
+import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
@@ -323,11 +323,17 @@ section COUNT
 
 declare module P <: PRIMITIVE {-C}
 declare module CO <: CONSTRUCTION {-C, -P}
-declare module D <: DISTINGUISHER {-C, -P, -CO}
+
+-- Both D and the extra oracle exclusions Z must avoid the game state.
+noncomputable abbrev counterGameVars : Finset VariableName := by
+  ec_region C, P, CO
+
+variable (D : DISTINGUISHER) [Module.Declared D (counterGameVars P CO)]
+variable (Z : Module.Varset) [Module.Declared Z (counterGameVars P CO)]
 
 -- EC's `declare axiom`s
 variable (f_ll : islossless P.f) (fi_ll : islossless P.fi) (CO_ll : islossless CO(P).f)
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D, -Z}), ∀ (P <: DPRIMITIVE {-D, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 1000000 in
@@ -349,7 +355,7 @@ theorem Pr_restr (m : VariableAssignment) :
   byequiv (_ : ={glob D, glob P, glob CO} ==> §C.c{1} ≤ max_size → ={res})
   · equiv_sym; equiv_proc; stmt_inline*; stmt_wp
     equiv_call (_ : max_size < §C.c, ={glob P, glob CO, glob C})
-    · exact D_ll
+      (lossless := D_ll)
     -- `P.f`
     · equiv_proc; stmt_sp; stmt_if{1}
       · sim
