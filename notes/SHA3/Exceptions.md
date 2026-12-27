@@ -461,64 +461,72 @@ parameters, as `Sponge`'s `HybridIRO` section does (E6), and pick them fresh in 
 
 ## E14 — Losslessness for a wrapper around a declared module
 
-**Current formulation on `glob-definition2`** (2026-12-26)
-
-Use a direct exclusion whenever the modules are in scope. For instance, the oracles
-in `SHA3Indiff.SHA3Indiff` exclude `Dist` with `{-Dist}`. In `Sponge.conclusion` the
-distinguisher excludes `BlockSim` alongside the other modules in its declaration.
-The top-level theorems in `MainTheorem` take no separate bound on the globals.
-
-A generic lemma can receive a wrapper whose argument is only in scope at the
-call site. In an equality, Gaudí reads `glob (Neg_D D)` as `glob D`, following
-EasyCrypt. A module restriction uses the globals of the normalized expression.
-For example, if `D` declares a variable that its procedure ignores, `Neg_D(D)`
-can lose that variable. An oracle disjoint from the wrapper could then overlap
-`D`, so the caller could no longer apply its losslessness hypothesis.
-
-In these lemmas the caller supplies the relevant globals once. For example,
-`SHA3Indiff.security(OD(Dist), (by ec_region Dist, Counter.c))` includes the
-distinguisher and the wrapper's counter. The counting section of `SLCommon`
-shows how a generic lemma receives the bound.
+**Resolved for the SHA-3 proofs on `glob-definition2` (2026-12-27).** Each generic
+lemma now states its losslessness premise with a direct exclusion. For example,
+the counting section of `SLCommon` uses
 
 ```lean
-declare module D <: DISTINGUISHER {-C, -P, -CO} with glob R
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+declare module D <: DISTINGUISHER {-C, -P, -CO}
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 ```
 
-`Module.ECGlob D R` proves `globalsOfModule D ⊆ R`. The `RestrictedRegion` instance proves
-that `R` is disjoint from the excluded globals. Taking `R = globalsOfModule D` recovers
-the restriction on the declared distinguisher. A wrapper that adds state passes a
-larger set, as in `Gconcl.Real_Ideal(A(D), (by ec_region R, C))`.
-Here `ec_region` constructs `R ∪ globalsOfModule C` using the existing restriction syntax.
-The restriction solver checks the inclusion and disjointness at that application.
-The switching proof chooses its local flag outside the finite set using
-`VariableName.exists_fresh`.
+A wrapper can drop unused globals of its argument during normalization. For
+example, an oracle disjoint from `Neg_D(D)` could use a variable declared by
+`D` that its procedure ignores. Disjointness from the wrapper alone does
+not justify applying the hypothesis for `D` to that oracle.
 
-### Why the generic lemmas still take a bound
+### Transferring losslessness
 
-The direct signatures `{-D, -C}` for `A_lossless` and `{-D}` for `Neg_D_lossless`
-work in isolation. The problem occurs when `neg_D_concl` applies `concl` to
-`Neg_D(D)`. If `concl` mentions only its own module parameter, its premise
-requires losslessness for every oracle disjoint from `Neg_D(D)`. The caller
-has that guarantee only for oracles disjoint from `D`.
+In `Gconcl_list.neg_D_concl`, `Neg_D_lossless` first proves termination for
+all lossless oracles avoiding `D`. The following application transfers that
+result to all lossless oracles avoiding the wrapper.
 
-An equivalent encoding declares `Extra <: Module.Varset` with the same exclusions
-as `D` and uses `{-D, -Extra}` on the oracles. Every admissible `R` can be passed
-as `Module.varset R` because `R` already contains the globals of `D`. Conversely,
-the union of the globals of `D` and `Extra` is an admissible `R`. This duplicates
-the exclusion list. It also needs a union proof at the nested call and an explicit
-`Module.ECGlob` instance for the up-to-bad call in `SLCommon.Pr_restr`.
+```lean
+have hc := concl(Neg_D(D))
+  (OracleFreshness.distinguisher_lossless _ _ (Neg_D_lossless D D_lossless)) m
+```
+
+The [shared proof](../../GaudisCrypt/Lib/EC/OracleFreshness.lean) and
+[interface lemmas](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean)
+work as follows.
+
+1. Let `S` be the finite set of globals excluded in the available losslessness
+   proof. Take any lossless oracle disjoint from the client. Choose a fresh
+   variable outside `S`, the client and the oracle.
+2. Store the oracle's state in that variable. Each copied procedure samples
+   the original joint distribution of its result and updated state. The
+   copies share the same variable, including when two oracle records share
+   part of their state.
+3. Apply the available proof to the fresh copy. The abstract call rule relates
+   the two client runs from matching states. Their termination probabilities
+   agree, so the original client run is lossless.
+
+The argument uses quantification over arbitrary Gaudí oracles. In particular,
+the copy can sample a distribution defined by the original procedure's
+denotation. The result gives no general inclusion of globals, no rule for
+dropping arbitrary restrictions and no efficiency guarantee for the copy.
+
+The three instances are `switching_lossless` for `D'.distinguish(D)`,
+`distinguisher_lossless` for the functionality and primitive together, and
+`oracle_lossless` for the single `get` interface. The argument `(by ec_region A)`
+selects the globals of `A` as `S` when the losslessness subproof follows the
+application. If a lemma already supplies that subproof, Lean can infer `S`.
+The shared switching theorem retains its region parameter and uses the
+default at this call site.
+
+The [deferred generalization plan](TacticReview.md#deferred-improvement--generic-oracle-losslessness-transfer)
+covers the three interface proofs and the limits of the simulation argument.
 
 ### Historical footprint formulation
 
-The notes below describe the earlier API and the motivation for E14. The
-`Footprint.Restricted` and `GF` arguments below are obsolete.
+The notes below describe the earlier API. The `Footprint.Restricted` and
+`GF` arguments are obsolete. The original justification relied on an inclusion
+of globals that need not survive instantiation.
 
-**Rule broken.** A Lean statement has the EasyCrypt statement's hypotheses (as E6/E13).
-
-**Why.** EasyCrypt's axiom `D_ll (F <: DFUNCTIONALITY{-D}) (P <: DPRIMITIVE{-D})` quantifies over
-oracles outside `glob D`, and `glob (A(D))` contains `glob D` by construction. In Lean `glob X` is
+**Original difficulty.** EasyCrypt's axiom
+`D_ll (F <: DFUNCTIONALITY{-D}) (P <: DPRIMITIVE{-D})` quantifies over
+oracles outside `glob D`. In the earlier Lean formulation `glob X` was
 built from `FVP.fvP X`, a syntactic over-approximation computed on the module's normal form. For an
 abstract `D` (an opaque Lean variable) nothing yet shows `fvP D ≤ fvP (Module.app D O)`:
 `Module.Representable` gives only `fvP_proc p ≤ fvP D`, and the bound would need metatheory on the
@@ -563,10 +571,9 @@ these must lie outside `G` too, which a region `G` alone does not give. So `Real
 `GF ⊔ (fvP D ⊔ C ⊔ Redo)` to `Conclusion_of_region` (`Footprint.glob_mono`,
 `Logic/GlobMono.lean`).
 
-**How to remove it.** Prove `fvP D ≤ fvP (Module.app D O)` for representable `D`: substitution and
-hole instantiation in the normaliser do not drop `D`'s code. Then derive `glob D ≤ glob (A D)` and
-`glob D ≤ glob (Neg_D D)` (a call's footprint contains the callee's body; `Lens.reduceFootprint_extend`
-is an equality), and restore `(fvP D).glob`.
+**Discarded approach.** A general lower bound on the globals of a wrapper
+would fail when a procedure ignores a declared variable. The transfer proof
+above avoids that assumption.
 
 **In `SHA3Indiff` and `SHA3Security`.** The same gap appears at the top: `SHA3Security` applies
 `SHA3Indiff` to `DSetSize(D(A))` (`D` one of `DPre`, `D2Pre`, `DColl`).  `Dist_lossless` is over

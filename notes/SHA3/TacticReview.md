@@ -1472,3 +1472,54 @@ invariants directly. Compare the result with EasyCrypt’s proof structure
 and measure the build time. If reconstruction still recurs across proofs,
 investigate whether tactics can preserve useful hypotheses independently
 of variable names and binder order.
+
+## Deferred improvement — Generic oracle losslessness transfer
+
+The [wrapper problem in E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module)
+is resolved for SHA-3. The next step is to remove the three manual instantiations
+in [the example](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean).
+Keep the existing `glob` semantics and the direct exclusions in the statements.
+The names below are proposals.
+
+### Library experiment
+
+1. Start with first-order oracle records and products whose procedures have one
+   argument. Retain the nonempty parameter and result types and countable inputs
+   used by the existing proofs. Define `OracleLossless` by recursion on the
+   interface. A procedure must be lossless, a product requires both components,
+   and unit and variable declarations contribute no obligation.
+2. Use `ModuleTypeRep.holesApp`, `extOf` and `Module.representable_of_firstOrder`
+   from [Representation.lean](../../GaudisCrypt/Logic/Representation.lean).
+   Allocate one fresh variable for the union of all oracle globals. Copy each
+   procedure using the [existing library construction](../../GaudisCrypt/Lib/EC/OracleFreshness.lean).
+   Check whether `ModuleExpression.rebuild` suffices to assemble the copy.
+   It rebuilds variable declarations as empty, so prove that extraction recovers
+   the copied procedures and that the reconstructed globals avoid the chosen set.
+   Preserve sharing across records, even if the original globals overlap.
+3. Prove a single `lossless_of_fresh` theorem. If a client terminates almost surely
+   for every lossless oracle avoiding a finite set `S`, it does so for every
+   lossless oracle disjoint from the client. Discharge the simulation premises of
+   `lossless_transfer` once by induction. Start with the two calls `f` and `fi`
+   in `switching_lossless` and check `ConcreteF.Real_Concrete` before proceeding.
+
+### Adoption criteria
+
+- Exercise the single `get` interface and the paired functionality and primitive.
+  The latter needs a projection of the client's `distinguish` field. Keep the
+  original order of the user-facing losslessness hypotheses.
+- Try ordinary lemma application first. If unpacking the premises recurs, consider
+  a thin tactic such as `ec_fresh D` that selects the exclusion set and exposes
+  the usual procedure hypotheses. It must work independently of local binder names.
+- Remove the example-specific file only after all three interfaces work. Rebuild
+  SHA-3 and compare theorem signatures, axioms and elapsed time under comparable
+  cache and thread settings. Reassess before changing any framework internals.
+
+### Scope of the argument
+
+Disjointness from a wrapper does not imply disjointness from every global of
+its argument. If the wrapper calls an oracle and ignores a declared `x`, that
+oracle may legally write `x`. Moving its state to a fresh slot can preserve
+the return value while changing whether `x` was written. Any later transfer
+result for postconditions must prove that the observations and the assumptions
+on the oracle survive the simulation. Keep explicit exclusions for named state
+that must be protected.

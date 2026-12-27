@@ -1,3 +1,4 @@
+import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl
 import GaudisCrypt.Lib.EC.AdvAbsVal
@@ -4212,12 +4213,9 @@ end Real
 /-! ## Section `Real_Ideal`
 
 `concl` (EC l. 1786) applies `Gconcl.Real_Ideal` to the composed distinguisher `A(D)`, with
-`A_lossless` for its `D_ll`.  EC's `glob A(D)` is `glob D` and `C.c` by definition. A bound on
-the globals of an application alone does not let us deduce `{-D}` from `{-A(D)}`. The
-pilots' `Real_Ideal` is therefore stated against a region for `glob D`
-(`declare module … with glob R`, `Logic/DeclareModule.lean`; exception E14), and `concl` gives the
-region of `A(D)` written out, `R ∪ globalsOfModule C`. This section's `D` has a region too: EC
-applies `concl` to `Neg_D(D)` (`neg_D_concl`). -/
+`A_lossless` for its `D_ll`. The proof of `A_lossless` uses oracles fresh for both `D` and `C`.
+`OracleFreshness.distinguisher_lossless` transfers this to oracles fresh for `A(D)`.
+The same argument applies to `Neg_D(D)` below. -/
 
 section Real_Ideal
 
@@ -4238,18 +4236,19 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
--- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
-variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
+-- EC's `declare axiom D_lossless`
+variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-D}), ∀ (P0 <: DPRIMITIVE {-D}),
   islossless P0.f → islossless P0.fi → islossless F0.f → islossless D(F0, P0).distinguish)
 
 include D_lossless in
 /-- EC's `lemma A_lossless (F <: SLCommon.DFUNCTIONALITY{-A(D)})
 (P0 <: SLCommon.DPRIMITIVE{-A(D)}) : islossless P0.f => islossless P0.fi => islossless F.f =>
-islossless A(D, F, P0).distinguish`; `{-A(D)}` is `{-R, -C}`, its globals. -/
-theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-R, -C}),
-    ∀ (P0 <: SLCommon.DPRIMITIVE {-R, -C}),
+islossless A(D, F, P0).distinguish`. We first prove the claim for oracles avoiding `D` and `C`.
+The application in `concl` transfers it to oracles avoiding `A(D)`. -/
+theorem A_lossless : ∀ (F <: SLCommon.DFUNCTIONALITY {-D, -C}),
+    ∀ (P0 <: SLCommon.DPRIMITIVE {-D, -C}),
     islossless P0.f → islossless P0.fi → islossless F.f →
       islossless A(D, F, P0).distinguish := by
   intro F _ P0 _ H H0 H1
@@ -4299,11 +4298,8 @@ theorem concl (m : VariableAssignment) :
   -- EC: rewrite-(equiv_ideal D &m).
   rw [← equiv_ideal(D) m]
   -- EC: have:=Real_Ideal (A(D)) A_lossless &m.
-  --     (EC's `glob A(D)` written out, `glob D` and `glob C`, exception E14;
-  --     here EC's two restriction checks, `A(D)` against `Real_Ideal`'s modules and the region
-  --     against them)
-  have := Gconcl.Real_Ideal(A(D), (by ec_region R, C))
-    (A_lossless D D_lossless) m
+  have := Gconcl.Real_Ideal(A(D))
+    (OracleFreshness.distinguisher_lossless _ _ (A_lossless D D_lossless)) m
   -- EC: pose x:=witness;elim:x=>a b.
   --     rewrite/dstate dprod1E DBlock.dunifin1E DCapacity.dunifin1E/=
   --       block_card capacity_card;smt().
@@ -4318,24 +4314,20 @@ end Real_Ideal
 EC's section, complete.  Three deviations, each at its lemma: `Real_lossless` calls `D` with
 lossless oracles where EC keeps the invariant `invm Perm.m Perm.mi` (GAP 12); in
 `Ideal_lossless` the sampling behind a loop is passed by `phoare_auto`;
-`neg_D_concl` is EC's script with `AdvAbsVal`'s `Neg_A_Pr_minus`.  The section's `D` has
-a region for `glob D` (exception E14): `concl` is applied to `Neg_D(D)` here, and
-`Inefficient_Real_Ideal` to a distinguisher built from a declared one in `SHA3Indiff`. -/
+`neg_D_concl` is EC's script with `AdvAbsVal`'s `Neg_A_Pr_minus`. -/
 
 section Real_Ideal_Abs
 
 open GaudisCrypt.EC.AdvAbsVal (Neg_main Neg_A_Pr_minus)
 
--- (the same restriction as section `Real_Ideal`'s, whose `concl` is applied to `Neg_D(D)`; and
--- a region for `glob D`, exception E14: `Inefficient_Real_Ideal` is applied to a distinguisher
--- built from a declared one in `SHA3Indiff`)
+-- The restriction is the same as in section `Real_Ideal`.
 declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCommon.F.RO,
   -SLCommon.F.FRO.m, -S, -BIRO.IRO, -BIRO2.IRO, -F2.RO, -F2.FRO.m,
   -Gext.Gcol0.Handle0.G1, -Gext.G2, -Gext.Gcol0.Handle0.ConcreteF1.PF,
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 -- EC's local `Neg_D(D)(F)(P)`, with `D` a Lean parameter
 module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : BlockSponge.DistResult {
@@ -4346,15 +4338,15 @@ module Neg_D (D : DISTINGUISHER) using (F : DFUNCTIONALITY, P : DPRIMITIVE) : Bl
   };
 }
 
--- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
-variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
+-- EC's `declare axiom D_lossless`
+variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-D}), ∀ (P0 <: DPRIMITIVE {-D}),
   islossless P0.f → islossless P0.fi → islossless F0.f → islossless D(F0, P0).distinguish)
 
 include D_lossless in
 /-- EC's `local lemma Neg_D_lossless (F <: DFUNCTIONALITY{-Neg_D(D)})
 (P <: DPRIMITIVE{-Neg_D(D)}) : islossless P.f => islossless P.fi => islossless F.f =>
-islossless Neg_D(D, F, P).distinguish`; `{-Neg_D(D)}` is `{-R}`. -/
-theorem Neg_D_lossless : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+islossless Neg_D(D, F, P).distinguish`. We first prove the claim for oracles avoiding `D`. -/
+theorem Neg_D_lossless : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
     islossless P.f → islossless P.fi → islossless F.f →
       islossless Neg_D(D, F, P).distinguish := by
   intro F _ P _ H H0 H1
@@ -4522,8 +4514,8 @@ Pr [ RealIndif(Sponge,P,DRestr(D)).main() @ &m : res ] +
 (max_size ^ 2 - max_size)%r / 2%r / (2^r)%r / (2^c)%r + max_size%r * ((2*max_size)%r / (2^c)%r) +
 max_size%r * ((2*max_size)%r / (2^c)%r)`.
 
-EC uses `AdvAbsVal`'s `Neg_main` and `Neg_A_Pr_minus`. The wrapper `Neg_D` adds no
-globals, so `concl` takes the same region as `D`. -/
+EC uses `AdvAbsVal`'s `Neg_main` and `Neg_A_Pr_minus`. The transfer lemma lets us use
+`Neg_D_lossless` without assuming that `Neg_D(D)` retains all the globals of `D`. -/
 theorem neg_D_concl (m : VariableAssignment) :
     Pr[ IdealIndif(BIRO.IRO, SimLast(S), DRestr(D)).main () @ &m : §res ] ≤
       Pr[ RealIndif(Sponge, Perm, DRestr(D)).main () @ &m : §res ] +
@@ -4562,7 +4554,8 @@ theorem neg_D_concl (m : VariableAssignment) :
     (Real_lossless D D_lossless)
   -- EC: have/#:=concl (Neg_D(D)) _ &m;progress.
   --     by proc;call(D_lossless F0 P0 H H0 H1);auto.
-  have hc := concl(Neg_D(D), R) (Neg_D_lossless D D_lossless) m
+  have hc := concl(Neg_D(D))
+    (OracleFreshness.distinguisher_lossless _ _ (Neg_D_lossless D D_lossless)) m
   rw [h2, h1]
   linarith
 
@@ -5074,10 +5067,10 @@ declare module D <: DISTINGUISHER {-SLCommon.C, -C, -Perm, -SLCommon.Redo, -SLCo
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
--- EC's `declare axiom D_lossless` (`glob D` as the region `R`)
-variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-R}), ∀ (P0 <: DPRIMITIVE {-R}),
+-- EC's `declare axiom D_lossless`
+variable (D_lossless : ∀ (F0 <: DFUNCTIONALITY {-D}), ∀ (P0 <: DPRIMITIVE {-D}),
   islossless P0.f → islossless P0.fi → islossless F0.f → islossless D(F0, P0).distinguish)
 
 include D_lossless in
@@ -5095,7 +5088,7 @@ theorem Real_Ideal (m : VariableAssignment) :
   -- EC: rewrite(Simplify_simulator D D_lossless &m).
   rw [Simplify_Simulator.Simplify_simulator(D) m]
   -- EC: exact/(Inefficient_Real_Ideal D D_lossless &m).
-  exact Inefficient_Real_Ideal(D, R) D_lossless m
+  exact Inefficient_Real_Ideal(D) D_lossless m
 
 end Real_Ideal
 

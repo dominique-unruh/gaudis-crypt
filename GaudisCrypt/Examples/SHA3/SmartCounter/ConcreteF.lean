@@ -1,3 +1,4 @@
+import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
 import GaudisCrypt.Lib.EC.Strong_RP_RF
@@ -740,11 +741,10 @@ end
 section
 
 -- EC's section's `D`, with the local clone's modules fresh for it (as `DoubleBounding`'s)
--- (`glob D` as a region `R`, exception E14)
-declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo, -DBounder, -ARP, -PRPi.PRPi} with glob R
+declare module D <: DISTINGUISHER {-Perm, -C, -PF, -Redo, -DBounder, -ARP, -PRPi.PRPi}
 
 -- EC's `declare axiom D_ll`
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 -- (long variable names, as `DoubleBounding`)
@@ -770,7 +770,7 @@ theorem Real_Concrete (m : VariableAssignment) :
       · phoare_auto; smt_close
       · stmt_wp; phoare_call p_ll; phoare_auto; smt_close
     · phoare_auto
-  apply le_trans (Pr_restr(Perm, SqueezelessSponge, D, R) p_ll pi_ll f_ll D_ll m)
+  apply le_trans (Pr_restr(Perm, SqueezelessSponge, D) p_ll pi_ll f_ll D_ll m)
   have e1 : Pr[ Indif(SqueezelessSponge(Perm), Perm, (DRestr D)).main () @ &m : §res ] =
       Pr[ Switching.PRPSec.IND(PRPi.PRPi, DBounder.distinguish(D'.distinguish(D))).main () @ &m : §res ] := by
     rw [← DoubleBounding(PRPi.PRPi) m]
@@ -789,9 +789,8 @@ theorem Real_Concrete (m : VariableAssignment) :
     all_goals try (equiv_proc; stmt_inline*)
     all_goals sim (_ : §PF.m{1} = §ARP.m{2} ∧ §PF.mi{1} = §ARP.mi{2})
   simp only [e2]
-  have := Switching.Conclusion(D'.distinguish(D),
-    (by ec_region R, C.c, C.queries, Redo.prefixes))
-    m ?D'_ll
+  have := Switching.Conclusion(D'.distinguish(D)) m
+    (OracleFreshness.switching_lossless _ (by ec_region D) ?D'_ll)
   -- EC's `smt()`
   · linarith [(abs_le.1 this).2]
   case D'_ll =>

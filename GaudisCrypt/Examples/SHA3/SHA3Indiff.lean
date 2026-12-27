@@ -1,3 +1,4 @@
+import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleAgreement
 import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
@@ -18,8 +19,8 @@ The proof first applies the block-sponge result and then replaces its simulator.
 * EC's section `declare module Dist <: DISTINGUISHER {-…}` and `declare axiom Dist_lossless` are a
   `declare module` and a variable; the restriction also names the modules of the files whose
   lemmas the proofs use (fresh in EC). In `SHA3Indiff` the oracles exclude `Dist` directly.
-  The auxiliary lemma `security` takes `with glob R` (E14) so callers passing a wrapper can
-  also exclude the underlying adversary's globals. It passes this bound to `Real_Ideal`.
+  The same restriction works for `security`. The losslessness proof for `LowerDist(Dist)`
+  uses `OracleFreshness.distinguisher_lossless` to apply `Dist_lossless`.
 -/
 
 /-!
@@ -257,8 +258,7 @@ set_option ec.strict true
 section
 
 -- (after EC's list: the modules of the files `security` goes through, fresh for `Dist` in EC,
--- where they are local to their sections or defined after `Dist`'s restriction is checked;
--- `with glob R`, exception E14)
+-- where they are local to their sections or defined after `Dist`'s restriction is checked)
 declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -BlockSponge.BIRO.IRO, -Simulator, -BlockSponge.C, -Gconcl.S, -SLCommon.F.RO, -SLCommon.F.FRO,
   -SLCommon.Redo, -SLCommon.C, -Gconcl_list.BIRO2.IRO, -Gconcl_list.F2.RO, -Gconcl_list.F2.FRO,
@@ -271,10 +271,10 @@ declare module Dist <: DISTINGUISHER {-Perm, -Gconcl_list.SimLast, -IRO, -Cntr,
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 -- EC's `declare axiom Dist_lossless` with the caller's bound on the globals of `Dist`.
-variable (Dist_lossless : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+variable (Dist_lossless : ∀ (F <: DFUNCTIONALITY {-Dist}), ∀ (P <: DPRIMITIVE {-Dist}),
   islossless P.f → islossless P.fi → islossless F.f → islossless Dist(F, P).distinguish)
 
 set_option maxHeartbeats 4000000 in
@@ -516,7 +516,8 @@ theorem security (m : VariableAssignment) :
   -- EC: have->:=conclusion (Gconcl_list.SimLast(Gconcl.S)) (DRestr(Dist)) &m.
   rw [Sponge.conclusion(Gconcl_list.SimLast(Gconcl.S), DRestr(Dist)) SimLast_init m]
   -- EC: have//=:=(Gconcl_list.Real_Ideal (LowerDist(Dist))  _ &m).
-  have h := Gconcl_list.Real_Ideal(LowerDist(Dist), R) ?_ m
+  have h := Gconcl_list.Real_Ideal(LowerDist(Dist))
+    (OracleFreshness.distinguisher_lossless _ (by ec_region Dist) ?_) m
   -- EC: + move=>F P hp hpi hf'//=.
   --       have hf:islossless RaiseFun(F).f.
   --       - proc;call hf';auto.

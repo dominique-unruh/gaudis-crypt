@@ -4036,10 +4036,10 @@ section AUX
 -- `clone Strong_RP_RF as Switching`: in EC a local clone is fresh, here its modules are named)
 declare module D <: DISTINGUISHER {-PF, -F.RO, -ROhandle.RO, -G1, -Redo, -C, -Perm,
   -ConcreteF1.Switching.DBounder, -ConcreteF1.Switching.ARP,
-  -ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -ConcreteF1.Switching.PRPi.PRPi}
 
--- EC's `declare axiom D_ll` (`glob D` as the region `R`, exception E14)
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+-- EC's `declare axiom D_ll`
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 attribute [local ec_lossless] bdistr_expected_one cdistr_expected_one in
@@ -4154,7 +4154,7 @@ theorem Real_G1 (m : VariableAssignment) :
         Pr[ G1((DRestr D)).main () @ &m : §G1.bext ] := by
   -- EC: apply (@RealOrder.ler_trans _ _ _ (Real_Concrete D _ &m))=>//=.
   --     + exact: D_ll.
-  refine le_trans (ConcreteF1.Real_Concrete(D, R) D_ll m) ?_
+  refine le_trans (ConcreteF1.Real_Concrete(D) D_ll m) ?_
   -- EC: have : Pr[CF(DRestr(D)).main() @ &m : res] <=
   --           Pr[G1(DRestr(D)).main() @ &m : res] +
   --           Pr[G1(DRestr(D)).main() @ &m : G1.bcol \/ G1.bext].

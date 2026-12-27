@@ -65,6 +65,7 @@ import GaudisCrypt.Lib.EC.BitWordNth
 import GaudisCrypt.Lib.EC.ListRange
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.PRP
+import GaudisCrypt.Lib.EC.OracleFreshness
 import GaudisCrypt.Lib.EC.Strong_RP_RF
 import GaudisCrypt.Lib.EC.Tuple
 import GaudisCrypt.Lib.Enc.HashedOTP
@@ -310,6 +311,7 @@ import GaudisCrypt.Examples.SHA3.Indifferentiability
 import GaudisCrypt.Examples.SHA3.CloneSectionsTest
 import GaudisCrypt.Examples.SHA3.IRO
 import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
+import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Examples.SHA3.SHA3Indiff
 import GaudisCrypt.Examples.SHA3.SHA3OSecurity
 import GaudisCrypt.Examples.SHA3.SHA3Security

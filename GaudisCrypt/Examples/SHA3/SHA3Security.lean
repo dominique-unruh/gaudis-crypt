@@ -1,3 +1,4 @@
+import GaudisCrypt.Examples.SHA3.OracleFreshness
 import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECModuleTactics
 import GaudisCrypt.Examples.SHA3.IndifRO_is_secure
@@ -30,9 +31,9 @@ Translation:
 * Clone `IndifRO_is_secure` as `S`. The module views of `CSetSize(Sponge)` and `Perm`
   supply the construction and primitive expected by `Indiff0`.
 * `ec_exists_module` supplies the simulator and checks its restriction. In the three
-  top-level statements the oracle in `A_ll` excludes `A` directly. Each application of
-  `SHA3Indiff.security` names the adversary's globals and the wrapper's state with `ec_region`.
-  `Collision.Sponge_coll_resistant` carries the caller's bound through `AdvCollisionSHA3`.
+  top-level statements and in `Collision.Sponge_coll_resistant`, the oracle in `A_ll`
+  excludes `A` directly. The `OracleFreshness` lemmas let us use that hypothesis inside
+  the losslessness proofs for the reductions.
 
 * `CSetSize(F)(P)`, `FSetSize(F)` alias `init` and `DSetSize(D)(F)(P)` is
   `D(DFSetSize(F), P)`: EC's aliases (`proc f = c;`, since 2026-11-20; before, wrapped in a call,
@@ -943,8 +944,8 @@ theorem Sponge_preimage_resistant (m : VariableAssignment) (ha : f_out) :
       -- EC: smt(mem_empty).
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DPre(A))) &m _.
-  refine SHA3Indiff.security(DSetSize(DPre(A)),
-    (by ec_region A, SRO.Counter.c, SRO.Bounder.bounder, DPre.h)) ?_ m
+  refine SHA3Indiff.security(DSetSize(DPre(A)))
+    (OracleFreshness.distinguisher_lossless _ (by ec_region A) ?_) m
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp; auto.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; stmt_inline*; stmt_sp; stmt_wp
@@ -1344,8 +1345,8 @@ theorem Sponge_second_preimage_resistant (m : VariableAssignment) (mess : List B
     equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(D2Pre(A))) &m _.
-  refine SHA3Indiff.security(DSetSize(D2Pre(A)),
-    (by ec_region A, SRO.Counter.c, SRO.Bounder.bounder, D2Pre.m2)) ?_ m
+  refine SHA3Indiff.security(DSetSize(D2Pre(A)))
+    (OracleFreshness.distinguisher_lossless _ (by ec_region A) ?_) m
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; stmt_inline*; stmt_sp; stmt_wp
@@ -1405,12 +1406,12 @@ declare module A <: SRO.AdvCollision {-SRO.RO.RO, -SRO.RO.FRO, -SRO.Bounder, -Pe
   -Gext.Gcol0.Handle0.ROhandle.FRO.m, -Gext.Gcol0.Handle0.ROhandle.RO,
   -Gext.ReSample.count, -Gext.Gcol0.Gcol.sample_c,
   -Gext.Gcol0.Handle0.ConcreteF1.Switching.DBounder, -Gext.Gcol0.Handle0.ConcreteF1.Switching.ARP,
-  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi} with glob R
+  -Gext.Gcol0.Handle0.ConcreteF1.Switching.PRPi.PRPi}
 
 -- EC: declare axiom A_ll (F <: SRO.Oracle {-A}) : islossless F.get => islossless A(F).guess.
-variable (A_ll : ∀ (F <: SRO.Oracle {-R}), islossless F.get → islossless A(F).guess)
+variable (A_ll : ∀ (F <: SRO.Oracle {-A}), islossless F.get → islossless A(F).guess)
 
-include R A_ll
+include A_ll
 
 set_option maxRecDepth 4000 in
 set_option maxHeartbeats 40000000 in
@@ -1722,8 +1723,8 @@ theorem Sponge_coll_resistant (m : VariableAssignment) :
     equiv_auto; ec_progress
   rw [h1, h2]
   -- EC: have->//=:= SHA3Indiff (DSetSize(DColl(A))) &m _.
-  refine SHA3Indiff.security(DSetSize(DColl(A)),
-    (by ec_region R, SRO.Counter.c, SRO.Bounder.bounder)) ?_ m
+  refine SHA3Indiff.security(DSetSize(DColl(A)))
+    (OracleFreshness.distinguisher_lossless _ (by ec_region A) ?_) m
   -- EC: move=> F P P_f_ll P_fi_ll F_ll; proc; inline*; auto; sp.
   intro F _ P _ P_f_ll P_fi_ll F_ll
   phoare_proc; stmt_inline*; stmt_sp
@@ -1815,7 +1816,8 @@ theorem SHA3_coll_resistant (m : VariableAssignment) :
         ((4 * GaudisCrypt.SHA3.SHA3Indiff.limit ^ 2 : ℤ) : ℝ) / ((2 ^ c.toNat : ℤ) : ℝ) +
       ((sigma * (sigma - 1) + 2 : ℤ) : ℝ) / 2 / (2 : ℝ) ^ size_out := by
   -- EC: apply (Sponge_coll_resistant (AdvCollisionSHA3(A)) _ &m).
-  refine Collision.Sponge_coll_resistant(AdvCollisionSHA3.guess(A), (by ec_region A)) ?_ m
+  refine Collision.Sponge_coll_resistant(AdvCollisionSHA3.guess(A))
+    (OracleFreshness.oracle_lossless _ (by ec_region A) ?_) m
   -- EC: by move=> F F_ll; proc; inline*; call(A_ll (X(F)) _); auto; proc; call F_ll; auto.
   intro F _ F_ll
   phoare_proc

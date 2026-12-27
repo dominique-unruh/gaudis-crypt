@@ -42,16 +42,19 @@ Apply a lemma with module binders as `L(M₁, M₂) args`. The binder elaborator
 
 Use `={glob D}` for equality on D's globals. Use the existing Gaudí definition even if EasyCrypt accounts for an unused functor argument differently. Reduction can discard an argument. An upper bound on the globals of an application does not establish that the application uses every global of its argument.
 
-When a theorem must carry a bound through a wrapper, use `declare module D <: T {-C, -P} with glob R`. The binder supplies the inclusion of D's globals in `R` and the disjointness of `R` from the exclusions. A source premise about oracles disjoint from that region can then quantify over `(O <: Oracle {-R})`. Check the direction carefully, particularly under an implication or universal quantifier.
-
-At application, pass the region immediately after the module. These are actual forms from the SHA-3 port.
+For losslessness, start with a direct exclusion such as `∀ (F <: Oracle {-D}), …`. When the client is a wrapper, check whether you can already discharge the premise. For instance, `SHA3Indiff.security(OD(Dist))` needs no extra region. If the proof uses the underlying adversary's losslessness for oracles avoiding its own state, use a transfer lemma for the relevant interface. The SHA-3 port has two typical applications.
 
 ```lean
-Gconcl.Real_Ideal(A(D), (by ec_region R, C))
-SHA3Indiff.security(OD(Dist), (by ec_region R, Counter.c))
+have hc := concl(Neg_D(D))
+  (OracleFreshness.distinguisher_lossless _ _ (Neg_D_lossless D D_lossless)) m
+
+refine SHA3Indiff.security(DSetSize(DPre(A)))
+  (OracleFreshness.distinguisher_lossless _ (by ec_region A) ?_) m
 ```
 
-`ec_region` is a tactic that builds the union using the names accepted by `declare module`. It accepts an existing region, an entire module or individual globals. The application still has to verify inclusion and disjointness. Start from the wrapped adversary's region and add precisely the wrapper state the argument needs. Avoid extending the region merely to make a subgoal disappear.
+In the first application Lean infers the exclusion set from `Neg_D_lossless`. In the second, `ec_region A` selects the globals of `A` for the pending losslessness proof. The [SHA-3 interface lemmas](../../../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean) cover three first-order interfaces. The [shared proof](../../../../GaudisCrypt/Lib/EC/OracleFreshness.lean) simulates an oracle using fresh state. Check that the premise quantifies over all lossless oracles avoiding the chosen set and allows this copy. Preserve any state shared between procedures. This argument transfers termination only.
+
+If a theorem genuinely needs an explicit upper bound, `declare module D <: T {-C, -P} with glob R` supplies the inclusion of D's globals in `R` and disjointness of `R` from the exclusions. Pass the region immediately after the module. The tactic `ec_region` forms a union of existing regions, modules or individual globals. Check the direction of every inclusion, particularly under an implication or universal quantifier.
 
 After a framed call, `ec_globs` expresses agreement by module. If a hypothesis names a module with exactly one global, `ec_glob (IRO : DFUNCTIONALITY) = IRO.mp at hf, hfi` checks both inclusions and rewrites the selected hypotheses. For several concrete globals use the normal tuple and value tactics.
 

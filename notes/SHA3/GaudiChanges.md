@@ -59,18 +59,23 @@ proves that their full names differ. This lets `SHA3Indiff.security` apply
 
 ## Shared library impact
 
-The [switching proof](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean) changes its
-caller interface. `Conclusion` and `Conclusion_of_region` use a finite set of
-variable names for the region and `Module.Declared` for oracle restrictions.
-Callers supply the corresponding inclusion and disjointness proofs. The
-probability bound is unchanged. [Exception E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module)
-explains why a wrapper may supply a larger set than the globals of its reduced
-expression.
+The [switching proof](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean) accepts a finite
+set of variable names and uses `Module.Declared` for oracle restrictions.
+SHA-3 uses the default set for the distinguisher. The new
+[oracle freshness proof](../../GaudisCrypt/Lib/EC/OracleFreshness.lean)
+transfers losslessness by simulating an oracle in fresh state. The
+[three interface lemmas](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean)
+let SHA-3 use direct exclusions throughout. See
+[E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module).
 
 ## Verification
 
-All 40 SHA-3 targets imported by `GaudisCrypt.lean` and 63 regression targets
-including BR93 and Pedersen built. Lean reported only `propext`,
-`Classical.choice`, and `Quot.sound` for
-29 checked results, including the final security theorems. Lean also confirmed
-that the elaborator generated both `Gcol.globals_eq` and `G2.globals_eq`.
+All 41 SHA-3 targets and the root `GaudisCrypt` module built. The SHA-3 run
+rebuilt 26 targets in 27 min 11 s with six Lean threads and reused the other
+15 from cache. Compared with `7faa4a7`, Lean verified 21 identical statements
+and 16 direct specializations. It also checked proofs of all 16 previous
+signatures from the new lemmas. All 42 axiom checks reported only `propext`,
+`Classical.choice` and `Quot.sound`.
+
+The earlier framework regression run covered 63 targets including BR93
+and Pedersen. It also checked generation of `Gcol.globals_eq` and `G2.globals_eq`.

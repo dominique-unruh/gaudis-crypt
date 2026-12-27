@@ -278,7 +278,7 @@ theorem rf_ll : ∀ (F <: DFUNCTIONALITY {-C}), islossless F.f → islossless DF
 (P <: DPRIMITIVE{-D}), islossless P.f => islossless P.fi => islossless F.f =>
 islossless D(F,P).distinguish) => forall (F <: DFUNCTIONALITY{-DRestr(D)})
 (P <: DPRIMITIVE{-DRestr(D)}), islossless P.f => islossless P.fi => islossless F.f =>
-islossless DRestr(D, F, P).distinguish`; `{-DRestr(D)}` is `{-D, -C}`, its globals. -/
+islossless DRestr(D, F, P).distinguish`. Here we require the oracles to avoid both `D` and `C`. -/
 theorem DRestr_ll : ∀ (D <: DISTINGUISHER {-C}),
     (∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
       islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish) →
@@ -323,13 +323,11 @@ section COUNT
 
 declare module P <: PRIMITIVE {-C}
 declare module CO <: CONSTRUCTION {-C, -P}
--- (`glob D` as a region `R`, exception E14: `D_ll`'s oracles stay outside `R`, so that the lemma
--- applies to a distinguisher built from a declared one)
-declare module D <: DISTINGUISHER {-C, -P, -CO} with glob R
+declare module D <: DISTINGUISHER {-C, -P, -CO}
 
 -- EC's `declare axiom`s
 variable (f_ll : islossless P.f) (fi_ll : islossless P.fi) (CO_ll : islossless CO(P).f)
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}),
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 
 set_option maxHeartbeats 1000000 in
