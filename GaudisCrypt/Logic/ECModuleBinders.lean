@@ -53,9 +53,8 @@ first explicit arguments, each taken at its binder's module type as EC's subtypi
 (`L(OPC(P))` for a binder `P <: DPRIMITIVE`); each `Module.Declared Mᵢ R` it asks for is found
 among the instances (a declared module) or shown (`fp_disjoint`: a concrete one, EC's check of
 the restriction), so no `@L … M (by fp_disjoint)`.  Further arguments follow as usual,
-`L(M₁, M₂) h &m`.  A lemma of a section with `declare module D … with glob R` takes the region
-next, in the list too: `L(M, (R ∪ {x.var})) &m`, its `ECGlob` and `RestrictedRegion` found or
-shown likewise. -/
+`L(M₁, M₂) h &m`. An explicit `Z : Module.Varset` is an ordinary module argument, as in
+`L(M, (Module.varset ∅)) h &m`. -/
 @[term_elab ecModPath] def elabLemmaOfModules : TermElab := fun stx ty? => do
   match stx with
   | `($m:ident($args,*)) => do
@@ -88,8 +87,7 @@ shown likewise. -/
         -- (the restrictions are shown below, once the modules are known: searched for here, with
         -- a module still a metavariable, an instance search runs out of heartbeats, which
         -- `catch` does not catch)
-        let restr := [``Module.Declared, ``Module.ECGlob, ``RestrictedRegion].any
-          (dty.getAppFn.isConstOf ·)
+        let restr := dty.getAppFn.isConstOf ``Module.Declared
         if bi.isInstImplicit && !restr then
           tryCatchRuntimeEx (v.mvarId!.assign (← synthInstance dty)) fun _ => pure ()
         if bi.isExplicit then
@@ -113,20 +111,6 @@ shown likewise. -/
           -- Even a declared module may need weakening through a clone's variable aliases.
           -- Keep the fast path reducible. Full definitional equality can compute the
           -- entire union of names before the restriction solver even gets a turn.
-          out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
-        else if !bi.isInstImplicit && d.getAppFn.isConstOf ``Finset && !rest.isEmpty then
-          -- the region of `declare module D … with glob R`, an implicit argument of the
-          -- section's lemmas: named in the list as well
-          match rest with
-          | a :: remaining =>
-            out := out.push (← ModuleApplication.ecModTerm a)
-            rest := remaining
-          | [] => pure ()
-        else if bi.isInstImplicit && d.getAppFn.isConstOf ``Module.ECGlob then
-          -- (`declare module D … with glob R`: the region's instances, for a region given in
-          -- the list, `L(M, (R ∪ {x.var}))`)
-          out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
-        else if bi.isInstImplicit && d.getAppFn.isConstOf ``RestrictedRegion then
           out := out.push (← `((by first | (with_reducible assumption) | fp_disjoint | infer_instance)))
         else out := out.push (← `(_))
         if go then

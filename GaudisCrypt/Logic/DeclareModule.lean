@@ -21,25 +21,17 @@ lemmas that mention `A` — EC's generalization over `A` when the section is clo
 **The restriction.**  Each `-X` names a module, a global variable or a region:
 * a module (a definition or a section variable): its globals, `globalsOfModule X`;
 * a global variable `x`: `{x.var}`;
-* a region (a section variable, of `declare module … with glob R`): itself.
+* a region (a local of type `Finset VariableName`): itself.
 
 `{-A(D')}` is not `{-A, -D'}`: the globals of an application are those of the functor and of the
 argument it calls, `globalsOfModule (A D') ⊆ globalsOfModule A ∪ globalsOfModule D'`, so
 `{-A, -D'}` gives `{-A(D')}`, not the other way round.
 
-**A region for `glob A`** (exception E14 of the SHA-3 port).
-
-    declare module D <: DISTINGUISHER {-C, -Perm} with glob R
-
-also declares a region `R`, a set of variables containing `D`'s globals, restricted like `D`
-(`Module.ECGlob D R`, `RestrictedRegion R S`), and `{-R}` in a restriction names it:
-
-    variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}), … → islossless D(F, P).distinguish)
-
-A lemma stated against `R` is applied to a module built from a declared one, `A(D')`, with the
-region written out (`globalsOfModule A ∪ globalsOfModule D'`, an instance
-`Module.ECGlob (A D') _`, and `RestrictedRegion _ _` by `⟨by fp_disjoint⟩`); to a declared module
-with `R` its globals (`Module.ECGlob.self`, `RestrictedRegion.glob_declared`).
+**Extra exclusions.** When a wrapper may ignore some state needed by a caller, make
+the extra state a separate module of variable names. For example, with `Z : Module.Varset`,
+`∀ (F <: DFUNCTIONALITY {-D, -Z}), …` requires the oracle to avoid both modules.
+Declare `Z` against the same game variables as `D` when both must avoid them. The caller
+can pass `Module.varset (by ec_region X, Y)` or `Module.varset ∅`.
 
 **Representability** (exception E2 of the SHA-3 port) is not a hypothesis: over a first-order
 module type it is a theorem (`Module.representable_of_firstOrder`), and
@@ -115,47 +107,10 @@ instance Module.Declared.snd {A B : Type 1} [IsModule A] [IsModule B] {m : Modul
     {S : Finset VariableName} [h : Module.Declared m S] : Module.Declared (Module.snd m) S :=
   ⟨Finset.disjoint_of_subset_left (globalsOfModule_snd_subset m) h.restr⟩
 
-/-- `simp` leaves the restriction of a declared module alone (see
-`RestrictedRegion.restrictedStatement`). -/
+/-- Leave declared restrictions intact for `fp_disjoint`. Repeatedly simplifying large
+unions of variable names in `simp_all` can dominate the cost of a proof. -/
 simproc ↓ Module.declaredStatement (Module.Declared _ _) := fun e =>
   return .done { expr := e }
-
-/-- `simp` leaves the region given for a module alone (see
-`RestrictedRegion.restrictedStatement`). -/
-simproc ↓ Module.ecGlobStatement (Module.ECGlob _ _) := fun e =>
-  return .done { expr := e }
-
-/-! ### A region for `glob A` (`declare module … with glob R`) -/
-
--- TODO (`ECGlob.self` instance): make this a low-priority instance, so that a region
--- `Module.ECGlob A (globalsOfModule A)` is found without being given by hand (BR93's `Reduction`
--- in `BR93Concrete`, GAP 13).  Not done yet: it changes instance search for every `ECGlob` goal.
-/-- A module's globals are a region for it. -/
-theorem Module.ECGlob.self {M : Type 1} [IsModule M] (A : M) :
-    Module.ECGlob A (globalsOfModule A) :=
-  ⟨subset_rfl⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- A module is declared against what its region is restricted against (EC's restriction of a
-local module, `{-PRPi}` on `D'`). -/
-instance (priority := low) Module.Declared.ofECGlob {M : Type 1} [IsModule M] {A : M}
-    {R S₀ S : Finset VariableName} [h : Module.ECGlob A R] [hR : RestrictedRegion R S₀]
-    [hS : RestrictionLe S S₀] : Module.Declared A S :=
-  ⟨Finset.disjoint_of_subset_left h.le (Finset.disjoint_of_subset_right hS.le hR.restr)⟩
-
-set_option synthInstance.checkSynthOrder false in
-/-- A region restricted against `S₀` is restricted against any sub-union `S` of it
-(as `Module.Declared.weaken`). -/
-instance (priority := low) RestrictedRegion.weaken {R S₀ S : Finset VariableName}
-    [h : RestrictedRegion R S₀] [hS : RestrictionLe S S₀] : RestrictedRegion R S :=
-  ⟨Finset.disjoint_of_subset_right hS.le h.restr⟩
-
-/-- **A declared module's globals are a restricted region**: the lemma stated against a region is
-applied to a declared module with `R` its globals. -/
-theorem RestrictedRegion.glob_declared {M : Type 1} [IsModule M] (A : M)
-    {S : Finset VariableName} [h : Module.Declared A S] :
-    RestrictedRegion (globalsOfModule A) S :=
-  ⟨h.restr⟩
 
 /-- The `glob` of a finitely supported footprint is finitely supported: within the same
 variables. -/
@@ -316,8 +271,8 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
 
 open Elab Term in
 /-- The restriction `{-X₁, …, -Xₖ}` as a set of variable names, resolved in the current context,
-as `declare module` resolves it: a region (a local of type `Finset VariableName`, of
-`declare module … with glob R`) itself; a module (a local or a definition) its globals,
+as `declare module` resolves it: a region (a local of type `Finset VariableName`) itself;
+a module (a local or a definition) its globals,
 `globalsOfModule X`; a global variable `x` itself, `{x.var}`.  A definition that is neither (a
 procedure, …): the global variables its code mentions. -/
 def restrictionTerm (xs : Array Ident) : Elab.Term.TermElabM (TSyntax `term) := do
@@ -380,31 +335,9 @@ elab_rules : command
     -- restriction included whether the proof needs it or not
     elabCommand (← `(set_option linter.unusedSectionVars false))
 
-/-- `declare module A <: T a₁ … aₙ {-X₁, …, -Xₖ} with glob R`: `declare module`, and a region `R`
-above `A`'s footprint, restricted like `A` (`{-R}` names it in a restriction): see the module
-docstring. -/
-syntax (name := declareModuleGlob) "declare " "module " ident " <: " ident
-  (ppSpace declare_module_arg)* (" {" ("-" ident),* "}")? " with " "glob " ident : command
-
-open Elab Command Term Meta DeclareModule in
-elab_rules : command
-  | `(declare module $A:ident <: $T:ident $args:declare_module_arg* $[{ $[- $xs:ident],* }]?
-      with glob $R:ident) => do
-    let argTs : Array Term ← args.mapM fun
-      | `(declare_module_arg| $x:ident) => pure (x : Term)
-      | `(declare_module_arg| ($t:term)) => `(($t))
-      | _ => throwUnsupportedSyntax
-    let ty ← `($T $argTs*)
-    let xs := (xs.getD #[])
-    let S ← runTermElabM fun _ => restrictionTerm xs
-    elabCommand (← `(variable ($A : $ty) [Module.Declared $A $S]
-      {$R : Finset VariableName} [Module.ECGlob $A $R] [RestrictedRegion $R $S]))
-    elabCommand (← `(set_option linter.unusedSectionVars false))
-
 open Lean Meta Elab Tactic in
 /-- **`clear_decl_hyps`**: clear the hypotheses that state a declared module's restrictions
-(`Module.Declared A S`, `RestrictedRegion R S`, `Module.ECGlob A R`: instances that
-`declare module` puts in the context), where nothing depends on them.
+(`Module.Declared A S`) where nothing depends on them.
 
 For the closers, in front of `simp_all`: it simplifies every hypothesis, and a restriction is a
 union of dozens of sets that it can do nothing with (measured: 4 s per call under
@@ -412,14 +345,12 @@ union of dozens of sets that it can do nothing with (measured: 4 s per call unde
 `sim`'s closer before it cleared them).  Only where the goal is then closed or the step undone:
 the footprint tactics need these hypotheses. -/
 elab "clear_decl_hyps" : tactic => liftMetaTactic1 fun g => g.withContext do
-  let classes : List Name := [``Module.Declared, ``RestrictedRegion, ``Module.ECGlob]
   let mut g := g
   for d in (← getLCtx).decls.toArray.reverse do
     let some d := d | continue
     if d.isImplementationDetail then continue
     let ty := (← instantiateMVars d.type).cleanupAnnotations
-    let some c := ty.getAppFn.constName? | continue
-    unless classes.contains c do continue
+    unless ty.isAppOf ``Module.Declared do continue
     g ← g.tryClear d.fvarId
   return some g
 

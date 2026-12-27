@@ -1,8 +1,8 @@
 # Explicit oracle restrictions in SHA-3
 
-Experiment on `experiment/explicit-oracle-restrictions` against `c8be13d`.
+Gaudí uses `Module.Varset` for additional oracle exclusions. The comparison
+below records the experiment against `c8be13d` that led to this choice.
 
-**Recommendation.** Of the three module types, use `Module.Varset` for `Z`.
 Write `{-D, -Z}` on the oracles, supply the additional state at a wrapper and
 use the empty set at the public boundary. Name each long list of game variables
 once and reuse it for both declarations.
@@ -14,13 +14,14 @@ A wrapper `A(D)` might never use a variable owned by `D`. An oracle avoiding
 avoiding `D`, we must ensure that the oracle also avoids `D`. The caller can do
 that by instantiating the extra set with `D`'s globals.
 
-In [DeclareModule.lean](../../GaudisCrypt/Logic/DeclareModule.lean),
-`with glob R` adds an upper bound and a disjointness assumption. It leaves
-`{-D}` alone. The author writes `{-R}` to exclude the bound. The previous
-up-to-bad tactic looked for the bound when it generated the losslessness goal,
-so the statement of that goal could depend on an instance in scope.
+The old `with glob R` declaration has been removed. It introduced an upper
+bound on the globals of `D` and required that bound to avoid the game state.
+The exclusion `{-D}` itself always meant the globals of `D`. Only `{-R}`
+excluded the upper bound. An earlier up-to-bad tactic could also select
+that bound implicitly.
 
-The experiment makes that choice explicit.
+Now give the extra exclusion as a separate module argument. At a call with
+a nondefault losslessness premise, name the proof explicitly.
 
 ```lean
 equiv_call (_ : max_size < §C.c, ={glob P, glob CO, glob C})
@@ -29,9 +30,8 @@ equiv_call (_ : max_size < §C.c, ={glob P, glob CO, glob C})
 
 The tactic reads the exclusions separately from each oracle binder of `D_ll`
 and checks both concrete sides. Omitting the argument generates the usual
-losslessness goal against the adversary's own globals, even with an `ECGlob`
-instance in scope. Existing callers relying on that instance need to supply
-the proof, as in BR93. The invariant and the abstract call rule stay the same.
+losslessness goal against the adversary's own globals. The invariant and
+the abstract call rule stay the same.
 
 ## Choosing the type of Z
 
@@ -113,7 +113,7 @@ Ten pairs of declarations and four other declarations now use nine named
 sets. Across these declarations 478 occurrences of excluded names became
 165. The ten edited SHA-3 files are 89 lines shorter than the first explicit
 version and 25 lines shorter than `c8be13d`. These counts exclude the two
-oracle freshness files, which remain available for comparison.
+files containing the older transfer argument, since removed.
 
 In [Gconcl_list.concl](../../GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean),
 the caller protects the state of `D`, the caller's own exclusions `Z`, and the counter `C`.
@@ -125,13 +125,13 @@ have := Gconcl.Real_Ideal(A(D), (Module.varset (by ec_region D, Z, C)))
 ```
 
 [The restriction solver](../../GaudisCrypt/Logic/Restriction.lean) first tries
-the original set, including any explicit region hypothesis. To prove
+the original set before rewriting it. To prove
 `B ⊆ S`, it can now use a proof of `S = S′` and continue with `B ⊆ S′`.
 This covers both variable sets and module products. A bound `S ⊆ S′` alone
 would give no such inference. The [regression tests](../../GaudisCrypt/Logic/ECModuleBindersTest.lean)
 include a functor whose argument may be ignored.
 
-An earlier test passed a finite set directly with `[RestrictedRegion Z gameVars]`
+An earlier test passed a finite set directly with a disjointness hypothesis
 in 21 extracted SHA-3 proofs and in BR93. The integrated
 [BR93 proof](../../GaudisCrypt/Examples/BR93.lean) uses the same `Module.Varset`
 convention as SHA-3. It supplies `A_a2_ll` at the up-to-bad call and passes the
@@ -148,13 +148,19 @@ Conversely, if `X` and `Z` each avoid the game state, their union is a valid
 upper bound. This applies to any property of the **combined** set. It gives
 no inclusion from the globals of a wrapper back to the globals of its argument.
 
-The shared switching theorem still takes an upper bound. In
-[ConcreteF.lean](../../GaudisCrypt/Examples/SHA3/SmartCounter/ConcreteF.lean),
-`Real_Concrete` supplies `(by ec_region D, Z, C.c, C.queries, Redo.prefixes)`
-explicitly. No new rule for equality of globals is needed.
+The [shared switching theorem](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean)
+uses `{-Dist, -Z}` and takes `Z` as an ordinary module argument. Its lower-level
+`Conclusion_of_region` still takes an explicit set, an inclusion and a disjointness
+proof. In [ConcreteF.lean](../../GaudisCrypt/Examples/SHA3/SmartCounter/ConcreteF.lean),
+`Real_Concrete` supplies the extra state in the same way as other wrappers.
+
+```lean
+have := Switching.Conclusion(D'.distinguish(D),
+  (Module.varset (by ec_region D, Z, C.c, C.queries, Redo.prefixes))) m ?D'_ll
+```
 
 <details>
-<summary>Lean checks of both encodings</summary>
+<summary>Lean check of the two encodings</summary>
 
 ```lean
 import GaudisCrypt.Logic.DeclareModule
@@ -162,33 +168,26 @@ open GaudisCrypt
 
 theorem explicitRegions {M : Type 1} [IsModule M] (X : M)
     (game : Finset VariableName) (P : Finset VariableName → Prop) :
-    (∀ R, Module.ECGlob X R → RestrictedRegion R game → P R) ↔
-    (Module.Declared X game → ∀ Z, RestrictedRegion Z game → P (globalsOfModule X ∪ Z)) := by
+    (∀ R, globalsOfModule X ⊆ R → Disjoint R game → P R) ↔
+    (Module.Declared X game → ∀ Z : Module.Varset,
+      Module.Declared Z game → P (globalsOfModule X ∪ globalsOfModule Z)) := by
   constructor
   · intro h hX Z hZ
-    exact h _ ⟨Finset.subset_union_left⟩ ⟨Finset.disjoint_union_left.mpr ⟨hX.restr, hZ.restr⟩⟩
+    exact h _ Finset.subset_union_left (Finset.disjoint_union_left.mpr ⟨hX.restr, hZ.restr⟩)
   · intro h R hXR hR
-    have hX : Module.Declared X game := ⟨Disjoint.mono_left hXR.le hR.restr⟩
-    simpa only [Finset.union_eq_right.mpr hXR.le] using h hX R hR
+    have hX : Module.Declared X game := ⟨Disjoint.mono_left hXR hR⟩
+    have hZ : Module.Declared (Module.varset R) game := ⟨by
+      simpa only [globalsOfModule_varset] using hR⟩
+    simpa only [globalsOfModule_varset, Finset.union_eq_right.mpr hXR] using h hX _ hZ
 
-theorem explicitModule {M : Type 1} [IsModule M] (X : M)
-    (game : Finset VariableName) (P : Finset VariableName → Prop) :
-    (∀ Z, RestrictedRegion Z game → P (globalsOfModule X ∪ Z)) ↔
-    (∀ Z : Module.Varset, Module.Declared Z game → P (globalsOfModule X ∪ globalsOfModule Z)) := by
-  constructor
-  · intro h Z hZ
-    exact h _ ⟨hZ.restr⟩
-  · intro h Z hZ
-    have hh : Module.Declared (Module.varset Z) game := ⟨by
-      simpa only [globalsOfModule_varset] using hZ.restr⟩
-    simpa only [globalsOfModule_varset] using h (Module.varset Z) hh
 #print axioms explicitRegions
-#print axioms explicitModule
 ```
 
 </details>
 
 ## Verification
+
+These figures describe the initial migration at `7f106d7`, before removal of the old declaration.
 
 - All 40 SHA-3 targets built. The complete `lake build GaudisCrypt` passed
   (3,291 jobs), including BR93, Pedersen, the module application tests and

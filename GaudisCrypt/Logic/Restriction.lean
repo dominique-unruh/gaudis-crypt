@@ -24,17 +24,13 @@ names from the restrictions in context.  It takes the two sets apart:
 
 down to variables and *atoms*: the globals of an abstract module, a region.  Two variables are
 different by `VariableName.NameNe`; an atom is disjoint from what its restriction (a hypothesis
-`Module.Declared N S₀`, `RestrictedRegion R S₀`, `Disjoint X S₀`) covers: a variable in `S₀`, a set
+`Module.Declared N S₀` or `Disjoint X S₀`) covers: a variable in `S₀`, a set
 within `S₀`.  A restriction is symmetric: `X` is disjoint from `N` when `N`'s restriction covers
 `X`.
 
 A goal `L ≤ Rᶜ` on footprints is reduced to it (`RestrictionSolver.footprint`): each side bounded by
 the slots of a finite set of variables (`FVP.fvP_le_globals` for a module, `{v}` for a variable),
 and the two sets disjoint.
-
-**A region for `glob A`** (exception E14 of the SHA-3 port, `declare module … with glob R`): a set
-of variables `R` above `A`'s globals (`Module.ECGlob A R`), restricted like `A`
-(`RestrictedRegion R S`).
 -/
 
 namespace GaudisCrypt
@@ -44,17 +40,6 @@ namespace GaudisCrypt
 `Xᵢ`. -/
 class Module.Declared {M : Type 1} [IsModule M] (A : M) (S : Finset VariableName) : Prop where
   restr : Disjoint (globalsOfModule A) S
-
-/-- **A region restricted against `S`**: the region `R` given for a module in place of its globals
-(`declare module D <: T {-…} with glob R`), disjoint from `S`. -/
-class RestrictedRegion (R S : Finset VariableName) : Prop where
-  restr : Disjoint R S
-
-/-- **EC's syntactic `glob A`**: a region `R` containing `A`'s globals.  Given for a module built
-from declared ones by `declare module … with glob R`, where a lemma is stated against `R`. -/
-class Module.ECGlob {M : Type 1} [IsModule M] (A : M) (R : outParam (Finset VariableName)) :
-    Prop where
-  le : globalsOfModule A ⊆ R
 
 /-- The variable name of a global variable `x` (`Lens.IsGlobalVar x v`): `v`.  How a restriction
 `{-x}` names `x` where there is no `x.var` (an alias of a clone's variable). -/
@@ -244,7 +229,7 @@ structure Restr where
   rhs : Lean.Expr
   pf : Lean.Expr
 
-/-- The restrictions in context: declared modules, restricted regions, `Disjoint` hypotheses on
+/-- The restrictions in context: declared modules and `Disjoint` hypotheses on
 sets of variable names (both ways round). -/
 def restrictions : MetaM (Array Restr) := do
   let mut out := #[]
@@ -256,34 +241,12 @@ def restrictions : MetaM (Array Restr) := do
       let pf ← mkAppOptM ``Module.Declared.restr
         #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2, ty.getArg! 3, d.toExpr]
       out := out.push ⟨G, ty.getArg! 3, pf⟩
-    else if ty.isAppOfArity ``RestrictedRegion 2 then
-      out := out.push ⟨ty.getArg! 0, ty.getArg! 1,
-        ← mkAppOptM ``RestrictedRegion.restr #[ty.getArg! 0, ty.getArg! 1, d.toExpr]⟩
     else if ty.isAppOfArity ``Disjoint 5 then
       let α := ty.getArg! 0
       unless α.isAppOfArity ``Finset 1 && (α.getArg! 0).isConstOf ``VariableName do continue
       out := out.push ⟨ty.getArg! 3, ty.getArg! 4, d.toExpr⟩
       out := out.push ⟨ty.getArg! 4, ty.getArg! 3, ← mkAppM ``Disjoint.symm #[d.toExpr]⟩
   return out
-
-/-- The regions given for modules in context: `pf : globalsOfModule A ⊆ R`, as
-`(globalsOfModule A, R, pf)`. -/
-def ecGlobs : MetaM (Array (Lean.Expr × Lean.Expr × Lean.Expr)) := do
-  let mut out := #[]
-  for d in ← getLCtx do
-    if d.isImplementationDetail then continue
-    let ty ← instantiateMVars d.type
-    if ty.isAppOfArity ``Module.ECGlob 4 then
-      let G ← mkAppOptM ``globalsOfModule #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2]
-      let pf ← mkAppOptM ``Module.ECGlob.le
-        #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2, ty.getArg! 3, d.toExpr]
-      out := out.push (G, ty.getArg! 3, pf)
-  return out
-
-/-- The context the solver works in: the restrictions and regions, read once. -/
-structure Ctx where
-  restrs : Array Restr
-  ecGlobs : Array (Lean.Expr × Lean.Expr × Lean.Expr)
 
 /-- The same set: the globals of the same module (its type spelled differently, as a module
 reached through projections has it), or reducibly the same term. -/
@@ -494,48 +457,38 @@ partial def memP (fuel : Nat) (v S : Lean.Expr) : MetaM Lean.Expr := do
       mkExpectedTypeHint (← memP (fuel - 1) v S') (← mkAppM ``Membership.mem #[S, v])
   | .subset .. | .atom => throwError "restriction: cannot show {v} ∈ {S}"
 
-/-- A proof of `b ⊆ S` with `b` a joinand of `S` (through unions, definitions and equalities),
-or an atom whose region (`Module.ECGlob`) is. -/
-partial def joinandP (ctx : Ctx) (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
+/-- A proof of `b ⊆ S` with `b` a joinand of `S` through unions, definitions and equalities. -/
+partial def joinandP (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
   if ← sameSet b S then return ← mkAppM ``subset_refl #[b]
   match ← step S with
   | .union s₁ s₂ =>
-      orElse (do mkAppM ``subset_union_left #[s₂, ← joinandP ctx fuel b s₁])
-        (do mkAppM ``subset_union_right #[s₁, ← joinandP ctx fuel b s₂])
+      orElse (do mkAppM ``subset_union_left #[s₂, ← joinandP fuel b s₁])
+        (do mkAppM ``subset_union_right #[s₁, ← joinandP fuel b s₂])
   | .defeq S' => do
-      mkExpectedTypeHint (← joinandP ctx (fuel - 1) b S') (← mkAppM ``HasSubset.Subset #[b, S])
-  | other =>
-      -- a module with a region: the region a joinand
-      for (A, R, pf) in ctx.ecGlobs do
-        if ← sameSet A b then
-          let st ← saveState
-          try return ← mkAppM ``subset_trans #[pf, ← joinandP ctx (fuel - 1) R S]
-          catch _ => st.restore
-      -- Keep the original set available for region matches above. Only an
-      -- equality can expose more joinands on the right, never an upper bound.
-      if let .rewrite S' heq := other then
-        return ← mkAppM ``subset_eq_right #[heq, ← joinandP ctx (fuel - 1) b S']
-      throwError "restriction: {b} is not among{indentExpr S}"
+      mkExpectedTypeHint (← joinandP (fuel - 1) b S') (← mkAppM ``HasSubset.Subset #[b, S])
+  -- Only equality can expose more joinands on the right, never an upper bound.
+  | .rewrite S' heq => mkAppM ``subset_eq_right #[heq, ← joinandP (fuel - 1) b S']
+  | _ => throwError "restriction: {b} is not among{indentExpr S}"
 
 /-- A proof of `b ⊆ S`: `b` a joinand of `S`, or taken apart, each part in `S`. -/
-partial def subsetP (ctx : Ctx) (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
+partial def subsetP (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
-  orElse (joinandP ctx fuel b S) do
+  orElse (joinandP fuel b S) do
   match ← step b with
   | .empty false => mkAppM ``empty_subset #[S]
   | .empty true => mkAppM ``bot_subset #[S]
-  | .union a c => mkAppM ``union_subset #[← subsetP ctx fuel a S, ← subsetP ctx fuel c S]
-  | .insert v s => mkAppM ``insert_subset #[← memP fuel v S, ← subsetP ctx fuel s S]
+  | .union a c => mkAppM ``union_subset #[← subsetP fuel a S, ← subsetP fuel c S]
+  | .insert v s => mkAppM ``insert_subset #[← memP fuel v S, ← subsetP fuel s S]
   | .single v => mkAppM ``singleton_subset #[← memP fuel v S]
-  | .rewrite b' heq => mkAppM ``subset_eq_left #[heq, ← subsetP ctx fuel b' S]
+  | .rewrite b' heq => mkAppM ``subset_eq_left #[heq, ← subsetP fuel b' S]
   | .defeq b' => do
-      mkExpectedTypeHint (← subsetP ctx (fuel - 1) b' S) (← mkAppM ``HasSubset.Subset #[b, S])
-  | .subset b' hsub => mkAppM ``subset_trans #[hsub, ← subsetP ctx fuel b' S]
+      mkExpectedTypeHint (← subsetP (fuel - 1) b' S) (← mkAppM ``HasSubset.Subset #[b, S])
+  | .subset b' hsub => mkAppM ``subset_trans #[hsub, ← subsetP fuel b' S]
   | .atom => throwError "restriction: cannot show {b} ⊆ {S}"
 
 /-- A proof of `v ∉ H`. -/
-partial def notMemP (ctx : Ctx) (fuel : Nat) (v H : Lean.Expr) : MetaM Lean.Expr := do
+partial def notMemP (ctx : Array Restr) (fuel : Nat) (v H : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
   match ← step H with
   | .empty false => mkAppM ``notMem_empty #[v]
@@ -550,45 +503,32 @@ partial def notMemP (ctx : Ctx) (fuel : Nat) (v H : Lean.Expr) : MetaM Lean.Expr
   | .subset H' hsub => mkAppM ``notMem_mono #[hsub, ← notMemP ctx fuel v H']
   | .atom =>
       let mut alts : List (MetaM Lean.Expr) := []
-      for r in ctx.restrs do
+      for r in ctx do
         alts := alts ++ [do
           unless ← sameSet r.lhs H do failure
           mkAppM ``notMem_of_disj #[r.pf, ← memP fuel v r.rhs]]
-      for (A, R, pf) in ctx.ecGlobs do
-        alts := alts ++ [do
-          unless ← sameSet A H do failure
-          mkAppM ``notMem_mono #[pf, ← notMemP ctx (fuel - 1) v R]]
       firstOf alts m!"restriction: no restriction keeps {v} out of{indentExpr H}"
 
 /-- A proof of `Disjoint a b`, `a` and `b` atoms: the restriction of one covers the other. -/
-partial def atomsP (ctx : Ctx) (fuel : Nat) (a b : Lean.Expr) : MetaM Lean.Expr := do
+partial def atomsP (ctx : Array Restr) (fuel : Nat) (a b : Lean.Expr) : MetaM Lean.Expr := do
   let mut alts : List (MetaM Lean.Expr) := []
-  for r in ctx.restrs do
+  for r in ctx do
     alts := alts ++ [do
       unless ← sameSet r.lhs a do failure
-      mkAppM ``disj_mono_right #[← subsetP ctx fuel b r.rhs, r.pf]]
-  for r in ctx.restrs do
+      mkAppM ``disj_mono_right #[← subsetP fuel b r.rhs, r.pf]]
+  for r in ctx do
     alts := alts ++ [do
       unless ← sameSet r.lhs b do failure
-      mkAppM ``disj_symm #[← mkAppM ``disj_mono_right #[← subsetP ctx fuel a r.rhs, r.pf]]]
-  -- a module with a region: the region in its place
-  for (A, R, pf) in ctx.ecGlobs do
-    alts := alts ++ [do
-      unless ← sameSet A a do failure
-      mkAppM ``disj_mono_left #[pf, ← disjP ctx (fuel - 1) R b]]
-  for (A, R, pf) in ctx.ecGlobs do
-    alts := alts ++ [do
-      unless ← sameSet A b do failure
-      mkAppM ``disj_mono_right #[pf, ← disjP ctx (fuel - 1) a R]]
+      mkAppM ``disj_symm #[← mkAppM ``disj_mono_right #[← subsetP fuel a r.rhs, r.pf]]]
   firstOf alts m!"restriction: no restriction between{indentExpr a}\nand{indentExpr b}"
 
 /-- A proof of `Disjoint a H`, `a` an atom: its restriction covers `H`, or `H` taken apart. -/
-partial def disjAtomP (ctx : Ctx) (fuel : Nat) (a H : Lean.Expr) : MetaM Lean.Expr := do
+partial def disjAtomP (ctx : Array Restr) (fuel : Nat) (a H : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
   -- `H` within the restriction of `a` as it stands
-  let whole : List (MetaM Lean.Expr) := ctx.restrs.toList.map fun r => do
+  let whole : List (MetaM Lean.Expr) := ctx.toList.map fun r => do
     unless ← sameSet r.lhs a do failure
-    mkAppM ``disj_mono_right #[← joinandP ctx fuel H r.rhs, r.pf]
+    mkAppM ``disj_mono_right #[← joinandP fuel H r.rhs, r.pf]
   orElse (firstOf whole m!"") do
   match ← step H with
   | .empty false => mkAppM ``disj_symm #[← mkAppM ``disj_empty_left #[a]]
@@ -611,7 +551,7 @@ partial def disjAtomP (ctx : Ctx) (fuel : Nat) (a H : Lean.Expr) : MetaM Lean.Ex
   | .atom => atomsP ctx fuel a H
 
 /-- A proof of `Disjoint G H`. -/
-partial def disjP (ctx : Ctx) (fuel : Nat) (G H : Lean.Expr) : MetaM Lean.Expr := do
+partial def disjP (ctx : Array Restr) (fuel : Nat) (G H : Lean.Expr) : MetaM Lean.Expr := do
   if fuel == 0 then throwError "restriction: out of fuel"
   match ← step G with
   | .empty false => mkAppM ``disj_empty_left #[H]
@@ -629,14 +569,11 @@ end
 
 /-- A proof of `Disjoint G H` for sets of variable names, from the restrictions in context. -/
 def disjoint (G H : Lean.Expr) (fuel : Nat := 32) : MetaM Lean.Expr := do
-  let ctx : Ctx := ⟨← restrictions, ← ecGlobs⟩
-  disjP ctx fuel G H
+  disjP (← restrictions) fuel G H
 
-/-- A proof of `G ⊆ H` for sets of variable names (the regions in context, `Module.ECGlob`,
-used). -/
+/-- A proof of `G ⊆ H` for sets of variable names. -/
 def subset (G H : Lean.Expr) (fuel : Nat := 32) : MetaM Lean.Expr := do
-  let ctx : Ctx := ⟨← restrictions, ← ecGlobs⟩
-  subsetP ctx fuel G H
+  subsetP fuel G H
 
 /-- `X ≤ varsFootprint G`: the variables `G` bounding the footprint `X`, and the proof. -/
 partial def bound (X : Lean.Expr) (fuel : Nat := 16) : MetaM (Lean.Expr × Lean.Expr) := do

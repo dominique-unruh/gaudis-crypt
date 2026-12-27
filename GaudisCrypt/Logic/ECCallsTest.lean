@@ -570,18 +570,15 @@ example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> 
 
 end
 
-/-! ## A declared adversary with a region for its `glob` (`declare module … with glob R`)
-
-The lemma's hypothesis restricts the oracles against the region `R` (`{-R}`), so that it applies
-to an adversary built from a declared one (`Logic/DeclareModule.lean`). -/
+/-! ## An explicit extra oracle exclusion -/
 
 section
 
-declare module A <: ADV {-cCount, -cFlag} with glob R
+declare module A <: ADV {-cCount, -cFlag}
+variable (Z : Module.Varset) [Module.Declared Z ({cCount.var} ∪ {cFlag.var})]
+variable (A_ll : ∀ (O <: Orc {-A, -Z}), islossless O.get → islossless A(O).run)
 
-variable (A_ll : ∀ (O <: Orc {-R}), islossless O.get → islossless A(O).run)
-
--- The default stays on A's own globals even in the presence of an ECGlob instance.
+-- The default stays on A's own globals even when a proof with extra exclusions is available.
 include A_ll in
 example (own_ll : ∀ (O <: Orc {-A}), islossless O.get → islossless A(O).run) :
     equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
@@ -597,7 +594,7 @@ example (own_ll : ∀ (O <: Orc {-A}), islossless O.get → islossless A(O).run)
   · equiv_auto; ec_close
 
 -- Inc writes cCount, so a proof requiring disjointness from cCount cannot apply.
--- The explicit proof against R should discharge the losslessness premise.
+-- The explicit proof against A and Z should discharge the losslessness premise.
 include A_ll in
 example (_tooStrong : ∀ (O <: Orc {-cCount}), islossless O.get → islossless A(O).run) :
     equiv[ Game(Inc, A).main ~ Game(Inc, A).main :
@@ -612,7 +609,7 @@ example (_tooStrong : ∀ (O <: Orc {-cCount}), islossless O.get → islossless 
   · equiv_auto; ec_close
 
 -- EC's `A_ll (Inc) _`: a lemma about a declared module at a concrete one, `A_ll(Inc)`; the
--- restriction `{-R}` is shown for `Inc` (`fp_disjoint`), not given by hand
+-- restriction `{-A, -Z}` is shown for `Inc` (`fp_disjoint`), not given by hand
 -- (`@A_ll Inc ⟨by fp_disjoint⟩ h`)
 include A_ll in
 example (h : islossless Inc.get) : islossless A(Inc).run :=
@@ -622,22 +619,24 @@ example (h : islossless Inc.get) : islossless A(Inc).run :=
 /--
 trace: case oracle
 A : ADV
-inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
-R✝ : Finset VariableName
-inst✝¹ : Module.ECGlob A R✝
-inst✝ : RestrictedRegion R✝ ({cCount.var} ∪ {cFlag.var})
-A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
+inst✝¹ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
+Z : Module.Varset
+inst✝ : Module.Declared Z ({cCount.var} ∪ {cFlag.var})
+A_ll :
+  ∀ (O : Orc) [Module.Declared O (globalsOfModule A ∪ globalsOfModule Z)],
+    O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlProc (fun a₁ g₁ a₂ g₂ ↦ a₁ = a₂ ∧ cCount.get g₁ = cCount.get g₂) Inc.get.procedure Inc2.get.procedure
     fun r₁ g₁ r₂ g₂ ↦ r₁ = r₂ ∧ cCount.get g₁ = cCount.get g₂
 
 case pre
 A : ADV
-inst✝² : Module.Declared A ({cCount.var} ∪ {cFlag.var})
-R✝ : Finset VariableName
-inst✝¹ : Module.ECGlob A R✝
-inst✝ : RestrictedRegion R✝ ({cCount.var} ∪ {cFlag.var})
-A_ll : ∀ (O : Orc) [Module.Declared O R✝], O.get.procedure.IsLossless → A(O).procedure.IsLossless
+inst✝¹ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
+Z : Module.Varset
+inst✝ : Module.Declared Z ({cCount.var} ∪ {cFlag.var})
+A_ll :
+  ∀ (O : Orc) [Module.Declared O (globalsOfModule A ∪ globalsOfModule Z)],
+    O.get.procedure.IsLossless → A(O).procedure.IsLossless
 R : ℤ → ℤ → Prop
 ⊢ prhlStmt
     (fun σ₁ σ₂ ↦ (glob A).get σ₁.globals = (glob A).get σ₂.globals ∧ cCount.get σ₁.globals = cCount.get σ₂.globals)
@@ -670,19 +669,19 @@ example (R : ℤ → ℤ → Prop) :
   trace_state
   all_goals sorry
 
--- the restrictions against the region, as EC checks them: a concrete module (its variables are
--- in `R`'s restriction), a module built from one declared against `R`
-example : Module.Declared Inc R := ⟨by fp_disjoint⟩
+-- Inc avoids both sets because both declarations exclude the counter.
+example : Module.Declared Inc (globalsOfModule A ∪ globalsOfModule Z) := by fp_disjoint
 
 -- declared against nothing (EC's `A <: T` without restriction, as `Neg_main(A)` of
 -- `AdvAbsVal` asks of a concrete game)
 example : Module.Declared Inc ⊥ := ⟨by fp_disjoint⟩
 
-example (O : Orc) [Module.Declared O R] : FVP.fvP (Module.app Twice O) ≤ (varsFootprint R)ᶜ := by
+example (O : Orc) [Module.Declared O (globalsOfModule A ∪ globalsOfModule Z)] :
+    FVP.fvP (Module.app Twice O) ≤ (varsFootprint (globalsOfModule Z))ᶜ := by
   fp_disjoint
 
--- the region is restricted against less (as a declaration is)
-example : RestrictedRegion R {cFlag.var} := inferInstance
+-- Both declarations can be weakened.
+example : Module.Declared Z {cFlag.var} := inferInstance
 
 example : Module.Declared A {cFlag.var} := inferInstance
 
@@ -701,10 +700,10 @@ end
 section
 
 declare module B <: Orc {-cCount}
-declare module A <: ADV {-cCount, -cFlag, -B} with glob R
+declare module A <: ADV {-cCount, -cFlag, -B}
 
--- an abstract module the region is restricted against
-example : Module.Declared (Module.app Twice B) R := ⟨by fp_disjoint⟩
+-- A's exclusion of B also covers an application whose only globals come from B.
+example : Module.Declared (Module.app Twice B) (globalsOfModule A) := by fp_disjoint
 
 end
 

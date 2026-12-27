@@ -461,16 +461,14 @@ parameters, as `Sponge`'s `HybridIRO` section does (E6), and pick them fresh in 
 
 ## E14 — Losslessness for a wrapper around a declared module
 
-> This section describes the approach in `c8be13d`. See the
-> [explicit restriction experiment](ExplicitRestrictions.md) for the alternative on this branch.
-
-**Resolved for the SHA-3 proofs on `glob-definition2` (2026-12-27).** Each generic
-lemma now states its losslessness premise with a direct exclusion. For example,
-the counting section of `SLCommon` uses
+**Current approach.** A theorem about a wrapper can name the additional
+state that its oracles must avoid. In `SLCommon`, the distinguisher and the
+extra state share a named restriction.
 
 ```lean
-declare module D <: DISTINGUISHER {-C, -P, -CO}
-variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D}), ∀ (P <: DPRIMITIVE {-D}),
+variable (D : DISTINGUISHER) [Module.Declared D (counterGameVars P CO)]
+variable (Z : Module.Varset) [Module.Declared Z (counterGameVars P CO)]
+variable (D_ll : ∀ (F <: DFUNCTIONALITY {-D, -Z}), ∀ (P <: DPRIMITIVE {-D, -Z}),
   islossless P.f → islossless P.fi → islossless F.f → islossless D(F, P).distinguish)
 ```
 
@@ -479,47 +477,18 @@ example, an oracle disjoint from `Neg_D(D)` could use a variable declared by
 `D` that its procedure ignores. Disjointness from the wrapper alone does
 not justify applying the hypothesis for `D` to that oracle.
 
-### Transferring losslessness
+In `Gconcl_list.neg_D_concl`, pass `Module.varset (by ec_region D, Z)`
+alongside `Neg_D(D)`. The public theorem can take the extra set empty.
+See [explicit restrictions](ExplicitRestrictions.md) for the corresponding
+switching theorem application and the equivalence of the two formulations.
 
-In `Gconcl_list.neg_D_concl`, `Neg_D_lossless` first proves termination for
-all lossless oracles avoiding `D`. The following application transfers that
-result to all lossless oracles avoiding the wrapper.
+### Historical losslessness transfer
 
-```lean
-have hc := concl(Neg_D(D))
-  (OracleFreshness.distinguisher_lossless _ _ (Neg_D_lossless D D_lossless)) m
-```
-
-The [shared proof](../../GaudisCrypt/Lib/EC/OracleFreshness.lean) and
-[interface lemmas](../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean)
-work as follows.
-
-1. Let `S` be the finite set of globals excluded in the available losslessness
-   proof. Take any lossless oracle disjoint from the client. Choose a fresh
-   variable outside `S`, the client and the oracle.
-2. Store the oracle's state in that variable. Each copied procedure samples
-   the original joint distribution of its result and updated state. The
-   copies share the same variable, including when two oracle records share
-   part of their state.
-3. Apply the available proof to the fresh copy. The abstract call rule relates
-   the two client runs from matching states. Their termination probabilities
-   agree, so the original client run is lossless.
-
-The argument uses quantification over arbitrary Gaudí oracles. In particular,
-the copy can sample a distribution defined by the original procedure's
-denotation. The result gives no general inclusion of globals, no rule for
-dropping arbitrary restrictions and no efficiency guarantee for the copy.
-
-The three instances are `switching_lossless` for `D'.distinguish(D)`,
-`distinguisher_lossless` for the functionality and primitive together, and
-`oracle_lossless` for the single `get` interface. The argument `(by ec_region A)`
-selects the globals of `A` as `S` when the losslessness subproof follows the
-application. If a lemma already supplies that subproof, Lean can infer `S`.
-The shared switching theorem retains its region parameter and uses the
-default at this call site.
-
-The [deferred generalization plan](TacticReview.md#deferred-improvement--generic-oracle-losslessness-transfer)
-covers the three interface proofs and the limits of the simulation argument.
+At `c8be13d`, a separate proof transferred termination by simulating an
+oracle with fresh state. Explicit exclusions made the proof unnecessary,
+so the shared construction and its three interface lemmas were removed.
+The [archived plan](TacticReview.md#deferred-improvement--generic-oracle-losslessness-transfer)
+records the limits of this argument.
 
 ### Historical footprint formulation
 
@@ -593,33 +562,9 @@ above avoids that assumption.
   `Sponge_coll_resistant` and `coll_resistant_if_indifferentiable` are the `glob A` instances, and
   `SHA3_coll_resistant` is `Sponge_coll_resistant_at (AdvCollisionSHA3 A)` at `glob A`.
 
-**In the pilots (2026-11-13): `declare module … with glob R`.** The pilots keep E14, in one
-statement per lemma instead of the pair `X_at` / `X`. This follows Dominique's proposal, taken up
-as a trial: `glob` stays as it is (the footprint, rounded up to whole variables), EasyCrypt's
-syntactic `glob` is not taken over, and where `glob F(A)` is needed it is written out as `glob F`
-and `glob A`.
-
-    declare module D <: DISTINGUISHER {-C, -Perm, …} with glob R
-    variable (D_ll : ∀ (F <: DFUNCTIONALITY {-R}), ∀ (P <: DPRIMITIVE {-R}), … )
-
-declares, with `D`, a region `R` above `D`'s footprint (`Module.ECGlob D R`), restricted like `D`
-(`Footprint.Restricted R S`), and `{-R}` in a restriction names it (`Logic/DeclareModule.lean`).
-Two lines per section differ from EasyCrypt: the declaration, and `{-R}` for `{-D}` in `D_ll`.
-The proofs are unchanged: `fp_disjoint` reads the region's restriction, and the up-to-bad call
-states its `D_ll` goal against `R`. The sections in this form: `SLCommon` (`COUNT`), `ConcreteF`
-(`Real_Concrete`), `Handle` (`AUX`), `Gext` (`REAL`), `Gconcl` (`REAL`), `Gconcl_list`
-(`Real_Ideal`).
-
-A lemma in this form is applied to a module built from a declared one with the region written
-out. `Gconcl_list.concl` applies `Real_Ideal` to `A(D)` with the region `R ⊔ C.c.footprint`: an
-instance `Module.ECGlob (A D) (R ⊔ C.c.footprint)` (from the upper bound `fvP_A`), and the
-region's restriction `⟨_, by fp_disjoint⟩` at the application. `ConcreteF`'s `D'(D)` is the same
-(`R ⊔ (C.c, C.queries, Redo.prefixes)`). Applied to a declared module, the region is its `glob`
-(`Module.ECGlob.declared`, `Footprint.Restricted.glob_declared`).
-
-What this does not give: an equivalence about `glob F(A)` obtained by instantiating a lemma's
-`={glob D}` at `F(A)` is about the footprint of the application, not about `glob F ⊔ glob A`.
-No proof of the port needs it so far.
+The November pilots tried an upper bound on the globals of a declared module.
+That syntax has been retired. The [migration notes](ExplicitRestrictions.md)
+explain how the explicit exclusion preserves the same combined set.
 
 ## E15: two unused axioms on `parse` are not carried over; the parameter classes have instances
 

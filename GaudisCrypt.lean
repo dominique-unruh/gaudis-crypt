@@ -65,7 +65,6 @@ import GaudisCrypt.Lib.EC.BitWordNth
 import GaudisCrypt.Lib.EC.ListRange
 import GaudisCrypt.Lib.EC.PROM
 import GaudisCrypt.Lib.EC.PRP
-import GaudisCrypt.Lib.EC.OracleFreshness
 import GaudisCrypt.Lib.EC.Strong_RP_RF
 import GaudisCrypt.Lib.EC.Tuple
 import GaudisCrypt.Lib.Enc.HashedOTP

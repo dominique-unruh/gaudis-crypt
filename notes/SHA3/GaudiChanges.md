@@ -24,7 +24,9 @@ The syntax `L(M)` now supplies the theory arguments that ordinary application
 would supply to a cloned lemma. For module restrictions it first looks for a
 matching local hypothesis at reducible transparency, then uses the restriction
 solver before general instance search. This avoids evaluating long unions of
-variable names just to compare two declarations.
+variable names just to compare two declarations. The extra region syntax and
+its two helper classes have been removed. `L(M, Z)` takes `Z : Module.Varset`
+as an ordinary explicit argument. Implicit finite sets are inferred normally.
 
 **[Theory cloning](../../GaudisCrypt/Syntax/Theory.lean#L1050).**
 Each `clone` command indexes its aliases by the original declaration name.
@@ -59,15 +61,15 @@ proves that their full names differ. This lets `SHA3Indiff.security` apply
 
 ## Shared library impact
 
-The [switching proof](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean) accepts a finite
-set of variable names and uses `Module.Declared` for oracle restrictions.
+The [switching proof](../../GaudisCrypt/Lib/EC/Strong_RP_RF.lean) takes an explicit
+`Z : Module.Varset` and restricts the oracle with `{-Dist, -Z}`.
 SHA-3 passes the state to protect explicitly. Intermediate lemmas exclude
 both the adversary and an extra set `Z`. The two share a named restriction.
 The solver follows proved equalities on the right of a subset goal, which
 keeps the conversions out of proof scripts. See the
-[comparison of the three encodings](ExplicitRestrictions.md). The earlier
-[oracle freshness proof](../../GaudisCrypt/Lib/EC/OracleFreshness.lean)
-remains available separately.
+[comparison of the three encodings](ExplicitRestrictions.md). Explicit exclusions made the earlier
+losslessness transfer proof and its three SHA-3 instantiations redundant.
+Both files have been removed.
 
 ## Verification
 

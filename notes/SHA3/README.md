@@ -64,7 +64,7 @@ distribution packages. See [E15](Exceptions.md#e15-two-unused-axioms-on-parse-ar
   [explicit oracle restrictions](ExplicitRestrictions.md) of the form `{-D, -Z}`.
   The adversary `D` and the additional state `Z` share a named set of game
   variables to avoid. [E14](Exceptions.md#e14--losslessness-for-a-wrapper-around-a-declared-module)
-  describes the earlier solution using oracle freshness.
+  explains why this suffices without a separate transfer proof.
 - **Oracle access.** `Module.DependsOnlyOn` records a restriction on a particular
   entry point. `D_f` allows the hybrid distinguisher to query only `f`.
   `BlockSim_init` gives the simulator's initializer the empty oracle list.

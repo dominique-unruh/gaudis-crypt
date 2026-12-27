@@ -1346,9 +1346,12 @@ theorem PartialConclusion_of_region [Countable D]
     fresh ARP.m (by simp [oracleVars, Lens.globalVarName])
   haveI : Lens.Disjoint PRP_indirect_bad_bad ARP.mi :=
     fresh ARP.mi (by simp [oracleVars, Lens.globalVarName])
-  haveI : Module.ECGlob Dist G := ⟨hDG⟩
+  have hDist := Disjoint.mono_left hDG hG
+  have hBound : globalsOfModule (DBounder.distinguish Dist) ⊆
+      globalsOfModule Dist ∪ {Lens.globalVarName DBounder.FBounder.c} := by fp_disjoint
   have hupto := pr_PRPi'_Indirect_ARP_of_region (DBounder.distinguish Dist)
-    (G ∪ {Lens.globalVarName DBounder.FBounder.c}) (by fp_disjoint)
+    (G ∪ {Lens.globalVarName DBounder.FBounder.c})
+    (hBound.trans (Finset.union_subset_union hDG subset_rfl))
     (Finset.disjoint_union_right.mpr ⟨by fp_disjoint, hbc⟩)
     (fun O hO hf hfi => DBounder_ll Dist O (D_ll _ (by fp_disjoint)
       (FBounder_f_ll O hf) (FBounder_fi_ll O hfi))) m
@@ -1615,28 +1618,34 @@ theorem Conclusion_of_region [Countable D]
         (DBounder.distinguish Dist)).procedure () m (fun r _ => r = true) : ℝ)| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro D_ll
-  haveI : Module.ECGlob Dist G := ⟨hDG⟩
+  have hDist := Disjoint.mono_left hDG hG
   rw [pr_PRPi_PRPi'_Indirect (DBounder.distinguish Dist) (by fp_disjoint) m]
   exact PartialConclusion_of_region Dist G hDG hG D_ll m
+
+/-- The state reserved for the switching game. -/
+noncomputable abbrev switchingGameVars : Finset VariableName :=
+  oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c}
 
 /-- EC's `lemma Conclusion (D <: Distinguisher {-PRPi, -ARP, -DBounder}) &m:
 (forall (O <: SPRP_Oracles{-D}), islossless O.f => islossless O.fi =>
 islossless D(O).distinguish) => `|Pr[IND(PRPi,DBounder(D)).main() @ &m: res] -
 Pr[IND(ARP,DBounder(D)).main() @ &m: res]| <= (q^2 - q)%r / 2%r * mu uD (pred1 witness)`.
-`mu uD (pred1 witness)` is the probability of `default`.  EC's restrictions are on EC's `glob D`
-(`Module.ECGlob`, the region `R`; exception E14 of the SHA-3 port): `D` outside the theory's
-module variables, the oracles `O <: SPRP_Oracles{-D}` declared against it. -/
-theorem Conclusion [Countable D] (Dist : Distinguisher) {R : Finset VariableName}
-    [hR : Module.ECGlob Dist R]
-    [hD : RestrictedRegion R (oracleVars ∪ {Lens.globalVarName DBounder.FBounder.c})]
+`mu uD (pred1 witness)` is the probability of `default`.  The oracle must avoid both
+the distinguisher and any extra state `Z` protected by the caller. Use `Module.varset ∅`
+when the distinguisher's own globals suffice. -/
+theorem Conclusion [Countable D]
+    (Dist : Distinguisher) [hD : Module.Declared Dist switchingGameVars]
+    (Z : Module.Varset) [hZ : Module.Declared Z switchingGameVars]
     (m : VariableAssignment) :
-    (∀ (O : SPRP_Oracles) [Module.Declared O R], islossless O.f → islossless O.fi →
+    (∀ (O <: SPRP_Oracles {-Dist, -Z}), islossless O.f → islossless O.fi →
       islossless (Module.app Dist O)) →
     |Pr[ IND(PRPi.PRPi, DBounder.distinguish(Dist)).main () @ &m : §res ] -
       Pr[ IND(ARP, DBounder.distinguish(Dist)).main () @ &m : §res ]| ≤
       ((q ^ 2 - q : ℤ) : ℝ) / 2 * (uD.1 {default}).toReal := by
   intro hll
   simp only [IND.apply_simp, IND.ModuleType.main.mk_simp]
-  exact Conclusion_of_region Dist R hR.le hD.restr m (fun O h => @hll O h)
+  exact Conclusion_of_region Dist (globalsOfModule Dist ∪ globalsOfModule Z)
+    Finset.subset_union_left (Finset.disjoint_union_left.mpr ⟨hD.restr, hZ.restr⟩)
+    m (fun O h => @hll O h)
 
 end GaudisCrypt.EC.Strong_RP_RF

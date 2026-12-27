@@ -42,19 +42,46 @@ Apply a lemma with module binders as `L(M₁, M₂) args`. The binder elaborator
 
 Use `={glob D}` for equality on D's globals. Use the existing Gaudí definition even if EasyCrypt accounts for an unused functor argument differently. Reduction can discard an argument. An upper bound on the globals of an application does not establish that the application uses every global of its argument.
 
-For losslessness, start with a direct exclusion such as `∀ (F <: Oracle {-D}), …`. When the client is a wrapper, check whether you can already discharge the premise. For instance, `SHA3Indiff.security(OD(Dist))` needs no extra region. If the proof uses the underlying adversary's losslessness for oracles avoiding its own state, use a transfer lemma for the relevant interface. The SHA-3 port has two typical applications.
+Start with a direct exclusion such as `∀ (F <: Oracle {-D}), …`. At each application inspect what the oracle must avoid in the proof being reused. For instance, an oracle avoiding `Wrap(D)` may still write a variable of `D` that the wrapper ignores. A losslessness proof for oracles avoiding `D` alone cannot justify that call.
+
+**Use an explicit extra exclusion when needed.** The following pattern uses the names of [OracleAccess.lean](OracleAccess.lean) and requires `import GaudisCrypt.Logic.ECModuleTactics` for `ec_region`.
 
 ```lean
-have hc := concl(Neg_D(D))
-  (OracleFreshness.distinguisher_lossless _ _ (Neg_D_lossless D D_lossless)) m
+noncomputable abbrev gameVars : Finset VariableName := by
+  ec_region A.O.c, B.O.c
 
-refine SHA3Indiff.security(DSetSize(DPre(A)))
-  (OracleFreshness.distinguisher_lossless _ (by ec_region A) ?_) m
+section
+variable (D : ADV) [Module.Declared D gameVars]
+variable (Z : Module.Varset) [Module.Declared Z gameVars]
+variable (D_ll : ∀ (O <: Oracle {-D, -Z}), islossless O.get → islossless D(O).run)
+
+include D_ll in
+theorem run_A (h : islossless (Oracle.get A.O)) : islossless D(A.O).run :=
+  D_ll(A.O) h
+end
 ```
 
-In the first application Lean infers the exclusion set from `Neg_D_lossless`. In the second, `ec_region A` selects the globals of `A` for the pending losslessness proof. The [SHA-3 interface lemmas](../../../../GaudisCrypt/Examples/SHA3/OracleFreshness.lean) cover three first-order interfaces. The [shared proof](../../../../GaudisCrypt/Lib/EC/OracleFreshness.lean) simulates an oracle using fresh state. Check that the premise quantifies over all lossless oracles avoiding the chosen set and allows this copy. Preserve any state shared between procedures. This argument transfers termination only.
+Here `Oracle.get A.O` projects the procedure from the record, exactly as the binder of `D_ll` does. The generated procedure `A.O.get` can print identically while requiring a separate rewrite.
 
-If a theorem genuinely needs an explicit upper bound, `declare module D <: T {-C, -P} with glob R` supplies the inclusion of D's globals in `R` and disjointness of `R` from the exclusions. Pass the region immediately after the module. The tactic `ec_region` forms a union of existing regions, modules or individual globals. Check the direction of every inclusion, particularly under an implication or universal quantifier.
+1. Name the game variables once. Declare both `D` and `Z` against that set when the game needs both exclusions. `Z` may overlap `D`. The two declarations do not imply that they are disjoint from each other.
+2. On each relevant oracle binder, list exactly the state it must avoid. `{-D, -Z}` excludes the union. Keep `={glob D}` in the invariant when the proof only needs equality on `D`. Adding `Z` to an exclusion leaves the meaning of `glob D` unchanged.
+3. Pass the set as an ordinary module argument. Use `Module.varset (by ec_region D, Z, C)` to combine the original adversary, inherited exclusions and counter. A module's `.vars` field alone can omit external state accessed by its procedures. `ec_region` uses the same lookup as `declare module`.
+4. At an up-to-bad call, use `equiv_call (_ : bad, I) (lossless := D_ll)` if the hypothesis has extra exclusions. The tactic checks each oracle binder on both sides. Omitting `lossless` generates the usual obligation against the adversary's own globals.
+5. Where the public theorem needs only `{-D}`, apply the intermediate result with `Module.varset ∅`. Check this application before porting later games. Requiring clients to avoid additional state could change the theorem.
+
+The [SHA-3 wrapper application](../../../../GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean) and [public specialization](../../../../GaudisCrypt/Examples/SHA3/SHA3Indiff.lean) illustrate steps 3 and 5.
+
+```lean
+-- Inside Gconcl_list.concl
+have hll := A_lossless D Z D_lossless
+have := Gconcl.Real_Ideal(A(D), (Module.varset (by ec_region D, Z, C)))
+  (fun F _ P _ => hll(F, P)) m
+
+-- Inside SHA3Indiff.SHA3Indiff
+exact security(Dist, (Module.varset ∅)) (fun F _ P _ => h(F, P)) m
+```
+
+**Migrating an old port.** Replace an implicit bound `R` on `D` with the explicit extra module above when the proof only uses the combined exclusion. To reproduce a previous bound, pass `Module.varset R` and prove `globalsOfModule D ⊆ R`. The union then equals `R`. If the theorem needs an inclusion or disjointness fact about a particular set independently, state that fact directly. See the [comparison of encodings](../../../../notes/SHA3/ExplicitRestrictions.md).
 
 After a framed call, `ec_globs` expresses agreement by module. If a hypothesis names a module with exactly one global, `ec_glob (IRO : DFUNCTIONALITY) = IRO.mp at hf, hfi` checks both inclusions and rewrites the selected hypotheses. For several concrete globals use the normal tuple and value tactics.
 
@@ -77,5 +104,6 @@ At a concrete application, prove the property. For example, `ec_depends [Check.r
 
 - Remove the access hypothesis in a scratch example. Both oracle obligations should return. Add it on a sibling entry point and check the same thing.
 - Pick initializers that update different counters while the permitted queries agree. Check that the proof uses only the permitted query. Try a concrete callback that uses the forbidden initializer and check that the proposed dependency proof fails.
+- Test a wrapper that ignores its argument. An oracle writing an excluded counter must fail the call check. Verify the empty specialization as well. See `ECCallsTest.lean` and `ECModuleBindersTest.lean`.
 - Keep a positive and a negative check for a singleton region. A module with a different set of globals must fail the equality test.
 - Compare `GaudisCrypt/Logic/ECProcInvTest.lean`, `ECModuleTacticsTest.lean` and `ECTransTest.lean`. The examples in `SHA3/Sponge.lean` and `SHA3/SHA3Indiff.lean` show both the abstract promise and its concrete discharge.

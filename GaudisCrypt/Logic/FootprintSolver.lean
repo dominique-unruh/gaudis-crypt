@@ -73,15 +73,6 @@ theorem Footprint.exists_fresh_glob (T : Type) [Nonempty T] {F G : Footprint Var
     ((Footprint.le_compl_comm _ _).mp (hw.trans (Footprint.compl_antimono le_sup_left))), hw,
     Footprint.FinitelySupported.varLens w⟩
 
-/-- **`simp` leaves a restriction alone.**  The restriction of a declared module is a hypothesis
-of every proof about it, and `S` is a union of dozens of sets.  `simp_all` (and `simp at *`)
-simplifies every hypothesis, at every round, and nothing comes of it: the statement of a
-restriction is for the footprint tactics (`fp_disjoint`), which read it as it is; so `simp` does
-not go into it.  (The closers clear these hypotheses for the same reason, `clear_decl_hyps`; this
-covers a `simp_all` written in a proof as well.) -/
-simproc ↓ RestrictedRegion.restrictedStatement (RestrictedRegion _ _) := fun e =>
-  return .done { expr := e }
-
 /-! The lattice lemmas the solver writes its proofs with, at `Footprint VariableAssignment`: their
 arguments are given, so that nothing is unified and no instance is looked for. -/
 
@@ -410,8 +401,7 @@ partial def solveFvP (hook : BoundHook) (g : MVarId) (fuel : Nat := 64) : MetaM 
 /-- Prove `A ≤ (FVP.fvP M)ᶜ` (or `A ≤ Fᶜ` for a join `F` of module footprints), or
 `FVP.fvP M ≤ Aᶜ`, from the restrictions in context: on globals first
 (`RestrictionSolver.footprint`), then on footprints.  Also `Disjoint G H` (sets of variable
-names), `G ⊆ H`, `Module.Declared A S`, `Module.ECGlob A R` and `RestrictedRegion R S`, on
-globals. -/
+names), `G ⊆ H` and `Module.Declared A S`, on globals. -/
 def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
     StepProfile.step "fp_disjoint: solve" <| g.withContext do
   let ty ← instantiateMVars (← g.getType)
@@ -426,15 +416,6 @@ def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
   if ty.isAppOfArity ``HasSubset.Subset 4 then
     g.assign (← RestrictionSolver.subset (ty.getArg! 2) (ty.getArg! 3))
     return
-  if ty.isAppOfArity ``Module.ECGlob 4 then
-    let G ← mkAppOptM ``globalsOfModule #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2]
-    g.assign (← mkAppOptM ``Module.ECGlob.mk #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2,
-      ty.getArg! 3, ← RestrictionSolver.subset G (ty.getArg! 3)])
-    return
-  if ty.isAppOfArity ``RestrictedRegion 2 then
-    g.assign (← mkAppM ``RestrictedRegion.mk
-      #[← RestrictionSolver.disjoint (ty.getArg! 0) (ty.getArg! 1)])
-    return
   let_expr LE.le _ _ L R := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"
   let some F := compl? R | throwError "fp_disjoint: not of the form `A ≤ Fᶜ`:{indentExpr ty}"
   if ← attempt (do g.assign (← RestrictionSolver.footprint L F)) then return
@@ -447,13 +428,12 @@ def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
   else
     solveFvP hook g
 
-/-- The hypotheses the solver reads: restrictions (`F ≤ Sᶜ`, a declared module, a restricted
-region) and finite supports.  What a failure of the solver can depend on, besides the local
+/-- The hypotheses the solver reads: restrictions (`F ≤ Sᶜ`, a declared module,
+disjoint sets) and finite supports.  What a failure of the solver can depend on, besides the local
 instances (`ProofMemo.memo`). -/
 def restrictionLike (d : LocalDecl) : Bool :=
   let t := d.type
-  t.isAppOf ``RestrictedRegion || t.isAppOf ``Module.Declared || t.isAppOf ``Module.ECGlob ||
-    t.isAppOf ``Disjoint ||
+  t.isAppOf ``Module.Declared || t.isAppOf ``Disjoint ||
     t.isAppOf ``Module.ECModule || t.isAppOf ``Footprint.FinitelySupported ||
     (t.isAppOfArity ``LE.le 4 && (t.getArg! 3).isAppOf ``Compl.compl)
 

@@ -70,9 +70,17 @@ module Twice (A : Observer) using (C : Coin) : Observation {
   };
 }
 
-example (A : Observer) {R : Finset VariableName} [Module.ECGlob A R] :
-    Module.ECGlob (Twice A) (R ∪ {seen.var}) := by
+example (A : Observer) :
+    globalsOfModule (Twice A) ⊆ globalsOfModule A ∪ {seen.var} := by
   fp_disjoint
+
+-- An implicit finite set is inferred from the result. It must not consume
+-- the next module argument in the application.
+example (C D : Coin) (S : Finset VariableName)
+    (h : ∀ (X : Coin) {R : Finset VariableName} (Y : Coin),
+      Disjoint (globalsOfModule X ∪ globalsOfModule Y) R) :
+    Disjoint (globalsOfModule C ∪ globalsOfModule D) S :=
+  h(C, D)
 
 -- A caller can pass several exclusions as a single module of variable names.
 example (C D O : Coin)
@@ -80,13 +88,13 @@ example (C D O : Coin)
     (h : ∀ (F <: Coin {-D}), islossless F.flip) : islossless O.flip :=
   h(O)
 
--- Equality of global sets also applies to products. A supplied region can
--- refer to the product itself, before the equality is used.
+-- Equality of global sets also applies to products.
 example (C D : Coin) : globalsOfModule C ⊆ globalsOfModule (Module.pair C D) := by
   fp_disjoint
 
-example (A C D : Coin) [Module.ECGlob A (globalsOfModule (Module.pair C D))] :
-    globalsOfModule A ⊆ globalsOfModule (Module.pair C D) := by
+-- The whole product is also available as a single exclusion.
+example (A C D : Coin) [Module.Declared A (globalsOfModule (Module.pair C D))] :
+    Disjoint (globalsOfModule A) (globalsOfModule (Module.pair C D)) := by
   fp_disjoint
 
 -- Application gives only an upper bound. An argument can be ignored.

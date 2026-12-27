@@ -26,14 +26,14 @@ that stage. Avoid summing duplicated rows as independent source lemmas.
 
 | Current proof | How to locate the source step |
 | --- | --- |
-| `ConcreteF.Real_Concrete` | `Switching.Conclusion` takes `D'.distinguish(D)` directly. `switching_lossless` transfers the premise |
+| `ConcreteF.Real_Concrete` | `Switching.Conclusion` takes `D'.distinguish(D)` and the extra exclusions from `ec_region D, Z, C.c, C.queries, Redo.prefixes` |
 | `Gext.Real_G2` | `pr_rewrite` applies `Eager.main2_eq_main1` to both probabilities |
-| `Gconcl_list.concl` | `Gconcl.Real_Ideal(A(D))` uses `distinguisher_lossless` with `A_lossless` |
+| `Gconcl_list.concl` | `Gconcl.Real_Ideal` takes `A(D)` and the extra exclusions from `ec_region D, Z, C`. The proof uses `A_lossless` |
 | `Sponge.HybridIRO.HybridIROExper_Lazy_Eager` | The access hypothesis on `D` keeps only `HI.f`. The client proves it for `HybridIRODist.distinguish` |
 | `SHA3Indiff.replace_simulator` | `ec_glob` specializes `equiv_sim_f` and `equiv_sim_fi` to the sole IRO map |
 | `SHA3Indiff.security` | `SimLast_init` discharges the restriction on the concrete simulator's initialization |
-| `SHA3_OIndiff.SHA3OIndiff` | `security(OD(Dist))` needs no extra restriction on the oracles |
-| `SHA3Security` | The reductions use `distinguisher_lossless` and `oracle_lossless` with `ec_region A` |
+| `SHA3_OIndiff.SHA3OIndiff` | `security(OD(Dist), (Module.varset ∅))` uses the empty extra exclusion |
+| `SHA3Security` | The reductions pass `Module.varset (by ec_region A)`, adding inherited exclusions `Z` in the collision proof |
 | `SHA3OSecurity` | Each reduction applies `SHA3OIndiff` directly to its wrapped adversary |
 
 | EC file | lines | lemmas | Lean file |
@@ -820,12 +820,12 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace
 | 1493 | local lemma | `squeeze_squeezeless` | section Real. | `squeeze_squeezeless` (the facts EC proves inline at each use are `INV_Real_known_step`, `squeeze_known`, `take_format_full`, `nth_format_pad`, `take_format_pred`; one bridge line for `Sponge(Perm)`, GAP 11) | done |
 | 1748 | lemma | `pr_real` | section Real. | `pr_real` | done |
 | 1770 | lemma | `A_lossless` | section Real_Ideal. | `A_lossless` | done |
-| 1786 | lemma | `concl` | section Real_Ideal. | `concl` (EC's five lines; `Real_Ideal` applied to `A(D)` using `distinguisher_lossless`, E14) | done |
+| 1786 | lemma | `concl` | section Real_Ideal. | `concl` (EC's five lines; `Real_Ideal` applied to `A(D)` with `A_lossless` and `ec_region D, Z, C`, E14) | done |
 | 1825 | local lemma | `Neg_D_lossless` | section Real_Ideal_Abs. | `Neg_D_lossless` | done |
 | 1833, 1853 | local lemmas | `useful`, `invmC` | section Real_Ideal_Abs. | the first port's (plain lemmas) | done |
 | 1858 | local lemma | `Real_lossless` | section Real_Ideal_Abs. | `Real_lossless` (EC's steps with `call (: true)`: no rule with an invariant, and `Perm.f`/`fi` are lossless in every state here, GAP 12) | done (dev) |
 | 1887 | local lemma | `Ideal_lossless` | section Real_Ideal_Abs. | `Ideal_lossless` (EC's script; the sampling behind a loop by `phoare_auto` and `simp only [cdistr_expected_one]`, GAP 13; `variant_decr` for EC's `smt()`) | done |
-| 1905 | local lemma | `neg_D_concl` | section Real_Ideal_Abs. | `neg_D_concl` (`concl(Neg_D(D))` using `distinguisher_lossless`, E14; EC's `Neg_main`/`Neg_A_Pr_minus` steps as one equation from the first port's `Indif_Neg_D`, `Pr_false_eq_one_sub`, GAP 17) | done (dev) |
+| 1905 | local lemma | `neg_D_concl` | section Real_Ideal_Abs. | `neg_D_concl` (`concl` applied to `Neg_D(D)` with `Neg_D_lossless` and `ec_region D, Z`, E14; EC's `Neg_main`/`Neg_A_Pr_minus` steps as one equation from the first port's `Indif_Neg_D`, `Pr_false_eq_one_sub`, GAP 17) | done (dev) |
 | 1924 | lemma | `Inefficient_Real_Ideal` | section Real_Ideal_Abs. | `Inefficient_Real_Ideal` (EC's lines) | done |
 | 1946 | module | `Simulator` | | the first port's | def |
 | 2017 | local clone | `IRO2` | section Simplify_Simulator. | `Simplify_Simulator.IRO2` (`global_var`s) | def |
@@ -833,7 +833,7 @@ Lean: `GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean`, namespace
 | 2085 | local lemma | `equal1` | section Simplify_Simulator. | `Simplify_Simulator.equal1` (EC's script; inline fact `parse_format_of_eq_parse`; the valid query's loops by EC's `sim`; "the last query is sampled" by a loop invariant instead of EC's `splitwhile`/`seq` on a Hoare triple, GAP 9) | done |
 | 2155 | local lemma | `equal2` | section Simplify_Simulator. | `Simplify_Simulator.equal2` | done |
 | 2186 | lemma | `Simplify_simulator` | section Simplify_Simulator. | `Simplify_Simulator.Simplify_simulator` (EC's two lines; `RO_LRO_D` at the first port's module `L D`, `LF`, with two bridges from the alias `L`, E5) | done |
-| 2209 | lemma | `Real_Ideal` | section Real_Ideal. | `Real_Ideal` (EC's two lines; `D_lossless` uses `{-D}`, E14) | done |
+| 2209 | lemma | `Real_Ideal` | section Real_Ideal. | `Real_Ideal` (EC's two lines; `D_lossless` uses `{-D, -Z}`, E14) | done |
 
 ## `proof/Sponge.ec`
 
@@ -1016,7 +1016,7 @@ complete):
 | 225 | local equiv | `equiv_sim_f` | `equiv_sim_f` (EC's script; GAP 2: the IRO loops by `while` with renamed variables) | done |
 | 245 | local equiv | `equiv_sim_fi` | `equiv_sim_fi` (EC's script) | done |
 | 255 | local lemma | `replace_simulator` | `replace_simulator` (specialize the two oracle lemmas with `ec_glob`) | done |
-| 270 | lemma | `security` | `security` (EC's script; the bound's arithmetic by the first port's `bound_eq`; `conclusion` and `Real_Ideal` at `DRestr(Dist)`, `LowerDist(Dist)` using `distinguisher_lossless`, E14; `Dist_lossless` at the record `LowerDist` passes on, GAP 6) | done |
+| 270 | lemma | `security` | `security` (EC's script; the bound's arithmetic by the first port's `bound_eq`; `conclusion` and `Real_Ideal` at `DRestr(Dist)`, `LowerDist(Dist)` with `ec_region Dist, Z`, E14; `Dist_lossless` at the record `LowerDist` passes on, GAP 6) | done |
 | 309 | lemma | `SHA3Indiff` | `SHA3Indiff` (the oracles exclude `Dist` directly, then `intro h; exact security(Dist) h m`) | done |
 
 ## `proof/SHA3_OIndiff.ec`
@@ -1416,7 +1416,7 @@ declared at the clone's types.
 | 397 | lemma | `Sponge_preimage_resistant` | `Preimage.Sponge_preimage_resistant` (EC's script; GAP 3, 6–8 of the file; `phoare_seq_lossless`, `equiv_call (H)` aligned) | done |
 | 479–735 | section `SecondPreimage` | `A`, `A_ll`; local `invm_dom_rng`, …, `equiv_sponge_perm`, `equiv_ro_iro` (as in `Preimage`, word for word) | declarations as in `Preimage`, with its local lemmas opened | def |
 | 737 | lemma | `Sponge_second_preimage_resistant` | `SecondPreimage.Sponge_second_preimage_resistant` (EC's script, with its case split and one-sided loops; `hoare_call (: True ==> True) / x` for the `rcond` side goals; GAP 1–3, 6, 7) | done |
-| 869–1124 | section `Collision` | `A`, `A_ll`; the local lemmas again | `A_ll` uses `{-A}`. The application at `AdvCollisionSHA3.guess(A)` uses `oracle_lossless` (E14) | def |
+| 869–1124 | section `Collision` | `A`, `A_ll`; the local lemmas again | `A_ll` uses `{-A, -Z}`. The application at `AdvCollisionSHA3.guess(A)` passes `Module.varset (by ec_region A)` (E14) | def |
 | 1126 | lemma | `Sponge_coll_resistant` | `Collision.Sponge_coll_resistant` (EC's script, as the second-preimage one) | done |
 | 1241, 1249 | module | `X`, `AdvCollisionSHA3` | same names (`A` a Lean parameter of `AdvCollisionSHA3`) | def |
 | 1263 | lemma | `SHA3_coll_resistant` | `SHA3_Collision.SHA3_coll_resistant` (EC's two lines; `Sponge_coll_resistant` at `AdvCollisionSHA3 A`, E14) | done |

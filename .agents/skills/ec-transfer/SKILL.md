@@ -33,6 +33,7 @@ Compare [OracleAccess.ec](references/OracleAccess.ec) with [OracleAccess.lean](r
 ## Fidelity decisions
 
 - Use the repository's current `glob` semantics. A global exclusion, an upper bound on a wrapper's globals and a procedure-specific oracle list express three different facts. Keep them separate.
+- At a wrapper application, check which state each oracle must avoid. A wrapper may ignore its argument. When an intermediate result needs extra exclusions, use [an explicit `Z : Module.Varset`](references/modules.md#2-which-globals-must-the-wrapper-cover) and write `{-D, -Z}` on the relevant binders. Recover the direct public statement with `Module.varset ∅`.
 - Make an EasyCrypt restriction explicit where Gaudí requires it. Explain its source and prove it for concrete applications. Never discard an inconvenient oracle goal by assuming a stronger restriction.
 - Extra Lean hypotheses can change a result even when the displayed bound is identical. Classify each one and check whether it can be derived or discharged at a concrete instance.
 - A different invariant, additional game, stronger theorem or material change in proof order deserves a short justification. For a numerical or semantic discrepancy, record both statements and settle it before claiming equivalence.

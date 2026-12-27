@@ -793,7 +793,7 @@ theorem Real_Concrete (m : VariableAssignment) :
     all_goals sim (_ : §PF.m{1} = §ARP.m{2} ∧ §PF.mi{1} = §ARP.mi{2})
   simp only [e2]
   have := Switching.Conclusion(D'.distinguish(D),
-    (by ec_region D, Z, C.c, C.queries, Redo.prefixes)) m ?D'_ll
+    (Module.varset (by ec_region D, Z, C.c, C.queries, Redo.prefixes))) m ?D'_ll
   -- EC's `smt()`
   · linarith [(abs_le.1 this).2]
   case D'_ll =>

@@ -78,6 +78,7 @@ EC-style positions group resets from inlining with the next statement. Check the
 | Concrete `call (: P ==> Q)` | `equiv_call (_ : P ==> Q)`, `hoare_call (: P ==> Q)`, `phoare_call (: P ==> Q)` | Callee and caller obligations |
 | Abstract `call (_ : I)` | `equiv_call (_ : ={glob A, x} ∧ I)` or `equiv_call (_ : I)` | Preserve the invariant for the allowed oracle procedures |
 | Up to bad | `equiv_call (_ : bad, I, J)` | Good case, bad case and the generated losslessness premises |
+| Up to bad with explicit oracle exclusions | `equiv_call (_ : bad, I) (lossless := D_ll)` | Checks both concrete oracles against the restrictions in [the supplied proof](modules.md#2-which-globals-must-the-wrapper-cover) |
 | Abstract Hoare call | `hoare_call (: I)` | Oracle invariants and the prefix |
 | One-sided call | `equiv_call{i} H`, or framed `equiv_call{i} H / x, glob A` | Check the judgment of `H` and the required preserved state |
 | `ecall` with pre-call values | `equiv_ecall (h §x{1} §y{2})`, `equiv_ecall{i} (h §x{i})`, `hoare_ecall (h §x)` | Instantiate logical arguments in the pre-call memories |
