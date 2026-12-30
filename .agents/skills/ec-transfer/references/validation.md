@@ -27,21 +27,18 @@ Use `lake build <module>` for the actual target and its imports. For rapid itera
 
 For a long proof, isolate the first failing branch. Retain the same hypotheses, notation, options and preceding steps. Check that the isolated goal matches the source file's goal. Reintegrate the fix and rebuild the complete declaration. Keep temporary admissions and debugging commands out of the port.
 
-Example milestone commands in this repository follow.
+Run the framework checks from the Gaudí repository.
 
 ```sh
-lake build GaudisCrypt.Examples.SHA3.MainTheorem \
-  GaudisCrypt.Examples.SHA3.SHA3Security GaudisCrypt.Examples.SHA3.SHA3OSecurity
 lake build GaudisCrypt.Logic.ECModuleTacticsTest GaudisCrypt.Logic.ECProcInvTest \
   GaudisCrypt.Logic.ECTransTest GaudisCrypt.Examples.BR93 GaudisCrypt.Examples.Pedersen
 ```
 
-When a tactic changes, include unaffected callers and both successful and failing cases. Tests using `#guard_msgs` may intentionally expose incomplete goals. Inspect changed output before updating an expectation. For shared automation, check all relevant tests and the whole example set. For the SHA-3 set explicitly imported by the project, one Bash invocation is
+When a tactic changes, include unaffected callers and both successful and failing cases. Tests using `#guard_msgs` may intentionally expose incomplete goals. Inspect changed output before updating an expectation. For shared automation, check all relevant tests and the whole example set. For the SHA-3 port, run the following in [fm-sha3](https://github.com/dfirsov/fm-sha3). Its manifest pins Gaudí. When testing a framework change, check that the dependency points to the revision under test.
 
-```bash
-mapfile -t targets < <(awk '/^import GaudisCrypt[.]Examples[.]SHA3[.]/ {print $2}' GaudisCrypt.lean)
-printf '%s\n' "${targets[@]}"
-test "${#targets[@]}" -gt 0 && lake build "${targets[@]}"
+```sh
+lake build SHA3.MainTheorem SHA3.SHA3Security SHA3.SHA3OSecurity
+lake build
 ```
 
 Cross-check the set against the project directory and declaration map. Transitive imports, scratch files, omitted files and additional implementation targets can change the counts. Select the corresponding project prefix for another development.
@@ -51,8 +48,8 @@ Cross-check the set against the project directory and declaration map. Transitiv
 Create a scratch file importing the public entry points. For example, after building the SHA-3 targets use
 
 ```lean
-import GaudisCrypt.Examples.SHA3.MainTheorem
-import GaudisCrypt.Examples.SHA3.SHA3Security
+import SHA3.MainTheorem
+import SHA3.SHA3Security
 open GaudisCrypt.SHA3
 #check @MainTheorem.SHA3Indiff
 #check @SHA3Security.Preimage.Sponge_preimage_resistant
@@ -75,13 +72,13 @@ Save the output at the comparison revision and again after migration. Keep the t
 Review source coverage and proof hygiene. Adapt these searches to the target directory.
 
 ```sh
-rg -n '\b(sorry|admit|axiom|unsafe|trace_state)\b' GaudisCrypt/Examples/SHA3 -g '*.lean'
+rg -n '\b(sorry|admit|axiom|unsafe|trace_state)\b' SHA3 -g '*.lean'
 rg -n 'localVarLens|Lens\.|fp_disjoint|varsFootprint|procedureDenotation|prhlStmt|\.mk_simp' \
-  GaudisCrypt/Examples/SHA3 -g '*.lean'
+  SHA3 -g '*.lean'
 git diff --check
 ```
 
-Treat hits as leads. Distinguish source comments, intentionally negative tests, implementation bridges and framework lemmas from ordinary game proofs. For SHA-3, `python3 scripts/ec_fidelity.py` and `--list raw`, `--list den`, `--list fp`, `--list unmatched` use the SHA-3 mapping. The script is a project-specific heuristic. A renamed or nested declaration can appear unmatched. Verify coverage by qualified name before assigning a status.
+Treat hits as leads. Distinguish source comments, intentionally negative tests, implementation bridges and framework lemmas from ordinary game proofs. In `fm-sha3`, `python3 scripts/ec_fidelity.py` and `--list raw`, `--list den`, `--list fp`, `--list unmatched` use the SHA-3 mapping. The script is a project-specific heuristic. A renamed or nested declaration can appear unmatched. Verify coverage by qualified name before assigning a status.
 
 ## Localize a slowdown
 

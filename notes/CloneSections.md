@@ -466,7 +466,7 @@ references to the theory's names lost their three type arguments.
 
 What the first port's copy held beyond EC's theory (the views of the subtyping as functions,
 the oracle signatures `distHoles`/`simHoles`, `SIMULATOR.Representable`; all gone since
-2026-12-04, see E2 in `notes/SHA3/Exceptions.md`) was in
+2026-12-04, see E2 in [SHA-3 exceptions](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Exceptions.md)) was in
 `SimulatorRepresentable.lean`, with the lemmas that were there, and `IndifferentiabilityCalls.lean`
 is as it was (the call rules of an abstract simulator): both state their declarations with the
 types implicit, as the theory does.  These two files are not EC's: they are exception E2 (EC's

@@ -16,7 +16,7 @@ module D2 (D : DISTINGUISHER) (F : RO) = {
 
 `proc f = c` makes `f` *the very procedure* `c`, not a procedure that calls it.  The
 `module` command could not say this, so the port wrapped every alias in a call
-(`proc f (x) { r <- call c (x); return r }`, exception E5 in `notes/SHA3/Exceptions.md`), or
+(`proc f (x) { r <- call c (x); return r }`, exception E5 in [SHA-3 exceptions](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Exceptions.md)), or
 built the module as a Lean definition with `T.mk` (`Valid2`, `IF'`, `PRestr`, …).  The wrappers
 are an extra call in every proof that meets them (inline, then `sim`); the Lean definitions are not
 modules, so `equiv_call`, `fp_module` and the `apply_simp` machinery don't see through them, and
@@ -97,7 +97,7 @@ The proof stops at the first port's `Valid2`, the limit above.
 ## Use
 
 Done (2026-11-19/20): every procedure alias of the SHA-3 port is EC's (26 wrappers converted,
-list in `notes/SHA3/Exceptions.md`, E5), and `Gconcl_list.equiv_ideal`'s four lazy/eager steps are
+list in [SHA-3 exceptions](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Exceptions.md), E5), and `Gconcl_list.equiv_ideal`'s four lazy/eager steps are
 EC's script (with PROM's `RO_LRO_D` over any procedure signature and `equiv_auto`'s `subst_states`).
 Exception E5 now covers only whole-module aliases (`module X = expr`), which this feature does not
 provide.

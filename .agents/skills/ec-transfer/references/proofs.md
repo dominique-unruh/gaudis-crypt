@@ -62,7 +62,7 @@ For a real application compare `Sponge.HybridIRO.Exper_HybridIROLazy_LRO` and `H
 
 For a two-sided `equiv_while (I)`, the body must reestablish the invariant and guard agreement. The other goal contains the prefix and a framed implication from the invariant and false guards at exit. Read that implication before strengthening the invariant. Distinguish facts about pre-loop inputs from facts about the changing variables. Use a one-sided variant when only one program advances.
 
-At a loop exit use `ec_intros` for names chosen from the program or `ec_values` before an explicit `rintro` pattern. Simplify the guard to the actual data fact, such as `l = []` or `i = size bs`. If arithmetic unexpectedly sees two variants of the same index, inspect their types and convert reads together. See `SHA3/SpongeFun.lean` and `SmartCounter/Handle.lean` at `PFf_Cf`.
+At a loop exit use `ec_intros` for names chosen from the program or `ec_values` before an explicit `rintro` pattern. Simplify the guard to the actual data fact, such as `l = []` or `i = size bs`. If arithmetic unexpectedly sees two variants of the same index, inspect their types and convert reads together. See `SHA3/SpongeFun.lean` and `SHA3/SmartCounter/Handle.lean` at `PFf_Cf`.
 
 With `stmt_if`, prove that both tests select the same branch before applying a synchronized branch proof. If the tests can differ, split one side or strengthen the preceding relation with a provable fact. When one case needs only a bad flag, use consequence to reduce the postcondition before running automation on a large invariant.
 

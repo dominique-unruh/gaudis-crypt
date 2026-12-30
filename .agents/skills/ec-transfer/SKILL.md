@@ -41,12 +41,14 @@ Compare [OracleAccess.ec](references/OracleAccess.ec) with [OracleAccess.lean](r
 
 ## Repository examples
 
-| Look for | Files under `GaudisCrypt/Examples/` |
+Paths starting with `SHA3/` are relative to [fm-sha3](https://github.com/dfirsov/fm-sha3). Its Lean modules use the `SHA3.` prefix and the theorem names retain the `GaudisCrypt.SHA3` namespace.
+
+| Look for | Files |
 | --- | --- |
-| Small complete commitments and a reduction | `Pedersen.lean`, `BR93.lean` |
+| Small complete commitments and a reduction | `GaudisCrypt/Examples/Pedersen.lean`, `GaudisCrypt/Examples/BR93.lean` |
 | Theory parameters and two same-type clones | `SHA3/IRO.lean`, `SHA3/CloneSectionsTest.lean` |
 | Abstract oracle restrictions and their concrete proofs | `SHA3/Sponge.lean`, `SHA3/SHA3Indiff.lean` |
 | A sequence of large game hops with local modules | `SHA3/SmartCounter/Handle.lean` through `Gconcl_list.lean` |
 | Concrete models and specialized conclusions | `SHA3/Realization.lean`, `SHA3/MainTheorem.lean` |
 
-For the SHA-3 development itself, [the project notes](../../../notes/SHA3/README.md) identify its exact source, coverage and exceptions. Treat those decisions as examples when working on another project.
+For the SHA-3 development itself, [the project notes](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/README.md) identify its exact source, coverage and exceptions. Treat those decisions as examples when working on another project.

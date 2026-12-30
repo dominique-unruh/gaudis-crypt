@@ -30,7 +30,7 @@ Keep the source-to-Lean path convention predictable. A common arrangement is `Ga
 
 Preserve source declaration order within each file where dependencies permit. Hoist shared facts out of a section when later sections reuse them. Give repeated local names distinct namespaces. For a cycle, separate common definitions from applications and inspect the resulting parameters for accidental generalization. Keep the public theorem reachable under the chosen source name.
 
-For a representative graph see [SHA-3 dependencies](../../../../notes/SHA3/Dependencies.md). The path from `SLCommon` through the counter games feeds `BlockSponge`. Independent generic security theories can be checked before either top-level application. The two paths meet at statements whose interfaces must agree.
+For a representative graph see [SHA-3 dependencies](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Dependencies.md). The path from `SLCommon` through the counter games feeds `BlockSponge`. Independent generic security theories can be checked before either top-level application. The two paths meet at statements whose interfaces must agree.
 
 ## Track coverage and deviations
 
@@ -38,11 +38,11 @@ Keep a reviewable map beside the project notes. For a small port the same inform
 
 | Source path and location | Kind and qualified name | Lean module and name | State | Evidence or exception |
 | --- | --- | --- | --- | --- |
-| `proof/smart_counter/Gext.eca`, line 702 | lemma `Real_G2` | `GaudisCrypt.Examples.SHA3.SmartCounter.Gext`, `GaudisCrypt.SHA3.Gext.Real_G2` | checked | Both events use `pr_rewrite` with the library equality |
+| `proof/smart_counter/Gext.eca`, line 702 | lemma `Real_G2` | `SHA3.SmartCounter.Gext`, `GaudisCrypt.SHA3.Gext.Real_G2` | checked | Both events use `pr_rewrite` with the library equality |
 
 Distinguish mapped, statement checked, proof checked, checked at a client, deferred, and intentionally omitted. Choose states that match the actual project. Count source declarations once even if they map to multiple Lean declarations. Mark reused library results by name. Give a reason and a replacement for any merged or omitted declaration. Count Lean-only helpers separately.
 
-For a change in meaning, record the source obligation, Lean obligation, direction of implication, justification, affected callers and a test. Examples include an additional nonemptiness assumption, a stronger freshness restriction, a changed distribution support or a different bound for zero queries. Record whether the difference is mathematical, a representation choice, or a proof-engineering workaround. The [mapping](../../../../notes/SHA3/Mapping.md) and [exception register](../../../../notes/SHA3/Exceptions.md) illustrate separate records for coverage and reasoning.
+For a change in meaning, record the source obligation, Lean obligation, direction of implication, justification, affected callers and a test. Examples include an additional nonemptiness assumption, a stronger freshness restriction, a changed distribution support or a different bound for zero queries. Record whether the difference is mathematical, a representation choice, or a proof-engineering workaround. The [mapping](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Mapping.md) and [exception register](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/Exceptions.md) illustrate separate records for coverage and reasoning.
 
 ## Deliver in checked increments
 

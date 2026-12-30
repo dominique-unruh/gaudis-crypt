@@ -12,6 +12,7 @@ research-stage and lightly documented. The project is named after the *crypt* of
 Gaudí's Church of Colònia Güell with its *lean*ing pillars.
 
 Lean, mathlib and doc-gen4 use `v4.37.1` (see `lean-toolchain` and `lakefile.toml`).
+The SHA-3 port and its Jasmin proofs live in [fm-sha3](https://github.com/dfirsov/fm-sha3).
 Rust verification lives in the separate `gaudi-symcrypt` package on Lean 4.31.0.
 The Metatheory-Unruh experiment is archived under `notes/Attic`.
 

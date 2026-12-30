@@ -69,7 +69,7 @@ Here `Oracle.get A.O` projects the procedure from the record, exactly as the bin
 4. At an up-to-bad call, use `equiv_call (_ : bad, I) (lossless := D_ll)` if the hypothesis has extra exclusions. The tactic checks each oracle binder on both sides. Omitting `lossless` generates the usual obligation against the adversary's own globals.
 5. Where the public theorem needs only `{-D}`, apply the intermediate result with `Module.varset ∅`. Check this application before porting later games. Requiring clients to avoid additional state could change the theorem.
 
-The [SHA-3 wrapper application](../../../../GaudisCrypt/Examples/SHA3/SmartCounter/Gconcl_list.lean) and [public specialization](../../../../GaudisCrypt/Examples/SHA3/SHA3Indiff.lean) illustrate steps 3 and 5.
+The [SHA-3 wrapper application](https://github.com/dfirsov/fm-sha3/blob/main/SHA3/SmartCounter/Gconcl_list.lean) and [public specialization](https://github.com/dfirsov/fm-sha3/blob/main/SHA3/SHA3Indiff.lean) illustrate steps 3 and 5.
 
 ```lean
 -- Inside Gconcl_list.concl
@@ -81,7 +81,7 @@ have := Gconcl.Real_Ideal(A(D), (Module.varset (by ec_region D, Z, C)))
 exact security(Dist, (Module.varset ∅)) (fun F _ P _ => h(F, P)) m
 ```
 
-**Migrating an old port.** Replace an implicit bound `R` on `D` with the explicit extra module above when the proof only uses the combined exclusion. To reproduce a previous bound, pass `Module.varset R` and prove `globalsOfModule D ⊆ R`. The union then equals `R`. If the theorem needs an inclusion or disjointness fact about a particular set independently, state that fact directly. See the [comparison of encodings](../../../../notes/SHA3/ExplicitRestrictions.md).
+**Migrating an old port.** Replace an implicit bound `R` on `D` with the explicit extra module above when the proof only uses the combined exclusion. To reproduce a previous bound, pass `Module.varset R` and prove `globalsOfModule D ⊆ R`. The union then equals `R`. If the theorem needs an inclusion or disjointness fact about a particular set independently, state that fact directly. See the [comparison of encodings](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/ExplicitRestrictions.md).
 
 After a framed call, `ec_globs` expresses agreement by module. If a hypothesis names a module with exactly one global, `ec_glob (IRO : DFUNCTIONALITY) = IRO.mp at hf, hfi` checks both inclusions and rewrites the selected hypotheses. For several concrete globals use the normal tuple and value tactics.
 

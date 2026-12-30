@@ -35,39 +35,13 @@ import GaudisCrypt.Logic.PHoareWpTest
 import GaudisCrypt.Logic.PRHLWpTest
 import GaudisCrypt.Logic.ReadNormTest
 import GaudisCrypt.Logic.StmtSwapTest
-import GaudisCrypt.Examples.SHA3.SmartCounter.ConcreteF
-import GaudisCrypt.Examples.SHA3.SmartCounter.Gcol
-import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl
-import GaudisCrypt.Examples.SHA3.SmartCounter.Gconcl_list
-import GaudisCrypt.Examples.SHA3.SmartCounter.Gext
-import GaudisCrypt.Examples.SHA3.SmartCounter.Handle
-import GaudisCrypt.Examples.SHA3.IRO
-import GaudisCrypt.Examples.SHA3.IndifRO_is_secure
-import GaudisCrypt.Examples.SHA3.Indifferentiability
-import GaudisCrypt.Examples.SHA3.OptionIndifferentiability
-import GaudisCrypt.Examples.SHA3.SHA3Indiff
-import GaudisCrypt.Examples.SHA3.SHA3Security
-import GaudisCrypt.Examples.SHA3.SHA3OSecurity
-import GaudisCrypt.Examples.SHA3.SHA3_OIndiff
-import GaudisCrypt.Examples.SHA3.Realization
-import GaudisCrypt.Examples.SHA3.MainTheorem
-import GaudisCrypt.Examples.SHA3.SmartCounter.SLCommon
-import GaudisCrypt.Examples.SHA3.SecureHash
-import GaudisCrypt.Examples.SHA3.SecureORO
-import GaudisCrypt.Examples.SHA3.SecureRO
-import GaudisCrypt.Examples.SHA3.Sponge
 
 /-!
-# The day-to-day check: the tactic tests and the SHA-3 port
+# Tactic regression tests
 
-    lake build GaudisCrypt.PilotCheck
+Run `lake build GaudisCrypt.PilotCheck` after a tactic change. Add new tactic tests
+here and to `GaudisCrypt.lean`. Run the full `lake build` before pushing.
 
-builds the tests of the tactic layer (`Logic/*Test.lean`, the golden tests among them) and the
-SHA-3 port (`Examples/SHA3/`, the EC-fidelity port: the former `Examples/SHA3/Pilot/`, hence the
-name), with what they import, and nothing else: about 70% of the project.  Use it after a change
-of a tactic.  The full `lake build` (every module) is for before a push; a file outside this check
-that an intended tactic change breaks is taken out of the barrel and retired, not repaired
-(2026-11-13).
-
-A new tactic test is added here and to `GaudisCrypt.lean`.
+The SHA-3 port is a separate downstream test in https://github.com/dfirsov/fm-sha3.
+Build it against the Gaudí revision under test.
 -/
