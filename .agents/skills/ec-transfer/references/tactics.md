@@ -122,7 +122,7 @@ EC-style positions group resets from inlining with the next statement. Check the
 | Sampling hint | `attribute [ec_random] d_ll` | Register a proved distribution law only at the intended scope |
 | Failure event lemma | `fel §cnt (fun i => step) q (bad) [pre] (inv)` | Put the call last. Check initialization, charge, bound and persistence on every branch |
 
-For a failure event charged inside nested oracle calls, see `SmartCounter/Gcol.lean`. For several named procedures see the list beginning `[ReSample.f : …, ReSample.f1 : …]` in `SmartCounter/Gext.lean`. Both examples import `FelInner`. The basic example in `SecureRO.lean` uses `FelTactic`.
+For a failure event charged inside nested oracle calls, see `SHA3/SmartCounter/Gcol.lean`. For several named procedures see the list beginning `[ReSample.f : …, ReSample.f1 : …]` in `SHA3/SmartCounter/Gext.lean`. Both examples import `FelInner`. The basic example in `SHA3/SecureRO.lean` uses `FelTactic`.
 
 ## Goal control and closers
 

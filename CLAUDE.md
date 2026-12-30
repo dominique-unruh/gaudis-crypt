@@ -13,7 +13,9 @@ Gaudí's Church of Colònia Güell with its *lean*ing pillars.
 
 Lean, mathlib and doc-gen4 use `v4.37.1` (see `lean-toolchain` and `lakefile.toml`).
 The SHA-3 port and its Jasmin proofs live in [fm-sha3](https://github.com/dfirsov/fm-sha3).
-Rust verification lives in the separate `gaudi-symcrypt` package on Lean 4.31.0.
+The [SymCrypt Rust proofs](https://github.com/dfirsov/fm-sha3/tree/main/symcrypt)
+use a separate Lake package in that repository with the same Lean toolchain.
+For EasyCrypt ports, follow the [transfer guide](.agents/skills/ec-transfer/SKILL.md).
 The Metatheory-Unruh experiment is archived under `notes/Attic`.
 
 ## Build / develop
@@ -31,9 +33,10 @@ The Metatheory-Unruh experiment is archived under `notes/Attic`.
   comes from cache instead of compiling from source.
 - `lake clean` / `make clean`.
 
-There is no separate lint step — correctness *is* the build (a green `lake build`
-means all proofs check). The tests are Lean files too (`#guard_msgs`, `example`), so they
-pass iff they build. Run `lake test` as well after changing syntax or
+Run `python3 scripts/check_tactics.py` to check tactic spellings in the examples,
+library and transfer example. Inspect public theorem assumptions and `#print axioms`
+separately because Lean accepts admissions during a build. The tests are Lean files too
+(`#guard_msgs`, `example`). Run `lake test` as well after changing syntax or
 tactics, and before pushing. `lakefile.toml` enables mathlib's standard linter set via `weak.linter.mathlibStandardSet`.
 
 ### Lean LSP tooling (MCP)
@@ -49,7 +52,8 @@ use it after adding imports.
 ## Architecture
 
 The dependency flow is **Language → (range framework) → Logic / Lib**.
-`GaudisCrypt.lean` is the barrel importing every module.
+`GaudisCrypt.lean` is the main library entry point. Lake also builds
+`GaudisCrypt.CounterExamples.All` as a separate root.
 
 ### `GaudisCrypt/Language/` — the programming language
 

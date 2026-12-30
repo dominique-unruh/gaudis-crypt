@@ -32,7 +32,17 @@ For a module with extra helper procedures, declare the full module and use the r
 
 ### 1. What must be disjoint?
 
-In a Lean `section`, write `declare module D <: ADV {-Counter, -Log.m}`. The restriction concerns names of global variables. Use a quantified binder such as `∀ (F <: Oracle {-D}), …` when the source quantifies a module inside the lemma. Use `variable (D_ll : …)` for an assumed property and `include D_ll in` only where the proof needs it.
+In a Lean `section`, write `declare module D <: ADV {-A.O.c, -B.O.c}` as in [OracleAccess.lean](OracleAccess.lean). Each exclusion names the state the adversary must avoid. The same choices apply to `ec_region`.
+
+| What is in scope | Example | Excluded state |
+| --- | --- | --- |
+| A value of module type, including a module parameter | `-D` | The module's globals |
+| A global variable | `-A.O.c` | That single slot |
+| A named `Finset VariableName` | `-gameVars` | Precisely the listed region |
+
+A namespace or a definition still waiting for an ordinary Lean parameter does not give a module value. For example, `tests/Logic/ECModuleTacticsTest.lean` rejects `-Twice` and uses `seenRegion` for the intended global. When migrating, identify the state the source excludes, list the slots explicitly or group them once with `ec_region`, then check a caller across the import boundary. For a larger example see `Instance.gameVars` in `GaudisCrypt/Examples/BR93.lean`.
+
+Use a quantified binder such as `∀ (F <: Oracle {-D}), …` when the source quantifies a module inside the lemma. Use `variable (D_ll : …)` for an assumed property and `include D_ll in` only where the proof needs it.
 
 Source-local modules and clones can be fresh by scope. Identify the corresponding globals when declaring the enclosing adversary. Check whether a restriction refers to a module, a module variable or a whole region. A new exclusion changes the domain of the theorem. Document the source freshness fact that warrants it.
 
@@ -65,7 +75,7 @@ Here `Oracle.get A.O` projects the procedure from the record, exactly as the bin
 
 1. Name the game variables once. Declare both `D` and `Z` against that set when the game needs both exclusions. `Z` may overlap `D`. The two declarations do not imply that they are disjoint from each other.
 2. On each relevant oracle binder, list exactly the state it must avoid. `{-D, -Z}` excludes the union. Keep `={glob D}` in the invariant when the proof only needs equality on `D`. Adding `Z` to an exclusion leaves the meaning of `glob D` unchanged.
-3. Pass the set as an ordinary module argument. Use `Module.varset (by ec_region D, Z, C)` to combine the original adversary, inherited exclusions and counter. A module's `.vars` field alone can omit external state accessed by its procedures. `ec_region` uses the same lookup as `declare module`.
+3. Pass the set as an ordinary module argument. Use `Module.varset (by ec_region D, Z, C)` to combine the original adversary, inherited exclusions and counter. A module's `.vars` field alone can omit external state accessed by its procedures. `ec_region` accepts the same typed inputs as `declare module`.
 4. At an up-to-bad call, use `equiv_call (_ : bad, I) (lossless := D_ll)` if the hypothesis has extra exclusions. The tactic checks each oracle binder on both sides. Omitting `lossless` generates the usual obligation against the adversary's own globals.
 5. Where the public theorem needs only `{-D}`, apply the intermediate result with `Module.varset ∅`. Check this application before porting later games. Requiring clients to avoid additional state could change the theorem.
 

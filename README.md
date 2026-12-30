@@ -10,19 +10,19 @@ and examples such as BR93, Pedersen and Jasmin. Run the tests in `tests/` with `
 
 The [SHA-3 development](https://github.com/dfirsov/fm-sha3) builds as a separate
 Lean package with a pinned Gaudí dependency. It includes the EasyCrypt port
-and the Jasmin Keccak implementation proofs.
+and the Jasmin Keccak implementation proofs. The [SymCrypt Rust proofs](https://github.com/dfirsov/fm-sha3/tree/main/symcrypt)
+use the same Lean 4.37.1 toolchain in a separate Lake package. Building Gaudí
+requires neither Aeneas nor SymCrypt.
 
-Gaudí keeps Lean 4.31's type transparency for rewriting under dependent lenses
+Gaudí uses a compatibility setting for rewriting under dependent lenses
 and kernels. To use the same setting in a downstream package, add
 `backward.isDefEq.respectTransparency.types = false` under `[leanOptions]` in
 `lakefile.toml`. For a standalone check, use
 `lake env lean -Dbackward.isDefEq.respectTransparency.types=false File.lean`.
 
-The Rust implementation proofs and Aeneas one-time pad example live in the
-separate `gaudi-symcrypt` package, pinned to Lean 4.31.0 and
-[Gaudí 98ff6bf](https://github.com/dominique-unruh/gaudis-crypt/tree/98ff6bf767f76813659c80beadb215a80d6e876d).
 The [archived module calculus](notes/Attic/TypedModules.lean) depends on
-Metatheory-Unruh and is outside the build. Use the same historical revision to build it.
+Metatheory-Unruh and is outside the build. To build it, use
+[Gaudí 98ff6bf](https://github.com/dominique-unruh/gaudis-crypt/tree/98ff6bf767f76813659c80beadb215a80d6e876d).
 
 ## Porting proofs
 

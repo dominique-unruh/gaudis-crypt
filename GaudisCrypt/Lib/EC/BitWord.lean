@@ -8,9 +8,9 @@ import Mathlib.Data.Fintype.Vector
 (`theories/datatypes/BitEncoding.ec`, `BitChunking`)
 
 `BitWord` is an abstract theory over a length `n : int` with `0 < n`.  A clone fixes `n` and
-renames `word`, typically to `block` or `capacity`.  Here the theory is the structure `word n`,
-and a clone is a namespace of abbreviations under the new names; see
-`GaudisCrypt/Examples/SHA3/Common.lean`.
+renames `word`, typically to `block` or `capacity`.  Here `BitWord.word n` abbreviates a vector of bits.
+See [the SHA-3 parameters](https://github.com/dfirsov/fm-sha3/blob/main/SHA3/Common.lean)
+for the `Block` and `Capacity` namespaces.
 -/
 
 namespace GaudisCrypt.EC

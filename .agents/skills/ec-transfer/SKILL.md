@@ -7,7 +7,7 @@ description: Port EasyCrypt .ec and .eca theories, modules, game-based security 
 
 Start from the source theorem and its applications. Preserve the games, admissible adversaries, oracle access, hypotheses, events and bound. Keep the sequence of game hops and their invariants recognizable. Reuse an existing proof when it expresses that argument clearly. Replace an awkward proof path when a direct translation works better.
 
-This skill lives at `.agents/skills/ec-transfer`. Paths beginning with `GaudisCrypt/`, `notes/` or `scripts/` are relative to the repository root. Read only the references needed for the current stage.
+This skill lives at `.agents/skills/ec-transfer`. Use the Gaudí checkout for framework commands and the port's own checkout for its Lake targets. Paths beginning with `GaudisCrypt/` or `tests/` are relative to Gaudí. Read only the references needed for the current stage.
 
 ## Choose a starting point
 
@@ -19,7 +19,7 @@ This skill lives at `.agents/skills/ec-transfer`. Paths beginning with `GaudisCr
 | Game hop or failed proof | [Proof construction](references/proofs.md) and [tactic index](references/tactics.md) | First differing goal identified and accounted for |
 | Existing port or release review | [Validation](references/validation.md) | Statement comparison, assumption audit, target builds and remaining differences |
 
-Compare [OracleAccess.ec](references/OracleAccess.ec) with [OracleAccess.lean](references/OracleAccess.lean). The port clones a theory twice, declares a restricted adversary, proves an equivalence with one oracle obligation, discharges the restriction for a concrete callback and derives equality of probabilities. Run it from the repository root after building its imports.
+Compare [OracleAccess.ec](references/OracleAccess.ec) with [OracleAccess.lean](references/OracleAccess.lean). The port clones a theory twice, declares a restricted adversary, proves an equivalence with one oracle obligation, discharges the restriction for a concrete callback and derives equality of probabilities. Follow the [validation commands](references/validation.md#start-with-a-reproducible-check) to check both versions from the Gaudí root.
 
 ## Work in dependency order
 
@@ -32,6 +32,7 @@ Compare [OracleAccess.ec](references/OracleAccess.ec) with [OracleAccess.lean](r
 
 ## Fidelity decisions
 
+- Give `declare module`, quantified restrictions and `ec_region` typed module values, explicit globals or named regions. A namespace or a definition waiting for an ordinary Lean argument cannot stand in for its globals. See [restriction examples](references/modules.md#1-what-must-be-disjoint).
 - Use the repository's current `glob` semantics. A global exclusion, an upper bound on a wrapper's globals and a procedure-specific oracle list express three different facts. Keep them separate.
 - At a wrapper application, check which state each oracle must avoid. A wrapper may ignore its argument. When an intermediate result needs extra exclusions, use [an explicit `Z : Module.Varset`](references/modules.md#2-which-globals-must-the-wrapper-cover) and write `{-D, -Z}` on the relevant binders. Recover the direct public statement with `Module.varset ∅`.
 - Make an EasyCrypt restriction explicit where Gaudí requires it. Explain its source and prove it for concrete applications. Never discard an inconvenient oracle goal by assuming a stronger restriction.
@@ -46,9 +47,11 @@ Paths starting with `SHA3/` are relative to [fm-sha3](https://github.com/dfirsov
 | Look for | Files |
 | --- | --- |
 | Small complete commitments and a reduction | `GaudisCrypt/Examples/Pedersen.lean`, `GaudisCrypt/Examples/BR93.lean` |
-| Theory parameters and two same-type clones | `SHA3/IRO.lean`, `SHA3/CloneSectionsTest.lean` |
+| Same-type clones and checks for independent state | `tests/Syntax/TheoryTest.lean` and [OracleAccess.lean](references/OracleAccess.lean) |
+| Two specializations of `SHA3/IRO.lean` | `SHA3/BlockSponge.lean` (`BIRO`), `SHA3/SmartCounter/Gconcl_list.lean` (`BIRO2`) |
+| Nested theories and `clone export` | `SHA3/Common.lean`, `SHA3/SmartCounter/Gext.lean` |
 | Abstract oracle restrictions and their concrete proofs | `SHA3/Sponge.lean`, `SHA3/SHA3Indiff.lean` |
-| A sequence of large game hops with local modules | `SHA3/SmartCounter/Handle.lean` through `Gconcl_list.lean` |
+| A sequence of large game hops with local modules | `SHA3/SmartCounter/Handle.lean` through `SHA3/SmartCounter/Gconcl_list.lean` |
 | Concrete models and specialized conclusions | `SHA3/Realization.lean`, `SHA3/MainTheorem.lean` |
 
 For the SHA-3 development itself, [the project notes](https://github.com/dfirsov/fm-sha3/blob/main/notes/SHA3/README.md) identify its exact source, coverage and exceptions. Treat those decisions as examples when working on another project.

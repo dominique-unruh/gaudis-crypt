@@ -2,7 +2,7 @@
 
 ## Start with a reproducible check
 
-Run commands from the repository root. Read `lean-toolchain`, `lakefile.toml`, the target's imports and its nearest tests. Use the project's configured versions. Keep scratch files outside the source tree. Run one Lake build for targets with shared dependencies. Concurrent builds or direct Lean checks while Lake replaces imports can cause transient missing object files.
+Run the sample and framework checks from the Gaudí root. Run the port's own build and theorem checks from its package root. Read `lean-toolchain`, `lakefile.toml`, the target's imports and its nearest tests. Use the project's configured versions. Keep scratch files outside the source tree. Run one Lake build for targets with shared dependencies. Concurrent builds or direct Lean checks while Lake replaces imports can cause transient missing object files.
 
 The paired example provides a small check of the toolchain. These commands assume the project's dependencies are available. The EasyCrypt check requires EasyCrypt on the path.
 
@@ -21,7 +21,7 @@ For a new project replay the upstream commands for its own revision and search p
 
 ## Check a file and its clients
 
-Run `python3 scripts/check_tactics.py path/to/Port.lean` to catch alternate spellings before building. With no arguments the script scans the library, examples and transfer examples. It checks source conventions. Lean verifies the judgment and the proof.
+From Gaudí, run `python3 scripts/check_tactics.py path/to/Port.lean` to catch alternate spellings before building. With no arguments the script scans the library, examples and transfer examples. It checks source conventions. Lean verifies the judgment and the proof.
 
 Use `lake build <module>` for the actual target and its imports. For rapid iteration, `lake env lean -Dbackward.isDefEq.respectTransparency.types=false path/to/File.lean` checks a source file against **already built** dependencies. The flag matches Gaudí's type transparency setting on Lean 4.37.1. Direct Lean checks do not rebuild changed imports or automatically inherit the package's Lean options. If you extract a lemma into a scratch file, import the last built prerequisites, preserve the section variables and local instances, and avoid shadowing the very theorem being proved.
 
@@ -30,7 +30,7 @@ For a long proof, isolate the first failing branch. Retain the same hypotheses, 
 Run the framework checks from the Gaudí repository.
 
 ```sh
-lake build tests.Logic.ECModuleTacticsTest tests.Logic.ECProcInvTest \
+lake build tests.Syntax.TheoryTest tests.Logic.ECModuleTacticsTest tests.Logic.ECProcInvTest \
   tests.Logic.ECTransTest GaudisCrypt.Examples.BR93 GaudisCrypt.Examples.Pedersen
 ```
 
@@ -39,7 +39,10 @@ When a tactic changes, include unaffected callers and both successful and failin
 ```sh
 lake build SHA3.MainTheorem SHA3.SHA3Security SHA3.SHA3OSecurity
 lake build
+lake env lean scripts/CheckAxioms.lean
 ```
+
+The axiom check covers a named list of results. Extend it when adding a public result. The [SymCrypt bridge](https://github.com/dfirsov/fm-sha3/blob/main/symcrypt/README.md) has its own Lake package and verification commands. Run those separately when the change affects the bridge or its dependencies.
 
 Cross-check the set against the project directory and declaration map. Transitive imports, scratch files, omitted files and additional implementation targets can change the counts. Select the corresponding project prefix for another development.
 

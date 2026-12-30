@@ -45,8 +45,17 @@ clone Encoding as E with type α <- Nat, type β <- Nat, op encode <- id
 1. Put the theory's type variables and genuine instance arguments **before** `theory_params`. Use the bare marker for a theory with no packaged fields. A generic client cloning a theory under its own variables may itself need the marker.
 2. Keep abstract operations and the laws governing them together. The generated `Params` is a structure passed as a section parameter. Use field names inside the theory. The elaborator supplies the appropriate section parameters to ordinary references. Use `@T.name` in a probe to see the expanded type.
 3. Use `module_var` for state that belongs to the clone. Two clones can have the same carrier types and different operators and globals. A plain project-level `global_var` would share that variable. If sharing is intentional, show the client that depends on it.
-4. Instantiate the theory with `clone T as C with …`. Qualify the parent if necessary. Use `clone import` if its names should be open. Supply `proof * by …` for law obligations or a complete `params <- …` package when appropriate. Keep the correspondence with source `realize` proofs visible.
-5. Exercise the clone. Check an operation, a theorem application and a stateful game. Instantiate twice at identical types when the source does so. Test that the two states are independent, and that supplying the same state twice cannot pass a disjointness check. See `SHA3/CloneSectionsTest.lean` for both positive and negative checks.
+4. Instantiate the theory with `clone T as C with …`. Qualify the parent if necessary. Match name visibility to the source using the table below. Supply `proof * by …` for law obligations or a complete `params <- …` package when appropriate. Keep the correspondence with source `realize` proofs visible.
+5. Exercise the clone. Check an operation, a theorem application and a stateful game. Instantiate twice at identical types when the source does so. Test that the two states are independent, and that supplying the same state twice cannot pass a disjointness check. See `tests/Syntax/TheoryTest.lean` for the two clones `C1` and `C2` and the negative check on `O₁.I₁.M.ξ`.
+
+| Intended visibility | Form | What to check in a client |
+| --- | --- | --- |
+| Qualified clone | `clone T as C` | Refer to `C.x` |
+| Open the clone here | `clone import T as C` | Use `x` in the current scope and qualify it outside |
+| Expose names through the enclosing namespace | `clone export T as C` | In namespace `N`, check both `N.C.x` and `N.x` from outside |
+| Put declarations directly in the current namespace | `clone include T` | Check `N.x` and adapt any `rename` clauses, including module names |
+
+Use a fresh clone only when the source needs a distinct instance. To expose more names of an existing instance while preserving its state, use a selective `export`. Compare `clone export` of `Gcol` with the export from `Gcol0.Handle0.ROhandle.FullEager` in `SHA3/SmartCounter/Gext.lean`. For a source-local clone, inspect visibility and freshness separately. A Lean namespace alone does not impose a freshness restriction on an adversary.
 
 Use `C.lemma` directly. Avoid restating a library lemma for every clone. In ordinary proof code prefer named arguments or the module binder application `L(M)` to positional strings of implicit arguments. For an operator substitution, `simp` can use the generated `C.f.op_eq` where available. For a cloned definition try `unfold C.y` or `rw [C.y]`. If `simp only [C.y]` stops at the original theory constant, inspect the alias and include the defining equation of the parent.
 
@@ -81,7 +90,7 @@ Keep integer arithmetic until the source crosses into real probabilities. For ex
 - For a list of independent draws inspect `DList.lean`, `DListSample.lean` and the loop correspondence before introducing an extra game.
 - For products, uniforms and biased coins, inspect `Distr.lean`, `DBoolBiased.lean` and the relevant clone in `Examples/VonNeumann.lean`. Distinguish pointwise uniformity, full support and total mass.
 - For a fold over a sequence inspect `Bigop.lean`. Keep the source order until the necessary commutativity or permutation lemma is available. See the clone in `Examples/PIR.lean`.
-- For a cloned random oracle use `PROM.FullRO` and its full paths, such as `F.RO.get` and `F.FullEager.RO_LRO_D`. If a re-export loses a procedure's parameter names, inspect how `SmartCounter/Gext.lean` exports the clone's aliases.
+- For a cloned random oracle use `PROM.FullRO` and its full paths, such as `F.RO.get` and `F.FullEager.RO_LRO_D`. If a re-export loses a procedure's parameter names, inspect how `SHA3/SmartCounter/Gext.lean` exports the clone's aliases.
 
 ## Check the assumptions can be met
 
