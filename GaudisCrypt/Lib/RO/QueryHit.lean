@@ -2812,13 +2812,13 @@ theorem ow_experiment_resp_eq_chal_x_bound_via_tracked
         rw [← ENNReal.add_div]
 
 include h_ow_adv_chal_x_queried in
-/-- **Layer D_OW (closed)**: probability bound on `preimage_indicator` at the
-    end of the experiment. Closes the original `ow_preimage_bound` from
-    `OneWayness.lean` without axioms (modulo two clean sub-bounds). -/
+/-- The preimage bound uses `card_input_ge_output` to express both terms
+    with the same denominator. -/
 theorem ow_preimage_bound
     (h_ow_adv : ow_adv.inFootprint (random_oracle_state.footprint)ᶜ)
     (h_ow_adv_chal_y : ow_adv.inFootprint (ow_challenge_y.footprint)ᶜ)
     (h_ow_adv_chal_x : ow_adv.inFootprint (ow_challenge_x.footprint)ᶜ)
+    (card_input_ge_output : Fintype.card output ≤ Fintype.card input)
     (q : ℕ) (σ₀ : state) :
     (ow_experiment ow_adv q lazy_init lazy_query).wp
         (fun bσ : Bool × state => preimage_indicator bσ.2) σ₀
@@ -2860,13 +2860,14 @@ theorem ow_lazy_bound
     (h_ow_adv : ow_adv.inFootprint (random_oracle_state.footprint)ᶜ)
     (h_ow_adv_chal_y : ow_adv.inFootprint (ow_challenge_y.footprint)ᶜ)
     (h_ow_adv_chal_x : ow_adv.inFootprint (ow_challenge_x.footprint)ᶜ)
+    (card_input_ge_output : Fintype.card output ≤ Fintype.card input)
     (q : ℕ) (σ₀ : state) :
     ((ow_experiment ow_adv q lazy_init lazy_query).wp
         (fun bσ : Bool × state => if bσ.1 then (1 : ENNReal) else 0)) σ₀
     ≤ (2 * (q + 1) : ENNReal) / Fintype.card output :=
   le_trans (ow_true_implies_preimage_wp ow_adv h_ow_adv_chal_y q σ₀)
     (ow_preimage_bound ow_adv h_ow_adv_chal_x_queried h_ow_adv
-       h_ow_adv_chal_y h_ow_adv_chal_x q σ₀)
+       h_ow_adv_chal_y h_ow_adv_chal_x card_input_ge_output q σ₀)
 
 include h_ow_adv_chal_x_queried in
 /-- **One-wayness bound for the eager (true random oracle) game**, obtained by
@@ -2876,6 +2877,7 @@ theorem ow_eager_bound
     (h_ow_adv : ow_adv.inFootprint (random_oracle_state.footprint)ᶜ)
     (h_ow_adv_chal_y : ow_adv.inFootprint (ow_challenge_y.footprint)ᶜ)
     (h_ow_adv_chal_x : ow_adv.inFootprint (ow_challenge_x.footprint)ᶜ)
+    (card_input_ge_output : Fintype.card output ≤ Fintype.card input)
     (q : ℕ) (σ₀ : state) :
     ((ow_experiment ow_adv q random_oracle_init random_oracle_query).wp
         (fun bσ : Bool × state => if bσ.1 then (1 : ENNReal) else 0)) σ₀
@@ -2883,6 +2885,6 @@ theorem ow_eager_bound
   rw [← ow_transfer_wp_of_bit ow_adv h_ow_adv q σ₀
         (fun b => if b then (1 : ENNReal) else 0)]
   exact ow_lazy_bound ow_adv h_ow_adv_chal_x_queried h_ow_adv
-    h_ow_adv_chal_y h_ow_adv_chal_x q σ₀
+    h_ow_adv_chal_y h_ow_adv_chal_x card_input_ge_output q σ₀
 
 end OWParam

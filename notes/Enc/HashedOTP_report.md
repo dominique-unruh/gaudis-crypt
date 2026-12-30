@@ -220,9 +220,10 @@ bijection coupling; everything else is plumbing or reuse.
 
 The file is ~690 lines in five sections. Reading top to bottom:
 
-**Setup.** `outputCommGroup` (the group on `output`, axiomatized like the
-type's other instances), the registers `chal_c`/`guess_var` (`global_var`s;
-their disjointness facts are theorems, by instance search), and the two games `enc_game` / `enc_game_pre`.
+**Setup.** The games `enc_game` and `enc_game_pre` take a local
+`[AddCommGroup output]` instance for the one-time pad. The registers
+`chal_c` and `guess_var` are declared with `global_var`. Instance search
+proves their disjointness independently of the group structure.
 
 **§ EncStage1 — the coupling (indistinguishability up to bad).**
 

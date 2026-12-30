@@ -18,7 +18,8 @@ A 101-crypto example mirroring `CollisionResistance.lean`. The OW game:
 The high-level claims:
 
 * `ow_transfer` — the win-bit distribution is identical under lazy and eager RO.
-* `ow_lazy_bound` — the lazy win probability is at most `2(q + 1) / |output|`
+* `ow_lazy_bound` — assuming `|output| ≤ |input|`, the lazy win probability
+  is at most `2(q + 1) / |output|`
   (the standard linear bound: `(q+1)/|output|` from a `useful_preimage` union
   bound over the `q` loop queries and 1 final query, plus `(q+1)/|input|` ≤
   `(q+1)/|output|` for the chance the adversary's response happens to equal
@@ -304,10 +305,6 @@ the useful_preimage indicator by ≤ `q / |output|`.
   total queries.
 
 Total: `2(q+1)/|output|`, using `|input| ≥ |output|`. -/
-
-/-- Standard hash-function assumption: the input space is at least as large
-    as the output space. -/
-axiom card_input_ge_output : Fintype.card output ≤ Fintype.card input
 
 /-! ### Definitions: `useful_preimage`
 

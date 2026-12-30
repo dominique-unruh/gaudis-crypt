@@ -101,6 +101,7 @@ theorem ow_lazy_bound_via_gamehop
     (h_ow_adv_queries_output : ow_adv.inFootprint (queries_output.footprint)ᶜ)
     (h_ow_adv_queries_input : ow_adv.inFootprint (queries_input.footprint)ᶜ)
     (h_ow_adv_mass_one : ∀ σ, ow_adv.wp (fun _ => (1 : ENNReal)) σ = 1)
+    (card_input_ge_output : Fintype.card output ≤ Fintype.card input)
     (q : ℕ) (σ : state) :
     (ow_experiment ow_adv q lazy_init lazy_query).wp
         (fun bσ : Bool × state => if bσ.1 then (1 : ENNReal) else 0) σ
@@ -156,7 +157,6 @@ theorem ow_lazy_bound_via_gamehop
     _ ≤ ((q + 1) : ENNReal) / Fintype.card output
         + ((q + 1) : ENNReal) / Fintype.card output := by
         gcongr
-        exact_mod_cast card_input_ge_output
     _ = (2 * (q + 1) : ENNReal) / Fintype.card output := by
         rw [← ENNReal.add_div]; ring_nf
 

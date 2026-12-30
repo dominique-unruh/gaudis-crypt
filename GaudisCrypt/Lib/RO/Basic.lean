@@ -34,19 +34,31 @@ respective initialisation routines (`lazy_init` and `random_oracle_init`).
 adversary-driven oracle loops live in `PlonkLean.RO.OracleLoop`.
 -/
 
-opaque input : Type
-opaque output : Type
-instance : Inhabited input := sorry
-instance : Fintype input := sorry
-instance : Inhabited output := sorry
-instance : Fintype output := sorry
+/-- The oracle domain and codomain each carry their own finite, inhabited type.
+Keeping the bundles opaque prevents proofs from using a particular choice of
+carrier or identifying the two types. -/
+private structure OracleDomain where
+  carrier : Type
+  inhabited : Inhabited carrier
+  fintype : Fintype carrier
+
+private instance : Nonempty OracleDomain :=
+  ⟨⟨Unit, inferInstance, inferInstance⟩⟩
+
+private noncomputable opaque inputDomain : OracleDomain
+private noncomputable opaque outputDomain : OracleDomain
+
+def input : Type := inputDomain.carrier
+def output : Type := outputDomain.carrier
+
+noncomputable instance : Inhabited input := inputDomain.inhabited
+noncomputable instance : Fintype input := inputDomain.fintype
+noncomputable instance : Inhabited output := outputDomain.inhabited
+noncomputable instance : Fintype output := outputDomain.fintype
+noncomputable instance : DecidableEq input := Classical.decEq input
 noncomputable instance : DecidableEq output := Classical.decEq output
 
 global_var random_oracle_state : input -> Option output
-
--- Removed this because there's Pi.instFintype, which just needs an extra DecidableEq
--- instance [Fintype a] [Fintype b] : Fintype (a → b) := sorry
-instance : DecidableEq input := sorry
 
 /-- Sample the entire `input → output` function space uniformly and store it
     in the random oracle (as the eager initialisation). -/

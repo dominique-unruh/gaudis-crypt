@@ -53,12 +53,6 @@ symmetry in `m₀, m₁`, `|Pr₀ − Pr₁| ≤ (q+1)/|input|`. The whole proof
 game hopping in the relational calculus, reusing the OW up-to-bad core and
 guess-experiment framework wholesale. -/
 
-/-- A commutative group structure on the output type, modelling the
-    one-time-pad mask (e.g. bitwise XOR). Axiomatized on the opaque
-    `output`, consistent with its other instances. -/
-axiom outputCommGroup : AddCommGroup output
-attribute [instance] outputCommGroup
-
 /-- The published ciphertext, readable by the adversary. -/
 global_var chal_c : output
 /-- The adversary's guess bit. -/
@@ -75,6 +69,9 @@ theorem disjoint_guess_ro : Lens.Disjoint guess_var random_oracle_state := infer
 theorem disjoint_guess_chal_x : Lens.Disjoint guess_var ow_challenge_x := inferInstance
 theorem disjoint_guess_flag : Lens.Disjoint guess_var chal_x_queried_gh := inferInstance
 theorem disjoint_guess_chal_c : Lens.Disjoint guess_var chal_c := inferInstance
+
+-- The caller supplies the group operation for the one-time pad, e.g. bitwise XOR.
+variable [AddCommGroup output]
 
 section EncRO
 
@@ -137,11 +134,13 @@ variable (h_flag : enc_adv.inFootprint (chal_x_queried_gh.footprint)ᶜ)
 variable (h_cx : enc_adv.inFootprint (ow_challenge_x.footprint)ᶜ)
 variable (h_mass : ∀ σ, enc_adv.wp (fun _ => (1 : ENNReal)) σ = 1)
 
+omit [AddCommGroup output] in
 /-- Reading the guess through the `RO[k]`-overwrite is invisible. -/
 private lemma guess_get_insRO (k : input) (y : output) (σ : state) :
     guess_var.get (insRO k y σ) = guess_var.get σ :=
   get_insRO guess_var k y σ
 
+omit [AddCommGroup output] in
 include h_RO h_flag h_cx h_mass in
 /-- The shared tail (adversary loop + read guess): from `InvUB k y` it
     lands in `encPost`. The loop is `body_relE`; the ending is `get_get`
@@ -453,6 +452,7 @@ noncomputable def env_c : ProgramDenotation state Unit := do
   let c ← ProgramDenotation.uniform
   ProgramDenotation.set chal_c c
 
+omit [AddCommGroup output] in
 include h_cx h_flag in
 /-- **The guess-experiment bound** for the bad event: the adversary hits
     the uniform key with probability `≤ (q+1)/|input|`. Reuses OW's
@@ -514,6 +514,7 @@ theorem gexp_env_c_bound
       (by rw [ProgramDenotation.wp_set_seq]; exact h_inner _) _))
     (le_of_eq (sum_const_div_card _))
 
+omit [AddCommGroup output] in
 /-- The extra final query can only set the flag: `if flag then 1 else 0`
     is below `final_game_1`'s wp of the same indicator (flag-monotonicity
     + losslessness). -/
@@ -548,6 +549,7 @@ private lemma final_game_1_mono (k : input) (s : state) :
       (lqt_flag_zero (fun u hu => by rw [if_pos hu]) hs)
   · rw [if_neg hs]; exact zero_le
 
+omit [AddCommGroup output] in
 /-- The shared loop tail: dropping the final query (and reading the guess
     instead of the flag) only lowers the bad probability. -/
 private lemma enc_tail_mono (k : input) (q : ℕ) (s : state) :
@@ -579,6 +581,7 @@ private lemma enc_state_comm (m : output) (k : input) (hk : output) (s : state) 
   rw [(inferInstance : Lens.Disjoint chal_c chal_x_queried_gh).commute,
       (inferInstance : Lens.Disjoint chal_c ow_challenge_x).commute]
 
+omit [AddCommGroup output] in
 /-- Pull both averaging factors out of a doubly-averaged sum. -/
 private lemma sum_sum_div {α β : Type} [Fintype α] [Fintype β]
     (g : α → β → ENNReal) (Nα Nβ : ENNReal) :
