@@ -225,14 +225,19 @@ def isGlobalVar (env : Environment) (c : Name) : Bool := Id.run do
     | e => e
   return (body v).isAppOf ``varLens
 
-/-- Whether to look into the definition `c` for globals: ours (this file, the examples, the
-libraries), not the framework's or mathlib's. -/
-def inScope (env : Environment) (c : Name) : Bool :=
-  match env.getModuleIdxFor? c with
-  | none => true
-  | some idx =>
-    let m := env.header.moduleNames[idx.toNat]!
-    (`GaudisCrypt.Examples).isPrefixOf m || (`GaudisCrypt.Lib).isPrefixOf m
+/-- An imported definition can mention a global variable only if its module
+depends on the module defining `varLens`. Lean lists imports in topological order,
+so one forward pass finds these modules, including those in downstream packages.
+Compute the predicate once per traversal, independent of file or namespace names. -/
+def inScope (env : Environment) : Name → Bool := Id.run do
+  let some start := env.getModuleIdxFor? ``varLens | return fun _ => true
+  let mut modules : Std.HashSet Name := {env.header.moduleNames[start.toNat]!}
+  for i in [start.toNat + 1:env.header.moduleData.size] do
+    if env.header.moduleData[i]!.imports.any (fun imp => modules.contains imp.module) then
+      modules := modules.insert env.header.moduleNames[i]!
+  return fun c => match env.getModuleIdxFor? c with
+    | none => true
+    | some idx => modules.contains env.header.moduleNames[idx.toNat]!
 
 /-- The `global_var`s the code of the definitions `roots` mentions, through the definitions it
 uses (EC's `glob` of a concrete module), in the order first met.  Under an alias of a clone
@@ -241,6 +246,7 @@ uses (EC's `glob` of a concrete module), in the order first met.  Under an alias
 (the theory's own would need the theory's instance, which a clone does not register). -/
 def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) : Array Name :=
   Id.run do
+    let includeDef := inScope env
     let mut out : Array Name := #[]
     let mut seen : Std.HashSet (Name × List Name) := {}
     let mut todo : List (Name × List Name) := roots.toList.map (·, [])
@@ -263,7 +269,7 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
           let v := ctx.foldl (fun v k => (cloneRename? env k v).getD v) c
           unless out.contains v do out := out.push v
           continue
-        unless inScope env c do continue
+        unless includeDef c do continue
         let some ci := env.find? c | continue
         unless ci matches .defnInfo _ do continue
         todo := (ci.value!.getUsedConstants.toList.map (·, ctx)) ++ todo

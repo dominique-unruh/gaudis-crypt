@@ -1,4 +1,5 @@
 import GaudisCrypt.Logic.ECModuleAgreement
+import GaudisCrypt.Logic.ECModuleBindersTest
 import GaudisCrypt.Syntax.PrSyntax
 
 /-! Tests for module instantiation and probability rewrites. -/
@@ -9,6 +10,15 @@ global_var counter : ℤ
 moduletype Oracle {
   proc get () → ℤ;
 }
+
+-- The imported functor Twice reaches seen through Observe. Its definition
+-- lives outside both Examples and Lib. Dropping it would give an empty restriction.
+section
+open GaudisCrypt.ECModuleBindersTest
+declare module D <: Oracle {-Twice}
+
+example : Module.Declared D {seen.var} := by assumption
+end
 
 module Empty : Oracle {
   proc get () : ℤ { return 0 };

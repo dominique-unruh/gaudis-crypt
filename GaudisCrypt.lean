@@ -168,6 +168,7 @@ import GaudisCrypt.Logic.ECTransTest
 import GaudisCrypt.Logic.ECConseqHoare
 import GaudisCrypt.Logic.ECConseqHoareTest
 import GaudisCrypt.Logic.ECProcInv
+import GaudisCrypt.Logic.ECModuleTacticsTest
 import GaudisCrypt.Logic.ECProcInvTest
 import GaudisCrypt.Logic.ECSimAbstract
 import GaudisCrypt.Logic.ECSimAbstractTest
