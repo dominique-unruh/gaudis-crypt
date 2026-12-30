@@ -13,6 +13,8 @@ Run from the repository root with
 -/
 namespace GaudisCrypt.TransferExample
 
+-- Match the project option when checking this file directly with lean.
+set_option backward.isDefEq.respectTransparency.types false
 set_option ec.strict true
 
 moduletype Oracle {

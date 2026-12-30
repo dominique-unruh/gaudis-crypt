@@ -255,10 +255,12 @@ theorem mem_set (m : FMap α β) (x : α) (b : β) (y : α) : dom (set m x b) y 
 /-- `joinE`: the bindings of `m1 + m2`, `m2`'s first. -/
 theorem joinE (m1 m2 : FMap α β) (x : α) :
     get (add m1 m2) x = if dom m2 x then get m2 x else get m1 x := by
-  unfold add get dom
-  split_ifs with h
-  · exact Finmap.lookup_union_left (Finmap.mem_keys.mp h)
-  · exact Finmap.lookup_union_right (mt Finmap.mem_keys.mpr h)
+  unfold add get
+  by_cases h : dom m2 x
+  · rw [if_pos h]
+    exact Finmap.lookup_union_left (Finmap.mem_keys.mp h)
+  · rw [if_neg h]
+    exact Finmap.lookup_union_right (mt Finmap.mem_keys.mpr h)
 
 /-- `mem_join`. -/
 theorem mem_join (m1 m2 : FMap α β) (x : α) : dom (add m1 m2) x ↔ dom m1 x ∨ dom m2 x := by

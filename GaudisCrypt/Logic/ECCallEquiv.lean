@@ -155,7 +155,7 @@ elab_rules (kind := GaudisCrypt.PRHLWp.tacticEquiv_call___) : tactic
           s.restore
           return none
         let hJ ← alignProjections hJ M₁ M₂
-        let r? ← match ← attempt hJ with
+        let r? ← match ← CalleeNorm.matchProcedures (attempt hJ) with
           | some r => pure (some r)
           | none => do
             let hJ' ← unfoldAliasesIn hJ

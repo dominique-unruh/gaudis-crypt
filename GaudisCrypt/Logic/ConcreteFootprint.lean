@@ -359,7 +359,7 @@ partial def go (close : TSyntax `tactic) (g : MVarId) (fuel : Nat := 64) (atRoot
     return
   if L.isAppOf ``FVP.fvP then
     return ← next (← `(tactic|
-      show FVP.fvpInductiveFunctionGS.evalMexpr (Module.expression _) ≤ _))
+      change FVP.fvpInductiveFunctionGS.evalMexpr (Module.expression _) ≤ _))
   unless L.isAppOf ``InductiveFunctionGettersSetters.evalMexpr do
     throwError "fp_module: cannot bound{indentExpr L}"
   let e := L.appArg!

@@ -730,9 +730,9 @@ lemma oracle_step_rf_size_bump {A : ProgramDenotation state Unit}
     (hA_mass : ∀ σ, A.wp (fun _ => (1 : ENNReal)) σ = 1) (σ : state) :
     (oracle_step A lazy_query_rf).wp (fun u => (RO_size u.2 : ENNReal)) σ
     ≤ (RO_size σ : ENNReal) + 1 := by
-  have h := oracle_step_bump_gen lazy_query_rf (fun _ => 1)
+  have h := oracle_step_bump_gen (A := A) (f := fun s => RO_size s) lazy_query_rf (fun _ => 1)
     (fun σ' => ProgramDenotation.wp_le_of_factors_footprint random_oracle_state hA_ro
-      (fun _ _ hss => congrArg _ (RO_size_of_get_eq hss)) σ')
+      (P := fun s => RO_size s) (fun _ _ hss => congrArg _ (RO_size_of_get_eq hss)) σ')
     (fun σ' => le_of_eq (hA_mass σ'))
     (fun y σ' => by rw [RO_size_set_disjoint oracle_output y σ'])
     lazy_query_rf_RO_size_step σ
@@ -746,7 +746,8 @@ lemma oracle_step_rf_bad_bump {A : ProgramDenotation state Unit}
       (fun u => if prp_bad.get u.2 = true then (1 : ENNReal) else 0) σ
     ≤ (if prp_bad.get σ = true then (1 : ENNReal) else 0)
       + (RO_size σ : ENNReal) / Fintype.card output :=
-  oracle_step_bump_gen lazy_query_rf (fun σ' => (RO_size σ' : ENNReal) / Fintype.card output)
+  oracle_step_bump_gen (A := A) (f := fun s => if prp_bad.get s then 1 else 0)
+    lazy_query_rf (fun σ' => (RO_size σ' : ENNReal) / Fintype.card output)
     (fun σ' => ProgramDenotation.wp_le_of_factors_footprint prp_bad hA_pres
       (P := fun s => if prp_bad.get s = true then (1 : ENNReal) else 0)
       (fun _ _ hss => by simp only [hss]) σ')

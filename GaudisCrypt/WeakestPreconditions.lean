@@ -18,11 +18,11 @@ theorem uniform_expected [Fintype a] [Nonempty a] (f : a → ENNReal) :
   SubProbability.uniform.expected f = ∑ x:a, f x / Fintype.card a
   := by
   letI : MeasurableSpace a := ⊤
-  change ∫⁻ x, f x ∂(PMF.uniformOfFintype a).toMeasure = _
+  change ∫⁻ x, f x ∂(UniformPMF.ofFintype a).toMeasure = _
   rw [MeasureTheory.lintegral_fintype]
   refine Finset.sum_congr rfl fun x _ => ?_
   rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton _),
-      PMF.uniformOfFintype_apply, ← div_eq_mul_inv]
+      UniformPMF.ofFintype_apply, ← div_eq_mul_inv]
 
 /-- Sampling uniformly from a finite set `fs` averages over `fs` — for any ambient type, finite or
     not (the measure is discrete and supported on `fs`). -/
@@ -36,9 +36,9 @@ theorem uniformOfFinset_expected {a : Type u} (fs : Finset a) (hs : fs.Nonempty)
   -- the atoms: `1/|fs|` on `fs`, nothing elsewhere
   have hatom : ∀ x, (SubProbability.uniformOfFinset fs hs).1 {x} * f x
       = if x ∈ fs then f x / (fs.card : ENNReal) else 0 := fun x => by
-    change (PMF.uniformOfFinset fs hs).toMeasure {x} * f x = _
+    change (UniformPMF.ofFinset fs hs).toMeasure {x} * f x = _
     rw [PMF.toMeasure_apply_singleton _ _ (measurableSet_singleton _),
-      PMF.uniformOfFinset_apply]
+      UniformPMF.ofFinset_apply]
     by_cases hx : x ∈ fs
     · rw [if_pos hx, if_pos hx, mul_comm, ← div_eq_mul_inv]
     · rw [if_neg hx, if_neg hx, zero_mul]
@@ -297,7 +297,7 @@ theorem ProgramDenotation.wp_finset_sum {s α β : Type*} [Fintype β]
     p.wp (fun aσ => ∑ b : β, F b aσ) σ = ∑ b : β, p.wp (F b) σ := by
   letI : MeasurableSpace (α × s) := ⊤
   show ∫⁻ aσ, (∑ b, F b aσ) ∂(p σ).1 = ∑ b, ∫⁻ aσ, F b aσ ∂(p σ).1
-  exact MeasureTheory.lintegral_finset_sum _ (fun _ _ => measurable_from_top)
+  exact MeasureTheory.lintegral_finsetSum _ (fun _ _ => measurable_from_top)
 
 theorem wp_ite {α : Type*} (b : Bool) (p1 p2 : ProgramDenotation s α)
     (f : α × s → ENNReal) (st : s) :
@@ -797,7 +797,7 @@ theorem ProgramDenotation.bind_uniform_comm {s : Type u} {α β a : Type v} [Fin
       = ∑ y, (p σ).expected (fun x => (k y).wp f x.2) / (Fintype.card α : ENNReal)
   simp only [SubProbability.expected]
   letI : MeasurableSpace (β × s) := ⊤
-  rw [MeasureTheory.lintegral_finset_sum _ (fun _ _ => measurable_from_top)]
+  rw [MeasureTheory.lintegral_finsetSum _ (fun _ _ => measurable_from_top)]
   apply Finset.sum_congr rfl
   intro y _
   simp_rw [div_eq_mul_inv]

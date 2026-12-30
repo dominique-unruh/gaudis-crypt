@@ -2436,7 +2436,7 @@ partial def globalsFlatten (e : Lean.Expr) (acc : Array Lean.Expr × Array Lean.
     MetaM (Array Lean.Expr × Array Lean.Expr) := do
   let e ← instantiateMVars e
   let args := e.getAppArgs
-  if e.isAppOfArity ``Union.union 4 then
+  if e.isAppOfArity ``Max.max 4 then
     return ← globalsFlatten args[3]! (← globalsFlatten args[2]! acc)
   if e.isAppOfArity ``Insert.insert 5 then
     return ← globalsFlatten args[4]! (acc.1.push args[3]!, acc.2)
@@ -2457,7 +2457,7 @@ def globalsSetExpr (vs others : Array Lean.Expr) : MetaM Lean.Expr := do
   let pieces := lit?.toArray ++ others
   match pieces.back? with
   | none => mkAppOptM ``EmptyCollection.emptyCollection #[setT, none]
-  | some last => pieces.pop.foldrM (fun p s => mkAppM ``Union.union #[p, s]) last
+  | some last => pieces.pop.foldrM (fun p s => mkAppM ``Max.max #[p, s]) last
 
 /-- Rewrite `lhs` to a right-hand side: run `tac` on the goal `lhs = ?r`, under a new metavariable
 depth so that it cannot assign `?r` (as `rw`'s closing `rfl` would), take what the left-hand side
@@ -2490,7 +2490,7 @@ def rewriteToRhs (lhs : Lean.Expr) (tac : Tactic.TacticM Unit)
 
 /-- The pieces of `p₁ ∪ (p₂ ∪ (… ∪ pₙ))`, as `globalsSetExpr` builds a right-hand side. -/
 partial def globalsPieces (e : Lean.Expr) : Array Lean.Expr :=
-  if e.isAppOfArity ``Union.union 4 then #[e.getArg! 2] ++ globalsPieces (e.getArg! 3) else #[e]
+  if e.isAppOfArity ``Max.max 4 then #[e.getArg! 2] ++ globalsPieces (e.getArg! 3) else #[e]
 
 /-- For a right-hand side `rhs` of `X.globals_eq` that keeps pieces `(e.reduce).globals` (an
 expression `e` that does not reduce further, as `A(H)` for a module `A` that is a Lean variable):
@@ -2530,7 +2530,7 @@ partial def globalsBound? (rhs : Lean.Expr) (term : TSyntax `tactic) :
       bounds := bounds.push (p, ← mkAppM ``Finset.Subset.refl #[p])
   let some (last, hlast) := bounds.back? | return none
   let (B, h) ← bounds.pop.foldrM (fun (s, hs) (acc, hacc) => do
-      return (← mkAppM ``Union.union #[s, acc], ← mkAppM ``Finset.union_subset_union #[hs, hacc]))
+      return (← mkAppM ``Max.max #[s, acc], ← mkAppM ``Finset.union_subset_union #[hs, hacc]))
     (last, hlast)
   return some (B, h)
 
@@ -2606,7 +2606,7 @@ def elabGlobalsEq (nm : Ident) (P : LeanParams) (procs : Array ProcResult)
         | some (B', hEq) =>
           pure (B', ← mkAppM ``Finset.Subset.trans #[hB, ← mkAppM ``Eq.subset #[hEq]])
         | none => pure (B, hB)
-      let ty ← mkAppM ``HasSubset.Subset #[lhs, B]
+      let ty ← mkAppM ``LE.le #[lhs, B]
       addGeneratedTheorem (ns ++ subsetId) xs ty
         (← mkAppM ``globalsOfModule_subset_of_eq_of_subset #[pf, hB])
       return true

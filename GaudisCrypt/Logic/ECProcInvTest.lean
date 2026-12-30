@@ -152,7 +152,7 @@ example (R : ℤ → ℤ → Prop) : equiv[ Inc.get (x) ~ Inc2.get (x) :
     ={x} ∧ §pCount{2} = 2 * §pCount{1} ==> R §pOther{1} §pOther{2} ] := by
   equiv_conseq_frame Inc_Inc2
   trace_state
-  all_goals sorry
+  sorry
 
 -- both implications trivial: no goal is left (EC's `by conseq H`)
 example : equiv[ Inc.get (x) ~ Inc2.get (x) :
@@ -490,7 +490,7 @@ example (R : ℤ → ℤ → Prop) : equiv[ ={x, glob S} ∧ §pCount{2} = 2 * �
     } := by
   equiv_call (_ : ={glob S} ∧ §pCount{2} = 2 * §pCount{1})
   trace_state
-  all_goals sorry
+  sorry
 
 end
 

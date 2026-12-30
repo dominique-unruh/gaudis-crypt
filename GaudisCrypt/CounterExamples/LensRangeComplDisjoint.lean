@@ -37,7 +37,7 @@ private lemma bool_not_centralizer :
       · exact hff
       · have := key false; rw [hff] at this; simpa using this
   · rintro (rfl | rfl) g (rfl | rfl) <;>
-    simp [HMul.hMul, Mul.mul]
+    rfl
 
 private def lr_ext' : ∀ {x y : DetermFootprint m}, x.updates = y.updates → x = y := by
   intro x y h; obtain ⟨_,_,_,_⟩ := x; obtain ⟨_,_,_,_⟩ := y

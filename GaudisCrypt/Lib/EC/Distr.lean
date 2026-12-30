@@ -52,8 +52,8 @@ theorem dprod_ll {d1 : SubProbability α} {d2 : SubProbability β} (h1 : is_loss
 theorem uniform_ll [Fintype α] [Nonempty α] :
     is_lossless (SubProbability.uniform : SubProbability α) := by
   letI : MeasurableSpace α := ⊤
-  change (PMF.uniformOfFintype α).toMeasure Set.univ = 1
-  haveI := @PMF.toMeasure.isProbabilityMeasure α ⊤ (PMF.uniformOfFintype α)
+  change (UniformPMF.ofFintype α).toMeasure Set.univ = 1
+  haveI := @PMF.toMeasure.isProbabilityMeasure α ⊤ (UniformPMF.ofFintype α)
   exact MeasureTheory.IsProbabilityMeasure.measure_univ
 
 /-- `MUnit.dunit x` (`DUnit`): the distribution of `x` alone. -/
@@ -75,7 +75,7 @@ theorem uniform_funi [Fintype α] [Nonempty α] :
     is_funiform (SubProbability.uniform : SubProbability α) := by
   intro x y
   letI : MeasurableSpace α := ⊤
-  change (PMF.uniformOfFintype α).toMeasure {x} = (PMF.uniformOfFintype α).toMeasure {y}
+  change (UniformPMF.ofFintype α).toMeasure {x} = (UniformPMF.ofFintype α).toMeasure {y}
   rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x),
     PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton y)]
   simp
@@ -85,7 +85,7 @@ theorem uniform_fu [Fintype α] [Nonempty α] :
     is_full (SubProbability.uniform : SubProbability α) := by
   intro x
   letI : MeasurableSpace α := ⊤
-  change 0 < (PMF.uniformOfFintype α).toMeasure {x}
+  change 0 < (UniformPMF.ofFintype α).toMeasure {x}
   rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x)]
   simp
 
@@ -142,7 +142,7 @@ theorem dbool_ll : is_lossless dbool := uniform_ll
 /-- `lemma dbool1E`: each boolean has probability `1/2`. -/
 theorem dbool1E (b : Bool) : dbool.1 {b} = 2⁻¹ := by
   letI : MeasurableSpace Bool := ⊤
-  change (PMF.uniformOfFintype Bool).toMeasure {b} = _
+  change (UniformPMF.ofFintype Bool).toMeasure {b} = _
   rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton b)]
   simp
 

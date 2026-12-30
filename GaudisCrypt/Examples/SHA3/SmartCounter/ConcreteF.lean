@@ -559,7 +559,7 @@ theorem DoubleBounding : ∀ (P <: Switching.PRPSec.PRP {-D, -C, -DBounder, -Red
                 §i{1} = «prefix» §bs{1} (get_max_prefix §bs{1} (elems (FMap.fdom §C.queries{1}))) ∧
                 FMap.get §Redo.prefixes{1} (take §i{1} §bs{1}) = some (§sa{1}, §sc{1}) ∧
                 §DBounder.FBounder.c{2} = §k{2})
-            · smt_close
+            · ec_progress
             equiv_while (={sa, Redo.prefixes, glob D, glob P, i, C.c, p, sc, bs, C.queries} ∧
                 §p{1} = §bs{1} ∧ §Redo.prefixes{2} = §pref{2} ∧
                 (∀ x, FMap.dom §query{2} x → FMap.dom §Redo.prefixes{2} x) ∧

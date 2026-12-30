@@ -75,8 +75,8 @@ theorem dunifin_funi : is_funiform (dunifin : SubProbability (word n)) := unifor
 theorem dunifin1E (x : word n) :
     (dunifin : SubProbability (word n)).1 {x} = ((2 : ENNReal) ^ n.toNat)⁻¹ := by
   letI : MeasurableSpace (word n) := ⊤
-  change (PMF.uniformOfFintype (word n)).toMeasure {x} = _
-  rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x), PMF.uniformOfFintype_apply]
+  change (UniformPMF.ofFintype (word n)).toMeasure {x} = _
+  rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x), UniformPMF.ofFintype_apply]
   simp [word, card_vector]
 
 end BitWord

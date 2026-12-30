@@ -4,7 +4,6 @@ import GaudisCrypt.Misc
 import GaudisCrypt.Strassen
 import GaudisCrypt.MeasureFree
 import GaudisCrypt.Attic.DetermFootprint
-import GaudisCrypt.Attic.TypedModules
 import GaudisCrypt.Language.Footprint
 import GaudisCrypt.ProbProgramRange
 import GaudisCrypt.FV
@@ -363,11 +362,3 @@ import GaudisCrypt.Examples.Jasmin.Ex4Proofs
 import GaudisCrypt.Examples.Jasmin.Ex5
 import GaudisCrypt.Examples.Jasmin.Ex6
 import GaudisCrypt.Examples.Jasmin.Ex6Proofs
-import GaudisCrypt.Examples.Aeneas.Otp
-import GaudisCrypt.Examples.Aeneas.OtpSpec
-import GaudisCrypt.Examples.Aeneas.OtpSecrecy
-import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Rust
-import GaudisCrypt.Examples.SHA3.Impl.Rust.SpongeBridge
-import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Sponge
-import GaudisCrypt.Examples.SHA3.Impl.Rust.Shake256Sponge
-import GaudisCrypt.Examples.SHA3.Impl.Rust.Sha3Family

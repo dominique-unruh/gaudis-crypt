@@ -51,7 +51,7 @@ a✝ : x.get σ = v✝
 ---
 warning: declaration uses `sorry`
 ---
-warning: 'subst_reads' tactic does nothing
+warning: Unused tactic linter: `subst_reads` does not change the goal.
 
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/
@@ -91,7 +91,7 @@ h : (x.get σ, y.get σ) = z.get σ
 ---
 warning: declaration uses `sorry`
 ---
-warning: 'subst_reads' tactic does nothing
+warning: Unused tactic linter: `subst_reads` does not change the goal.
 
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/
@@ -400,7 +400,7 @@ h : decide (x.get σ < 3) = true
 ---
 warning: declaration uses `sorry`
 ---
-warning: 'norm_decide' tactic does nothing
+warning: Unused tactic linter: `norm_decide` does not change the goal.
 
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/

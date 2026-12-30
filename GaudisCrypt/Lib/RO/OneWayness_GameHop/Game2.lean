@@ -455,8 +455,7 @@ private lemma q_final_game_2_inFootprint_matched_chal_y :
   unfold q_final_game_2
   refine ProgramDenotation.inFootprint_bind (ProgramDenotation.get_inFootprint_compl_of_disjoint _ _) (fun
       resp => ?_)
-  refine ProgramDenotation.inFootprint_bind (lazy_query_tracked_inFootprint_matched_chal_y _) (fun y => ?_)
-  exact ProgramDenotation.inFootprint_pure _ _
+  exact lazy_query_tracked_inFootprint_matched_chal_y resp
 
 /-- `q_final_game_2` is queries_output-disjoint. -/
 private lemma q_final_game_2_inFootprint_queries_output :
@@ -464,8 +463,7 @@ private lemma q_final_game_2_inFootprint_queries_output :
   unfold q_final_game_2
   refine ProgramDenotation.inFootprint_bind (ProgramDenotation.get_inFootprint_compl_of_disjoint _ _) (fun
       resp => ?_)
-  refine ProgramDenotation.inFootprint_bind (lazy_query_tracked_inFootprint_queries_output _) (fun y => ?_)
-  exact ProgramDenotation.inFootprint_pure _ _
+  exact lazy_query_tracked_inFootprint_queries_output resp
 
 /-- `q_final_game_2` is ow_challenge_y-disjoint. -/
 private lemma q_final_game_2_inFootprint_ow_challenge_y :
@@ -473,8 +471,7 @@ private lemma q_final_game_2_inFootprint_ow_challenge_y :
   unfold q_final_game_2
   refine ProgramDenotation.inFootprint_bind (ProgramDenotation.get_inFootprint_compl_of_disjoint _ _) (fun
       resp => ?_)
-  refine ProgramDenotation.inFootprint_bind (lazy_query_tracked_inFootprint_ow_challenge_y _) (fun y => ?_)
-  exact ProgramDenotation.inFootprint_pure _ _
+  exact lazy_query_tracked_inFootprint_ow_challenge_y resp
 
 /-- final_recording_game_2 bumps queries_output.length by at most 1. -/
 private lemma final_recording_game_2_qs_length_bump (σ : state) :

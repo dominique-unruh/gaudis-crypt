@@ -289,7 +289,7 @@ theorem enc_game_wp_eq_pre (m : output) (q : ℕ)
   rw [ProgramDenotation.wp_set_seq]; conv_rhs => rw [ProgramDenotation.wp_set_seq]
   rw [ProgramDenotation.wp_uniform_seq]; conv_rhs => rw [ProgramDenotation.wp_uniform_seq]
   refine Finset.sum_congr rfl fun k _ => ?_
-  congr 1
+  refine congrArg (· / _) ?_
   rw [ProgramDenotation.wp_set_seq]; conv_rhs => rw [ProgramDenotation.wp_set_seq]
   -- at σ_k = ow_challenge_x.set k (RO.set (fun _ => none) σ): RO is empty
   set σ_k : state := ow_challenge_x.set k (random_oracle_state.set (fun _ => none) σ)

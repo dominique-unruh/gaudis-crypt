@@ -1000,7 +1000,7 @@ example (R : Bool → Bool → Prop) : equiv[ True ==> R §b{1} §b{2} ] {
     } := by
   equiv_rnd
   trace_state
-  all_goals sorry
+  sorry
 
 /--
 trace: R : Bool → Bool → Prop
@@ -1024,6 +1024,6 @@ example (R : Bool → Bool → Prop) : equiv[ True ==> R §b{1} §b{2} ] {
     } := by
   equiv_rnd{1}
   trace_state
-  all_goals sorry
+  sorry
 
 end GaudisCrypt.ECRulesTest

@@ -32,7 +32,7 @@ the partial correctness `sponge_f_h` (two loop invariants) and the termination `
 
 A function is what an implementation outside Gaudí can be compared with: a pure Lean function
 proven equal to `spongeFun p` computes what the sponge of the security proof computes
-(`Examples/SHA3/Impl/Rust` does this for a Rust implementation).  This file has no EasyCrypt
+(the separate `gaudi-symcrypt` package does this for a Rust implementation).  This file has no EasyCrypt
 counterpart.
 -/
 
@@ -85,7 +85,7 @@ theorem sponge_f_h (p : block × capacity → block × capacity) : ∀ (P <: DPR
     · stmt_wp
       hoare_ecall (hP (§sa +^ head b0 §xs, §sc))
       hoare_auto
-      rintro n z i sa sc xs ⟨⟨hn, hz, hi, hinv⟩, hne⟩ r g rfl
+      rintro n z i sa sc xs ⟨⟨hn, hz, hi, hinv⟩, hne⟩ -
       refine ⟨hn, hz, hi, ?_⟩
       cases xs with
       | nil => simp at hne

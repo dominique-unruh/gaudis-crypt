@@ -210,7 +210,8 @@ elab "writes_keep_lens" : tactic => withMainContext do
     | throwError "writes_keep_lens: no write to a global lens"
   let X ← Term.exprToSyntax l.appArg!
   evalTactic (← `(tactic|
-    exact fun v σ => touched_set_of_le_compl (X := $X) (by assumption) v σ.globals))
+    exact fun v σ => touched_set_of_le_compl (X := $X)
+      (by first | with_reducible assumption | assumption) v σ.globals))
 
 open Lean Elab Tactic in
 /-- `writes_keep`: on a goal `StmtWithHoles.WritesKeep G s`, the conditions on the single writes
@@ -218,10 +219,12 @@ of `s`, callees included.  Writes to local variables are closed by `rfl`, writes
 `X` by `touched_set_of_le_compl` with a hypothesis `X.footprint ≤ Fᶜ` from the context. -/
 elab "writes_keep" : tactic => do
   liftMetaTactic (writesKeepSplit ·)
+  -- Use the explicit lens and a reducible hypothesis match first. Speculative
+  -- equality checks on unrelated footprints can unfold entire procedure denotations.
   evalTactic (← `(tactic| all_goals first
+    | writes_keep_lens
     | exact fun _ _ => rfl
     | exact fun v σ => touched_set_of_le_compl (by assumption) v σ.globals
-    | writes_keep_lens
     | skip))
 
 end GaudisCrypt

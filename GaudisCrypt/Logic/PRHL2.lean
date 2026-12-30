@@ -630,9 +630,9 @@ theorem trans {s₁ s₂ s₃ : Type (max u v)} {α β γ : Type v}
     fun z => by rw [← SubProbability.marginal_snd_singleton μ₂ z, hm2₂]
   -- Atom domination by the middle weight, and middle weight ≤ 1.
   have haμ₁_le : ∀ x m, μ₁.1 {(x, m)} ≤ (q σ₂).1 {m} :=
-    fun x m => by rw [← hq₁ m]; exact ENNReal.le_tsum x
+    fun x m => by rw [← hq₁ m]; exact le_tsum (f := fun x => μ₁.1 {(x, m)}) x
   have haμ₂_le : ∀ m z, μ₂.1 {(m, z)} ≤ (q σ₂).1 {m} :=
-    fun m z => by rw [← hq₂ m]; exact ENNReal.le_tsum z
+    fun m z => by rw [← hq₂ m]; exact le_tsum (f := fun z => μ₂.1 {(m, z)}) z
   have hqm_le : ∀ m, (q σ₂).1 {m} ≤ 1 := fun m =>
     (MeasureTheory.measure_mono (Set.subset_univ _)).trans (q σ₂).2.1
   -- The cancellation `a / q * q = a` (with `q = 0 → a = 0`).
@@ -1193,7 +1193,7 @@ theorem ProgramDenotation.rel.hall {s₁ s₂ : Type (max u v)} {α β : Type v}
       · have hy : y ∈ {y | ∃ x ∈ A, Post x y} := ⟨x, hx, hxy⟩
         rw [Set.indicator_of_mem hx, Set.indicator_of_mem hy]
         exact le_rfl
-      · rw [Set.indicator_of_notMem hx]; exact zero_le')
+      · rw [Set.indicator_of_notMem hx]; exact bot_le)
     σ₁ σ₂ hpre
   rwa [show c.wp (Set.indicator A 1) σ₁ = (c σ₁).1 A from
         MeasureTheory.lintegral_indicator_one trivial,

@@ -44,7 +44,7 @@ trace: P Q : ℤ → Prop
 ---
 warning: declaration uses `sorry`
 ---
-warning: 'hoare_inline*' tactic does nothing
+warning: Unused tactic linter: `hoare_inline*` does not change the goal.
 
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/

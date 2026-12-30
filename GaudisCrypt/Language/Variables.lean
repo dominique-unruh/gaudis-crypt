@@ -339,8 +339,8 @@ theorem VariableAssignment.setParams_apply_of_notMem : (names : List String) →
     classical
     haveI : Nonempty T := ⟨a⟩
     have hne : v ≠ .mk n T := fun e => hv (by simp [e])
-    rw [setParams, setParams_apply_of_notMem (n' :: ns) (T' :: Ts) _ as _ v
-      (fun h' => hv (List.mem_cons_of_mem _ h'))]
+    refine (setParams_apply_of_notMem (n' :: ns) (T' :: Ts) (by simpa using h) as
+      ((varLens (.mk n T)).set a m) v (fun h' => hv (List.mem_cons_of_mem _ h'))).trans ?_
     exact Function.update_of_ne hne _ _
   | [], _ :: _, h, _, _, _, _ => absurd h (by simp)
   | _ :: _, [], h, _, _, _, _ => absurd h (by simp)

@@ -367,7 +367,7 @@ def callGlob (g : MVarId) (eqset : Array Lean.Expr × Array Lean.Expr) :
     let sets := Rs.filterMap fun r =>
       if r.isAppOfArity ``varsFootprint 1 then some r.appArg! else none
     let candidates ← if sets.size > 1 then do
-      let u ← sets.pop.foldrM (fun t acc => mkAppM ``Union.union #[t, acc]) sets.back!
+      let u ← sets.pop.foldrM (fun t acc => mkAppM ``Max.max #[t, acc]) sets.back!
       pure (Rs.push (← mkAppM ``varsFootprint #[u]))
     else pure Rs
     for R in candidates do

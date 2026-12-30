@@ -212,13 +212,17 @@ elab "props_first" : tactic => do
 macro "funl_assign" : tactic =>
   `(tactic| (refine Stmt.FunL.assign _ _ ?_; intro _ _; rfl))
 
-/-- The steps of `funl_auto`. -/
-macro "funl_steps" : tactic =>
-  `(tactic| repeat' first
-    | exact Stmt.FunL.skip_stmt
-    | funl_assign
-    | apply Stmt.FunL.seq
-    | focus (apply Stmt.FunL.ite; all_goals try (intro _ _; rfl)))
+open Lean Elab Tactic Meta in
+/-- Match statement constructors without unfolding `Stmt.FunL` into an expectation
+when a rule does not apply. Local state equations still reduce normally. -/
+elab "funl_steps" : tactic =>
+  withCanUnfoldPred (fun cfg info =>
+      if info.name == ``Stmt.FunL then pure false else canUnfoldDefault cfg info) do
+    evalTactic (← `(tactic| repeat' first
+      | exact Stmt.FunL.skip_stmt
+      | funl_assign
+      | apply Stmt.FunL.seq
+      | focus (apply Stmt.FunL.ite; all_goals try (intro _ _; rfl))))
 
 /-- `Stmt.FunL` of straight-line code: sequences, assignments, conditionals, `skip`; loops and
 calls are left as goals, in the order of the code (with the functions still to be found, which

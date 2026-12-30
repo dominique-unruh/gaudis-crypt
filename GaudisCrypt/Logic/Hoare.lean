@@ -4,11 +4,11 @@ import GaudisCrypt.WeakestPreconditions
 namespace GaudisCrypt
 
 def hoareStmt (A : ProgramState → Prop) (p : Stmt) (B : ProgramState → Prop) :=
-  ∀ σ, A σ → (programDenotation p σ).ofEvent (fun (_, σ') => ¬ B σ') = 0
+  ∀ σ, A σ → (programDenotation p σ).ofEvent {r | ¬ B r.2} = 0
 
 def hoareProc {sig} (A : sig.ParamType → VariableAssignment → Prop) (p : Procedure sig)
     (B : sig.ret → VariableAssignment → Prop) :=
-  ∀ args σ, A args σ → (procedureDenotation p args σ).ofEvent (fun (ret, σ') => ¬ B ret σ') = 0
+  ∀ args σ, A args σ → (procedureDenotation p args σ).ofEvent {r | ¬ B r.1 r.2} = 0
 
 
 -- TODO: belongs in `Language/SubProbability.lean` next to `ofEvent`.
@@ -42,14 +42,16 @@ theorem SubProbability.expected_eq_zero_of_support {α} {μ : SubProbability α}
 lemma hoareStmt_mono {A : ProgramState → Prop} {p : Stmt}
     {B₁ B₂ : ProgramState → Prop} (hB : ∀ σ, B₁ σ → B₂ σ) (h : hoareStmt A p B₁) :
     hoareStmt A p B₂ := fun σ hA =>
-  SubProbability.ofEvent_eq_zero_of_subset (fun _ hq hb => hq (hB _ hb)) (h σ hA)
+  SubProbability.ofEvent_eq_zero_of_subset (F := {r | ¬ B₁ r.2})
+    (fun _ hq hb => hq (hB _ hb)) (h σ hA)
 
 /-- `hoareProc` is monotone in its postcondition, for the same reason as `hoareStmt_mono`. -/
 lemma hoareProc_mono {sig} {A : sig.ParamType → VariableAssignment → Prop} {p : Procedure sig}
     {B₁ B₂ : sig.ret → VariableAssignment → Prop} (hB : ∀ r σ, B₁ r σ → B₂ r σ)
     (h : hoareProc A p B₁) :
     hoareProc A p B₂ := fun args σ hA =>
-  SubProbability.ofEvent_eq_zero_of_subset (fun _ hq hb => hq (hB _ _ hb)) (h args σ hA)
+  SubProbability.ofEvent_eq_zero_of_subset (F := {r | ¬ B₁ r.1 r.2})
+    (fun _ hq hb => hq (hB _ _ hb)) (h args σ hA)
 
 /-- A `hoareStmt` triple *is* a `wp` statement: `wp` against the indicator of the failure event is
     that event's mass (`expectation_indicator`), so the triple is exactly that `wp` being `0`. -/
@@ -58,7 +60,6 @@ theorem hoareStmt_iff_wp {A : ProgramState → Prop} {p : Stmt}
     hoareStmt A p B ↔ ∀ σ, A σ →
       (programDenotation p).wp (Set.indicator {r | ¬ B r.2} fun _ => 1) σ = 0 := by
   simp only [hoareStmt, ProgramDenotation.wp, expectation_indicator, one_mul, ENNReal.coe_eq_zero]
-  rfl
 
 /-- The same for `hoareProc`. -/
 theorem hoareProc_iff_wp {sig} {A : sig.ParamType → VariableAssignment → Prop}
@@ -66,7 +67,6 @@ theorem hoareProc_iff_wp {sig} {A : sig.ParamType → VariableAssignment → Pro
     hoareProc A p B ↔ ∀ args σ, A args σ →
       (procedureDenotation p args).wp (Set.indicator {r | ¬ B r.1 r.2} fun _ => 1) σ = 0 := by
   simp only [hoareProc, ProgramDenotation.wp, expectation_indicator, one_mul, ENNReal.coe_eq_zero]
-  rfl
 
 /-- A `hoareStmt` triple from a `wp` computation — the direction of `hoareStmt_iff_wp` that proofs
     actually use. -/

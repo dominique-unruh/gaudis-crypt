@@ -251,7 +251,7 @@ lemma coupling_satisfies_fst {γ δ : Type u} {μ : SubProbability (γ × δ)}
   intro x hx
   apply h x.1
   rw [SubProbability.marginal_fst_singleton]
-  have hle : μ.1 {(x.1, x.2)} ≤ ∑' b, μ.1 {(x.1, b)} := ENNReal.le_tsum x.2
+  have hle : μ.1 {(x.1, x.2)} ≤ ∑' b, μ.1 {(x.1, b)} := le_tsum (f := fun b => μ.1 {(x.1, b)}) x.2
   intro h0
   rw [h0] at hle
   exact hx (le_antisymm hle zero_le)
@@ -264,7 +264,7 @@ lemma coupling_satisfies_snd {γ δ : Type u} {μ : SubProbability (γ × δ)}
   intro x hx
   apply h x.2
   rw [SubProbability.marginal_snd_singleton]
-  have hle : μ.1 {(x.1, x.2)} ≤ ∑' a, μ.1 {(a, x.2)} := ENNReal.le_tsum x.1
+  have hle : μ.1 {(x.1, x.2)} ≤ ∑' a, μ.1 {(a, x.2)} := le_tsum (f := fun a => μ.1 {(a, x.2)}) x.1
   intro h0
   rw [h0] at hle
   exact hx (le_antisymm hle zero_le)

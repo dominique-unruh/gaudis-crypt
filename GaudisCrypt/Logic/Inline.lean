@@ -1520,7 +1520,7 @@ def nfToPretty (p : String) (add rem : List String) : MetaM (Expr × Expr) := do
     | [], [] => pure (pre, mkApp (mkConst ``nf_nil_nil) (mkStrLit p))
     | _, [] => do
         let (A, hA) ← ofListToLit add
-        pure (← mkAppM ``Union.union #[A, pre],
+        pure (← mkAppM ``Max.max #[A, pre],
           mkAppN (mkConst ``nf_nil_eq) #[mkStrLit p, toExpr add, A, hA])
     | [], _ => do
         let (R, hR) ← ofListToLit rem
@@ -1529,7 +1529,7 @@ def nfToPretty (p : String) (add rem : List String) : MetaM (Expr × Expr) := do
     | _, _ => do
         let (A, hA) ← ofListToLit add
         let (R, hR) ← ofListToLit rem
-        pure (← mkAppM ``Union.union #[A, ← mkAppM ``SDiff.sdiff #[pre, R]],
+        pure (← mkAppM ``Max.max #[A, ← mkAppM ``SDiff.sdiff #[pre, R]],
           mkAppN (mkConst ``nf_eq_pretty) #[mkStrLit p, toExpr add, toExpr rem, A, R, hA, hR])
   return (e, ← mkExpectedTypeHint proof (← mkEq (nfExpr p add rem) e))
 
@@ -1546,7 +1546,7 @@ def nfOfExpr? (S : Expr) : MetaM (Option (String × List String × List String �
   let some (p, add, rem) := (match S.getAppFnArgs with
       | (``stringsStartingWith, _) => (pre? S).map fun p => (p, [], [])
       | (``SDiff.sdiff, _) => (diff? S).map fun (p, rem) => (p, [], rem)
-      | (``Union.union, #[_, _, a, b]) => do
+      | (``Max.max, #[_, _, a, b]) => do
           let add ← litToList? a
           match pre? b, diff? b with
           | some p, _ => some (p, add, [])

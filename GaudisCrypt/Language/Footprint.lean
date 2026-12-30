@@ -3,6 +3,8 @@ import GaudisCrypt.Misc
 
 open GaudisCrypt
 
+noncomputable section
+
 namespace GaudisCrypt
 
 universe u v w

@@ -61,7 +61,7 @@ def splitGlobItems (xs : Array Term) : TermElabM (Array Lean.Expr × Array Term)
 def globsRegion (atoms : Array Lean.Expr) : MetaM Lean.Expr := do
   let sets ← atoms.mapM fun a => mkAppM ``globalsOfModule #[a]
   let S ← match sets.back? with
-    | some last => sets.pop.foldrM (fun s acc => mkAppM ``Union.union #[s, acc]) last
+    | some last => sets.pop.foldrM (fun s acc => mkAppM ``Max.max #[s, acc]) last
     | none => do
       let setT ← mkAppM ``Finset #[mkConst ``VariableName]
       mkAppOptM ``EmptyCollection.emptyCollection #[some setT, none]

@@ -23,7 +23,7 @@ For a new project replay the upstream commands for its own revision and search p
 
 Run `python3 scripts/check_tactics.py path/to/Port.lean` to catch alternate spellings before building. With no arguments the script scans the library, examples and transfer examples. It checks source conventions. Lean verifies the judgment and the proof.
 
-Use `lake build <module>` for the actual target and its imports. For rapid iteration, `lake env lean path/to/File.lean` checks a source file against **already built** dependencies. It does not rebuild changed imports or necessarily use the project's full Lake options. If you extract a lemma into a scratch file, import the last built prerequisites, preserve the section variables and local instances, and avoid shadowing the very theorem being proved.
+Use `lake build <module>` for the actual target and its imports. For rapid iteration, `lake env lean -Dbackward.isDefEq.respectTransparency.types=false path/to/File.lean` checks a source file against **already built** dependencies. The flag matches Gaudí's type transparency setting on Lean 4.37.1. Direct Lean checks do not rebuild changed imports or automatically inherit the package's Lean options. If you extract a lemma into a scratch file, import the last built prerequisites, preserve the section variables and local instances, and avoid shadowing the very theorem being proved.
 
 For a long proof, isolate the first failing branch. Retain the same hypotheses, notation, options and preceding steps. Check that the isolated goal matches the source file's goal. Reintegrate the fix and rebuild the complete declaration. Keep temporary admissions and debugging commands out of the port.
 
@@ -86,7 +86,7 @@ Treat hits as leads. Distinguish source comments, intentionally negative tests, 
 ## Localize a slowdown
 
 1. Measure the same target set with the same dependencies already built. Record the revision, machine load when relevant, parallelism, cache state, rebuilt modules and wall time. Compare per-module timings as well as total elapsed time. A cached no-op run is a cache check.
-2. Run `/usr/bin/time -p lake build <targets>` if available. For one file with built imports use `lake env lean -Dprofiler=true -Dprofiler.threshold=1000 path/to/File.lean`. Trace individual commands with `-Dtrace.profiler=true -Dtrace.profiler.threshold=500`. A waiting command can include time spent on earlier asynchronous proofs.
+2. Run `/usr/bin/time -p lake build <targets>` if available. For one file with built imports use `lake env lean -Dbackward.isDefEq.respectTransparency.types=false -Dprofiler=true -Dprofiler.threshold=1000 path/to/File.lean`. Trace individual commands with `-Dtrace.profiler=true -Dtrace.profiler.threshold=500`. A waiting command can include time spent on earlier asynchronous proofs.
 3. Isolate the declaration using a local `set_option profiler true in`. For a heartbeat experiment, account for asynchronous elaboration. Keep expensive reporting local. Do not compare a traced run with a normal wall-clock baseline.
 4. Identify the first expensive tactic or generated declaration. Make one change and remeasure. If a nested timeout occurs in `simp` or `inline`, inspect the preceding work before increasing the declaration budget.
 5. Keep a necessary `set_option maxHeartbeats N in` local and explain the heavy proof. Treat a repeated cost across many files as a candidate for a separately tested automation change.

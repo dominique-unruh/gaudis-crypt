@@ -272,7 +272,7 @@ example (w : Stmt)
     phoare[ §b ==> §b ] = (ENNReal.ofReal (2⁻¹)) { var b : Bool; stmt w; } := by
   phoare_conseq H
   trace_state
-  all_goals sorry
+  sorry
 
 -- `phoare_conseq (: P ==> Q)` and `phoare_seq` are one tactic each, with a rule per kind of
 -- bound: with this file's rules loaded, the older rules still answer on a lower bound

@@ -50,7 +50,7 @@ theorem phoareStmt_seq_le {A : ProgramState → Prop} {s₁ s₂ : Stmt} (E I : 
   · rw [Stmt.ewp_add, Stmt.ewp_const_mul, Stmt.ewp_const_mul]
     refine le_trans ?_ (hr σ hA)
     rw [mul_comm p₁, mul_comm p₃]
-    exact add_le_add (mul_le_mul_left' (h₁ σ hA) _) (mul_le_mul_left' (h₃ σ hA) _)
+    exact add_le_add (mul_le_mul_right (h₁ σ hA) _) (mul_le_mul_right (h₃ σ hA) _)
 
 /-- An event has probability at most `1` (EC's bound `1%r`). -/
 theorem phoareStmt_indicator_le_one (A : ProgramState → Prop) (s : Stmt) (E : ProgramState → Prop) :

@@ -94,7 +94,7 @@ private noncomputable def double_complement_iso_lens [Nonempty m] (lens : Lens a
     induction x using Quotient.inductionOn with
     | h v =>
       apply Quotient.sound
-      exact ⟨Quotient.mk'' v, by simp [Lens.compl, Quotient.lift_mk, lens.set_get, lens.get_set]⟩
+      exact ⟨Quotient.mk'' v, by simp only [Lens.compl, Quotient.lift_mk, lens.set_get]; exact lens.get_set v⟩
   set_set _ _ _ := rfl
 
 private theorem double_complement_iso_lens_iso [Nonempty m] (lens : Lens a m) :
@@ -120,7 +120,7 @@ private theorem double_complement [Nonempty m] (lens : Lens a m) :
   ext
   rename_i q s
   induction q using Quotient.inductionOn with
-  | h t => simp [Lens.compl, Lens.chain, double_complement_iso_lens, Quotient.lift_mk]
+  | h t => rfl
 
 def _root_.GaudisCrypt.Lens.range (lens : Lens a m) : DetermFootprint m where
   updates := Set.image lens.liftFunction ⊤
@@ -129,7 +129,7 @@ def _root_.GaudisCrypt.Lens.range (lens : Lens a m) : DetermFootprint m where
     obtain ⟨h, -, rfl⟩ := hf
     obtain ⟨k, -, rfl⟩ := hg
     exact ⟨h ∘ k, Set.mem_univ _, funext fun x => by
-      simp [Lens.liftFunction, lens.set_get, lens.set_set]⟩
+      simp [Function.comp, Lens.liftFunction, lens.set_get, lens.set_set]⟩
   double_commutant := by
     simp only [centralizer_carrier_eq]
     by_cases hm : Nonempty m

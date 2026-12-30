@@ -2091,7 +2091,7 @@ set_option maxHeartbeats 8000000 in
 -- one declaration: an induction, four `transitivity` steps and four loops
 /-- EC's `lemma HybridIROEagerTrans_BlockSpongeTrans_loop (n' : int)` (EC l. 1507).
 
-EC's script.  `elim n'` is `induction n', ge0_n' using Int.le_induction`, after `proc` as in EC,
+EC's script.  `elim n'` is `induction n', ge0_n' using Int.leInduction`, after `proc` as in EC,
 so the hypothesis is about the two bodies and `conseq IH` fits.  A middle memory (EC's
 `exists HybridIROEager.mp{1} n' xs{2}`) is one side's memory with `n` set, and `simp_reads`
 reads through it.  The callee goals of `call (_ : ={HybridIROEager.mp})` and

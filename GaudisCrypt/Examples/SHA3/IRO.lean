@@ -52,7 +52,7 @@ def prefix_closed' (m : FMap («from» × ℤ) «to») : Prop :=
 omit [DecidableEq «from»] [Inhabited «to»] [Inhabited «from»] in
 /-- EC's `prefix_closed_equiv m` (`smt()`). -/
 theorem prefix_closed_equiv (m : FMap («from» × ℤ) «to») : prefix_closed m ↔ prefix_closed' m := by
-  unfold prefix_closed prefix_closed'; grind
+  exact ⟨fun h x n i hn => h x n hn i, fun h x n hn i => h x n i hn⟩
 
 /-! ### The official version -/
 

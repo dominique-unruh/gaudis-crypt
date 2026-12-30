@@ -124,7 +124,7 @@ lemma loop_n_birthday_bound {s : Type*} (body : ProgramDenotation s Unit)
                 from by funext yσ; rw [one_div, ← ENNReal.div_eq_inv_mul]]
             rw [ProgramDenotation.wp_const_mul]
         _ ≤ (1 / (2 * N)) * (2 * ((↑(size σ) : ENNReal) + 1) + ((k : ENNReal) - 1)) := by
-            exact mul_le_mul_left' h_inner_bound _
+            exact mul_le_mul_right h_inner_bound _
         _ = (2 * ((↑(size σ) : ENNReal) + 1) + ((k : ENNReal) - 1)) / (2 * N) := by
             rw [one_div, ← ENNReal.div_eq_inv_mul]
     calc body.wp (fun yσ : Unit × s =>

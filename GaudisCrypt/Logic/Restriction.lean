@@ -229,6 +229,10 @@ structure Restr where
   rhs : Lean.Expr
   pf : Lean.Expr
 
+/-- The carrier of global variable sets, whose subset relation elaborates to LE.le. -/
+def isVariableSet (α : Lean.Expr) : Bool :=
+  α.isAppOfArity ``Finset 1 && (α.getArg! 0).isConstOf ``VariableName
+
 /-- The restrictions in context: declared modules and `Disjoint` hypotheses on
 sets of variable names (both ways round). -/
 def restrictions : MetaM (Array Restr) := do
@@ -243,7 +247,7 @@ def restrictions : MetaM (Array Restr) := do
       out := out.push ⟨G, ty.getArg! 3, pf⟩
     else if ty.isAppOfArity ``Disjoint 5 then
       let α := ty.getArg! 0
-      unless α.isAppOfArity ``Finset 1 && (α.getArg! 0).isConstOf ``VariableName do continue
+      unless isVariableSet α do continue
       out := out.push ⟨ty.getArg! 3, ty.getArg! 4, d.toExpr⟩
       out := out.push ⟨ty.getArg! 4, ty.getArg! 3, ← mkAppM ``Disjoint.symm #[d.toExpr]⟩
   return out
@@ -283,6 +287,7 @@ def globalsEqOf? (c : Name) (lhs : Lean.Expr) (lemName : Name := `globals_eq) :
     let some (l, r) := (match_expr ty with
         | Eq _ l r => some (l, r)
         | HasSubset.Subset _ _ l r => some (l, r)
+        | LE.le α _ l r => if isVariableSet α then some (l, r) else none
         | _ => none) | st.restore; return none
     unless ← isDefEq l lhs do st.restore; return none
     return some (← instantiateMVars r, ← instantiateMVars (mkAppN pf args))
@@ -300,7 +305,7 @@ def step (e : Lean.Expr) : MetaM Step := do
   let e ← instantiateMVars e
   if e.isAppOfArity ``EmptyCollection.emptyCollection 2 then return .empty false
   if e.isAppOfArity ``Bot.bot 2 then return .empty true
-  if e.isAppOfArity ``Union.union 4 then return .union (e.getArg! 2) (e.getArg! 3)
+  if e.isAppOfArity ``Max.max 4 then return .union (e.getArg! 2) (e.getArg! 3)
   if e.isAppOfArity ``Insert.insert 5 then return .insert (e.getArg! 3) (e.getArg! 4)
   if e.isAppOfArity ``Singleton.singleton 4 then return .single (e.getArg! 3)
   if e.isAppOfArity ``globalsOfModule 3 then
@@ -310,17 +315,17 @@ def step (e : Lean.Expr) : MetaM Step := do
     if M.isAppOfArity ``Module.app 6 then
       let F := M.getArg! 4
       let X := M.getArg! 5
-      return .subset (← mkAppM ``Union.union #[← mkAppM ``globalsOfModule #[F],
+      return .subset (← mkAppM ``Max.max #[← mkAppM ``globalsOfModule #[F],
         ← mkAppM ``globalsOfModule #[X]]) (← mkAppM ``globalsOfModule_app_subset #[F, X])
     if M.isAppOfArity ``Module.pair 6 then
       let a := M.getArg! 4
       let b := M.getArg! 5
-      return .rewrite (← mkAppM ``Union.union #[← mkAppM ``globalsOfModule #[a],
+      return .rewrite (← mkAppM ``Max.max #[← mkAppM ``globalsOfModule #[a],
         ← mkAppM ``globalsOfModule #[b]]) (← mkAppM ``globalsOfModule_pair #[a, b])
     if M.isAppOfArity ``Module.pair' 4 then
       let a := M.getArg! 2
       let b := M.getArg! 3
-      return .rewrite (← mkAppM ``Union.union #[← mkAppM ``globalsOfModule #[a],
+      return .rewrite (← mkAppM ``Max.max #[← mkAppM ``globalsOfModule #[a],
         ← mkAppM ``globalsOfModule #[b]]) (← mkAppM ``globalsOfModule_pair' #[a, b])
     for (c, n, lem) in [(``Module.fst, 5, ``globalsOfModule_fst_subset),
         (``Module.snd, 5, ``globalsOfModule_snd_subset),
@@ -401,7 +406,7 @@ def namesEq? (v w : Lean.Expr) : MetaM (Option Lean.Expr) := do
     let gs ← Lean.Elab.Term.TermElabM.run' <| Lean.Elab.Tactic.run m.mvarId! do
       Lean.Elab.Tactic.evalTactic (← `(tactic|
         (apply VariableName.ext' <;>
-          simp only [ClonePath.sub, ← String.append_assoc, String.reduceAppend])))
+          first | rfl | simp only [ClonePath.sub, ← String.append_assoc, String.reduceAppend])))
     if gs.isEmpty then return some (← instantiateMVars m)
     st.restore
     return none
@@ -409,21 +414,13 @@ def namesEq? (v w : Lean.Expr) : MetaM (Option Lean.Expr) := do
     st.restore
     return none
 
-/-- A proof of `v = w`, the same variable name: reducibly, else (not told apart by
-`VariableName.NameNe`) by unfolding (a clone's variable, `x.var` against the literal its instance
-gives), else by their names (`namesEq?`). -/
+/-- Membership needs a proof of equality only. Compare the name and type via
+`VariableName.ext'` before considering the derived key. In particular, trying to
+synthesize `NameNe` on equal clone paths expands the unknown suffix's encoding. -/
 def sameVar? (v w : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let refl := do return some (← mkExpectedTypeHint (← mkEqRefl v) (← mkEq v w))
-  if ← withReducible (isDefEq v w) then return ← refl
-  let st ← saveState
-  try
-    discard <| synthInstance (mkApp2 (mkConst ``VariableName.NameNe) v w)
-    st.restore
-    return none
-  catch _ =>
-    st.restore
-    if ← isDefEq v w then return ← refl
-    namesEq? v w
+  if ← withReducible (isDefEq v w) then
+    return some (← mkExpectedTypeHint (← mkEqRefl v) (← mkEq v w))
+  namesEq? v w
 
 /-- Run `k`, else restore the state and run `k'`. -/
 def orElse {α} (k k' : MetaM α) : MetaM α := do
@@ -466,7 +463,7 @@ partial def joinandP (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
       orElse (do mkAppM ``subset_union_left #[s₂, ← joinandP fuel b s₁])
         (do mkAppM ``subset_union_right #[s₁, ← joinandP fuel b s₂])
   | .defeq S' => do
-      mkExpectedTypeHint (← joinandP (fuel - 1) b S') (← mkAppM ``HasSubset.Subset #[b, S])
+      mkExpectedTypeHint (← joinandP (fuel - 1) b S') (← mkAppM ``LE.le #[b, S])
   -- Only equality can expose more joinands on the right, never an upper bound.
   | .rewrite S' heq => mkAppM ``subset_eq_right #[heq, ← joinandP (fuel - 1) b S']
   | _ => throwError "restriction: {b} is not among{indentExpr S}"
@@ -483,7 +480,7 @@ partial def subsetP (fuel : Nat) (b S : Lean.Expr) : MetaM Lean.Expr := do
   | .single v => mkAppM ``singleton_subset #[← memP fuel v S]
   | .rewrite b' heq => mkAppM ``subset_eq_left #[heq, ← subsetP fuel b' S]
   | .defeq b' => do
-      mkExpectedTypeHint (← subsetP (fuel - 1) b' S) (← mkAppM ``HasSubset.Subset #[b, S])
+      mkExpectedTypeHint (← subsetP (fuel - 1) b' S) (← mkAppM ``LE.le #[b, S])
   | .subset b' hsub => mkAppM ``subset_trans #[hsub, ← subsetP fuel b' S]
   | .atom => throwError "restriction: cannot show {b} ⊆ {S}"
 
@@ -581,7 +578,7 @@ partial def bound (X : Lean.Expr) (fuel : Nat := 16) : MetaM (Lean.Expr × Lean.
   if X.isAppOfArity ``Max.max 4 then
     let (G, pG) ← bound (X.getArg! 2) fuel
     let (H, pH) ← bound (X.getArg! 3) fuel
-    return (← mkAppM ``Union.union #[G, H], ← mkAppM ``bound_sup #[pG, pH])
+    return (← mkAppM ``Max.max #[G, H], ← mkAppM ``bound_sup #[pG, pH])
   if X.isAppOfArity ``Bot.bot 2 then
     let pf := mkConst ``bound_bot
     let_expr LE.le _ _ _ B := ← inferType pf | failure
@@ -605,7 +602,7 @@ partial def bound (X : Lean.Expr) (fuel : Nat := 16) : MetaM (Lean.Expr × Lean.
       let y := L.getArg! 4
       let (G, pG) ← bound (← mkAppM ``Lens.footprint #[x]) fuel
       let (H, pH) ← bound (← mkAppM ``Lens.footprint #[y]) fuel
-      return (← mkAppM ``Union.union #[G, H], ← mkAppOptM ``bound_pair
+      return (← mkAppM ``Max.max #[G, H], ← mkAppOptM ``bound_pair
         #[none, none, none, none, x, y, L.getArg! 5, pG, pH])
     -- a global variable: its variable name
     let v ← mkFreshExprMVar (mkConst ``VariableName)

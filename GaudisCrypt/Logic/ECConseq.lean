@@ -327,7 +327,8 @@ elab "equiv_conseq " H:term:max : tactic => withMainContext do
   let ty ← instantiateMVars (← getMainTarget)
   if ty.isAppOfArity ``prhlProc 6 then
     let s ← saveState
-    try refineTagged (← `(prhlProc_conseq $H ?pre ?post)) [`pre, `post]
+    try CalleeNorm.matchProcedures do
+      refineTagged (← `(prhlProc_conseq $H ?pre ?post)) [`pre, `post]
     catch e =>
       -- the goal's procedures spelled otherwise than `H`'s: a module type's accessor on a
       -- record or on a coerced module (an oracle of a declared module that was handed a

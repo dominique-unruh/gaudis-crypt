@@ -54,7 +54,7 @@ theorem c_ge0r : (0 : ℝ) ≤ ((2 ^ c.toNat : ℤ) : ℝ) := by
 /-- `mu1 cdistr x = 1 / 2^c`. -/
 theorem cdistr1E (x : capacity) : cdistr.1 {x} = 1 / (2 ^ c.toNat : ENNReal) := by
   letI : MeasurableSpace capacity := ⊤
-  change (PMF.uniformOfFintype capacity).toMeasure {x} = _
+  change (UniformPMF.ofFintype capacity).toMeasure {x} = _
   rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x)]
   simp [capacity, BitWord.word, card_vector]
 

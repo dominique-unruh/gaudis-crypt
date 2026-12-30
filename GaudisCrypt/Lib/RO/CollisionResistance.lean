@@ -598,7 +598,7 @@ lemma cr_loop_body_wp_RO_size (σ : state) :
     (cr_loop_body cr_adv lazy_query).wp
         (fun yσ : Unit × state => (RO_size yσ.2 : ENNReal)) σ
     ≤ (RO_size σ + 1 : ENNReal) :=
-  oracle_step_wp_indicator_bump_const (1 : ENNReal)
+  oracle_step_wp_indicator_bump_const (f := fun s => RO_size s) (1 : ENNReal)
     (cr_adv_wp_RO_size cr_adv h_cr_adv)
     (fun y σ' => by show (RO_size (oracle_output.set y σ') : ENNReal) = _;
                     rw [RO_size_set_disjoint])
@@ -868,12 +868,12 @@ lemma cr_collision_birthday_bound (q : ℕ) (σ₀ : state) :
                        = (fun yσ : Unit × state => 2 * (RO_size yσ.2 : ENNReal) + 1) from rfl]
                   rw [ProgramDenotation.wp_add]
               _ ≤ (1 / N) * (2 * (RO_size σ_1 + q : ENNReal) + 1) := by
-                  apply mul_le_mul_left'
+                  apply mul_le_mul_right
                   apply add_le_add
                   · rw [show (fun yσ : Unit × state => 2 * (RO_size yσ.2 : ENNReal))
                          = (fun yσ : Unit × state => 2 * (RO_size yσ.2 : ENNReal)) from rfl]
                     rw [ProgramDenotation.wp_const_mul]
-                    apply mul_le_mul_left'
+                    apply mul_le_mul_right
                     exact cr_loop_RO_size_step cr_adv h_cr_adv q σ_1
                   · exact ProgramDenotation.wp_const_le (cr_loop cr_adv q lazy_query) 1 σ_1
               _ = (2 * (RO_size σ_1 + q) + 1 : ENNReal) / N := by

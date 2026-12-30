@@ -80,8 +80,8 @@ lemma random_oracle_init_apply (σ : state) :
 lemma uniform_mass {α : Type} [Fintype α] [Nonempty α] :
     (SubProbability.uniform : SubProbability α).1 Set.univ = 1 := by
   letI : MeasurableSpace α := ⊤
-  change (PMF.uniformOfFintype α).toMeasure Set.univ = 1
-  haveI := @PMF.toMeasure.isProbabilityMeasure α ⊤ (PMF.uniformOfFintype α)
+  change (UniformPMF.ofFintype α).toMeasure Set.univ = 1
+  haveI := @PMF.toMeasure.isProbabilityMeasure α ⊤ (UniformPMF.ofFintype α)
   exact MeasureTheory.IsProbabilityMeasure.measure_univ
 
 /-- A lossless sampling whose value is ignored collapses. -/

@@ -52,7 +52,7 @@ def ProgramDenotation.uniform [h : Fintype α] [h : Nonempty α] : ProgramDenota
 noncomputable
 def SubProbability.uniformOfFinset {α : Type u} (fs : Finset α) (hs : fs.Nonempty) :
     SubProbability α :=
-  toSubProbability (PMF.uniformOfFinset fs hs)
+  toSubProbability (UniformPMF.ofFinset fs hs)
 
 /-- Uniform sampling over a nonempty finset (used e.g. for "sample without
     replacement" — uniform over the complement of the values seen so far). -/

@@ -31,13 +31,13 @@ theorem duniform_apply (s : List α) (x : α) :
   unfold duniform
   split_ifs with h hx hx
   · letI : MeasurableSpace α := ⊤
-    change (PMF.uniformOfFinset s.toFinset h).toMeasure {x} = _
+    change (UniformPMF.ofFinset s.toFinset h).toMeasure {x} = _
     rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x),
-      PMF.uniformOfFinset_apply_of_mem h (List.mem_toFinset.mpr hx)]
+      UniformPMF.ofFinset_apply_of_mem h (List.mem_toFinset.mpr hx)]
   · letI : MeasurableSpace α := ⊤
-    change (PMF.uniformOfFinset s.toFinset h).toMeasure {x} = _
+    change (UniformPMF.ofFinset s.toFinset h).toMeasure {x} = _
     rw [PMF.toMeasure_apply_singleton _ _ (MeasurableSet.singleton x),
-      PMF.uniformOfFinset_apply_of_notMem h (fun h' => hx (List.mem_toFinset.mp h'))]
+      UniformPMF.ofFinset_apply_of_notMem h (fun h' => hx (List.mem_toFinset.mp h'))]
   · exact absurd ⟨x, List.mem_toFinset.mpr hx⟩ h
   · rfl
 

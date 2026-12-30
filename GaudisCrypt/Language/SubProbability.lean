@@ -259,9 +259,42 @@ lemma toSubProbability_bind_pure {β : Type u} (ν : PMF α) (f : α → β) :
   rw [MeasureTheory.Measure.bind_dirac_eq_map _ measurable_from_top,
     PMF.toMeasure_map _ _ measurable_from_top]
 
+/- Mathlib now defines uniform distributions as measures. Keep the discrete
+point masses explicit so that both uniform samplers still use toSubProbability. -/
+namespace UniformPMF
+
+noncomputable def ofFinset {α : Type*} (s : Finset α) (hs : s.Nonempty) : PMF α := by
+  classical
+  refine PMF.ofFinset (fun x => if x ∈ s then (s.card : ENNReal)⁻¹ else 0) s ?_ ?_
+  · simp only [Finset.sum_ite_mem, Finset.inter_self, Finset.sum_const, nsmul_eq_mul]
+    exact ENNReal.mul_inv_cancel (by exact_mod_cast hs.card_ne_zero) (ENNReal.natCast_ne_top _)
+  · intro x hx
+    simp [hx]
+
+variable {α : Type*} {s : Finset α} (hs : s.Nonempty) {x : α}
+
+open scoped Classical in
+theorem ofFinset_apply (x : α) :
+    ofFinset s hs x = if x ∈ s then (s.card : ENNReal)⁻¹ else 0 := rfl
+
+theorem ofFinset_apply_of_mem (hx : x ∈ s) : ofFinset s hs x = (s.card : ENNReal)⁻¹ := by
+  simp [ofFinset_apply, hx]
+
+theorem ofFinset_apply_of_notMem (hx : x ∉ s) : ofFinset s hs x = 0 := by
+  simp [ofFinset_apply, hx]
+
+noncomputable def ofFintype (α : Type*) [Fintype α] [Nonempty α] : PMF α :=
+  ofFinset Finset.univ Finset.univ_nonempty
+
+@[simp] theorem ofFintype_apply [Fintype α] [Nonempty α] (x : α) :
+    ofFintype α x = (Fintype.card α : ENNReal)⁻¹ :=
+  ofFinset_apply_of_mem _ (Finset.mem_univ x)
+
+end UniformPMF
+
 noncomputable
 def SubProbability.uniform [h : Fintype α] [h : Nonempty α] : SubProbability α :=
-  toSubProbability (PMF.uniformOfFintype α)
+  toSubProbability (UniformPMF.ofFintype α)
 
 def SubProbability.ofEvent (μ : SubProbability a) (e : Set a) := (μ.1 e).toNNReal
 
@@ -315,8 +348,8 @@ def SubProbability.support (μ : SubProbability a) : Set a := Function.support �
   letI : MeasurableSpace α := ⊤
   ext x
   simp only [SubProbability.mem_support_iff, Set.mem_univ, iff_true]
-  change (@PMF.toMeasure _ ⊤ (PMF.uniformOfFintype α) {x}).toNNReal ≠ 0
-  rw [PMF.toMeasure_apply_singleton _ x MeasurableSet.of_discrete, PMF.uniformOfFintype_apply]
+  change (@PMF.toMeasure _ ⊤ (UniformPMF.ofFintype α) {x}).toNNReal ≠ 0
+  rw [PMF.toMeasure_apply_singleton _ x MeasurableSet.of_discrete, UniformPMF.ofFintype_apply]
   simp [Fintype.card_ne_zero]
 
 instance : PartialOrder (SubProbability a) where
@@ -355,7 +388,7 @@ theorem Measure.bind_mono [MeasurableSpace a] [MeasurableSpace b] [Preorder i]
     intro x y hxy
     apply MeasureTheory.Measure.le_iff.mpr; intro A hA
     calc MeasureTheory.Measure.bind (f x) (g x) A
-        ≤ ∫⁻ r, g x r A ∂(f x) := MeasureTheory.Measure.bind_apply_le _ hA
+        ≤ ∫⁻ r, g x r A ∂(f x) := MeasureTheory.Measure.bind_apply_le (hgm x).aemeasurable hA
       _ ≤ ∫⁻ r, g y r A ∂(f y) :=
           MeasureTheory.lintegral_mono' (hf hxy)
             (fun r => MeasureTheory.Measure.le_iff.mp (hg hxy r) A hA)
@@ -399,7 +432,7 @@ lemma Measure.bind_ωScottContinuous
         hmeasure_iSup _ (fun m n hmn => by
           apply MeasureTheory.Measure.le_iff.mpr; intro A' hA'
           calc MeasureTheory.Measure.bind (f (ch m)) (g (ch m)) A'
-              ≤ ∫⁻ r, g (ch m) r A' ∂(f (ch m)) := MeasureTheory.Measure.bind_apply_le _ hA'
+              ≤ ∫⁻ r, g (ch m) r A' ∂(f (ch m)) := MeasureTheory.Measure.bind_apply_le (hgm (ch m)).aemeasurable hA'
             _ ≤ ∫⁻ r, g (ch n) r A' ∂(f (ch n)) :=
                 MeasureTheory.lintegral_mono' (hf.monotone (ch.monotone hmn))
                   (fun r => MeasureTheory.Measure.le_iff.mp

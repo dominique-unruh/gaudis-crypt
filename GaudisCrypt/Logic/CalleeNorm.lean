@@ -31,6 +31,12 @@ namespace GaudisCrypt.CalleeNorm
 
 open Lean Meta
 
+/-- A speculative match of a procedure judgment should fail at different callees.
+Unfolding the denotations compares measures before we can try the alias lemmas. -/
+def matchProcedures {α} (k : Elab.Tactic.TacticM α) : Elab.Tactic.TacticM α :=
+  withCanUnfoldPred (fun cfg info =>
+    if info.name == ``procedureDenotation then pure false else canUnfoldDefault cfg info) k
+
 /-- Is `c` a module type's constructor `T.mk` (a clone's alias of one counts)? -/
 def isRecordMk (env : Environment) (c : Name) : Bool :=
   match cloneBase env c with

@@ -358,7 +358,7 @@ theorem ParStep.diamond {m n1 n2 : ModuleExpression} (h1 : ParStep m n1) (h2 : P
 
 theorem reflTransGen_parStep_of_multiStepReduction {m n : ModuleExpression}
     (h : m.MultiStepReduction n) : Relation.ReflTransGen ParStep m n :=
-  h.mono fun _ _ => ParStep.of_reductionStep
+  Relation.ReflTransGen.mono (fun _ _ => ParStep.of_reductionStep) m n h
 
 theorem multiStepReduction_of_reflTransGen_parStep {m n : ModuleExpression}
     (h : Relation.ReflTransGen ParStep m n) : m.MultiStepReduction n := by

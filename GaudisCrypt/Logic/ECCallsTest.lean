@@ -202,7 +202,7 @@ example (R : ℤ → ℤ → Prop) :
   simp only [Inc, Inc2, Orc.get.mk_simp]
   equiv_call Inc_Inc2
   trace_state
-  all_goals sorry
+  sorry
 
 -- `call H`, `H` a judgment about procedure aliases of the callees (`proc get = O.get;`, EC's
 -- `call (RO_LRO_D (D2(D)))`): the aliases are rewritten to their callees first.  A module without
@@ -266,7 +266,7 @@ example (R : ℤ → ℤ → Prop) :
   trace_state
   equiv_call FwT_Inc_Inc2
   trace_state
-  all_goals sorry
+  sorry
 
 -- `call H` where the program calls the alias as `H` names it (EC's `proc; call (RO_LRO_D Dist _)`,
 -- no `inline*` before): the judgment as written fits
@@ -328,7 +328,7 @@ example (R : ℤ → ℤ → Prop) :
   equiv_proc
   equiv_call (_ : ={cCount})
   trace_state
-  all_goals sorry
+  sorry
 
 /-- `Inc` touches `cCount` only (EC reads it off the code). -/
 @[fp_bound] theorem fvP_Inc : FVP.fvP Inc ≤ cCount.footprint := by fp_module cCount
@@ -356,7 +356,7 @@ example (R : ℤ → ℤ → Prop) :
   equiv_proc
   equiv_call (_ : ={cCount})
   trace_state
-  all_goals sorry
+  sorry
 
 -- `call` alone on the same callee
 /--
@@ -378,7 +378,7 @@ example (R : ℤ → ℤ → Prop) :
   equiv_proc
   equiv_call
   trace_state
-  all_goals sorry
+  sorry
 
 /-! ## `call` on a declared adversary -/
 
@@ -558,7 +558,7 @@ inst✝ : Module.Declared A ({cCount.var} ∪ {cFlag.var})
 ---
 warning: declaration uses `sorry`
 ---
-warning: 'sim' tactic does nothing
+warning: Unused tactic linter: `sim` does not change the goal.
 
 Note: This linter can be disabled with `set_option linter.unusedTactic false`
 -/
@@ -566,7 +566,7 @@ Note: This linter can be disabled with `set_option linter.unusedTactic false`
 example : equiv[ Game(Inc, A).main ~ Game(Inc2, A).main : ={glob A, cCount} ==> ={res} ] := by
   equiv_proc; sim
   trace_state
-  all_goals sorry
+  sorry
 
 end
 
@@ -798,7 +798,7 @@ example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
   equiv_proc
   equiv_conseq (: _ ==> ={r, glob A, cCount})
   case post => trace_state; sorry
-  all_goals sorry
+  sorry
 
 -- … not without frames by writes
 /--
@@ -822,7 +822,7 @@ example : equiv[ Run(Peek, A).main ~ Run(Peek, A).main :
   equiv_proc
   equiv_conseq (: _ ==> ={r, glob A, cCount})
   case post => trace_state; sorry
-  all_goals sorry
+  sorry
 
 end
 

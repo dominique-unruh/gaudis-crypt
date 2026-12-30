@@ -204,7 +204,7 @@ macro "auto_prep" : tactic => `(tactic| (
     GaudisCrypt.Module.glob_get_ite, ite_self] at *
   all_goals try simp only [decide_eq_true_eq, decide_eq_false_iff_not, Bool.not_eq_true',
     Bool.not_eq_eq_eq_not, Bool.not_true, not_lt, not_le, and_true, true_and,
-    indicatorE_eq_one_iff, if_true, if_false, Prod.mk.injEq, ite_self] at *
+    indicatorE_eq_one_iff, ite_true, ite_false, Prod.mk.injEq, ite_self] at *
   -- what the simplification took apart
   all_goals try casesm* _ ∧ _, ∃ _, _, _ ∨ _
   all_goals try mp_hyps

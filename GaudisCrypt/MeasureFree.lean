@@ -85,7 +85,6 @@ theorem MeasureFree.of_injective {α β : Type*} [MeasureFree α] {f : β → α
     letI : MeasurableSpace α := ⊤
     letI : MeasurableSpace β := ⊤
     have hm : Measurable f := measurable_from_top
-    haveI := Measure.isProbabilityMeasure_map (μ := μ) hm.aemeasurable
     obtain ⟨x, hx⟩ := exists_pos_singleton (μ.map f)
     rw [Measure.map_apply hm MeasurableSpace.measurableSet_top] at hx
     rcases ((Set.subsingleton_singleton (a := x)).preimage hf).eq_empty_or_singleton with
@@ -111,7 +110,6 @@ instance MeasureFree.sigma {ι : Type*} {α : ι → Type*} [MeasureFree ι] [�
     letI : MeasurableSpace ι := ⊤
     letI (i : ι) : MeasurableSpace (α i) := ⊤
     have hm : Measurable (Sigma.fst : (Σ i, α i) → ι) := measurable_from_top
-    haveI := Measure.isProbabilityMeasure_map (μ := μ) hm.aemeasurable
     obtain ⟨i, hi⟩ := exists_pos_singleton (μ.map Sigma.fst)
     rw [Measure.map_apply hm MeasurableSpace.measurableSet_top] at hi
     -- the fibre over `i`

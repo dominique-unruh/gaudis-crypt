@@ -211,7 +211,7 @@ partial def solve (g : MVarId) : TacticM Unit := g.withContext do
         globals:{indentExpr L₀}"
     | _ => throwError "procedure_within: cannot show that the variable touches only the \
         declared globals:{indentExpr L}"
-  | ``HasSubset.Subset | ``Membership.mem => closeMembership g
+  | ``LE.le | ``HasSubset.Subset | ``Membership.mem => closeMembership g
   | _ => throwError "procedure_within: unexpected goal{indentExpr ty}"
 
 end ProcedureWithin
@@ -230,7 +230,7 @@ partial def evalHoleGlobals (ty inst s : Lean.Expr) : MetaM Lean.Expr := do
   let args := s.getAppArgs
   let empty := mkAppOptM ``EmptyCollection.emptyCollection #[some ty, none]
   let union (a b : Lean.Expr) : MetaM Lean.Expr := do
-    mkAppM ``Union.union #[← evalHoleGlobals ty inst a, ← evalHoleGlobals ty inst b]
+    mkAppM ``Max.max #[← evalHoleGlobals ty inst a, ← evalHoleGlobals ty inst b]
   match s.getAppFn.constName? with
   | some ``StmtWithHoles.hole =>
     mkAppM ``ProcedureWithHoles.globals #[← mkAppM ``HoleSigs.Instantiation.lookup #[inst, args[2]!]]

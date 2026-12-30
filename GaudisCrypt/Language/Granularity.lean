@@ -28,7 +28,7 @@ theorem GranularFootprint.grains_subset [spec : GranularProgramSpec] (F : Granul
     F.grains ⊆ spec.grains := by
   simp [GranularFootprint.grains]
 
-def GranularFootprint.footprint [spec : GranularProgramSpec]
+noncomputable def GranularFootprint.footprint [spec : GranularProgramSpec]
     (F : GranularFootprint) : Footprint VariableAssignment :=
   sSup F.grains
 
@@ -102,13 +102,12 @@ noncomputable instance [spec : GranularProgramSpec] :
     (fun _ _ => rfl) (fun _ _ => rfl) rfl (fun _ _ => rfl)
 
 open Classical in
-/-- Infimum of a family of grain-sets: the intersection (grains common to every member).  Only
-    meaningful when the family is nonempty; empty family reduces to `⊥` (junk, unconstrained by the
-    conditional axioms). -/
+/-- Infimum of a family of grain-sets: the intersection (grains common to every member).
+    For an empty family, use the greatest grain-set if it exists, and `⊥` otherwise. -/
 noncomputable instance [spec : GranularProgramSpec] : InfSet GranularFootprint where
   sInf S := if hS : S.Nonempty then
       (hS.choose.toFinset.filter fun g => ∀ F ∈ S, g ∈ F.toFinset)
-    else ⊥
+    else if h : ∃ a : GranularFootprint, IsTop a then h.choose else ⊥
 
 open Classical in
 /-- Supremum of a family of grain-sets: the union (grains touched by some member), which stays
@@ -126,38 +125,48 @@ open Classical in
     is not a `CompleteLattice`: there is no `⊤` when the granularity is infinite.  Combined with the
     existing `OrderBot`, `sSup ∅ = ⊥` holds by construction. -/
 noncomputable instance [spec : GranularProgramSpec] :
-    ConditionallyCompleteLattice GranularFootprint :=
-  { (inferInstance : Lattice GranularFootprint),
-    (inferInstance : SupSet GranularFootprint),
-    (inferInstance : InfSet GranularFootprint) with
-    isLUB_csSup := by
-      intro S hne hbdd
-      have hsSup : sSup S
-          = hbdd.choose.toFinset.filter (fun g => ∃ F ∈ S, g ∈ F.toFinset) := dif_pos hbdd
-      refine ⟨fun F hF => ?_, fun U hU => ?_⟩
-      · rw [hsSup, GranularFootprint.le_iff_subset]
-        intro g hg
-        rw [Finset.mem_filter]
-        exact ⟨(GranularFootprint.le_iff_subset.mp (hbdd.choose_spec hF)) hg, F, hF, hg⟩
-      · rw [hsSup, GranularFootprint.le_iff_subset]
-        intro g hg
-        rw [Finset.mem_filter] at hg
-        obtain ⟨_, F, hF, hgF⟩ := hg
-        exact (GranularFootprint.le_iff_subset.mp (hU hF)) hgF
-    isGLB_csInf := by
-      intro S hne _hbdd
-      have hsInf : sInf S
-          = hne.choose.toFinset.filter (fun g => ∀ F ∈ S, g ∈ F.toFinset) := dif_pos hne
-      refine ⟨fun F hF => ?_, fun L hL => ?_⟩
-      · rw [hsInf, GranularFootprint.le_iff_subset]
-        intro g hg
-        rw [Finset.mem_filter] at hg
-        exact hg.2 F hF
-      · rw [hsInf, GranularFootprint.le_iff_subset]
-        intro g hg
-        rw [Finset.mem_filter]
-        exact ⟨(GranularFootprint.le_iff_subset.mp (hL hne.choose_spec)) hg,
-          fun F hF => (GranularFootprint.le_iff_subset.mp (hL hF)) hg⟩ }
+    ConditionallyCompleteLattice GranularFootprint := by
+  have sup_spec (S : Set GranularFootprint) (hbdd : BddAbove S) : IsLUB S (sSup S) := by
+    have hsSup : sSup S
+        = hbdd.choose.toFinset.filter (fun g => ∃ F ∈ S, g ∈ F.toFinset) := dif_pos hbdd
+    refine ⟨fun F hF => ?_, fun U hU => ?_⟩
+    · rw [hsSup, GranularFootprint.le_iff_subset]
+      intro g hg
+      rw [Finset.mem_filter]
+      exact ⟨(GranularFootprint.le_iff_subset.mp (hbdd.choose_spec hF)) hg, F, hF, hg⟩
+    · rw [hsSup, GranularFootprint.le_iff_subset]
+      intro g hg
+      rw [Finset.mem_filter] at hg
+      obtain ⟨_, F, hF, hgF⟩ := hg
+      exact (GranularFootprint.le_iff_subset.mp (hU hF)) hgF
+  have inf_spec (S : Set GranularFootprint) (hne : S.Nonempty) : IsGLB S (sInf S) := by
+    have hsInf : sInf S
+        = hne.choose.toFinset.filter (fun g => ∀ F ∈ S, g ∈ F.toFinset) := dif_pos hne
+    refine ⟨fun F hF => ?_, fun L hL => ?_⟩
+    · rw [hsInf, GranularFootprint.le_iff_subset]
+      intro g hg
+      rw [Finset.mem_filter] at hg
+      exact hg.2 F hF
+    · rw [hsInf, GranularFootprint.le_iff_subset]
+      intro g hg
+      rw [Finset.mem_filter]
+      exact ⟨(GranularFootprint.le_iff_subset.mp (hL hne.choose_spec)) hg,
+        fun F hF => (GranularFootprint.le_iff_subset.mp (hL hF)) hg⟩
+  exact { (inferInstance : Lattice GranularFootprint),
+          (inferInstance : SupSet GranularFootprint),
+          (inferInstance : InfSet GranularFootprint) with
+    isLUB_sSup_of_isLUB S _ h := sup_spec S h.bddAbove
+    isGLB_sInf_of_isGLB S a h := by
+      obtain rfl | hn := S.eq_empty_or_nonempty
+      · have ht : ∃ a : GranularFootprint, IsTop a := ⟨a, isGLB_empty_iff.mp h⟩
+        rw [isGLB_empty_iff]
+        have hempty : sInf (∅ : Set GranularFootprint) = ht.choose :=
+          (dif_neg Set.not_nonempty_empty).trans (dif_pos ht)
+        rw [hempty]
+        exact ht.choose_spec
+      · exact inf_spec S hn
+    exists_isLUB_of_nonempty_bddAbove S _ hb := ⟨_, sup_spec S hb⟩
+    exists_isGLB_of_nonempty_bddBelow S hn _ := ⟨_, inf_spec S hn⟩ }
 
 theorem GranularFootprint.footprint_mono [spec : GranularProgramSpec] {F G : GranularFootprint}
     (h : F ≤ G) : F.footprint ≤ G.footprint :=

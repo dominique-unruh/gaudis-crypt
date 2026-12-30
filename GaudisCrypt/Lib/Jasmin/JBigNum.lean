@@ -122,7 +122,7 @@ theorem bnk_eq0 (k : ℤ) (f : ℤ → BitVec n) (h : ∀ j, 0 ≤ j → j < k �
 /-- The number of one limb: the limbs from `1` on are zero (libjbn's `bn_digit`). -/
 theorem bn_digit (k : ℤ) (f : ℤ → BitVec n) (hk : 1 ≤ k) (h : ∀ j, 1 ≤ j → j < k → f j = 0) :
     bnk k f = (f 0).toNat := by
-  induction k, hk using Int.le_induction with
+  induction k, hk using Int.leInduction with
   | base => exact bnk1 f
   | succ k hk ih =>
     rw [bnkS _ _ (by omega), ih fun j h1 hj => h j h1 (by omega), dig, h k hk (by omega)]

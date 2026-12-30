@@ -1954,7 +1954,9 @@ theorem equiv_L3_L4 :
       hoare_auto
       hoare_while (§i + 1 ≤ §n)
       · hoare_auto
-      hoare_auto; smt_close [parse_valid, parse_gt0, parseK, FMap.mem_set, formatK]
+      hoare_auto; ec_progress
+      · exact Int.add_one_le_iff.mpr (parse_gt0 _)
+      all_goals grind only [FMap.mem_set, formatK]
     -- EC: wp 8 5;rnd{1};wp 6 5.
     stmt_wp 8 5; equiv_rnd{1}; stmt_wp 6 5
     -- EC: conseq(:_==> ={F.RO.m} /\ p{2} = x0{2});progress.

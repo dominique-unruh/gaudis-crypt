@@ -67,7 +67,8 @@ trace: ⊢ equiv[ ={k} ==> (∀ (b : ZMod 7), b = b - §k{2} + §k{1}) ∧ ∀ (
 ---
 warning: Variable name `k` is not explicitly referenced.
 
-The binding can be removed (if unused) or named `_` (if used implicitly).
+Hint: The binding can be removed (if unused) or named `_` (if used implicitly). Alternatively, prefix the name with `_` to silence this warning:
+  [apply] _k
 
 Note: This linter can be disabled with `set_option linter.unusedVariables false`
 -/

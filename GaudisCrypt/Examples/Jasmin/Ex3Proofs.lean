@@ -118,7 +118,7 @@ theorem test_spec (x0 : W64.t) :
   hoare_auto
   hoare_call bn_set0_spec
   hoare_auto
-  rintro x rfl a1 - ha1 b1 - hb1 ⟨cf, a3⟩ - hadd b2 - hb2 r - rfl
+  rintro x rfl a1 - ha1 b1 - hb1 ⟨cf, a3⟩ - hadd b2 - hb2 _
   have hA : bnk 4 (BArray32.get64 (BArray32.set64 a1 0 x)) = x.toNat := by
     rw [bn_digit 4 _ (by omega) fun j h1 h4 => by
       rw [BArray32.get64_set64_ne _ _ _ _ (by omega)]; exact ha1 j (by omega) h4]
@@ -129,5 +129,6 @@ theorem test_spec (x0 : W64.t) :
   have key : bnk 4 (BArray32.get64 a3) = 0 ↔ x = 0 := by
     constructor <;> intro h <;> jasmin_arith
   simp only [key]
+  rfl
 
 end Ex3

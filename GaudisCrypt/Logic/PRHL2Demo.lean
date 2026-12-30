@@ -217,7 +217,7 @@ theorem double_hash_cr_bound {α s : Type} [DecidableEq α] [Countable α] [Coun
     (fun x y hxy => by
       by_cases hc : IsColl (fun x => H (H x)) x.1
       · simp only [if_pos hc, if_pos (hxy hc), le_refl]
-      · simp only [if_neg hc]; exact zero_le')
+      · simp only [if_neg hc]; exact bot_le)
     σ σ rfl
   rwa [ProgramDenotation.bind_pure] at key
 

@@ -749,6 +749,8 @@ variable (permutation_instantiation : ∀ (mem : global_mem_t) (st : Spec1600.st
   phoare[ M.__keccak_f1600_ref (state) : §state = st ∧ §Glob.mem = mem ==>
     §Glob.mem = mem ∧ §res = sponge_permutation st ] = 1)
 
+-- Simplifying the final WP traverses both loop frames and the intervening calls.
+set_option maxRecDepth 4000 in
 include permutation_instantiation in
 /-- EC's `lemma spec_correct`: the Jasmin sponge writes to the memory what the specification
 `Spec.f` returns. -/
@@ -884,29 +886,26 @@ theorem spec_correct (mem : global_mem_t) (out_ : W64.t) :
   rintro m₁ outlen₁ trail_byte₁ rate₁ inlen₁ in_0₁ state₁ s_trail_byte₁ s_out₁ s_outlen₁ out₁
     outlen₁' mem₁ mem₂ in_0₂ inlen₂ s_out₂ s_outlen₂ s_trail_byte₂ rate₂ st₂ trail_byte₂ m₂
     result₂ outlen₂ out₂ outlen₂'
-    ⟨rfl, ⟨hptr_in, hptr_out⟩, rfl, rfl, rfl, htb64, htb, hrate⟩ r g hg rfl
+    ⟨rfl, ⟨hptr_in, hptr_out⟩, rfl, rfl, rfl, htb64, htb, hrate⟩ g hg
   have hil := Wbnds inlen₂
   have etb : truncateu8 s_trail_byte₂ = trail_byte₁ := by
     have e : W64.to_uint s_trail_byte₂ = (s_trail_byte₂.toNat : ℤ) := rfl
     rw [W8.to_uint_eq, to_uint_truncateu8, htb]
     omega
-  refine ⟨⟨⟨rfl, hrate, by rw [hg], hptr_in, rfl, rfl⟩, ?_⟩, ?_⟩
+  refine ⟨⟨⟨hrate, by rw [hg], hptr_in, rfl, rfl⟩, ?_⟩, ?_⟩
   · rw [W64.uleE, size_memread _ _ _ hil.1, hrate]
   intro τ₁ τ₂ hF₁ hF₂ hI hc₁ hc₂
-  obtain ⟨-, -, -, -, -, -, ftb, -, -, fres, foutlen, -, -, -, -, -, -⟩ := hF₁
-  obtain ⟨fstb, -, -, -, fsout, -, -, fsoutlen, -, -, -, -, fmem⟩ := hF₂
   obtain ⟨hst, hrate', hm, hptr', -, houtlen⟩ := hI
   rw [W64.uleE, decide_eq_false_iff_not, hrate'] at hc₂
   refine ⟨⟨hrate', by omega, hptr'⟩, ?_⟩
-  intro r' g' hg' hr'
+  intro g' hg'
   refine ⟨⟨⟨?_, hrate', ?_, houtlen, ?_, ?_⟩, ?_⟩, ?_⟩
-  · rw [hr', W8.to_uintK, fstb, etb, ftb, hst, hm, hg']
+  · simp only [W8.to_uintK, hF₁, hF₂, etb, hst, hm, hg']
     rfl
-  · rw [fsout, fres]
+  · simp only [hF₁, hF₂]
     exact (add_zero _).symm
-  · rw [fsout, fsoutlen]
-    exact hptr_out
-  · rw [fres, stores8_nil, hg', fmem, hg]
+  · simpa only [hF₂] using hptr_out
+  · simp only [hF₁, hF₂, stores8_nil, hg', hg]
   · rw [W64.ultE, hrate', houtlen]
   rintro τ₁' τ₂' hF₁' hF₂' hI' hc₁' hc₂' r'' g'' hg'' ⟨-, hr''⟩
   obtain ⟨hst', hrate'', hsout', houtlen2', houtlen', hptr'', hmem'⟩ := hI'

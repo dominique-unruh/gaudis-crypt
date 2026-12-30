@@ -413,7 +413,9 @@ def solve (g : MVarId) (hook : BoundHook := fun _ => pure none) : MetaM Unit :=
     g.assign (← mkAppOptM ``Module.Declared.mk #[ty.getArg! 0, ty.getArg! 1, ty.getArg! 2,
       ty.getArg! 3, ← RestrictionSolver.disjoint G (ty.getArg! 3)])
     return
-  if ty.isAppOfArity ``HasSubset.Subset 4 then
+  -- Mathlib elaborates ⊆ on finite sets as LE.le. Footprint inequalities are handled below.
+  if ty.isAppOfArity ``HasSubset.Subset 4 ||
+      (ty.isAppOfArity ``LE.le 4 && RestrictionSolver.isVariableSet (ty.getArg! 0)) then
     g.assign (← RestrictionSolver.subset (ty.getArg! 2) (ty.getArg! 3))
     return
   let_expr LE.le _ _ L R := ty | throwError "fp_disjoint: not an inequality:{indentExpr ty}"

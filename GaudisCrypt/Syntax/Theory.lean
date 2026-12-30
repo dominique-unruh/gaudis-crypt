@@ -484,19 +484,21 @@ private theorem joinOpen (a b : List Char) (t c : String) (h : t = String.ofList
     is the enclosing theory's clone-name variable. -/
 private def joinPath? (e : Expr) (suffix : Option Expr) : Option (List Char × Expr) := do
   let refl (v : Expr) := mkApp2 (Lean.mkConst ``Eq.refl [Level.one]) (Lean.mkConst ``String) v
-  if let .lit (.strVal s) := e then
+  match e with
+  | .lit (.strVal s) =>
     guard suffix.isNone
     return (s.toList, refl e)
-  guard (e.isAppOfArity ``HAppend.hAppend 6 || e.isAppOfArity ``ClonePath.sub 2)
-  let .app (.app _ (.lit (.strVal a))) t := e | none
-  if suffix == some t then return (a.toList, refl e)
-  let (b, h) ← joinPath? t suffix
-  let xs := toExpr a.toList
-  let ys := toExpr b
-  let pf := match suffix with
-    | none => mkApp4 (Lean.mkConst ``joinClosed) xs ys t h
-    | some c => mkApp5 (Lean.mkConst ``joinOpen) xs ys t c h
-  return (a.toList ++ b, pf)
+  | .app (.app _ (.lit (.strVal a))) t =>
+    guard (e.isAppOfArity ``HAppend.hAppend 6 || e.isAppOfArity ``ClonePath.sub 2)
+    if suffix == some t then return (a.toList, refl e)
+    let (b, h) ← joinPath? t suffix
+    let xs := toExpr a.toList
+    let ys := toExpr b
+    let pf := match suffix with
+      | none => mkApp4 (Lean.mkConst ``joinClosed) xs ys t h
+      | some c => mkApp5 (Lean.mkConst ``joinOpen) xs ys t c h
+    return (a.toList ++ b, pf)
+  | _ => none
 
 /-- The instance `Lens.IsGlobalVar` of a clone's module variable `av` (an alias of the
 theory's, whose slot is named `p ++ cloneName`) at the clone's name: the literal `m` (key
@@ -666,7 +668,7 @@ def usedSectionVars (vars : Array Lean.Expr) (es : Array Lean.Expr) :
       let aboutPlain ← ts.anyM fun f => do
         return !(← f.getDecl).binderInfo.isInstImplicit
       if aboutPlain && ts.all (s.fvarSet.contains ·) then
-        s := { s with fvarSet := s.fvarSet.insert v.fvarId!, fvarIds := s.fvarIds.push v.fvarId! }
+        s := s.add v.fvarId!
         changed := true
   return vars.filter fun v => s.fvarSet.contains v.fvarId!
 

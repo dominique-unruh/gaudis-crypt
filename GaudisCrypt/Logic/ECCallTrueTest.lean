@@ -73,8 +73,8 @@ inst✝ : Module.Declared A ∅
 m : VariableAssignment
 ⊢ equiv[ ={allGlobals} ==>
       ={k, glob A} ∧
-        ∀ (r₁ : Bool) (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
-          r₁ = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ → r₁ = true → r₂ = true ]
+        ∀ (g₁ : VariableAssignment) (r₂ : Bool) (g₂ : VariableAssignment),
+          true = r₂ ∧ (glob A).get g₁ = (glob A).get g₂ → r₂ = true ]
       {
       var k : ℕ;
       k <- 1;

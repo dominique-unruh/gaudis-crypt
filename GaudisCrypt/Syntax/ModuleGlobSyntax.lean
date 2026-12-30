@@ -259,7 +259,7 @@ procedures it calls. -/
 partial def globalsUses (g : Lean.Expr) : UsesM Unit := do
   tick
   let g ← instantiateMVars g
-  if let some as := lastArgs? g ``Union.union 2 then
+  if let some as := lastArgs? g ``Max.max 2 then
     globalsUses as[0]!; return ← globalsUses as[1]!
   if let some as := lastArgs? g ``Insert.insert 2 then
     addVar as[0]!; return ← globalsUses as[1]!

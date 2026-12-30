@@ -76,7 +76,7 @@ def usedVars (vars : Array Expr) (es : Array Expr) : MetaM (Array Expr) := do
       unless d.binderInfo.isInstImplicit do continue
       let ts := collectFVars {} (← instantiateMVars d.type)
       if !ts.fvarSet.isEmpty && ts.fvarIds.all (s.fvarSet.contains ·) then
-        s := { s with fvarSet := s.fvarSet.insert v.fvarId!, fvarIds := s.fvarIds.push v.fvarId! }
+        s := s.add v.fvarId!
         changed := true
   return vars.filter fun v => s.fvarSet.contains v.fvarId!
 

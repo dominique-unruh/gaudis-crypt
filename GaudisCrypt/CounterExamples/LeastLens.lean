@@ -126,7 +126,7 @@ theorem no_least_lens : ¬ exists l : LensIn (bit × bit × bit),
   haveI : Fintype (LensIn.mk' upper_bound_1).content := inferInstanceAs (Fintype (bit × bit))
   haveI : Fintype l.content :=
     Fintype.ofInjective (fun x => z_ub.set x (0, 0)) (fun x₁ x₂ h => by
-      simpa [z_ub.set_get] using congr_arg z_ub.get h)
+      exact (z_ub.set_get _ x₁).symm.trans ((congr_arg z_ub.get h).trans (z_ub.set_get _ x₂)))
   haveI : Nonempty (bit × bit × bit) := ⟨(0, 0, 0)⟩
   have l_lt_4 : Fintype.card l.content < Fintype.card (LensIn.mk' upper_bound_1).content :=
     lens_lt_content_lt l (LensIn.mk' upper_bound_1) l_leq

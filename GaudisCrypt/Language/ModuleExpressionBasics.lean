@@ -949,7 +949,8 @@ private theorem reduce_of_not_terminating {m : ModuleExpression} (h : ¬Terminat
 theorem convertible_reduce {m : ModuleExpression} : convertible m (reduce m) := by
   by_cases h : Terminating m
   · exact convertible_of_multiStep (multiStepReduction_reduce h)
-  · rw [reduce_of_not_terminating h]; exact Set.Nonempty.some_mem _
+  · rw [reduce_of_not_terminating h]
+    exact Set.Nonempty.some_mem (s := {n | convertible m n}) ⟨m, Relation.EqvGen.refl m⟩
 
 /-- `reduce` is constant on a convertible class of non-terminating expressions.  (Not `private`:
     `ModuleExpression.lean` needs it for `reduce_idempotent`/`confluence`.) -/
