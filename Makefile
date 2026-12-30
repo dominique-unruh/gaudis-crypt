@@ -1,5 +1,5 @@
 
-.PHONY: update build clean
+.PHONY: update build test clean
 
 ELAN ?= elan
 LAKE ?= lake
@@ -16,6 +16,9 @@ update:
 
 build:
 	$(LAKE) build
+
+test:
+	$(LAKE) test
 
 # Publishes updated docs to server. Very slow!
 publish-docs : 

@@ -1,6 +1,6 @@
 import GaudisCrypt.Syntax.HoareSyntax
 -- for `#roundtrip`
-import GaudisCrypt.Syntax.ProgramSyntaxTest
+import tests.Syntax.ProgramSyntaxTest
 
 /-! # Tests for `HoareSyntax` -/
 

@@ -1,5 +1,5 @@
 import GaudisCrypt.Logic.ECSimAbstract
-import GaudisCrypt.Logic.ECProcInvTest
+import tests.Logic.ECProcInvTest
 
 /-!
 # Tests of `sim` through a call of a declared module (`Logic/ECSimAbstract.lean`)

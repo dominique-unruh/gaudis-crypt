@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Fill in / refresh the expected text of `#guard_msgs` golden tests.
 
-    scripts/update_golden.py GaudisCrypt/Logic/ECAutoTest.lean [...]
+    scripts/update_golden.py tests/Logic/ECAutoTest.lean [...]
 
 Runs `lake env lean --json FILE`; for every `#guard_msgs in` whose docstring does not match what
 Lean printed, the docstring is replaced by the printed text (Lean's mismatch message carries it).

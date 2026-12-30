@@ -23,7 +23,7 @@ All three are stated with equality of modules (normal forms), not with denotatio
 **How they relate.**  `FactorsThroughWithin → FactorsThrough → DependsOnlyOn`, always.  Back,
 given a *way back* `s : U → A` with `ext (s (ext X)) = ext X`: `DependsOnlyOn → FactorsThrough`,
 and `→ FactorsThroughWithin` if `s` touches no more than `D`.  Without a way back the converse is
-false (`Logic/DependsOnlyOnTest.lean`: an `ext` that wraps its argument, an oracle type without a
+false (`tests/Logic/DependsOnlyOnTest.lean`: an `ext` that wraps its argument, an oracle type without a
 module).  For an `ext` that keeps a part of the oracle the way back fills the dropped part with
 any module `d` (`Module.withFst`, `Module.withSnd`, `Module.constF`).
 

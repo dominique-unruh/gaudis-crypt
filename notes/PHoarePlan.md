@@ -88,7 +88,7 @@ its own, once adversaries calling oracle holes are in use.
   * `Logic/PHoareWp.lean`: `phoare_inline n`, `phoare_split k`, `phoare_wp k`, `phoare_skip`;
     `HoareWp.simpGoalArg` (generalized `simpReads`).
   * First proof: `phoare[ FairCoin.flip : True ==> §res = true ] = (1 / 2)` in 5 tactic lines
-    (`Logic/PHoareWpTest.lean`).
+    (`tests/Logic/PHoareWpTest.lean`).
 
 * 2026-10-22 — **Milestone 1 done** (`Examples/Pedersen/HidingPHoare.lean`).
   * Expectation algebra in `Logic/PHoare.lean`: `Procedure.ewp_add`/`_const_mul`/`_finset_sum`/
@@ -119,7 +119,7 @@ its own, once adversaries calling oracle holes are in use.
     `reduceProcedureConst` (the inliner's module evaluation, run at default transparency) puts
     both the goal's and the spec's expectations in the constant form; `phoare_call` leaves the
     spec's procedure alone, so it still unifies with the call statement.
-  * Tests (`Logic/PHoareWpTest.lean`): a relay game proved from `flip_half` without inlining the
+  * Tests (`tests/Logic/PHoareWpTest.lean`): a relay game proved from `flip_half` without inlining the
     coin (`=`), the same with an abstract coin known by an upper bound (`≤`), and two flips
     `= 1/4` via `phoare_simp [flip_half]`.
 

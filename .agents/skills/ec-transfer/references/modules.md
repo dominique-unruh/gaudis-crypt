@@ -104,6 +104,6 @@ At a concrete application, prove the property. For example, `ec_depends [Check.r
 
 - Remove the access hypothesis in a scratch example. Both oracle obligations should return. Add it on a sibling entry point and check the same thing.
 - Pick initializers that update different counters while the permitted queries agree. Check that the proof uses only the permitted query. Try a concrete callback that uses the forbidden initializer and check that the proposed dependency proof fails.
-- Test a wrapper that ignores its argument. An oracle writing an excluded counter must fail the call check. Verify the empty specialization as well. See `ECCallsTest.lean` and `ECModuleBindersTest.lean`.
+- Test a wrapper that ignores its argument. An oracle writing an excluded counter must fail the call check. Verify the empty specialization as well. See `tests/Logic/ECCallsTest.lean` and `tests/Logic/ECModuleBindersTest.lean`.
 - Keep a positive and a negative check for a singleton region. A module with a different set of globals must fail the equality test.
-- Compare `GaudisCrypt/Logic/ECProcInvTest.lean`, `ECModuleTacticsTest.lean` and `ECTransTest.lean`. The examples in `SHA3/Sponge.lean` and `SHA3/SHA3Indiff.lean` show both the abstract promise and its concrete discharge.
+- Compare `tests/Logic/ECProcInvTest.lean`, `tests/Logic/ECModuleTacticsTest.lean` and `tests/Logic/ECTransTest.lean`. The examples in `SHA3/Sponge.lean` and `SHA3/SHA3Indiff.lean` show both the abstract promise and its concrete discharge.

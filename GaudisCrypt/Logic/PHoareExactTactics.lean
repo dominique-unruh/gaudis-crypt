@@ -23,7 +23,7 @@ The rules of `Logic/PHoareExact.lean` as EasyCrypt writes them, on a goal
 * `phoare_conseq H` — from a judgment `H` about the same statement: goals `pre`, `bound`
   (closed when trivial).
 
-Tests: `Logic/PHoareExactTest.lean`.
+Tests: `tests/Logic/PHoareExactTest.lean`.
 -/
 
 namespace GaudisCrypt

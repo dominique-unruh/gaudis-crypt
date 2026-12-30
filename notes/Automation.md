@@ -89,12 +89,12 @@ exercise the lower-level operations directly.
 
 ```sh
 python3 scripts/check_tactics.py
-lake build GaudisCrypt.Logic.ECAutoTest GaudisCrypt.Logic.ECAutoDispatchTest \
-  GaudisCrypt.Logic.ReadNormTest GaudisCrypt.Logic.ECProgressTest \
-  GaudisCrypt.Logic.PHoareRndTest
+lake build tests.Logic.ECAutoTest tests.Logic.ECAutoDispatchTest \
+  tests.Logic.ReadNormTest tests.Logic.ECProgressTest \
+  tests.Logic.PHoareRndTest
 ```
 
-The [dispatch tests](../GaudisCrypt/Logic/ECAutoDispatchTest.lean) reject the
+The [dispatch tests](../tests/Logic/ECAutoDispatchTest.lean) reject the
 retired generic command, wrong judgments and opaque state predicates.
 They exercise events, expectations, conditional sampling and fixed memories.
-Use `lake build +GaudisCrypt` for the integrated examples.
+Use `lake test` for all tests and `lake build +GaudisCrypt` for the integrated examples.

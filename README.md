@@ -5,8 +5,8 @@ We are developing a framework for cryptographic proofs in Lean.
 ## Build
 
 With elan installed, run `lake exe cache get` and `lake build`. The project
-uses Lean, Mathlib and doc-gen4 v4.37.1. The default build includes the framework,
-the tactic tests and examples such as BR93, Pedersen and Jasmin.
+uses Lean, Mathlib and doc-gen4 v4.37.1. The default build includes the framework
+and examples such as BR93, Pedersen and Jasmin. Run the tests in `tests/` with `lake test`.
 
 The [SHA-3 development](https://github.com/dfirsov/fm-sha3) builds as a separate
 Lean package with a pinned Gaudí dependency. It includes the EasyCrypt port

@@ -84,7 +84,7 @@ callee.  `equiv_call h` tries `h` as written (the program calls the alias as `h`
 rewritten (`PRHLWp.unfoldAliasesIn`: the aliases' `X.f.apply_simp`, and for a module made of
 aliases only its `X.apply_simp` and the accessors' `mk_simp`).  A *call* of an alias is a call of
 the aliased procedure: `stmt_inline*` rewrites it so (`ECProc.aliasNorm`), and `sim` compares two
-aliases of the same procedure as equal.  Golden tests in `Logic/ECCallsTest.lean`.
+aliases of the same procedure as equal.  Golden tests in `tests/Logic/ECCallsTest.lean`.
 
 ## Checked on the real case (scratch, not committed)
 

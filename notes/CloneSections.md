@@ -3,7 +3,7 @@
 Started 2026-11-28 from Dominique's plan.  An experiment next to the existing `clone` (which is
 unchanged): a theory marked with `theory_params` is cloned by the new path, every other
 namespace by the old one.  Code: `GaudisCrypt/Syntax/Theory.lean`, `TheoryRegistry.lean`,
-`ClonePath.lean`; golden test `GaudisCrypt/Syntax/TheoryTest.lean`.
+`ClonePath.lean`; golden test `tests/Syntax/TheoryTest.lean`.
 
 ## The plan
 
@@ -138,7 +138,7 @@ binders where the user wrote it; the Lean parameters of the `module` command tha
 and implicit application, the printer and the module paths' arity all read that record.  How:
 a command elaborator on `declaration` that runs Lean's and then records the new constants; what
 `clone` declares inside a theory is recorded with the variables it took.  BR93's `A_CPA` has its
-`A` back; `Syntax/TheoryTest.lean` (`R`) has both cases (a section variable introduced later, a
+`A` back; `tests/Syntax/TheoryTest.lean` (`R`) has both cases (a section variable introduced later, a
 parameter shadowing one in scope).
 
 ## SHA-3 conversion survey (2026-11-29)
@@ -397,7 +397,7 @@ class of the group examples; its operators feed notation, `g ^ x`, found by inst
 typeclass in Lean's own sense), OTP, WhileSampling, HashedElGamal's own parameters.
 
 **The old `clone` is gone** (2026-11-30).  `Syntax/Clone.lean` keeps the command's syntax and two
-helpers; its tests (`Syntax/CloneTest.lean`, `Logic/ECProcViewsTest.lean`) are on cloneable
+helpers; its tests (`tests/Syntax/CloneTest.lean`, `tests/Logic/ECProcViewsTest.lean`) are on cloneable
 theories.  A `clone` of a namespace without `theory_params` is an error that says so.
 
 ## Conversion step 3: `IRO`, with `BIRO`, `BIRO2` as clones (2026-11-30)
@@ -636,7 +636,7 @@ before.  (EC always leaves that goal for a concrete procedure; our call rule clo
 procedure by its footprint.  That deviation is older than this change; it no longer depends on
 the spelling.)
 
-Tests: `Logic/CalleeNormTest.lean` (the comparison itself; `equiv_call` and `sim` over the three
+Tests: `tests/Logic/CalleeNormTest.lean` (the comparison itself; `equiv_call` and `sim` over the three
 spellings; `RO_LRO_D` on a coerced module, which fails with the old rule).
 
 Not done: the SmartCounter files still write `F.RO.asRO` where EC has `F.RO` (`G3(F.RO)`); the
@@ -710,7 +710,7 @@ procedure constant (`Perm.Perm.f`), equal to the accessor by a lemma only: `phoa
 no longer met its call, and `p_ll` no longer fit `Pr_restr`'s hypothesis.  `clone export`
 therefore does not export the procedures of an exported module: `X.f` stays field notation.
 (`Lib/EC/PRP.lean` states `f_ll` on the accessor for the same reason.)  Test:
-`Logic/CalleeNormTest.lean`, `Exported`.
+`tests/Logic/CalleeNormTest.lean`, `Exported`.
 
 **`glob` of a clone's module.**  `glob M` of a concrete module is its variables
 (`ECGlob.moduleVars`: the `M.x` its code mentions).  For an alias the lookup found none, and

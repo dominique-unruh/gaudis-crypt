@@ -144,7 +144,7 @@ lemmas.
 
 ## Plan
 
-1. **Golden test (`Syntax/CloneTest.lean`):** a theory with two module types, a
+1. **Golden test (`tests/Syntax/CloneTest.lean`):** a theory with two module types, a
    `module_subtype` and a `module_var`, cloned twice in one file at different types, and twice
    at the same types with different operators.  Check record notation, the coercions, aliased
    lemmas, and that the two clones' variables are disjoint.

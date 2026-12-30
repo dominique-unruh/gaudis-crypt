@@ -19,7 +19,7 @@ For a single theory used by many clients prefer the repository's `GaudisCrypt.Sy
 
 ## Build a cloneable theory
 
-A complete small example is in [OracleAccess.lean](OracleAccess.lean). For type parameters as well as operator parameters, the following pattern follows `GaudisCrypt/Syntax/TheoryTest.lean`.
+A complete small example is in [OracleAccess.lean](OracleAccess.lean). For type parameters as well as operator parameters, the following pattern follows `tests/Syntax/TheoryTest.lean`.
 
 ```lean
 import GaudisCrypt.Syntax.Theory

@@ -13,7 +13,7 @@ section's instances too.  With the theory's operators in a class whose types are
 where the variable is used alone (`RO.m`, `§RO.m`), as EC's `RO.m` is used.  (`global_var` takes
 only the section variables its type mentions, so there the types would stay undetermined.)
 The type may depend on the theory's operators (`module_var I.qs : List rand` with
-`rand := BitWord.word l`, `l` an operator; `Syntax/ModuleVarTest.lean`).
+`rand := BitWord.word l`, `l` an operator; `tests/Syntax/ModuleVarTest.lean`).
 
 The name's key proof is a theorem of its own, `RO.m.key_eq : k = VariableName.encode "N.RO.m"`,
 proven once here.  With the proof `rfl` (as `VariableName.mk` makes it), every use of the

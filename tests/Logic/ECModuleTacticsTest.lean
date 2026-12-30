@@ -1,5 +1,5 @@
 import GaudisCrypt.Logic.ECModuleAgreement
-import GaudisCrypt.Logic.ECModuleBindersTest
+import tests.Logic.ECModuleBindersTest
 import GaudisCrypt.Syntax.PrSyntax
 
 /-! Tests for module instantiation and probability rewrites. -/

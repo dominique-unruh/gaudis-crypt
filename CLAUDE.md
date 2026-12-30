@@ -18,7 +18,9 @@ The Metatheory-Unruh experiment is archived under `notes/Attic`.
 
 ## Build / develop
 
-- `lake build` — build everything (or `make build`).
+- `lake build` — build everything except the tests (or `make build`).
+- `lake test` — build all tests in `tests/` (or `make test`). Single test:
+  `lake build tests.Logic.ByPrTest`.
 - `lake build GaudisCrypt.Logic.PRHL.Core` — build a single module. Use the
   dotted module path matching the file path under the repo root. Prefer this
   for fast iteration over a full `lake build`.
@@ -29,9 +31,10 @@ The Metatheory-Unruh experiment is archived under `notes/Attic`.
   comes from cache instead of compiling from source.
 - `lake clean` / `make clean`.
 
-There is no test suite and no separate lint step — correctness *is* the build
-(a green `lake build` means all proofs check). `lakefile.toml` enables mathlib's
-standard linter set via `weak.linter.mathlibStandardSet`.
+There is no separate lint step — correctness *is* the build (a green `lake build`
+means all proofs check). The tests are Lean files too (`#guard_msgs`, `example`), so they
+pass iff they build. Run `lake test` as well after changing syntax or
+tactics, and before pushing. `lakefile.toml` enables mathlib's standard linter set via `weak.linter.mathlibStandardSet`.
 
 ### Lean LSP tooling (MCP)
 
@@ -74,11 +77,15 @@ printable twin `§`, `CurrentState`/`Evaluatable`/`eval`), `ProgramSyntax.lean` 
 Statements and procedures also **print** in that surface syntax (delaborators at the end of
 `ProgramSyntax.lean`), round-trip faithfully: what is printed parses back to the same term.
 `$x` cannot be printed (it is a Lean antiquotation node, unformattable inside infix
-operators), so variable reads print as `§x`. `ProgramSyntaxTest.lean` has a `#roundtrip`
-command that prints, re-parses, re-elaborates and checks defeq; use it for new syntax.
+operators), so variable reads print as `§x`. `tests/Syntax/ProgramSyntaxTest.lean` has a
+`#roundtrip` command that prints, re-parses, re-elaborates and checks defeq; use it for new syntax.
 
-Each file `X.lean` here and in `Language/` may have a sibling `XTest.lean` holding its
-demos and smoke tests; those are imported from `GaudisCrypt.lean`, not from `Syntax.lean`.
+### `tests/` — tests
+
+Demos, smoke tests and golden tests of `GaudisCrypt/<Dir>/X.lean` are in
+`tests/<Dir>/XTest.lean` (`Language`, `Logic`, `Syntax`), a separate `lean_lib`
+`GaudisCryptTests` that `GaudisCrypt` must not import. New files there are picked up
+automatically. `Lib/EC/WhileSamplingFixedTest.lean` is an EasyCrypt theory, not a test.
 
 ### The range framework (state-footprint analysis)
 

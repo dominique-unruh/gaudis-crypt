@@ -1,6 +1,6 @@
 import GaudisCrypt.Syntax.PrSyntax
 -- for `#roundtrip`
-import GaudisCrypt.Syntax.ProgramSyntaxTest
+import tests.Syntax.ProgramSyntaxTest
 
 /-! # Tests for `ModuleApplicationSyntax` -/
 

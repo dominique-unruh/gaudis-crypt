@@ -43,7 +43,7 @@ judgment), instead of one implementation per pair; plus tactics that dispatch on
   (`split`/`skip` are Lean tactics, and an `inline` keyword would break `@[inline]`); the
   prefixed tactics stay.
 * Regression test: every hoare/phoare proof in the repository, plus `stmt_*` tests on both
-  judgments in `Logic/PHoareWpTest.lean`.
+  judgments in `tests/Logic/PHoareWpTest.lean`.
 
 ## Step 2 (wp)
 

@@ -1,7 +1,7 @@
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.PRHLSyntax
 -- for `#roundtrip`
-import GaudisCrypt.Syntax.ProgramSyntaxTest
+import tests.Syntax.ProgramSyntaxTest
 
 /-! Smoke tests for `equiv[ … ]` (`Syntax/PRHLSyntax.lean`). -/
 

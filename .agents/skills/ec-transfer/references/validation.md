@@ -30,11 +30,11 @@ For a long proof, isolate the first failing branch. Retain the same hypotheses, 
 Run the framework checks from the Gaudí repository.
 
 ```sh
-lake build GaudisCrypt.Logic.ECModuleTacticsTest GaudisCrypt.Logic.ECProcInvTest \
-  GaudisCrypt.Logic.ECTransTest GaudisCrypt.Examples.BR93 GaudisCrypt.Examples.Pedersen
+lake build tests.Logic.ECModuleTacticsTest tests.Logic.ECProcInvTest \
+  tests.Logic.ECTransTest GaudisCrypt.Examples.BR93 GaudisCrypt.Examples.Pedersen
 ```
 
-When a tactic changes, include unaffected callers and both successful and failing cases. Tests using `#guard_msgs` may intentionally expose incomplete goals. Inspect changed output before updating an expectation. For shared automation, check all relevant tests and the whole example set. For the SHA-3 port, run the following in [fm-sha3](https://github.com/dfirsov/fm-sha3). Its manifest pins Gaudí. When testing a framework change, check that the dependency points to the revision under test.
+When a tactic changes, include unaffected callers and both successful and failing cases. Tests using `#guard_msgs` may intentionally expose incomplete goals. Inspect changed output before updating an expectation. For shared automation, run all tests with `lake test` and build the whole example set with `lake build` (which does not include the tests). For the SHA-3 port, run the following in [fm-sha3](https://github.com/dfirsov/fm-sha3). Its manifest pins Gaudí. When testing a framework change, check that the dependency points to the revision under test.
 
 ```sh
 lake build SHA3.MainTheorem SHA3.SHA3Security SHA3.SHA3OSecurity
