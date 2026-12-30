@@ -366,7 +366,7 @@ section
 -- EC declares Game1, Game2 and OWr after A. Both A and the extra state Z must
 -- avoid the game variables, including those local to EC's section.
 noncomputable abbrev gameVars : Finset VariableName := by
-  ec_region LRO, Log, Game1, Game2, OWr
+  ec_region LRO.m, Log.qs, Game1.r, Game2.r, OWr.x
 
 variable (A : Adv) [Module.Declared A gameVars]
 variable (Z : Module.Varset) [Module.Declared Z gameVars]
@@ -509,7 +509,7 @@ theorem pr_Game2 (m : VariableAssignment) : Pr[ Game2(A).main () @ &m : §res ] 
   phoare_auto
   smt_close [dkeys_ll, drand_ll, dptxt_ll, mu_pred1, dbool1E_mu1, pred1E]
 
-theorem OW_OWr (m : VariableAssignment) : ∀ (I <: Inverter {-OWr}),
+theorem OW_OWr (m : VariableAssignment) : ∀ (I <: Inverter {-OWr.x}),
     Pr[ OW(I).main () @ &m : §res ] = Pr[ OWr(I).main () @ &m : §res ] := by
   -- EC: by byequiv=> //=; sim.
   --     (`sim` would keep all globals equal, and `OWr.x` is written on the right only: the
@@ -793,7 +793,7 @@ section
 
 -- (GAP 11: EC's `{-LRO, -I}`, and the variables of the clone `Instance`, which EC makes after
 -- this declaration)
-declare module A <: Adv {-LRO, -I, -Log, -Game1, -Game2, -OWr}
+declare module A <: Adv {-LRO.m, -I.qs, -Instance.gameVars}
 
 variable (A_a1_ll : ∀ (O <: POracle {-A}), islossless O.o → islossless A(O).a1)
   (A_a2_ll : ∀ (O <: POracle {-A}), islossless O.o → islossless A(O).a2)

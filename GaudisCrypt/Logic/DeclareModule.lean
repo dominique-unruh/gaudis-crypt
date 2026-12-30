@@ -277,38 +277,30 @@ def globalVarsOf (env : Environment) (roots : Array Name) (cap : Nat := 20000) :
 
 open Elab Term in
 /-- The restriction `{-X₁, …, -Xₖ}` as a set of variable names, resolved in the current context,
-as `declare module` resolves it: a region (a local of type `Finset VariableName`) itself;
-a module (a local or a definition) its globals,
-`globalsOfModule X`; a global variable `x` itself, `{x.var}`.  A definition that is neither (a
-procedure, …): the global variables its code mentions. -/
+as `declare module` resolves it. Use the elaborated type, including the surrounding
+theory's parameters. A region names itself, a global variable names its slot and
+a module names its globals. Never infer a restriction from a definition's body. -/
 def restrictionTerm (xs : Array Ident) : Elab.Term.TermElabM (TSyntax `term) := do
   let mut out : Array (TSyntax `term) := #[]
   for x in xs do
-    if let some d := (← getLCtx).findFromUserName? x.getId then
-      if (← whnfR (← instantiateMVars d.type)).isAppOf ``Finset then
-        out := out.push x
-      else
-        out := out.push (← `(globalsOfModule $x))
-      continue
-    let c ← Elab.realizeGlobalConstNoOverloadWithInfo x
-    let env ← getEnv
-    if isGlobalVar env c then
-      -- its `x.var`, or (an alias of a clone's variable) the name its instance gives
-      let v : TSyntax `term ← if env.contains (c ++ `var) then pure ⟨(mkCIdent (c ++ `var)).raw⟩
-        else `(Lens.globalVarName $(mkCIdent c))
-      out := out.push (← `((Singleton.singleton $v : Finset VariableName)))
-      continue
-    let ci ← getConstInfo c
-    if (← synthInstance? (mkApp (mkConst ``IsModule) ci.type)).isSome then
-      out := out.push (← `(globalsOfModule $(mkCIdent c)))
-      continue
-    let vars := globalVarsOf env #[c]
-    if vars.isEmpty then
-      logWarningAt x m!"`{c}` mentions no global variable: the restriction `-{x}` is empty"
-    for v in vars do
-      let n : TSyntax `term ← if env.contains (v ++ `var) then pure ⟨(mkCIdent (v ++ `var)).raw⟩
-        else `(Lens.globalVarName $(mkCIdent v))
-      out := out.push (← `((Singleton.singleton $n : Finset VariableName)))
+    if ((← getLCtx).findFromUserName? x.getId).isNone then
+      let c ← Elab.realizeGlobalConstNoOverloadWithInfo x
+      let env ← getEnv
+      if isGlobalVar env c && env.contains (c ++ `var) then
+        let v := mkCIdent (c ++ `var)
+        out := out.push (← `((Singleton.singleton $v : Finset VariableName)))
+        continue
+    let ty ← withoutModifyingState do
+      let e ← elabTerm x none
+      whnfR (← instantiateMVars (← inferType e))
+    if ty.isAppOf ``Finset then
+      out := out.push (← `(($x : Finset VariableName)))
+    else if ty.isAppOf ``Lens then
+      out := out.push (← `((Singleton.singleton (Lens.globalVarName $x) : Finset VariableName)))
+    else if ty.isForall then
+      throwErrorAt x "restriction `-{x}` needs a module value, global variable or region. Name the slots or a region explicitly."
+    else
+      out := out.push (← `(globalsOfModule $x))
   match out.toList with
   | [] => `((∅ : Finset VariableName))
   | j :: js => js.foldlM (fun acc t => `($acc ∪ $t)) j

@@ -15,7 +15,16 @@ moduletype Oracle {
 -- lives outside both Examples and Lib. Dropping it would give an empty restriction.
 section
 open GaudisCrypt.ECModuleBindersTest
-declare module D <: Oracle {-Twice}
+run_meta do
+  unless DeclareModule.globalVarsOf (← Lean.getEnv) #[``Twice] == #[``seen] do
+    throwError "expected Twice to reach seen through Observe"
+
+/-- error: restriction `-Twice` needs a module value, global variable or region. Name the slots or a region explicitly. -/
+#guard_msgs in
+declare module Bad <: Oracle {-Twice}
+
+noncomputable abbrev seenRegion : Finset VariableName := by ec_region seen
+declare module D <: Oracle {-seenRegion}
 
 example : Module.Declared D {seen.var} := by assumption
 end
