@@ -2,9 +2,10 @@ import GaudisCrypt.Logic.ECConseqHoare
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECProc
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Syntax.Syntax
 
-/-! Tests of `equiv_conseq (: P ==> Q) _ (: P₂ ==> Q₂)` and `equiv_conseq_pre H`
+/-! Tests of statement and procedure consequence with unary Hoare specifications
 (`Logic/ECConseqHoare.lean`). -/
 
 namespace GaudisCrypt.ECConseqHoareTest
@@ -123,5 +124,28 @@ example : equiv[ ={x} ==> ={x} ] {
       x <- §x + 1;
     } := by
   equiv_conseq (: ={x} ==> ={x}) _ (: True ==> §x{1} = 1)
+
+-- Both triples start from the original precondition. The final implication also needs
+-- the frame for x, which neither of the two intermediate postconditions mentions.
+example (k : ℕ) : hoare[ §x = k ==> §y + §z = §x + 1 ] {
+    var x : ℕ, y : ℕ, z : ℕ;
+    y <- §x;
+    z <- 1;
+  } := by
+  hoare_conseq (: _ ==> §y = k) (: _ ==> §z = 1)
+  case post => ec_close
+  · hoare_auto
+  · hoare_auto
+
+-- The two procedures may have different arguments, return types and unary preconditions.
+example {s t : ProcedureSignature} {p : Procedure s} {q : Procedure t}
+    {A : s.ParamType → VariableAssignment → t.ParamType → VariableAssignment → Prop}
+    {B : s.ret → VariableAssignment → t.ret → VariableAssignment → Prop}
+    {P : s.ParamType → VariableAssignment → Prop} {Q : s.ret → VariableAssignment → Prop}
+    {R : t.ParamType → VariableAssignment → Prop} {S : t.ret → VariableAssignment → Prop}
+    (h : prhlProc A p q B) (hp : hoareProc P p Q) (hq : hoareProc R q S) :
+    prhlProc (fun a g b f => (A a g b f ∧ P a g) ∧ R b f) p q
+      (fun r g v f => (B r g v f ∧ Q r g) ∧ S v f) :=
+  prhlProc_and_hoare_right (prhlProc_and_hoare_left h hp) hq
 
 end GaudisCrypt.ECConseqHoareTest

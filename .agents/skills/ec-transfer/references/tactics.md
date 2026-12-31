@@ -24,7 +24,7 @@ Most tactics live under `GaudisCrypt.Logic`. Start with the imports of a small w
 | Area | Modules under `GaudisCrypt.Logic` |
 | --- | --- |
 | Declarations, restrictions and wrappers | `DeclareModule`, `ECModuleBinders`, `ECModuleTactics`, `ECModuleAgreement` |
-| Probability judgments and procedure bodies | `PrTactics`, `ByPr`, `ByPrEquiv`, `ECProc`, `ECProcInv` |
+| Probability judgments and procedure bodies | `PrTactics`, `PHoare`, `ByPr`, `ByPrEquiv`, `ECProc`, `ECProcInv` |
 | Sequential code | `PRHLWp`, `ECSp`, `ECInline`, `ECInlineParams`, `ECIf`, `ECSeq`, `ECSeqHoare`, `StmtSwap`, `StmtSwapCall` |
 | Calls | `CallSpec`, `ECCallEquiv`, `ECCallAbstract`, `ECCallUpto`, `ECCallFrame`, `ECCallOneSided`, `ECHoareCallOracles` |
 | Logical parameters of calls | `ECEcall`, `ECEcallEquiv`, `ECEcallOneSided` |
@@ -41,6 +41,8 @@ For notation inspect `GaudisCrypt.Syntax` modules `Syntax`, `Theory`, `ModuleVar
 | Source intent | Lean form | Use when |
 | --- | --- | --- |
 | `byequiv` | `byequiv` or `byequiv (_ : P ==> Q)` | Compare two runs, checking the initial condition and the implication between events |
+| `byequiv : (bad)` | `byequiv` on an absolute difference bounded by the right run's bad probability | Use a shared signature, input and initial memory. Prove agreement on bad and equivalence of the events outside bad |
+| `Pr[mu_split B]` | `rw [Procedure.toReal_Pr_split p a m E B]` | Partition the event by a predicate on the return value and final memory |
 | Apply an equivalence | `byequiv (H)` | A procedure lemma already matches both games |
 | `byphoare` | `byphoare (: P ==> _)` or `byphoare (H)` | Turn a probability claim into a unary bound |
 | `bypr` | `bypr` | Reduce a probabilistic Hoare judgment to probabilities at initial inputs and memories |
@@ -89,6 +91,8 @@ EC-style positions group resets from inlining with the next statement. Check the
 | `conseq` | `equiv_conseq (: P ==> Q)`, `hoare_conseq (: P ==> Q)` | Use `_` to keep a condition |
 | `conseq H` | `equiv_conseq H`, `equiv_conseq_pre H`, `equiv_conseq_frame H` | Choose ordinary consequence, retention of the precondition or the frame |
 | `conseq />` | `equiv_conseq />`, `hoare_conseq />` | Simplify the postcondition using preserved facts |
+| Two Hoare postconditions | `hoare_conseq (: _ ==> Q) (: _ ==> R)` | Use both facts in `post`, then prove each triple from the same precondition |
+| Unary fact about a procedure | `prhlProc_and_hoare_left h hp` or `prhlProc_and_hoare_right h hq` | Add a Hoare precondition and guarantee on the corresponding side of a procedure equivalence |
 | Auxiliary unary property | `equiv_conseq (: P ==> Q) _ (: P₂ ==> Q₂)` | Prove the right program's own Hoare specification |
 | `exists* e{1}, f{2}` | `equiv_exists* §e{1}, §f{2}` then `intro a b` | Retain intermediate values |
 | `elim* => a b` | `equiv_elim* => a b`, `hoare_elim* => a` | Eliminate existentials after `sp` |
