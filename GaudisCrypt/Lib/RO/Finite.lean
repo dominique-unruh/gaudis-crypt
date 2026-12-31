@@ -38,7 +38,7 @@ clone import GaudisCrypt.EC.ROM as R with
 
 open R.Lazy
 
--- The sampling schedule of Lib/RO/Basic.lean.
+-- Draw only on a cache miss.
 module Miss : Oracle {
   proc init = LRO.init;
   proc o (x : X) : Y {

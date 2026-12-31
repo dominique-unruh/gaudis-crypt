@@ -122,17 +122,13 @@ Two further relational calculi live directly in `Logic/`:
 `TransferBy.lean` (the generic "sliding coupling" `transferBy`, instantiated
 by the RO library).
 
-### `GaudisCrypt/Lib/RO/` — random-oracle library (main application)
+### `GaudisCrypt/Lib/RO/` — random-oracle library
 
-Lazy-vs-eager random-oracle indistinguishability and downstream games. The
-framework lets the adversary's *only* assumption be a single structural fact —
-its footprint is disjoint from the oracle's state — from which the commutativity
-"axioms" become theorems. `Basic.lean` has the RO primitives (`lazy_query`,
-`random_oracle_query`, `convert`, …); `ROEquiv.lean`/`TransferConvert.lean`/
-`OracleLoop.lean` build the lazy = eager equivalence (on the generic `transferBy`
-calculus in `Logic/TransferBy.lean`); `OneWayness*`,
-`CollisionResistance`, `Switching`, `QueryHit` are concrete games.
-`Lib/Enc/HashedOTP.lean` is an encryption example.
+`Finite.lean` proves equivalence of the sampling schedules. `Games.lean`
+provides the shared rounds, challenge programming and birthday bound.
+`CollisionResistance.lean`, `OneWayness.lean`, `Switching.lean` and
+`Lib/Enc/HashedOTP.lean` are cloneable games. See `GaudisCrypt/Lib/README.md`
+for bounds, assumptions and example clients.
 
 ### `GaudisCrypt/CounterExamples/`
 
@@ -147,13 +143,8 @@ whose least upper bound doesn't exist as a lens). Not used elsewhere.
 - **`RENAME.md`** tracks in-progress renamings (e.g. `Program` → `Denotation`).
   Check it before introducing names in the
   range framework so you match the intended direction.
-- **Per-game pattern**: `notes/RO/PerGamePattern.md` documents how to add a new
-  cryptographic game. Framework-level and game-level variables
-  (`random_oracle_state`, `claim_x`, …) are global variables declared with
-  `global_var x : T` (`Language/Variables.lean`): the slot `⟨"<full name of x>", T⟩`
-  in the globals, disjoint from every other `global_var` by instance search
-  (no axioms). Game-level adversaries are `variable` section parameters so
-  theorems apply to *any* RO-disjoint adversary.
+- **Per-game pattern**. See `notes/RO/PerGamePattern.md` for `module_var`,
+  declared adversaries, explicit restrictions and examples of game proofs.
 - `Test.lean` / `Test2.lean` are untracked scratch files, not part of the build.
 
 ### Name spaces, file names, naming convention

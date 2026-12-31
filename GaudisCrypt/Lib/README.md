@@ -4,7 +4,7 @@ The [EC theories](EC) provide the data types, distributions, modules and
 proofs used by EasyCrypt ports. [Jasmin](Jasmin) supplies the word, array
 and memory models for implementation proofs. For random-oracle games, use
 `import GaudisCrypt.Lib.RO`. For hashed encryption, use
-`import GaudisCrypt.Lib.Enc.OTP`.
+`import GaudisCrypt.Lib.Enc.HashedOTP`.
 
 ## Choosing a random-oracle theory
 
@@ -15,10 +15,10 @@ decidable equality. The pad uses addition in a commutative group on `Y`.
 | Theory | Main theorems | Result |
 | --- | --- | --- |
 | [RO.Finite](RO/Finite.lean) | `cache_equiv`, `eq_eager_sampling` | Equal acceptance probabilities with sampling on a miss, sampling on every call, or sampling the whole table at initialization |
-| [RO.Games](RO/Games.lean) | `cr_lazy_bound`, `cr_eager_bound` | Collision probability at most `(q + 2)(q + 1) / (2 · card Y)` |
-| [RO.Preimage](RO/Preimage.lean) | `ow_lazy_bound`, `ow_eager_bound` | Preimage probability at most `(q + 1) / card Y + (q + 1) / card X` |
-| [RO.Switch](RO/Switch.lean) | `switch_bound` | Absolute difference at most `q(q − 1) / (2 · card Y)` for the two capped oracles |
-| [Enc.OTP](Enc/OTP.lean) | `enc_ind_secure`, `enc_eager_secure` | For any two messages, the first acceptance probability is at most the second plus `q / card X` |
+| [RO.CollisionResistance](RO/CollisionResistance.lean) | `cr_lazy_bound`, `cr_eager_bound` | Collision probability at most `(q + 2)(q + 1) / (2 · card Y)` |
+| [RO.OneWayness](RO/OneWayness.lean) | `ow_lazy_bound`, `ow_eager_bound` | Preimage probability at most `(q + 1) / card Y + (q + 1) / card X` |
+| [RO.Switching](RO/Switching.lean) | `switch_bound` | Absolute difference at most `q(q − 1) / (2 · card Y)` for the two capped oracles |
+| [Enc.HashedOTP](Enc/HashedOTP.lean) | `enc_ind_secure`, `enc_eager_secure` | For any two messages, the first acceptance probability is at most the second plus `q / card X` |
 
 For example, the following instantiation gives each module variable its own
 name under `P`. The two types can have different cardinalities.
@@ -27,7 +27,7 @@ name under `P`. The two types can have different cardinalities.
 import GaudisCrypt.Lib.RO
 open GaudisCrypt GaudisCrypt.EC
 
-clone GaudisCrypt.Lib.RO.Preimage as P with type X <- Bool, type Y <- Fin 3
+clone GaudisCrypt.Lib.RO.OneWayness as P with type X <- Bool, type Y <- Fin 3
 open P P.G P.G.H P.G.H.R
 ```
 
@@ -65,15 +65,26 @@ Restrictions on the private variables are explicit. Lazy games exclude the
 table `LRO.m`. The eager comparison also excludes both auxiliary tables of
 the programmable oracle, grouped with `LRO.m` in `tables`. Collision,
 preimage and switching use `Limited.count`. Preimage protects `Key.secret`
-and a copy of the initial target in `Target.value`. The pad protects
+and an independent target in `Target.value`. The pad protects
 `Key.secret` and `Track.hit`. The shared query, answer and response slots
 remain accessible. [Agreement](RO/Agreement.lean) handles the case where
 those slots are also in the adversary's globals.
 
-The module proofs use probability judgments and the Gaudí tactics. They
-are independent proofs for this interface. The denotational API still
-supports distribution-valued conclusions, the preimage bound for steps
-that can lose probability mass in [QueryHit](RO/QueryHit.lean), and
-arbitrary bounded final-state payoffs in [Switching](RO/Switching.lean).
-The [transfer walkthrough](RO/SyntacticEquiv_report.md) describes the
-underlying syntactic adversary results.
+## Shared code
+
+[Games](RO/Games.lean) implements the query protocol, the first-query
+programming proof and the general birthday bound. In the collision game
+the table can grow by at most two entries after the adversary stops.
+In the one-wayness game the final verification contributes one more
+opportunity both to query the key and to match the challenge. The pad
+game has no verification query.
+
+The public results concern the probabilities of events in the module
+games. The sampling equivalence compares acceptance probabilities.
+Switching compares Boolean distinguishers that can only query the oracle.
+
+The framework uses [InstantiateCommon](RO/InstantiateCommon.lean),
+[Coupling](RO/Coupling.lean) and [GlobTransfer](RO/GlobTransfer.lean) to
+justify abstract calls and framing. They are independent of any concrete
+random oracle. See the [game proof guide](../../notes/RO/PerGamePattern.md)
+for how to build on the module theories.

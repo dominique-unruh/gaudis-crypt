@@ -1,24 +1,14 @@
-import GaudisCrypt.Lib.RO.Preimage
-import GaudisCrypt.Lib.RO.Switch
-import GaudisCrypt.Lib.RO.ROEquiv
+import GaudisCrypt.Lib.RO.CollisionResistance
+import GaudisCrypt.Lib.RO.OneWayness
+import GaudisCrypt.Lib.RO.Switching
 
 /-!
 # Random oracles
 
-For a new game, clone `GaudisCrypt.Lib.RO.Games` at the finite types `X` and `Y`.
-The oracle interface is the query-only `H.R.POracle`. An adaptive `Step` module
-writes `Round.query` and receives the result in `Round.answer`. See
-`tests/Lib/ROTest.lean` for a complete client.
+Clone the theory for the game of interest at finite types `X` and `Y`.
+Each game owns a clone `G` of `Games`, including the shared query protocol,
+first-query programming and the capped oracle. Its clone `G.H` of `Finite`
+provides the lazy and eager sampling schedules.
 
-* `GaudisCrypt.Lib.RO.Finite` gives the sampling schedules and the equivalence
-  for arbitrary query-only distinguishers.
-* `GaudisCrypt.Lib.RO.Games` gives the round protocol, first-query programming,
-  the collision and preimage experiments and the birthday bound.
-* `GaudisCrypt.Lib.RO.Preimage` proves one-wayness for lossless steps.
-* `GaudisCrypt.Lib.RO.Switch` compares the capped function and injection
-  oracles for lossless distinguishers.
-
-The import of `ROEquiv` also exports the underlying denotational API for
-clients of `Basic`, `TransferConvert` and `OracleLoop`. Its distribution and
-expectation results for arbitrary programs are separate from the module games.
+See `tests/Lib/ROTest.lean` for concrete clients of all three theories.
 -/

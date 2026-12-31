@@ -1,11 +1,11 @@
-import GaudisCrypt.Lib.Enc.OTP
+import GaudisCrypt.Lib.Enc.HashedOTP
 
 /-! A concrete client of the hashed one-time pad. -/
 set_option ec.strict true
 namespace GaudisCrypt.OTPTest
 open GaudisCrypt GaudisCrypt.EC
 
-clone GaudisCrypt.Lib.Enc.OTP as T with type X <- ZMod 2, type Y <- ZMod 2
+clone GaudisCrypt.Lib.Enc.HashedOTP as T with type X <- ZMod 2, type Y <- ZMod 2
 open T T.G T.G.H T.G.H.R
 
 module ReadCiphertext : Step {

@@ -7,7 +7,7 @@ EC sources incl. `theories/crypto/PROM.ec`: `~/.opam/ec/.opam-switch/sources/eas
 
 Our side of the comparison: `GaudisCrypt/Logic/EagerRhl.lean` (judgment + seq/while/conseq/
 invariant rules), `GaudisCrypt/Logic/EagerProc.lean` (abstract-proc rule `eager_call`, call-site
-rule `eagerR_call`), `GaudisCrypt/Lib/RO/FullEager.lean` (the PROM-mirror proof).
+rule `eagerR_call`), `GaudisCrypt/Lib/EC/PROM.lean` (the `FullRO.FullEager` proof).
 
 ## How the data was obtained
 

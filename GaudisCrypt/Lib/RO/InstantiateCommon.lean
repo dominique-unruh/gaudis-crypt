@@ -1,195 +1,29 @@
 import GaudisCrypt.Language.Programs
 import GaudisCrypt.Syntax.ProcedureWithin
-import GaudisCrypt.Lib.RO.TransferConvert
+import GaudisCrypt.ProbProgramRange
 import GaudisCrypt.Logic.PRHL.Prhl
 import GaudisCrypt.Logic.PRHL2
 import GaudisCrypt.Language.Footprint
 import GaudisCrypt.FV
 
 /-!
-# Instantiate: shared base
+# Procedure confinement for abstract calls
 
-RO procedure setup (`RO_lazy`/`RO_eager`, denotation bridges), the `zoom`/`transferBy`-agnostic
-monad-morphism lemmas, and the Footprint confinement core (`ConfinedP`, `fvP_stmt`,
-`confinedP_of_fv`, the `Lens.lift` framework, `convertL_inFootprint`). Shared by the transfer
-(`TransferInstantiate`) and relational (`ROCouplingEquiv`) developments.
+The statement and procedure bounds below connect the global variable
+analysis to the behavior of a procedure after filling its oracle holes.
+They are shared by representation, framing and the abstract call rules.
 -/
+
+/-- The global part of a program state. -/
+abbrev state : Type 1 := GaudisCrypt.VariableAssignment
 
 namespace GaudisCrypt.Lib.RO.Instantiate
 
 open GaudisCrypt
 open Classical
 
-
-/-- The oracle's signature: a query takes an `input`, returns an `output`.
-    `abbrev` so `roSig.ParamType` reduces to `input` (for `DecidableEq` synthesis). -/
-abbrev roSig : ProcedureSignature := { params := [input], ret := output }
-
-
-/-- One oracle hole. -/
-abbrev roHoles : HoleSigs := HoleSigs.cons roSig HoleSigs.empty
-
-
-/-- `convert` lifted from the RO `state` to a program state. -/
-noncomputable def convertL : ProgramDenotation ProgramState Unit :=
-  ProgramDenotation.zoom ProgramState.globalL convert
-
-
-/-! ## RO table as a program-state lens
-
-`roLift` is the RO table viewed inside a program state.  The confinement theorems below all hinge
-on `convertL`'s probabilistic footprint `convertL.inFootprint roLift.footprint`
-(`convertL_inFootprint`), obtained from `convert_inFootprint_ro` via the `Lens.lift` framework. -/
-
-/-- The RO table as a lens into a program state. -/
-noncomputable def roLift : Lens (input → Option output) ProgramState :=
-  ProgramState.globalL.chain random_oracle_state
-
-
-/-- Read the query input: the oracle's parameter slot `inp : input`. -/
-noncomputable def inpL : Lens input ProgramState := localVarLens "inp" input
-
-
-/-- Read/write the result: the oracle's local `out : output`, which `return_val` reads back. -/
-noncomputable def outL : Lens output ProgramState := localVarLens "out" output
-
-
-/-- Read/write the RO table living in the global state. -/
-noncomputable def roG : Lens (input → Option output) ProgramState :=
-  ProgramState.globalL.chain random_oracle_state
-
-
-/-- Lazy body: sample the result (cached → point mass, else uniform), then write
-    the table entry. Two clean-lens statements; denotes to `lazy_query`. -/
-noncomputable def RO_lazy_body : Stmt :=
-  StmtWithHoles.seq
-    (StmtWithHoles.sample outL
-      ⟨fun ps => match (roG.get ps) (inpL.get ps) with
-                 | some y => pure y
-                 | none   => SubProbability.uniform⟩)
-    (StmtWithHoles.assign roG
-      ⟨fun ps => fun j => if j = inpL.get ps then some (outL.get ps) else (roG.get ps) j⟩)
-
-
-/-- Eager body: read the (pre-sampled) table entry into the result. Denotes to
-    `random_oracle_query`. -/
-noncomputable def RO_eager_body : Stmt :=
-  StmtWithHoles.assign outL
-    ⟨fun ps => ((roG.get ps) (inpL.get ps)).getD default⟩
-
-
-/-- The lazy oracle as a closed procedure. -/
-noncomputable def RO_lazy_proc : Procedure roSig where
-  parameterNames := ["inp"]
-  body := RO_lazy_body
-  return_val := outL.toGetter
-  globals := {random_oracle_state.var}
-
-
-/-- The eager oracle as a closed procedure. -/
-noncomputable def RO_eager_proc : Procedure roSig where
-  parameterNames := ["inp"]
-  body := RO_eager_body
-  return_val := outL.toGetter
-  globals := {random_oracle_state.var}
-
-
-/-- The lazy instantiation of the single oracle hole. -/
-noncomputable def RO_lazy : roHoles.Instantiation := RO_lazy_proc
-
-
-/-- The eager instantiation of the single oracle hole. -/
-noncomputable def RO_eager : roHoles.Instantiation := RO_eager_proc
-
-
-/-! ### Denotation bridges: the procedures *are* `lazy_query`/`random_oracle_query`.
-
-(`zoom` being a monad morphism — `ProgramDenotation.zoom_pure`/`zoom_bind` — now
-lives in `GaudisCrypt`; the `transferBy` lift `transferBy_zoom`
-in `GaudisCrypt.Logic.TransferBy`.) -/
-
-/-- On entry, `inp` holds the query (both oracle procedures have the parameter names `["inp"]`). -/
-theorem inpL_get_entry (st : state) (args : roSig.ParamType) :
-    inpL.get ⟨st, RO_lazy_proc.initLocals args⟩ = args :=
-  inpL.set_get ⟨st, VariableAssignment.init⟩ args
-
-theorem inpL_get_entry_eager (st : state) (args : roSig.ParamType) :
-    inpL.get ⟨st, RO_eager_proc.initLocals args⟩ = args :=
-  inpL.set_get ⟨st, VariableAssignment.init⟩ args
-
-/-- Writing `out` leaves `inp` alone. -/
-theorem inpL_get_outL_set (v : output) (s : ProgramState) : inpL.get (outL.set v s) = inpL.get s :=
-  Function.update_of_ne VariableName.ne_of_nameNe.symm _ _
-
-theorem outL_get_outL_set (v : output) (s : ProgramState) : outL.get (outL.set v s) = v :=
-  outL.set_get _ _
-
-/-- The RO table and the oracle's locals live in different components. -/
-theorem roG_get_outL_set (v : output) (s : ProgramState) : roG.get (outL.set v s) = roG.get s :=
-  rfl
-
-theorem outL_get_roG_set (g : input → Option output) (s : ProgramState) :
-    outL.get (roG.set g s) = outL.get s :=
-  rfl
-
-theorem roG_get (s : ProgramState) : roG.get s = random_oracle_state.get s.globals := rfl
-
-theorem roG_set_globals (g : input → Option output) (s : ProgramState) :
-    (roG.set g s).globals = random_oracle_state.set g s.globals :=
-  rfl
-
-theorem outL_set_globals (v : output) (s : ProgramState) : (outL.set v s).globals = s.globals :=
-  rfl
-
-theorem procDenotation_RO_eager (args : roSig.ParamType) :
-    procedureDenotation RO_eager_proc args = random_oracle_query args := by
-  funext st
-  have hinp := inpL_get_entry_eager st args
-  simp only [procedureDenotation]
-  generalize RO_eager_proc.initLocals args = I at hinp ⊢
-  simp only [RO_eager_proc, RO_eager_body, StmtWithHoles.assign,
-    programDenotation, random_oracle_query, ProgramDenotation.get, ProgramDenotation.set,
-    bind, pure,
-    SubProbability.toProgramDenotation, SubProbability.hbind,
-    MeasureTheory.Measure.dirac_bind measurable_from_top]
-  refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq,
-    MeasureTheory.Measure.dirac_bind measurable_from_top, outL_get_outL_set, hinp]
-  rfl
-
-
-theorem procDenotation_RO_lazy (args : roSig.ParamType) :
-    procedureDenotation RO_lazy_proc args = lazy_query args := by
-  funext st
-  have hinp := inpL_get_entry st args
-  simp only [procedureDenotation]
-  generalize RO_lazy_proc.initLocals args = I at hinp ⊢
-  simp only [RO_lazy_proc, RO_lazy_body, StmtWithHoles.assign,
-    programDenotation, lazy_query, ProgramDenotation.get, ProgramDenotation.set,
-        ProgramDenotation.uniform,
-    bind, pure,
-    SubProbability.toProgramDenotation, SubProbability.hbind,
-    MeasureTheory.Measure.dirac_bind measurable_from_top]
-  refine Subtype.ext ?_
-  simp only [AsGetter.toG, AsSetter.toS, id_eq, hinp, roG_get]
-  cases hc : random_oracle_state.get st args with
-  | some y =>
-      simp only [MeasureTheory.Measure.dirac_bind measurable_from_top, inpL_get_outL_set,
-        outL_get_outL_set, outL_get_roG_set, roG_set_globals, outL_set_globals, hinp]
-      have hfun : (fun (j : input) => if j = args then some y else random_oracle_state.get st j)
-                = random_oracle_state.get st := by
-        funext j; by_cases hj : j = args
-        · rw [if_pos hj, hj]; exact hc.symm
-        · rw [if_neg hj]
-      rw [hfun, random_oracle_state.get_set]
-  | none =>
-      generalize (SubProbability.uniform : SubProbability output) = U
-      obtain ⟨mu, hmu⟩ := U
-      simp only [MeasureTheory.Measure.bind_bind measurable_from_top.aemeasurable
-        measurable_from_top.aemeasurable, MeasureTheory.Measure.dirac_bind measurable_from_top,
-        inpL_get_outL_set, outL_get_outL_set, outL_get_roG_set, roG_set_globals,
-        outL_set_globals, hinp]
-
+instance instNonemptyProgramState : Nonempty ProgramState :=
+  ⟨⟨Classical.arbitrary state, VariableAssignment.init⟩⟩
 
 /-- The denotation of a procedure call, with the called procedure kept intact
     (`programDenotation` reconstructs `proc` from its fields, which is `proc` by
@@ -203,66 +37,17 @@ theorem denote_call {sig : ProcedureSignature}
             >>= fun ret => ProgramDenotation.set x ret) := by
   simp only [StmtWithHoles.call, programDenotation]; rfl
 
-
-/-! ## The two subtask-3 theorems
-
-Here `A : ProcedureWithHoles roHoles sig` is an adversary procedure carrying the
-single oracle hole.  `A.instantiate RO_lazy` / `A.instantiate RO_eager` fill that
-hole, and `procedureDenotation _ args : ProgramDenotation state sig.ret` runs the result on
-the RO global `state`. -/
-
-/-- `procedureDenotation` of an instantiated procedure is `procWrap` of its body
-    (`procWrap` now lives in `GaudisCrypt`). -/
-theorem procedureDenotation_eq_procWrap {sig : ProcedureSignature}
-    (A : ProcedureWithHoles roHoles sig) (args : sig.ParamType) (inst : roHoles.Instantiation) :
-    procedureDenotation (A.instantiate inst) args
-      = procWrap A.return_val (A.initLocals args)
-          (programDenotation (A.body.instantiate inst)) :=
-  procedureDenotation_eq_procWrap_gen A args inst
-
-
-/-! ## Faithful hypothesis: the adversary confined to its private local state
-
-The "`fv(A)` disjoint from `oracle_state`" reading: the adversary's own
-operations live in its **private local state** `ProgramState.localL`, which is
-disjoint from the oracle (the RO table sits in `globals`; the disjointness instance is
-`ProgramState.disjoint_localL_globalL`).  The magic is that
-`liftRel P` *pins the locals to equality* — so the same confinement assumption
-discharges **both** `Loc` (theorem 1) and `LocP` (theorem 2), the latter with
-**no `P`-specific side condition** (subtask 3's `h'` is subsumed). -/
-
-instance instNonemptyProgramState : Nonempty ProgramState :=
-  ⟨⟨Classical.arbitrary state, VariableAssignment.init⟩⟩
-
-
-/-- The single `roHoles` hole has signature `roSig`, whose query type is
-    `Countable`.  (`HoleIndex roHoles sig` forces `sig = roSig`.) -/
-theorem roHole_paramType_countable {sig : ProcedureSignature}
-    (n : HoleIndex roHoles sig) : Countable sig.ParamType := by
-  cases n with
-  | zero => exact inferInstanceAs (Countable input)
-  | succ i => exact nomatch i
-
-
-/-- Every program runs within its own footprint. -/
-theorem inFootprint_selfRange {a : Type} {s : Type*} (p : ProgramDenotation s a) :
-    p.inFootprint p.footprint :=
-  ProgramDenotation.inFootprint_of_footprint_le (le_refl _)
-
-
 /-- A bound on the footprint of a read confines it to the given region. -/
 theorem get_confinedP_of_fv {a : Type} (c : Getter a ProgramState)
     {R : Footprint ProgramState} (h : (ProgramDenotation.get c).footprint ≤ R) :
     (ProgramDenotation.get c).inFootprint R :=
   ProgramDenotation.inFootprint_of_footprint_le h
 
-
 /-- A bound on the footprint of a write confines it to the given region. -/
 theorem set_confinedP_of_fv {a : Type} (y : Setter a ProgramState) (w : a)
     {R : Footprint ProgramState} (h : (ProgramDenotation.set y w).footprint ≤ R) :
     (ProgramDenotation.set y w).inFootprint R :=
   ProgramDenotation.inFootprint_of_footprint_le h
-
 
 /-- **The probabilistic footprint of a statement.**  The `Footprint` analogue of `fv_stmt`,
     defined *directly* as the join of each leaf's own `footprint` — no `fv_reduce`/`fv_extend`
@@ -280,7 +65,6 @@ noncomputable def fvP_stmt {holes : HoleSigs} :
   | .ifThenElse c t e => (ProgramDenotation.get c).footprint ⊔ fvP_stmt t ⊔ fvP_stmt e
   | .while c t => (ProgramDenotation.get c).footprint ⊔ fvP_stmt t
 
-
 /-- **The full probabilistic footprint of a procedure**: the body's footprint joined with the
     return getter's.  A single `fvP_proc A ≤ R` bound feeds *both* the body confinement and the
     return-value condition — replacing the separate `hbody`/`hret` hypotheses. -/
@@ -294,24 +78,6 @@ theorem fvP_stmt_body_le_fvP_proc {holes : HoleSigs} {sig : ProcedureSignature}
 theorem get_return_val_le_fvP_proc {holes : HoleSigs} {sig : ProcedureSignature}
     (A : ProcedureWithHoles holes sig) :
     (ProgramDenotation.get A.return_val).footprint ≤ fvP_proc A := le_sup_right
-
-/-- **`glob A`** — the EasyCrypt-style global window of a procedure: the `touched_getter` of its
-    footprint `fvP_proc A`.  `(glob A).get x = (glob A).get y` iff `x`, `y` agree on everything `A`
-    owns (they differ only outside `fvP_proc A`) — i.e. `={glob A}`. -/
-noncomputable def glob {holes : HoleSigs} {sig : ProcedureSignature}
-    (A : ProcedureWithHoles holes sig) :
-    Getter (Quotient ((fvP_proc A)ᶜ).orbit_setoid) ProgramState :=
-  (fvP_proc A).touched_getter
-
-
--- `factor_of_inFootprint` (the `inFootprint` factorization through a lens window) was
--- generic, not RO-specific; it now lives in `GaudisCrypt.ProbProgramRange` and is
--- reused here and by the pRHL adversary rule.
-
-
--- `Mlocalized_in_footprint` (an `M`-localized kernel lies in `M.footprint`) was a general
--- `Footprint` fact, not RO-specific; it now lives in `GaudisCrypt.Language.Footprint` and is
--- reused here (and by the `fvP` footprint layer).
 
 /-- **A lift lives in its lens's probabilistic range** — the `inFootprint` analogue of
     `Lens.lift_inRange_self`. The `y`-generator of `(M.lift Q).footprint` is the `M`-localized
@@ -340,17 +106,6 @@ theorem lift_inFootprint_self {c s : Type u} {a : Type}
   rw [heq]
   exact Mlocalized_in_footprint M (fun mc => Q mc >>= fun xc => if xc.1 = y then pure xc.2 else ⊥)
 
-
-/-- **Lift confines the footprint through the chained lens** — `inFootprint` analogue of
-    `Lens.lift_inRange_chain`. Factor `P` as `v.lift (v.factor P)`, fold the double lift into a
-    single `(L.chain v)`-lift (`lift_lift_chain`), and confine via `lift_inFootprint_self`. -/
-theorem lift_inFootprint_chain {c s d : Type u} {a : Type} [Nonempty c]
-    (L : Lens c s) (v : Lens d c) (P : ProgramDenotation c a) (hP : P.inFootprint v.footprint) :
-    (L.lift P).inFootprint (L.chain v).footprint := by
-  rw [factor_of_inFootprint v hP, Lens.lift_lift_chain]
-  exact lift_inFootprint_self (L.chain v) (v.factor P)
-
-
 /-- Each operation outside the oracle holes runs within the adversary region. -/
 def ConfinedP {holes : HoleSigs} (R : Footprint ProgramState) :
     StmtWithHoles holes → Prop
@@ -365,7 +120,6 @@ def ConfinedP {holes : HoleSigs} (R : Footprint ProgramState) :
   | .ifThenElse c t e =>
       (ProgramDenotation.get c).inFootprint R ∧ ConfinedP R t ∧ ConfinedP R e
   | .while c t => (ProgramDenotation.get c).inFootprint R ∧ ConfinedP R t
-
 
 /-- A footprint bound on a statement implies confinement by structural induction.
 The argument types of oracle calls must be countable. -/
@@ -396,8 +150,6 @@ theorem confinedP_of_fv {holes : HoleSigs}
   | .«while» c t, h =>
       ⟨get_confinedP_of_fv c (le_sup_left.trans h),
         confinedP_of_fv R hc t (le_sup_right.trans h)⟩
-
-
 
 /-! ### Self-soundness and the `lift`/`procedureDenotation` footprint bounds for `call'`. -/
 
@@ -479,19 +231,6 @@ theorem lift_footprint_le {c s : Type u} {a : Type} (L : Lens c s) (Q : ProgramD
   rw [Footprint.from_updates]
   refine Set.subset_centralizer_centralizer ⟨_, ?_, rfl⟩
   exact (Footprint.from_le_iff _ Q.footprint).mp le_rfl ⟨y, rfl⟩
-
-/-- **`convertL` is confined to the (lifted) RO table, as a probabilistic range.**
-    `convertL = globalL.lift convert`, whose footprint lies in the `globalL`-lift of `convert`'s
-    (`lift_footprint_le`), and `convert.inFootprint random_oracle_state.footprint`
-    (`convert_inFootprint_ro`); `Lens.footprint_chain` identifies the lift of the latter with
-    `roLift.footprint`.  (`lift_inFootprint_chain` does not apply: its `Lens.factor` step needs
-    the RO table type in the universe of the state.) -/
-theorem convertL_inFootprint : convertL.inFootprint roLift.footprint := by
-  refine ProgramDenotation.inFootprint_of_footprint_le ?_
-  refine le_trans (lift_footprint_le ProgramState.globalL convert) ?_
-  rw [roLift, Lens.footprint_chain]
-  exact Lens.liftFootprint_mono _
-    (ProgramDenotation.footprint_le_of_inFootprint convert_inFootprint_ro)
 
 open MeasureTheory in
 /-- **Core `call'` commutation.**  Given that the body `pb` and the return getter `r` both commute
@@ -734,33 +473,6 @@ theorem fvP_stmt_le_FVP {holes : HoleSigs} :
       exact sup_le_sup_left (fvP_stmt_le_FVP t) _
   termination_by s => s.depth
   decreasing_by all_goals (simp only [StmtWithHoles.depth]; omega)
-
-/-- **Bridge: FV's (global, syntactic) `fvP_proc` disjointness ⟹ the pipeline's (procedure-state,
-    semantic) disjointness.**  `FVP.fvP_proc A` (a `Footprint state`, the `globalL`-reduction of A's
-    *syntactic* footprint) over-approximates the pipeline's *semantic* `fvP_proc A` after reduction, so
-    a disjointness from `random_oracle_state` on the global state gives the disjointness from
-    `roLift = globalL.chain random_oracle_state` the confinement needs.  Two ingredients:
-    (1) **FV soundness** — the pipeline's semantic `fvP_stmt` is bounded by FV's syntactic one; and
-    (2) the **`reduce`/`chain` transfer** through `globalL` (where the locals drop out — they are `⊥`
-    to the oracle). -/
-theorem fvP_proc_le_roLift_compl {holes : HoleSigs} {sig : ProcedureSignature}
-    (A : ProcedureWithHoles holes sig)
-    (hdisj : FVP.fvP_proc A ≤ (random_oracle_state.footprint)ᶜ) :
-    fvP_proc A ≤ (roLift.footprint)ᶜ := by
-  -- `FVP.fvP_proc A = Lens.reduceFootprint globalL (FVP.fvP_stmt body) ⊔ Lens.reduceFootprint globalL (get return)`.
-  rw [show FVP.fvP_proc A =
-      Lens.reduceFootprint ProgramState.globalL (FVP.fvP_stmt A.body) ⊔
-        Lens.reduceFootprint ProgramState.globalL ((ProgramDenotation.get A.return_val).footprint)
-      from rfl] at hdisj
-  -- `roLift = globalL.chain random_oracle_state`; both summands go via `reduce_chain_le_compl`.
-  show fvP_stmt A.body ⊔ (ProgramDenotation.get A.return_val).footprint
-      ≤ ((ProgramState.globalL.chain random_oracle_state).footprint)ᶜ
-  refine sup_le ?_ ?_
-  · -- body: `Lens.reduceFootprint (fvP_stmt) ≤ Lens.reduceFootprint (FVP.fvP_stmt) ≤ FVP.fvP_proc ≤ (ros)ᶜ`.
-    refine reduce_chain_le_compl (le_trans (Lens.reduceFootprint_mono _ (fvP_stmt_le_FVP A.body)) ?_)
-    exact le_trans le_sup_left hdisj
-  · -- return: `Lens.reduceFootprint (get return) ≤ FVP.fvP_proc ≤ (ros)ᶜ`.
-    exact reduce_chain_le_compl (le_trans le_sup_right hdisj)
 
 /-- **Procedure confinement at the global state**: a procedure's denotation lies in the footprint
 FV computes for it.  `(procedureDenotation P args).inFootprint (FVP.fvP_proc P)`.

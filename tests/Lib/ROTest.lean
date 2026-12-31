@@ -5,12 +5,12 @@ set_option ec.strict true
 namespace GaudisCrypt.ROTest
 open GaudisCrypt GaudisCrypt.EC
 
-clone GaudisCrypt.Lib.RO.Games as Test with type X <- Bool, type Y <- Bool
-open Test Test.H Test.H.R
+clone GaudisCrypt.Lib.RO.CollisionResistance as Test with type X <- Bool, type Y <- Bool
+open Test Test.G Test.G.H Test.G.H.R
 
-module Choose : Test.Step {
+module Choose : Test.G.Step {
   proc step () : Unit {
-    Test.Round.query <- $Test.Round.answer;
+    Test.G.Round.query <- $Test.G.Round.answer;
     Test.Collision.first <- true;
     Test.Collision.second <- false;
     return ()
@@ -27,9 +27,9 @@ example (q : ℕ) (m : VariableAssignment) :
       ((q : ℝ) + 2) * (q + 1) / (2 * Fintype.card Bool) :=
   Test.cr_eager_bound(Choose) q m
 
-module Reset : Test.Step {
+module Reset : Test.G.Step {
   proc step () : Unit {
-    Test.Limited.count <- 0;
+    Test.G.Limited.count <- 0;
     return ()
   };
 }
@@ -43,7 +43,7 @@ end GaudisCrypt.ROTest
 namespace GaudisCrypt.PreimageTest
 open GaudisCrypt GaudisCrypt.EC
 
-clone GaudisCrypt.Lib.RO.Preimage as P with type X <- Bool, type Y <- Fin 3
+clone GaudisCrypt.Lib.RO.OneWayness as P with type X <- Bool, type Y <- Fin 3
 open P P.G P.G.H P.G.H.R
 
 module Answer : Step {
@@ -66,7 +66,7 @@ end GaudisCrypt.PreimageTest
 namespace GaudisCrypt.SwitchTest
 open GaudisCrypt GaudisCrypt.EC
 
-clone GaudisCrypt.Lib.RO.Switch as S with type X <- Bool, type Y <- Bool
+clone GaudisCrypt.Lib.RO.Switching as S with type X <- Bool, type Y <- Bool
 open S S.G S.G.H S.G.H.R
 
 module One using (O : POracle) {
