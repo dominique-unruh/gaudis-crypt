@@ -503,6 +503,29 @@ partial def mentionsConstTaking (v : Name) (s : Syntax) : CommandElabM Bool := d
     return cs.any fun (c, _) => (env.find? c).any (takes ·.type)
   s.getArgs.anyM (mentionsConstTaking v)
 
+/-- The subject of each section restriction, indexed by binder position. Use the
+elaborated class application so named instances and `declare module` agree. The logic
+layer defines `Module.Declared` and need not be imported to use module syntax. -/
+private def restrictionSubjects (vars : Array (TSyntax ``Lean.Parser.Term.bracketedBinder)) :
+    CommandElabM (Std.HashMap Nat (Array Name)) := do
+  let declared := `GaudisCrypt.Module.Declared
+  unless (← getEnv).contains declared do return {}
+  let instIndices := (Array.range vars.size).filter fun i =>
+    vars[i]!.raw.getKind == ``Lean.Parser.Term.instBinder
+  if instIndices.isEmpty then return {}
+  runTermElabM fun xs => do
+    -- Grouped section variables can contribute several locals, but each instance
+    -- binder contributes exactly one, in declaration order.
+    let insts ← xs.filterM fun x => return (← x.fvarId!.getDecl).binderInfo.isInstImplicit
+    let mut subjects := {}
+    for i in instIndices, inst in insts do
+      let ty ← whnfR (← instantiateMVars (← inferType inst))
+      if ty.isAppOfArity declared 4 then
+        let subject := ty.getArg! 2
+        let deps ← (collectFVars {} subject).fvarIds.mapM fun f => return (← f.getDecl).userName
+        subjects := subjects.insert i deps
+    return subjects
+
 /-- The section variables (`variable (types : CommitmentTypes)`) that a declaration written as
 `stx` uses, to go in front of the parameters `own` it writes itself: the ones whose names `stx`
 mentions, the ones those in turn mention, and the instance variables among them that are about
@@ -558,8 +581,9 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
     if b.raw.getKind == ``Lean.Parser.Term.instBinder then
       marker.filterM fun v => mentionsConstTaking v b.raw
     else pure []
-  -- a used variable drags in the ones its own type mentions, and an instance variable comes along
-  -- with the variables it is about; either can uncover more, hence the fixpoint
+  -- A used binder needs its entire type. In the reverse direction, [Module.Declared A S]
+  -- belongs to A. Using S (or just its clone name) must not introduce A.
+  let subjects ← restrictionSubjects vars
   for _ in [0 : vars.size] do
     let mut changed := false
     for i in [0 : vars.size] do
@@ -572,6 +596,8 @@ def sectionBinders (stx : Syntax) (own : Array (TSyntax ``Lean.Parser.Term.brack
           used := used.set! j true
           changed := true
         if used[j]! && !used[i]! && isInst then
+          if let some deps := subjects[i]? then
+            unless names[j]!.any deps.contains do continue
           used := used.set! i true
           changed := true
     unless changed do break
