@@ -1,3 +1,8 @@
+import GaudisCrypt.Logic.EagerBridge
+import GaudisCrypt.Logic.ECCallAbstract
+import GaudisCrypt.Logic.ECInline
+import GaudisCrypt.Logic.ECLoop
+import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.ECWhile
 import GaudisCrypt.Logic.ECWhileRel
@@ -16,12 +21,9 @@ developments use is here.
 
 `Iter(O).iter l` calls `O.f` on the elements of `l` in order.
 
-* `iter_ll` and `iter_inv` follow by loop invariants and calls to the oracle.
-* `iter_cat`, `iter_perm` and `iter1_perm` are EC's `equiv`s with `={glob O}` as **denotational
-  equalities** (exception E9): stronger, valid for any `O`, and used by rewriting.  EC's
-  `Iter(O).iters(l₁, l₂)` and `Iter(O).iter_1s(x, l)` are spelled as the composite denotations
-  they stand for, and EC's `iter2_eq` (`iter_12 ~ iter_21`) is the commutation of two calls of
-  `O.f`.
+* `iter_ll` and `iter_inv` express losslessness and preservation of an invariant.
+* `iter_cat` splits a list into two passes. When adjacent calls commute, `iter_perm` and
+  `iter1_perm` allow reordering the list while preserving agreement on the oracle globals.
 -/
 
 namespace GaudisCrypt.EC.IterProc
@@ -42,128 +44,29 @@ module Iter using (O : Orcl t) {
     }
     return ()
   };
+  proc iters (l1 : List t, l2 : List t) : Unit {
+    _ <- call (Module.app (Iter.iter t) O) ($l1);
+    _ <- call (Module.app (Iter.iter t) O) ($l2);
+    return ()
+  };
+  proc iter_1s (x : t, l : List t) : Unit {
+    _ <- call O.f ($x);
+    _ <- call (Module.app (Iter.iter t) O) ($l);
+    return ()
+  };
+  proc iter_12 (t1 : t, t2 : t) : Unit {
+    _ <- call O.f ($t1);
+    _ <- call O.f ($t2);
+    return ()
+  };
+  proc iter_21 (t1 : t, t2 : t) : Unit {
+    _ <- call O.f ($t2);
+    _ <- call O.f ($t1);
+    return ()
+  };
 }
 
-/-! ## The lemmas -/
-
 variable {t : Type} [Inhabited t]
-
-/-- The calls of `f` on the elements of a list, in order: what `Iter(O).iter` computes. -/
-noncomputable def iterDen (f : t → ProgramDenotation VariableAssignment Unit) :
-    List t → ProgramDenotation VariableAssignment Unit
-  | [] => pure ()
-  | x :: xs => f x >>= fun _ => iterDen f xs
-
-/-- A loop calling `f` on the head of the list in slot `lv` and dropping it, from a state whose
-slot holds `xs`: the calls of `f` on `xs`, the slot emptied. -/
-theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : Getter Bool ProgramState)
-    (f : Procedure (procsig (t) → Unit)) (args : Getter t ProgramState)
-    (y : Setter (List t) ProgramState) (e : Getter (List t) ProgramState)
-    (get : VariableAssignment → List t) (set : List t → VariableAssignment → VariableAssignment)
-    (hset_get : ∀ v m, get (set v m) = v) (hset_set : ∀ v w m, set w (set v m) = set w m)
-    (hget_set : ∀ m, set (get m) m = m)
-    (hc : ∀ σ, c.get σ = !(get σ.locals).isEmpty)
-    (ha : ∀ σ, args.get σ = EC.head default (get σ.locals))
-    (hy : ∀ v σ, y.set v σ = ⟨σ.globals, set v σ.locals⟩)
-    (he : ∀ σ, e.get σ = EC.drop 1 (get σ.locals)) :
-    ∀ (xs : List t) (τ : ProgramState), get τ.locals = xs →
-      programDenotation (StmtWithHoles.while c
-          (StmtWithHoles.seq (Stmt.call Setter.throwaway f args) (StmtWithHoles.assign y e))) τ =
-        (iterDen (fun x => procedureDenotation f x) xs τ.globals).hbind fun r =>
-          pure ((), ⟨r.2, set [] τ.locals⟩)
-  | [], τ, hl => by
-      rw [programDenotation_while_of_false (by rw [hc, hl]; rfl)]
-      show _ = (pure ((), τ.globals) : SubProbability _).hbind _
-      rw [SubProbability.pure_hbind, ← hl, hget_set]
-  | x :: xs, τ, hl => by
-      rw [programDenotation_while_unfold, ite_eq_left (by rw [hc, hl]; rfl)]
-      simp only [programDenotation_seq, ProgramDenotation.bind_apply, Stmt.call,
-        StmtWithHoles.call, programDenotation_call'_apply, SubProbability.bind_assoc,
-        SubProbability.pure_bind, programDenotation_assign_apply]
-      have hx : args.get τ = x := by rw [ha, hl]; rfl
-      have key : ∀ z : Unit × ProgramState,
-          programDenotation (StmtWithHoles.while c
-            (StmtWithHoles.seq (Stmt.call Setter.throwaway f args) (StmtWithHoles.assign y e)))
-            (y.set (e.get (Setter.throwaway.set (f.return_val.get z.2)
-                (ProgramState.globalL.set z.2.globals τ)))
-              (Setter.throwaway.set (f.return_val.get z.2)
-                (ProgramState.globalL.set z.2.globals τ))) =
-          (iterDen (fun x => procedureDenotation f x) xs z.2.globals).hbind fun r =>
-            pure ((), ⟨r.2, set [] τ.locals⟩) := by
-        intro z
-        have hs : y.set (e.get (Setter.throwaway.set (f.return_val.get z.2)
-            (ProgramState.globalL.set z.2.globals τ))) (Setter.throwaway.set (f.return_val.get z.2)
-              (ProgramState.globalL.set z.2.globals τ)) = ⟨z.2.globals, set xs τ.locals⟩ := by
-          rw [hy, he]
-          show (⟨z.2.globals, set (EC.drop 1 (get τ.locals)) τ.locals⟩ : ProgramState) = _
-          rw [hl]; rfl
-        rw [hs, iter_loop lv hlv c f args y e get set hset_get hset_set hget_set hc ha hy he xs _
-          (hset_get _ _)]
-        simp only [hset_set]
-      rw [hx]
-      refine (congrArg (fun k => programDenotation f.body _ >>= k) (funext key)).trans ?_
-      show _ = ((procedureDenotation f x >>= fun _ => iterDen (fun x => procedureDenotation f x) xs)
-        τ.globals).hbind _
-      rw [ProgramDenotation.bind_apply]
-      simp only [procedureDenotation, SubProbability.hbind_bind, SubProbability.pure_bind,
-        SubProbability.hbind_assoc]
-      rw [SubProbability.hbind_eq_bind]
-      rfl
-
-theorem Iter.iter_denotation (O : Orcl t) (l : List t) :
-    procedureDenotation (Module.app (Iter.iter t) O).procedure l =
-      iterDen (fun x => procedureDenotation (Orcl.f t O).procedure x) l := by
-  rw [Iter.iter.apply_simp, Module.procedure_proc']
-  funext g
-  simp only [procedureDenotation, ProcedureWithHoles.instantiate, Iter.iter.procedure,
-    StmtWithHoles.instantiate]
-  let lv : VariableName := .mk "l" (List t)
-  refine (congrArg (fun μ => SubProbability.hbind μ _) (iter_loop lv rfl _
-    (Orcl.f t O).procedure _ _ _ (fun m => m lv)
-    (fun v m => (varLens lv).set v m) (fun v m => (varLens lv).set_get m v)
-    (fun v w m => (varLens lv).set_set m v w) (fun m => (varLens lv).get_set m)
-    ?_ ?_ ?_ ?_ l _ ?_)).trans ?_
-  · exact fun _ => rfl
-  · exact fun _ => rfl
-  · exact fun _ _ => rfl
-  · exact fun _ => rfl
-  · exact (varLens lv).set_get _ _
-  · rw [SubProbability.hbind_assoc]
-    simp only [SubProbability.pure_hbind]
-    rw [SubProbability.hbind_eq_bind]
-    exact SubProbability.bind_pure _
-
-
-section Lemmas
-
-variable (f : t → ProgramDenotation VariableAssignment Unit)
-
-omit [Inhabited t] in
-theorem iterDen_append : ∀ l₁ l₂ : List t,
-    iterDen f (l₁ ++ l₂) = iterDen f l₁ >>= fun _ => iterDen f l₂
-  | [], l₂ => by
-      show iterDen f l₂ = (pure () : ProgramDenotation VariableAssignment Unit) >>= _
-      rw [ProgramDenotation.pure_bind]
-  | x :: l₁, l₂ => by
-      show (f x >>= fun _ => iterDen f (l₁ ++ l₂)) = (f x >>= fun _ => iterDen f l₁) >>= _
-      rw [iterDen_append l₁ l₂, ProgramDenotation.bind_assoc]
-
-omit [Inhabited t] in
-/-- Calls of `f` that commute can be iterated in any order. -/
-theorem iterDen_perm (hcomm : ∀ x y, (f x >>= fun _ => f y) = (f y >>= fun _ => f x)) :
-    ∀ {l₁ l₂ : List t}, l₁.Perm l₂ → iterDen f l₁ = iterDen f l₂
-  | _, _, .nil => rfl
-  | _, _, .cons x h => by
-      show (f x >>= fun _ => iterDen f _) = (f x >>= fun _ => iterDen f _)
-      rw [iterDen_perm hcomm h]
-  | _, _, .swap x y l => by
-      show (f y >>= fun _ => f x >>= fun _ => iterDen f l) =
-        (f x >>= fun _ => f y >>= fun _ => iterDen f l)
-      rw [← ProgramDenotation.bind_assoc, ← ProgramDenotation.bind_assoc, hcomm]
-  | _, _, .trans h₁ h₂ => (iterDen_perm hcomm h₁).trans (iterDen_perm hcomm h₂)
-
-end Lemmas
-
 variable (O : Orcl t)
 
 /-- EC's `iter_ll`. -/
@@ -197,40 +100,259 @@ theorem iter_inv (P : t → Prop) (Inv : VariableAssignment → VariableAssignme
     | cons x xs => simp_all [head, drop]; exact hp.1
   · equiv_auto
 
-/-- EC's `iter_cat`, denotationally: iterating over `l₁ ++ l₂` is iterating over `l₁`, then
-`l₂` (EC's `Iter(O).iters`). -/
-theorem iter_cat (l₁ l₂ : List t) :
-    procedureDenotation (Module.app (Iter.iter t) O).procedure (l₁ ++ l₂) =
-      (procedureDenotation (Module.app (Iter.iter t) O).procedure l₁ >>= fun _ =>
-        procedureDenotation (Module.app (Iter.iter t) O).procedure l₂) := by
-  rw [Iter.iter_denotation, Iter.iter_denotation, Iter.iter_denotation]
-  exact iterDen_append _ l₁ l₂
+theorem iters_ll (hf : islossless (Orcl.f t O)) :
+    islossless (Module.app (Iter.iters t) O) := by
+  phoare_proc; phoare_call (iter_ll O hf); phoare_call (iter_ll O hf); phoare_auto
 
-/-- EC's `iter_perm`, denotationally, under EC's `iter2_eq` (two calls of `O.f` commute): the
-iteration does not depend on the order of the list. -/
-theorem iter_perm
-    (iter2_eq : ∀ t₁ t₂ : t, (procedureDenotation (Orcl.f t O).procedure t₁ >>= fun _ =>
-        procedureDenotation (Orcl.f t O).procedure t₂) =
-      (procedureDenotation (Orcl.f t O).procedure t₂ >>= fun _ =>
-        procedureDenotation (Orcl.f t O).procedure t₁))
-    {l₁ l₂ : List t} (h : l₁.Perm l₂) :
-    procedureDenotation (Module.app (Iter.iter t) O).procedure l₁ =
-      procedureDenotation (Module.app (Iter.iter t) O).procedure l₂ := by
-  simp only [Iter.iter_denotation]
-  exact iterDen_perm _ iter2_eq h
+theorem iter_1s_ll (hf : islossless (Orcl.f t O)) :
+    islossless (Module.app (Iter.iter_1s t) O) := by
+  phoare_proc; phoare_call (iter_ll O hf); phoare_call hf; phoare_auto
 
-/-- EC's `iter1_perm`, denotationally (EC's `Iter(O).iter_1s(t, l)` is `O.f(t); iter(l)`). -/
-theorem iter1_perm
-    (iter2_eq : ∀ t₁ t₂ : t, (procedureDenotation (Orcl.f t O).procedure t₁ >>= fun _ =>
-        procedureDenotation (Orcl.f t O).procedure t₂) =
-      (procedureDenotation (Orcl.f t O).procedure t₂ >>= fun _ =>
-        procedureDenotation (Orcl.f t O).procedure t₁))
+/-! ## Splitting and permuting iterations
+
+The proof works for any observation of the state whose equality is preserved by `O.f`.
+EasyCrypt's statements use `glob O`. The eager proof uses the identity observation so it
+can rewrite the complete state after resampling. Both use the same permutation argument.
+-/
+
+section Invariant
+
+variable {α : Type*} (view : VariableAssignment → α)
+    (hf : equiv[ (Orcl.f t O) (x) ~ (Orcl.f t O) (x) :
+      ={x} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ])
+
+include hf
+
+theorem iter_cat_view :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iters t) O) (l1, l2) :
+      view §allGlobals{1} = view §allGlobals{2} ∧ §l{1} = §l1{2} ++ §l2{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  equiv_proc
+  stmt_inline*
+  equiv_exists* §l2{2}
+  intro ys
+  stmt_splitwhile{1} 1 : List.length §l > ys.length
+  equiv_while (view §allGlobals{1} = view §allGlobals{2} ∧ §l{1} = §l3{2})
+  · stmt_wp; equiv_call hf; equiv_auto
+  stmt_wp
+  equiv_while (view §allGlobals{1} = view §allGlobals{2} ∧ §l{1} = §l0{2} ++ ys ∧ §l2{2} = ys)
+  · stmt_wp; equiv_call hf; equiv_auto
+    rintro _ _ _ xs _ ⟨⟨hg, rfl, rfl⟩, _, hn⟩
+    cases xs with
+    | nil => simp at hn
+    | cons x xs => cases xs <;> simp [hg, head, drop] <;> rfl
+  equiv_auto
+  rintro _ _ _ _ _ xs _ _ _ ⟨⟨hg, rfl⟩, rfl⟩
+  constructor
+  · cases xs <;> simp [hg]
+  · rintro _ _ _ _ ⟨hg, hl, hy⟩ _ hn
+    simp at hn
+    simp [hl, hn, hy, hg]
+    exact fun _ _ h _ _ _ => h
+
+theorem iter_1s_eq :
+    equiv[ (Module.app (Iter.iter_1s t) O) (x, l) ~ (Module.app (Iter.iter t) O) (l) :
+      §l{2} = §x{1} :: §l{1} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  equiv_proc
+  stmt_rcondt{2} 1
+  · hoare_auto
+  stmt_inline{1} 1
+  equiv_while (§l0{1} = §l{2} ∧ view §allGlobals{1} = view §allGlobals{2})
+  · stmt_wp; equiv_call hf; equiv_auto
+  stmt_wp; equiv_call hf; equiv_auto
+  rintro _ _ _ _ _ ⟨rfl, h⟩
+  exact ⟨⟨rfl, h⟩, fun _ _ _ _ hi => ⟨⟨⟨rfl, hi⟩, rfl⟩, fun _ _ hp _ _ => hp.2⟩⟩
+
+theorem iter_12_eq :
+    equiv[ (Module.app (Iter.iter_12 t) O) (t1, t2) ~ (Module.app (Iter.iter t) O) (l) :
+      §l{2} = [§t1{1}, §t2{1}] ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  equiv_proc
+  stmt_rcondt{2} 1
+  · hoare_auto
+  stmt_rcondt{2} 3
+  · intro; stmt_wp; hoare_call; hoare_auto; rintro _ _ ⟨rfl, _⟩; intros; rfl
+  stmt_rcondf{2} 5
+  · intro; stmt_wp; hoare_call; stmt_wp; hoare_call; hoare_auto; rintro _ _ ⟨rfl, _⟩; intros; rfl
+  stmt_wp; equiv_call hf; stmt_wp; equiv_call hf; equiv_auto
+  rintro _ _ _ _ _ ⟨rfl, h⟩
+  exact ⟨⟨rfl, h⟩, fun _ _ _ _ hi => ⟨⟨rfl, hi⟩, fun _ _ _ _ h => h⟩⟩
+
+theorem iter_21_eq :
+    equiv[ (Module.app (Iter.iter_21 t) O) (t1, t2) ~ (Module.app (Iter.iter t) O) (l) :
+      §l{2} = [§t2{1}, §t1{1}] ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  equiv_proc
+  stmt_rcondt{2} 1
+  · hoare_auto
+  stmt_rcondt{2} 3
+  · intro; stmt_wp; hoare_call; hoare_auto; rintro _ _ ⟨rfl, _⟩; intros; rfl
+  stmt_rcondf{2} 5
+  · intro; stmt_wp; hoare_call; stmt_wp; hoare_call; hoare_auto; rintro _ _ ⟨rfl, _⟩; intros; rfl
+  stmt_wp; equiv_call hf; stmt_wp; equiv_call hf; equiv_auto
+  rintro _ _ _ _ _ ⟨rfl, h⟩
+  exact ⟨⟨rfl, h⟩, fun _ _ _ _ hi => ⟨⟨rfl, hi⟩, fun _ _ _ _ h => h⟩⟩
+
+variable (comm : equiv[
+    (Module.app (Iter.iter_12 t) O) (t1, t2) ~ (Module.app (Iter.iter_21 t) O) (t1, t2) :
+      ={t1, t2} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ])
+
+include comm
+
+/-- Induct on the permutation. For a common head, factor out one call. For a swap,
+split off the first two calls and apply commutation to that prefix. -/
+private theorem perm_fixed {xs ys : List t} (hp : xs.Perm ys) :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iter t) O) (l) :
+      §l{1} = xs ∧ §l{2} = ys ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  have self := iter_inv O (fun _ => True) (fun g h => view g = view h)
+    (prhlProc_conseq hf (fun _ _ _ _ h => ⟨h.1, h.2.2⟩) (fun _ _ _ _ h => h))
+  induction hp with
+  | nil =>
+    exact prhlProc_conseq self (fun _ _ _ _ h =>
+      ⟨h.1.trans h.2.1.symm, fun _ _ => trivial, h.2.2⟩) (fun _ _ _ _ h => h)
+  | @cons x xs ys _ ih =>
+    have step : equiv[
+        (Module.app (Iter.iter_1s t) O) (x, l) ~ (Module.app (Iter.iter_1s t) O) (x, l) :
+        ={x} ∧ §l{1} = xs ∧ §l{2} = ys ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+        view §allGlobals{1} = view §allGlobals{2} ] := by
+      equiv_proc; equiv_call ih; equiv_call hf; equiv_auto
+    have e := iter_1s_eq O view hf
+    refine prhlProc_conseq (e.symm.trans (step.trans e)) ?_ ?_
+    · exact fun _ g _ h ⟨hl, hr, he⟩ =>
+        ⟨(x, xs), g, ⟨hl, rfl⟩, (x, ys), h, ⟨rfl, rfl, rfl, he⟩, hr, rfl⟩
+    · exact fun _ _ _ _ ⟨_, _, h, _, _, h', h''⟩ => h.symm.trans (h'.trans h'')
+  | swap x y xs =>
+    have pair : equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iter t) O) (l) :
+        §l{1} = [y, x] ∧ §l{2} = [x, y] ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+        view §allGlobals{1} = view §allGlobals{2} ] := by
+      refine prhlProc_conseq ((iter_12_eq O view hf).symm.trans
+        (comm.trans (iter_21_eq O view hf))) ?_ ?_
+      · exact fun _ g _ h ⟨hl, hr, he⟩ =>
+          ⟨(y, x), g, ⟨hl, rfl⟩, (y, x), h, ⟨⟨rfl, rfl⟩, he⟩, hr, rfl⟩
+      · exact fun _ _ _ _ ⟨_, _, h, _, _, h', h''⟩ => h.symm.trans (h'.trans h'')
+    have step : equiv[
+        (Module.app (Iter.iters t) O) (l1, l2) ~ (Module.app (Iter.iters t) O) (l1, l2) :
+        §l1{1} = [y, x] ∧ §l1{2} = [x, y] ∧ ={l2} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+        view §allGlobals{1} = view §allGlobals{2} ] := by
+      equiv_proc; equiv_call self; equiv_call pair; equiv_auto
+    have e := iter_cat_view O view hf
+    refine prhlProc_conseq (e.trans (step.trans e.symm)) ?_ ?_
+    · exact fun _ g _ h ⟨hl, hr, he⟩ =>
+        ⟨([y, x], xs), g, ⟨rfl, hl⟩, ([x, y], xs), h, ⟨rfl, rfl, rfl, he⟩, rfl, hr⟩
+    · exact fun _ _ _ _ ⟨_, _, h, _, _, h', h''⟩ => h.trans (h'.trans h''.symm)
+  | @trans xs ys zs _ _ ih ih' =>
+    refine prhlProc_conseq (ih.trans ih') ?_ ?_
+    · exact fun _ g _ _ h => ⟨ys, g, ⟨h.1, rfl, rfl⟩, rfl, h.2⟩
+    · exact fun _ _ _ _ ⟨_, _, h, h'⟩ => h.trans h'
+
+theorem iter_perm_view :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iter t) O) (l) :
+      (§l{1}).Perm §l{2} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  intro xs ys g₁ g₂ h
+  exact perm_fixed O view hf comm h.1 xs ys g₁ g₂ ⟨rfl, rfl, h.2⟩
+
+theorem iter1_perm_view :
+    equiv[ (Module.app (Iter.iter_1s t) O) (x, l) ~ (Module.app (Iter.iter t) O) (l) :
+      (§x{1} :: §l{1}).Perm §l{2} ∧ view §allGlobals{1} = view §allGlobals{2} ==>
+      view §allGlobals{1} = view §allGlobals{2} ] := by
+  refine prhlProc_conseq ((iter_1s_eq O view hf).trans (iter_perm_view O view hf comm)) ?_ ?_
+  · exact fun a g _ _ h => ⟨a.1 :: a.2, g, ⟨rfl, rfl⟩, h⟩
+  · exact fun _ _ _ _ ⟨_, _, h, h'⟩ => h.trans h'
+
+end Invariant
+
+private theorem oracle_self :
+    equiv[ (Orcl.f t O) (x) ~ (Orcl.f t O) (x) : ={x} ∧ ={glob O} ==> ={glob O} ] := by
+  equiv_proc_to_stmt; equiv_call (_ : True); equiv_auto
+
+theorem iter_cat :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iters t) O) (l1, l2) :
+      ={glob O} ∧ §l{1} = §l1{2} ++ §l2{2} ==> ={glob O} ] :=
+  iter_cat_view O (Module.glob O).get (oracle_self O)
+
+variable (iter2_eq : equiv[
+    (Module.app (Iter.iter_12 t) O) (t1, t2) ~ (Module.app (Iter.iter_21 t) O) (t1, t2) :
+      ={glob O, t1, t2} ==> ={glob O} ])
+
+include iter2_eq in
+theorem iter_perm :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iter t) O) (l) :
+      (§l{1}).Perm §l{2} ∧ ={glob O} ==> ={glob O} ] :=
+  iter_perm_view O (Module.glob O).get (oracle_self O)
+    (prhlProc_conseq iter2_eq (fun _ _ _ _ h => ⟨h.2, h.1⟩) (fun _ _ _ _ h => h))
+
+include iter2_eq in
+theorem iter1_perm :
+    equiv[ (Module.app (Iter.iter_1s t) O) (x, l) ~ (Module.app (Iter.iter t) O) (l) :
+      (§x{1} :: §l{1}).Perm §l{2} ∧ ={glob O} ==> ={glob O} ] :=
+  iter1_perm_view O (Module.glob O).get (oracle_self O)
+    (prhlProc_conseq iter2_eq (fun _ _ _ _ h => ⟨h.2, h.1⟩) (fun _ _ _ _ h => h))
+
+/-! ## Rewriting resampling programs
+
+These equations connect the relational lemmas to the composite programs in `PROM`.
+Only the empty loop and the two calls in `iter_1s` need evaluation.
+-/
+
+theorem Iter.iter_nil :
+    procedureDenotation (Module.app (Iter.iter t) O).procedure [] = pure () := by
+  rw [Iter.iter.apply_simp, Module.procedure_proc']
+  funext g
+  simp only [procedureDenotation, ProcedureWithHoles.instantiate, Iter.iter.procedure,
+    StmtWithHoles.instantiate]
+  rw [programDenotation_while_of_false]
+  · rw [SubProbability.pure_hbind]; rfl
+  · simp [ProcedureWithHoles.initLocals, VariableAssignment.setParams, localVarLens]
+    exact (varLens (VariableName.mk "l" (List t))).set_get _ _
+
+theorem Iter.iter_1s_denotation (x : t) (xs : List t) :
+    procedureDenotation (Module.app (Iter.iter_1s t) O).procedure (x, xs) =
+      (procedureDenotation (Orcl.f t O).procedure x >>= fun _ =>
+        procedureDenotation (Module.app (Iter.iter t) O).procedure xs) := by
+  rw [Iter.iter_1s.apply_simp, Module.procedure_proc']
+  funext g
+  refine SubProbability.ext_of_expected fun F => ?_
+  rw [procedureDenotation]
+  simp only [ProcedureWithHoles.instantiate, Iter.iter_1s.procedure,
+    StmtWithHoles.instantiate, programDenotation_seq, ProgramDenotation.bind_apply,
+    programDenotation_hcall_apply, SubProbability.expected_hbind, SubProbability.expected_bind,
+    expected_pure]
+  simp_reads
+  simp only [ProcedureWithHoles.initLocals, VariableAssignment.setParams,
+    HoleSigs.Instantiation.lookup]
+  let X := varLens (VariableName.mk "x" t)
+  let L := varLens (VariableName.mk "l" (List t))
+  have : Lens.Disjoint L X := varLens_disjoint fun h => by
+    have : "l" = "x" := congrArg VariableName.name h
+    contradiction
+  have hx : X.get (L.set xs (X.set x VariableAssignment.init)) = x :=
+    (X.get_of_disjoint_set L _ _).trans (X.set_get _ _)
+  have hl := L.set_get (X.set x VariableAssignment.init) xs
+  change (procedureDenotation (Orcl.f t O).procedure
+    (X.get (L.set xs (X.set x VariableAssignment.init))) g).expected
+    (fun a => (procedureDenotation (Module.app (Iter.iter t) O).procedure
+      (L.get (L.set xs (X.set x VariableAssignment.init))) a.2).expected F) = _
+  rw [hx, hl]
+
+theorem iter1_perm_denotation
+    (comm : equiv[
+      (Module.app (Iter.iter_12 t) O) (t1, t2) ~ (Module.app (Iter.iter_21 t) O) (t1, t2) :
+        ={t1, t2} ∧ §allGlobals{1} = §allGlobals{2} ==> §allGlobals{1} = §allGlobals{2} ])
     {x : t} {l l₂ : List t} (h : (x :: l).Perm l₂) :
     (procedureDenotation (Orcl.f t O).procedure x >>= fun _ =>
         procedureDenotation (Module.app (Iter.iter t) O).procedure l) =
       procedureDenotation (Module.app (Iter.iter t) O).procedure l₂ := by
-  rw [← iter_perm O iter2_eq h]
-  simp only [Iter.iter_denotation]
-  rfl
+  rw [← Iter.iter_1s_denotation]
+  have e := iter1_perm_view O id
+    (prhlProc_conseq (prhlProc_refl _) (fun _ _ _ _ h => h) (fun _ _ _ _ h => h.2)) comm
+  funext g
+  apply ProgramDenotation.eq_of_prhl2_eq
+  exact (e (x, l) l₂).conseq (fun _ _ he => ⟨h, he⟩)
+    (fun _ _ he => Prod.ext (Subsingleton.elim _ _) he)
 
 end GaudisCrypt.EC.IterProc

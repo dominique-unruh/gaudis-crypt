@@ -16,7 +16,9 @@ import GaudisCrypt.Lib.EC.IterProc
 import GaudisCrypt.Logic.SyntacticFrame
 import GaudisCrypt.Logic.ConcreteFootprint
 import GaudisCrypt.Logic.EagerAbstract
-import GaudisCrypt.Logic.EagerBridge
+import GaudisCrypt.Logic.ECEager
+import GaudisCrypt.Logic.ECConseq
+import GaudisCrypt.Logic.StmtSwap
 import GaudisCrypt.Logic.PHoareWp
 import GaudisCrypt.Syntax.Theory
 import GaudisCrypt.Syntax.ModuleSubtype
@@ -37,9 +39,9 @@ development clones it as in EC:
 Only what ported developments use is here: the module types, `MainD`, the oracles `RO`, `LRO`,
 `FRO` and `FullEager.RRO`, and `FullEager.RO_LRO_D` with what its proof takes.
 
-Translation notes (see `notes/SHA3/README.md`):
+Translation notes
 * EasyCrypt's module type and module `RO` share a name, as do `FRO` and `FRO`; the module types
-  are `RO_T` and `FRO_T` (exception E3 of the SHA-3 port).
+  are `RO_T` and `FRO_T`.
 * `module RO : RO, ROmap` has both types: it is declared at `ROmap` (the larger), which is a
   subtype of `RO_T` (`module_subtype`); `RO.asRO` is its `RO_T` view written out.
 * `proc init = RO.init` (a procedure alias) is the same procedure: `LRO` and `RRO` are assembled
@@ -597,26 +599,23 @@ theorem RRO.I_f_procedure :
       RRO.I.f.procedure := by
   simp only [IterProc.Orcl.f, RRO.I, Module.fst_pair', RRO.I.f, Module.procedure_proc']
 
-/-- `equiv iter_perm2 : Iter(RRO.I).iter_12 ~ Iter(RRO.I).iter_21 : ={glob RRO.I, t1, t2} ==>
-={glob RRO.I}`, denotationally (exception E9: the form `iter_perm` and `iter1_perm` take).  EC:
-`proc; inline*; case: ((t1 = t2){1}); first by auto. swap{2} [4..5] -3; auto … set_setE`. -/
-theorem iter_perm2 (t₁ t₂ : in_t) :
-    (procedureDenotation (IterProc.Orcl.f in_t (RRO.I)).procedure t₁ >>=
-        fun _ =>
-          procedureDenotation (IterProc.Orcl.f in_t (RRO.I)).procedure t₂) =
-      (procedureDenotation (IterProc.Orcl.f in_t (RRO.I)).procedure t₂ >>=
-        fun _ =>
-        procedureDenotation (IterProc.Orcl.f in_t (RRO.I)).procedure t₁) := by
-  rw [RRO.I_f_procedure]
-  by_cases h : t₁ = t₂
-  · subst h; rfl
-  funext g
-  refine SubProbability.ext_of_expected fun F => ?_
-  simp only [ProgramDenotation.bind_apply, RRO.I_f_denotation, SubProbability.expected_bind,
-    SubProbability.expected_hbind, expected_pure, FRO.m.set_get, FRO.m.set_set]
-  rw [SubProbability.expected_comm]
-  refine congrArg _ (funext fun c₂ => congrArg _ (funext fun c₁ => ?_))
-  rw [FMap.set_setE, if_neg h]
+/-- The order of two resampling calls does not affect the resulting state. -/
+theorem iter_perm2 :
+    equiv[ (Module.app (IterProc.Iter.iter_12 in_t) RRO.I) (t1, t2) ~
+           (Module.app (IterProc.Iter.iter_21 in_t) RRO.I) (t1, t2) :
+      ={t1, t2} ∧ §allGlobals{1} = §allGlobals{2} ==> §allGlobals{1} = §allGlobals{2} ] := by
+  equiv_proc
+  equiv_case (§t1{1} = §t2{1})
+  · stmt_inline*; equiv_auto
+  · -- Move the second draw past the first call before inlining that call.
+    -- The distribution reads only its argument, which the call preserves.
+    stmt_inline{2} 1
+    stmt_swap{2} [2..3] -1
+    stmt_inline*
+    equiv_auto
+    rintro _ _ _ _ _ _ ⟨⟨⟨rfl, rfl⟩, rfl⟩, h⟩
+    refine ⟨rfl, fun _ _ => ⟨rfl, fun _ _ => ?_⟩⟩
+    rw [FRO.m.set_set, FRO.m.set_set, FMap.set_setE, ite_eq_right h]
 
 /-- `RRO.I.f` is lossless (EC: `proc; auto=> /> &m'; exact/dout_ll` in `RRO_resample_ll`). -/
 theorem RRO_I_f_ll (dout_ll : ∀ x, is_lossless (dout x)) :
@@ -630,7 +629,7 @@ theorem RRO_resample_ll (dout_ll : ∀ x, is_lossless (dout x)) :
   phoare_proc; phoare_call (IterProc.iter_ll RRO.I (RRO_I_f_ll dout_ll)); phoare_auto
 
 /-- `eager [RRO.resample();, FRO.init ~ RRO.init, RRO.resample(); : ={FRO.m} ==> ={FRO.m}]`, at
-equality invariants (exception E10). -/
+equality invariants. -/
 theorem eager_init (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -639,12 +638,7 @@ theorem eager_init (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
       (fun u v => u = v) := by
   -- EC: `eager proc. inline{2} *; rcondf{2} 3; auto=> />.
   -- + by rewrite restr0 fdom0 elems_fset0. by call{1} RRO_resample_ll.`
-  refine eagerR_of_prhlStmt FRO.m _ _ _ a (y := localVarLens "r" Unit) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   repeat stmt_inline{2} 0
   equiv_rcondf{2}
   stmt_inline{1} 1
@@ -667,7 +661,7 @@ theorem RRO.resample_denotation (g : VariableAssignment) :
   rw [RRO.own.resample, Module.procedure_proc']
   refine SubProbability.ext_of_expected fun F => ?_
   simp only [procedureDenotation, RRO.own.resample.procedure, SubProbability.expected_hbind,
-    programDenotation_hcall_apply, expected_pure, IterProc.Iter.apply_simp]
+    programDenotation_hcall_apply, expected_pure]
   simp_reads
   rfl
 
@@ -713,7 +707,7 @@ theorem RRO.resample_call_split (x : in_t) (σ : ProgramState)
     intro c
     rw [FMap.restr_set_eq, FMap.fdom_set,
       Finset.insert_sdiff_of_mem _ (Finset.mem_singleton_self x)]
-  have hiter := (IterProc.iter1_perm (RRO.I)
+  have hiter := (IterProc.iter1_perm_denotation RRO.I
     (iter_perm2) hperm).symm
   erw [hiter]
   refine SubProbability.ext_of_expected fun F => ?_
@@ -728,92 +722,47 @@ theorem RRO.resample_call_split (x : in_t) (σ : ProgramState)
   rw [hg, FRO.m.set_get, hL c]
   rfl
 
-/-- `equiv I_f_eqex x1 mx1 mx2 : RRO.I.f ~ RRO.I.f : ={x} /\ x1 <> x{1} /\
-eq_except (pred1 x1) FRO.m{1} FRO.m{2} /\ FRO.m{1}.[x1] = mx1 /\ FRO.m{2}.[x1] = mx2 ==>
-eq_except (pred1 x1) FRO.m{1} FRO.m{2} /\ FRO.m{1}.[x1] = mx1 /\ FRO.m{2}.[x1] = mx2`. -/
 theorem I_f_eqex (x1 : in_t) (mx1 mx2 : Option (out_t × flag)) :
-    prhlProc (sig₁ := procsig (in_t) → Unit) (sig₂ := procsig (in_t) → Unit)
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ x1 ≠ a₁ ∧
-        (FMap.eq_except (· = x1) (FRO.m.get g₁) (FRO.m.get g₂) ∧
-          FMap.get (FRO.m.get g₁) x1 = mx1 ∧ FMap.get (FRO.m.get g₂) x1 = mx2))
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (fun _ g₁ _ g₂ => FMap.eq_except (· = x1) (FRO.m.get g₁) (FRO.m.get g₂) ∧
-          FMap.get (FRO.m.get g₁) x1 = mx1 ∧ FMap.get (FRO.m.get g₂) x1 = mx2) := by
-  rw [RRO.I_f_procedure]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+    equiv[ (IterProc.Orcl.f in_t RRO.I) (x) ~ (IterProc.Orcl.f in_t RRO.I) (x) :
+      ={x} ∧ x1 ≠ §x{1} ∧ FMap.eq_except (· = x1) §FRO.m{1} §FRO.m{2} ∧
+      FMap.get §FRO.m{1} x1 = mx1 ∧ FMap.get §FRO.m{2} x1 = mx2 ==>
+      FMap.eq_except (· = x1) §FRO.m{1} §FRO.m{2} ∧
+      FMap.get §FRO.m{1} x1 = mx1 ∧ FMap.get §FRO.m{2} x1 = mx2 ] := by
+  equiv_proc; equiv_auto
   rintro x m₁ _ m₂ ⟨rfl, hx, he, h1, h2⟩
   refine ⟨rfl, fun c _ => ⟨FMap.eq_except_set _ he _ _ _ fun _ => rfl, ?_, ?_⟩⟩
   · rw [FMap.get_set_neqE _ _ _ _ hx, h1]
   · rw [FMap.get_set_neqE _ _ _ _ hx, h2]
 
-/-- `equiv I_f_neq x1 mx1 : RRO.I.f ~ RRO.I.f : ={x, FRO.m} /\ x1 <> x{1} /\ FRO.m{1}.[x1] = mx1
-==> ={FRO.m} /\ FRO.m{1}.[x1] = mx1`. -/
 theorem I_f_neq (x1 : in_t) (mx1 : Option (out_t × flag)) :
-    prhlProc (sig₁ := procsig (in_t) → Unit) (sig₂ := procsig (in_t) → Unit)
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ x1 ≠ a₁ ∧
-        (FRO.m.get g₁ = FRO.m.get g₂ ∧ FMap.get (FRO.m.get g₁) x1 = mx1))
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (fun _ g₁ _ g₂ => FRO.m.get g₁ = FRO.m.get g₂ ∧ FMap.get (FRO.m.get g₁) x1 = mx1) := by
-  rw [RRO.I_f_procedure]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+    equiv[ (IterProc.Orcl.f in_t RRO.I) (x) ~ (IterProc.Orcl.f in_t RRO.I) (x) :
+      ={x} ∧ x1 ≠ §x{1} ∧ ={FRO.m} ∧ FMap.get §FRO.m{1} x1 = mx1 ==>
+      ={FRO.m} ∧ FMap.get §FRO.m{1} x1 = mx1 ] := by
+  equiv_proc; equiv_auto
   rintro x m _ _ ⟨rfl, hx, rfl, h1⟩
   exact ⟨rfl, fun c _ => ⟨rfl, by rw [FMap.get_set_neqE _ _ _ _ hx, h1]⟩⟩
 
-/-- `equiv I_f_set x1 r1 : RRO.I.f ~ RRO.I.f : ={x} /\ x1 <> x{1} /\ FRO.m{1}.[x1] = None /\
-FRO.m{2} = FRO.m{1}.[x1 <- (r1, Known)] ==> FRO.m{1}.[x1] = None /\
-FRO.m{2} = FRO.m{1}.[x1 <- (r1, Known)]`. -/
 theorem I_f_set (x1 : in_t) (r1 : out_t) :
-    prhlProc (sig₁ := procsig (in_t) → Unit) (sig₂ := procsig (in_t) → Unit)
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ x1 ≠ a₁ ∧
-        (FMap.get (FRO.m.get g₁) x1 = none ∧
-          FRO.m.get g₂ = FMap.set (FRO.m.get g₁) x1 (r1, Known)))
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (IterProc.Orcl.f in_t (RRO.I)).procedure
-      (fun _ g₁ _ g₂ => FMap.get (FRO.m.get g₁) x1 = none ∧
-          FRO.m.get g₂ = FMap.set (FRO.m.get g₁) x1 (r1, Known)) := by
-  rw [RRO.I_f_procedure]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+    equiv[ (IterProc.Orcl.f in_t RRO.I) (x) ~ (IterProc.Orcl.f in_t RRO.I) (x) :
+      ={x} ∧ x1 ≠ §x{1} ∧ FMap.get §FRO.m{1} x1 = none ∧ §FRO.m{2} = FMap.set §FRO.m{1} x1 (r1, Known) ==>
+      FMap.get §FRO.m{1} x1 = none ∧ §FRO.m{2} = FMap.set §FRO.m{1} x1 (r1, Known) ] := by
+  equiv_proc; equiv_auto
   rintro x m₁ _ m₂ ⟨rfl, hx, h1, rfl⟩
   refine ⟨rfl, fun c _ => ⟨by rw [FMap.get_set_neqE _ _ _ _ hx, h1], ?_⟩⟩
   rw [FMap.set_setE, if_neg hx]
 
 /-- `eager [RRO.resample();, FRO.get ~ RRO.get, RRO.resample(); : ={x, FRO.m} ==>
-={res, FRO.m}]`, at equality invariants (exception E10). -/
+={res, FRO.m}]`, at equality invariants. -/
 theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
       (procedureDenotation (FRO_T.get (FRO)).procedure a)
       (procedureDenotation (FRO_T.get (RRO)).procedure a)
       (fun u v => u = v) := by
-  refine eagerR_of_prhlStmt FRO.m _ _ _ _ (y := localVarLens "r" out_t) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   refine prhlStmt_seq_congr_right_snd (RRO.resample_call_eq) ?_
   -- EC: `eager proc. wp; case ((x \in FRO.m /\ FRO.m.[x] \is Known){1}).`
-  refine prhlStmt_case (fun σ₁ _ => FMap.in_dom_with (FRO.m.get σ₁.globals) a Known) ?_ ?_
+  equiv_case (FMap.in_dom_with §FRO.m{1} a Known)
   · refine prhlStmt_seq_congr_left
       (fun _ _ _ => congrFun (RRO.resample_call_eq) _) ?_
     stmt_inline{1} 1
@@ -824,7 +773,7 @@ theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     -- (fun o1 o2 => o1 = o2 /\ o1.[x1]= Some mx) _)`
     stmt_wp{1} 1
     stmt_wp
-    refine prhlStmt_fix_left (fun σ₁ => FMap.get (FRO.m.get σ₁.globals) a) fun v => ?_
+    equiv_exists* (FMap.get §FRO.m{1} a); intro v
     equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
       (fun g₁ g₂ => FRO.m.get g₁ = FRO.m.get g₂ ∧ FMap.get (FRO.m.get g₁) a = v)
       (I_f_neq a v))
@@ -862,7 +811,7 @@ theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       simp only [hd', decide_true, if_true, hv, Option.getD_some]
       exact ⟨trivial, by rw [← hg]; exact FMap.get_set_id _ _ _ hv⟩
   · -- EC: `case ((x \in FRO.m){1}).`
-    refine prhlStmt_case (fun σ₁ _ => FMap.dom (FRO.m.get σ₁.globals) a) ?_ ?_
+    equiv_case (FMap.dom §FRO.m{1} a)
     · -- EC: `inline{1} RRO.resample=> /=; rnd{1}. transitivity{1}
       -- { Iter(RRO.I).iter_1s(x, elems ((fdom (restr Unknown FRO.m)) `\` fset1 x)); } …`
       refine prhlStmt_seq_congr_left (fun σ₁ _ h => RRO.resample_call_split
@@ -902,7 +851,7 @@ theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
         -- EC: `exists* x{1}, FRO.m{1}.[x{2}], FRO.m{2}.[x{2}]; elim*=> x1 mx1 mx2.
         -- call (iter_inv RRO.I (fun z => x1 <> z) (fun o1 o2 => eq_except (pred1 x1) o1 o2 /\
         -- o1.[x1] = mx1 /\ o2.[x1] = mx2) (I_f_eqex x1 mx1 mx2))`
-        refine prhlStmt_fix_right (fun σ₂ => (localVarLens "r" out_t).get σ₂) fun ρ => ?_
+        equiv_exists* §r{2}; intro ρ
         equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
           (fun g₁ g₂ => FMap.eq_except (· = a) (FRO.m.get g₁) (FRO.m.get g₂) ∧
             FMap.get (FRO.m.get g₁) a = some (ρ, Unknown) ∧
@@ -959,7 +908,7 @@ theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
         -- EC: `inline RRO.resample; exists* x{1},r{1}; elim*=> x1 r1. call (iter_inv RRO.I
         -- (fun z=> x1 <> z) (fun o1 o2 => o1.[x1] = None /\ o2 = o1.[x1 <- (r1, Known)])
         -- (I_f_set x1 r1)); auto.`
-        refine prhlStmt_fix_left (fun σ₁ => (localVarLens "r0" out_t).get σ₁) fun r1 => ?_
+        equiv_exists* §r0{1}; intro r1
         equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
           (fun g₁ g₂ => FMap.get (FRO.m.get g₁) a = none ∧
             FRO.m.get g₂ = FMap.set (FRO.m.get g₁) a (r1, Known))
@@ -989,7 +938,7 @@ theorem eager_get (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
           exact ⟨trivial, h2'.symm⟩
 
 /-- `eager [RRO.resample();, FRO.set ~ RRO.set, RRO.resample(); : ={x, y} /\ ={FRO.m} ==>
-={res, FRO.m}]`, at equality invariants (exception E10). -/
+={res, FRO.m}]`, at equality invariants. -/
 theorem eager_set (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : (in_t × out_t)) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -998,14 +947,9 @@ theorem eager_set (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : (in_t × out_t
       (fun u v => u = v) := by
   -- EC: `eager proc. inline RRO.resample=> /=; wp.
   -- case ((x \in FRO.m /\ FRO.m.[x] \is Unknown){1}).`
-  refine eagerR_of_prhlStmt FRO.m _ _ _ _ (y := localVarLens "r" Unit) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   refine prhlStmt_seq_congr_right_snd (RRO.resample_call_eq) ?_
-  refine prhlStmt_case (fun σ₁ _ => FMap.in_dom_with (FRO.m.get σ₁.globals) a.1 Unknown) ?_ ?_
+  equiv_case (FMap.in_dom_with §FRO.m{1} a.1 Unknown)
   · -- EC: `transitivity{1}
     -- { Iter(RRO.I).iter_1s(x, elems (fdom (restr Unknown FRO.m) `\` fset1 x)); }`
     refine prhlStmt_seq_congr_left
@@ -1031,7 +975,7 @@ theorem eager_set (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : (in_t × out_t
     case h₂ =>
       -- EC: `exists* x{1}, y{1}, (FRO.m.[x]{1}); elim*=> x1 y1 mx1. call (iter_inv RRO.I …
       -- (I_f_eqex x1 mx1 mx2))`
-      refine prhlStmt_fix_left (fun σ₁ => FMap.get (FRO.m.get σ₁.globals) a.1) fun v => ?_
+      equiv_exists* (FMap.get §FRO.m{1} a.1); intro v
       equiv_call (IterProc.iter_inv (RRO.I) (fun z => a.1 ≠ z)
         (fun g₁ g₂ => FMap.eq_except (· = a.1) (FRO.m.get g₁) (FRO.m.get g₂) ∧
           FMap.get (FRO.m.get g₁) a.1 = v ∧ FMap.get (FRO.m.get g₂) a.1 = some (a.2, Known))
@@ -1061,7 +1005,7 @@ theorem eager_set (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : (in_t × out_t
     stmt_inline{1} 1
     stmt_inline{2} 0
     stmt_wp
-    refine prhlStmt_fix_left (fun σ₁ => FMap.get (FRO.m.get σ₁.globals) a.1) fun v => ?_
+    equiv_exists* (FMap.get §FRO.m{1} a.1); intro v
     equiv_call (IterProc.iter_inv (RRO.I) (fun z => a.1 ≠ z)
       (fun g₁ g₂ => FMap.eq_except (· = a.1) (FRO.m.get g₁) (FRO.m.get g₂) ∧
         FMap.get (FRO.m.get g₁) a.1 = v ∧ FMap.get (FRO.m.get g₂) a.1 = some (a.2, Known))
@@ -1080,7 +1024,7 @@ theorem eager_set (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : (in_t × out_t
       exact hU hz
 
 /-- `eager [RRO.resample();, FRO.rem ~ RRO.rem, RRO.resample(); : ={x} /\ ={FRO.m} ==>
-={res, FRO.m}]`, at equality invariants (exception E10). -/
+={res, FRO.m}]`, at equality invariants. -/
 theorem eager_rem (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -1088,14 +1032,9 @@ theorem eager_rem (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       (procedureDenotation (FRO_T.rem (RRO)).procedure a)
       (fun u v => u = v) := by
   -- EC: `eager proc; case ((x \in FRO.m /\ FRO.m.[x] \is Unknown){1}).` …
-  refine eagerR_of_prhlStmt FRO.m _ _ _ _ (y := localVarLens "r" Unit) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   refine prhlStmt_seq_congr_right_snd (RRO.resample_call_eq) ?_
-  refine prhlStmt_case (fun σ₁ _ => FMap.in_dom_with (FRO.m.get σ₁.globals) a Unknown) ?_ ?_
+  equiv_case (FMap.in_dom_with §FRO.m{1} a Unknown)
   · refine prhlStmt_seq_congr_left
       (fun σ₁ _ h => RRO.resample_call_split a σ₁ h.2) ?_
     stmt_inline{1} 2
@@ -1121,7 +1060,7 @@ theorem eager_rem (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     case h₂ =>
       -- EC: `exists* x{1}, (FRO.m.[x]{1}); elim*=> x1 mx1. call (iter_inv RRO.I (fun z=> x1<>z)
       -- (fun o1 o2 => eq_except (pred1 x1) o1 o2 /\ o1.[x1] = mx1 /\ o2.[x1] = None) _)`
-      refine prhlStmt_fix_left (fun σ₁ => FMap.get (FRO.m.get σ₁.globals) a) fun v => ?_
+      equiv_exists* (FMap.get §FRO.m{1} a); intro v
       equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
         (fun g₁ g₂ => FMap.eq_except (· = a) (FRO.m.get g₁) (FRO.m.get g₂) ∧
           FMap.get (FRO.m.get g₁) a = v ∧ FMap.get (FRO.m.get g₂) a = none)
@@ -1149,7 +1088,7 @@ theorem eager_rem (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     stmt_inline{1} 1
     stmt_inline{2} 0
     stmt_wp
-    refine prhlStmt_fix_left (fun σ₁ => FMap.get (FRO.m.get σ₁.globals) a) fun v => ?_
+    equiv_exists* (FMap.get §FRO.m{1} a); intro v
     equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
       (fun g₁ g₂ => FMap.eq_except (· = a) (FRO.m.get g₁) (FRO.m.get g₂) ∧
         FMap.get (FRO.m.get g₁) a = v ∧ FMap.get (FRO.m.get g₂) a = none)
@@ -1168,7 +1107,7 @@ theorem eager_rem (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       exact hU hz
 
 /-- `eager [RRO.resample();, FRO.sample ~ RRO.sample, RRO.resample(); : ={x, FRO.m} ==>
-={res, FRO.m}]`, at equality invariants (exception E10). -/
+={res, FRO.m}]`, at equality invariants. -/
 theorem eager_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -1176,16 +1115,11 @@ theorem eager_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       (procedureDenotation (FRO_T.sample (RRO)).procedure a)
       (fun u v => u = v) := by
   -- EC: `eager proc.` …
-  refine eagerR_of_prhlStmt FRO.m _ _ _ _ (y := localVarLens "r" Unit) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) _)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   refine prhlStmt_seq_congr_left
     (fun _ _ _ => congrFun (RRO.resample_call_eq) _) ?_
   -- EC: `case: ((x \notin FRO.m){2}).`
-  refine prhlStmt_case (fun _ σ₂ => ¬ FMap.dom (FRO.m.get σ₂.globals) a) ?_ ?_
+  equiv_case (¬ FMap.dom §FRO.m{2} a)
   · -- EC: `rcondt{2} 2; transitivity{2} { c <$ dout x; FRO.m.[x] <- (c, Unknown);
     -- Iter(RRO.I).iter_1s(x, elems ((fdom (restr Unknown FRO.m)) `\` fset1 x)); }`
     refine prhlStmt_seq_congr_right_snd_on (fun σ => ¬ FMap.dom (FRO.m.get σ.globals) a)
@@ -1224,7 +1158,7 @@ theorem eager_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
       case h₂ =>
         -- EC: `exists* x{1}, c{1}; elim*=> x1 c1. call (iter_inv RRO.I (fun z=> x1<>z)
         -- (fun o1 o2 => eq_except (pred1 x1) o1 o2 /\ o1.[x1]= None /\ o2.[x1]=mx2) _)`
-        refine prhlStmt_fix_left (fun σ₁ => (localVarLens "c" out_t).get σ₁) fun c => ?_
+        equiv_exists* §c{1}; intro c
         equiv_call (IterProc.iter_inv (RRO.I) (fun z => a ≠ z)
           (fun g₁ g₂ => FMap.eq_except (· = a) (FRO.m.get g₁) (FRO.m.get g₂) ∧
             FMap.get (FRO.m.get g₁) a = none ∧ FMap.get (FRO.m.get g₂) a = some (c, Unknown))
@@ -1293,7 +1227,7 @@ theorem eager_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a : in_t) :
     simp [hgd, hg]
 
 /-- `eager [RRO.resample();, FRO.queried ~ RRO.queried, RRO.resample(); : ={x, f} /\
-={FRO.m} ==> ={res, FRO.m}]`, at equality invariants (exception E10). -/
+={FRO.m} ==> ={res, FRO.m}]`, at equality invariants. -/
 theorem eager_queried (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -1302,12 +1236,7 @@ theorem eager_queried (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
       (fun u v => u = v) := by
   -- EC: `eager proc; inline *; wp; while (={l, FRO.m} /\ (forall z, z \in l =>
   -- in_dom_with FRO.m z Unknown){1} /\ in_dom_with FRO.m{1} x{1} f{1} = result{2})`
-  refine eagerR_of_prhlStmt FRO.m _ _ _ a (y := localVarLens "r" Bool) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   repeat stmt_inline{1} 0
   repeat stmt_inline{2} 0
   stmt_wp
@@ -1349,7 +1278,7 @@ theorem eager_queried (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
     exact hz
 
 /-- `eager [RRO.resample();, FRO.allKnown ~ RRO.allKnown, RRO.resample(); : ={FRO.m} ==>
-={res, FRO.m}]`, at equality invariants (exception E10). -/
+={res, FRO.m}]`, at equality invariants. -/
 theorem eager_allKnown (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
     ProgramDenotation.eagerR (RRO.resampleDen)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
@@ -1358,12 +1287,7 @@ theorem eager_allKnown (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
       (fun u v => u = v) := by
   -- EC: `eager proc; inline *; wp; while (={l, FRO.m} /\ (forall z, mem l z =>
   -- in_dom_with FRO.m z Unknown){1} /\ restr Known FRO.m{1} = result{2})`
-  refine eagerR_of_prhlStmt FRO.m _ _ _ a (y := localVarLens "r" (FMap in_t out_t)) (fun _ _ => rfl)
-    (RRO.resample_inFootprint)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (procedureDenotation_inFootprint_of_within _ (by within_lens) (by within_lens) a)
-    (fun _ _ => rfl) ?_
-  unfold eagerLeftStmt eagerRightStmt
+  eager_proc FRO.m using RRO.resample_inFootprint as r
   repeat stmt_inline{1} 0
   repeat stmt_inline{2} 0
   stmt_wp
@@ -1403,8 +1327,8 @@ theorem eager_allKnown (dout_ll : ∀ x, (dout x).1 Set.univ = 1) (a) :
 omit [Inhabited d_in_t] [Inhabited d_out_t] in
 /-- `lemma eager_D (D <: FRO_Distinguisher {-FRO}) : eager [RRO.resample();, D(FRO).distinguish ~
 D(RRO).distinguish, RRO.resample(); : ={glob D, FRO.m, arg} ==> ={FRO.m, glob D} /\ ={res}]`, at
-equality invariants (exception E10).  EC: `eager proc (={FRO.m}) => //; try by sim;` then the seven
-`eager_*` lemmas — here `eager_call_module`, whose `SwapLoc` side is footprint disjointness. -/
+equality invariants.  EC: `eager proc (={FRO.m}) => //; try by sim;` then the seven
+`eager_*` lemmas — here `eager_proc` followed by `oracle_cases`. -/
 theorem eager_D [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x).1 Set.univ = 1)
     (D : FRO_Distinguisher)
     (hD : Module.ECModule D (FRO_ext))
@@ -1413,23 +1337,19 @@ theorem eager_D [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x).1 
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
       (procedureDenotation (Module.app D (FRO)).procedure a)
       (procedureDenotation (Module.app D (RRO)).procedure a)
-      (fun u v => u = v) :=
-  eager_call_module FRO.m D (FRO_ext) hD.representable hdisj
-    (by oracle_countable)
-    _ (RRO.resample_inFootprint) _ _
-    (by
-      oracle_cases
-      · exact eager_init dout_ll
-      · exact eager_get dout_ll
-      · exact eager_set dout_ll
-      · exact eager_rem dout_ll
-      · exact eager_sample dout_ll
-      · exact eager_queried dout_ll
-      · exact eager_allKnown dout_ll)
-    a
+      (fun u v => u = v) := by
+  eager_proc FRO.m using RRO.resample_inFootprint with hD.representable hdisj
+  oracle_cases
+  · exact eager_init dout_ll
+  · exact eager_get dout_ll
+  · exact eager_set dout_ll
+  · exact eager_rem dout_ll
+  · exact eager_sample dout_ll
+  · exact eager_queried dout_ll
+  · exact eager_allKnown dout_ll
 
 /-- EC's `eager_D` at an `RO_Distinguisher` (EasyCrypt's subtyping `RO_Distinguisher <:
-FRO_Distinguisher`): `eager_call_module` over `RO`'s procedures, by the same oracle lemmas. -/
+FRO_Distinguisher`): `eager_proc` over `RO`'s procedures, by the same oracle lemmas. -/
 theorem eager_D_RO [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x).1 Set.univ = 1)
     {sig : ProcedureSignature} (D : RO_T →ₘ Module.Proc sig)
     (hD : Module.ECModule D (RO_ext))
@@ -1438,20 +1358,16 @@ theorem eager_D_RO [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x)
       (RRO.resampleDen) (fun σ₁ σ₂ => σ₁ = σ₂)
       (procedureDenotation (Module.app D (FRO.asRO)).procedure a)
       (procedureDenotation (Module.app D (RRO.asRO)).procedure a)
-      (fun u v => u = v) :=
-  eager_call_module FRO.m D (RO_ext) hD.representable hdisj
-    (by oracle_countable)
-    _ (RRO.resample_inFootprint) _ _
-    (by
-      simp only [RO_ext, FRO.asRO, RRO.asRO, RO_T.init.mk_simp, RO_T.get.mk_simp,
-        RO_T.set.mk_simp, RO_T.rem.mk_simp, RO_T.sample.mk_simp]
-      oracle_cases
-      · exact eager_init dout_ll
-      · exact eager_get dout_ll
-      · exact eager_set dout_ll
-      · exact eager_rem dout_ll
-      · exact eager_sample dout_ll)
-    a
+      (fun u v => u = v) := by
+  eager_proc FRO.m using RRO.resample_inFootprint with hD.representable hdisj
+  simp only [RO_ext, FRO.asRO, RRO.asRO, RO_T.init.mk_simp, RO_T.get.mk_simp,
+    RO_T.set.mk_simp, RO_T.rem.mk_simp, RO_T.sample.mk_simp]
+  oracle_cases
+  · exact eager_init dout_ll
+  · exact eager_get dout_ll
+  · exact eager_set dout_ll
+  · exact eager_rem dout_ll
+  · exact eager_sample dout_ll
 
 
 -- EC's `FullEager.EagerCore.Eager (D : FRO_Distinguisher)`, with `D` a Lean parameter
@@ -1546,8 +1462,8 @@ theorem FRO_init_resample :
       procedureDenotation (FRO_T.init (FRO)).procedure () := by
   funext g
   rw [ProgramDenotation.bind_apply, FRO_init_denotation, SubProbability.pure_bind,
-    RRO.resampleDen, RRO.resample_denotation, IterProc.Iter.iter_denotation, FRO.m.set_get,
-    FMap.restr0, FMap.fdom0, Finset.toList_empty]
+    RRO.resampleDen, RRO.resample_denotation, FRO.m.set_get,
+    FMap.restr0, FMap.fdom0, Finset.toList_empty, IterProc.Iter.iter_nil]
   rfl
 
 
@@ -1789,8 +1705,8 @@ theorem RO_LRO_D [Countable in_t] [Countable out_t] {sig : ProcedureSignature}
   -- `resample` from a state with no `Unknown` entry does nothing (EC's `rcondf{2} 3`)
   have hR_pure : ∀ g, FMap.restr Unknown (FRO.m.get g) = FMap.empty → R g = pure ((), g) := by
     intro g h
-    rw [hRdef, RRO.resampleDen, RRO.resample_denotation, IterProc.Iter.iter_denotation, h,
-      FMap.fdom0, Finset.toList_empty]
+    rw [hRdef, RRO.resampleDen, RRO.resample_denotation, h,
+      FMap.fdom0, Finset.toList_empty, IterProc.Iter.iter_nil]
     rfl
   have hR_ll : ∀ g, (R g).1 Set.univ = 1 := by
     intro g

@@ -157,9 +157,10 @@ theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc
   phoare_while_le ((dlist d (§n - §i)).expected fun l' =>
-    G (§l ++ l') CurrentState.state.globals)
+    G (§l ++ l') §allGlobals)
   case body =>
     stmt_wp 3
+    simp_reads
     phoare_skip
     intro σ i n l hg
     simp only [decide_eq_true_eq] at hg
@@ -184,9 +185,10 @@ theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
       (fun n g => (dlist d n).expected fun l => G l g) := by
   phoare_proc
   phoare_while_ge ((dlist d (§n - §i)).expected fun l' =>
-    G (§l ++ l') CurrentState.state.globals) variant ((§n - §i).toNat)
+    G (§l ++ l') §allGlobals) variant ((§n - §i).toNat)
   case body =>
     stmt_wp 3
+    simp_reads
     phoare_skip
     intro σ i n l hg
     simp only [decide_eq_true_eq] at hg

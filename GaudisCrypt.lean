@@ -78,6 +78,7 @@ import GaudisCrypt.Logic.EqualOutside
 import GaudisCrypt.Logic.EagerProc
 import GaudisCrypt.Logic.EagerAbstract
 import GaudisCrypt.Logic.EagerBridge
+import GaudisCrypt.Logic.ECEager
 import GaudisCrypt.Logic.EagerRhl
 import GaudisCrypt.Logic.EquivModuloLens
 import GaudisCrypt.Logic.Hoare
