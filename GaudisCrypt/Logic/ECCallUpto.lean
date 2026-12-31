@@ -38,7 +38,8 @@ here on `L`'s contents), and the goals come in EC's order —
    it with `exact D_ll`. Write `equiv_call (_ : bad, I) (lossless := D_ll)` to use the supplied
    proof directly. Its binders specify the exclusions checked for each concrete
    oracle on each side. The invariant still determines which globals stay equal.
-2. per oracle procedure, in that order: the equivalence, the left oracle's `islossless`, the right
+2. per oracle procedure, the equivalence, preservation of a two-sided `J` on the left
+   (`left_keep`), the left oracle's `islossless`, the right
    one's `phoare[ … : bad ∧ J ==> bad ∧ J ] = 1`, and (the deviation) the right one's
    `islossless`;
 3. the code before the calls.
@@ -488,24 +489,30 @@ elab_rules (kind := equivCallUpto) : tactic
         (← `(tactic| ((try simp only [Footprint.lens_pair]); $splitSup; all_goals fp_disjoint)))
       let mut done : Array MVarId := #[]
       if let some gc ← byTag `hc then
-        for h in ← splitHoles gc k do
-          let [] ← evalTacticAt (← `(tactic| first
-              | infer_instance
-              | (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))) h
-            | throwError "equiv_call: an oracle's argument type is not countable"
+        ECCall.countableArgs (← splitHoles gc k)
         done := done.push gc
       for t in [`wk₁, `wk₂] do
         if let some gw ← byTag t then
           closeWritesKeep gw k F O₁ fs₁ fs₂
           done := done.push gw
       -- `J` kept by the left oracles: closed when `J` does not read the left side
+      let mut leftGs : Array MVarId := #[]
       if let some gl ← byTag `left then
         let s ← saveState
         try
           let [] ← evalTacticAt (← `(tactic| (intro _ _ _ _; exact hoareProc_const _ _))) gl
             | throwError "no"
-          done := done.push gl
-        catch _ => s.restore
+        catch _ =>
+          s.restore
+          -- A two-sided J leaves a preservation judgment for each left procedure.
+          let hs := (← splitHoles gl k).toArray
+          for i in ecOrder do
+            let [h] ← evalTacticAt (← `(tactic| intro _ _)) hs[i]!
+              | throwError "equiv_call: left preservation"
+            let h ← niceGoal h O₁ fs₁[i]! fs₁[i]!
+            h.setTag `left_keep
+            leftGs := leftGs.push h
+        done := done.push gl
       -- the per-oracle goals, in EC's order
       let mut oracleGs : Array MVarId := #[]
       if let some go ← byTag `oracle then
@@ -598,6 +605,7 @@ elab_rules (kind := equivCallUpto) : tactic
       let mut out : Array MVarId := llGoals
       for j in [0:k] do
         out := out.push oracleGs[j]!
+        if let some h := leftGs[j]? then out := out.push h
         out := out.push llL[j]!.2.mvarId!
         out := out.push rightGs[j]!
         out := out.push llR[j]!.2.mvarId!
@@ -830,11 +838,7 @@ def equivCallInvAndCore (cond : Term) (region? : Option Lean.Expr := none)
           (← getGoals).findM? fun g => return (← g.getTag) == t
         let mut done : Array MVarId := #[]
         if let some gc ← byTag `hc then
-          for h in ← splitHoles gc k do
-            let [] ← evalTacticAt (← `(tactic| first
-                | infer_instance
-                | (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))) h
-              | throwError "equiv_call: an oracle's argument type is not countable"
+          ECCall.countableArgs (← splitHoles gc k)
           done := done.push gc
         for t in [`wk₁, `wk₂] do
           if let some gw ← byTag t then

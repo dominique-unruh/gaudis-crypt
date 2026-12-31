@@ -1,16 +1,13 @@
 import GaudisCrypt.Lib.EC.DList
-import GaudisCrypt.Logic.PRHLStmt
+import GaudisCrypt.Logic.PHoareRnd
+import GaudisCrypt.Logic.PrTactics
+import GaudisCrypt.Logic.ECAutoStrict
+import GaudisCrypt.Syntax.PrSyntax
 
 /-!
-# A call of `LoopSnoc.sample` is a sampling of `dlist`
+# List sampling by repeated independent draws
 
-EasyCrypt's `Sample_LoopSnoc_eq` (`DList.ec`'s `Program` theory), at the level of statements: the
-call `x <@ LoopSnoc.sample(n)` has the runs of the sampling `x <$ dlist d n`
-(`LoopSnoc.call_denotation`).  `prhlStmt_seq_dlist_left` is EasyCrypt's
-`transitivity{1} { x <@ LoopSnoc.sample(n); } (true ==> ={x}) (…)` on a leading sampling: it
-replaces it by the call, whose loop can then be inlined and related to another loop.  Lemmas of
-the theory `Program` (a clone has them: `PBool.prhlStmt_dlist_left`), kept apart from
-`DList.lean` so that its importers need not be rebuilt.
+Both procedures give each list its mass under `dlist`, including for nonpositive sample counts.
 -/
 
 namespace GaudisCrypt.EC
@@ -19,40 +16,19 @@ namespace DList.Program
 
 open GaudisCrypt
 
--- (the theory `Program` of `DList.lean`, continued: its section variables again)
 variable {t : Type} [Inhabited t] (params : Params (t := t))
 
-/-- The call `x <@ LoopSnoc.sample(n)` runs as the sampling `x <$ dlist d n`. -/
-theorem LoopSnoc.call_denotation (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    (e : Getter (SubProbability (List t)) ProgramState) (he : ∀ σ, e.get σ = dlist d (n.get σ))
-    (σ : ProgramState) :
-    programDenotation (Stmt.call x (LoopSnoc.sample).procedure n) σ =
-      programDenotation (StmtWithHoles.sample x e) σ := by
-  rw [programDenotation_call_apply, LoopSnoc.sample_denotation, programDenotation_sample_apply,
-    he]
-  refine SubProbability.ext_of_expected fun F => ?_
-  simp only [SubProbability.expected_hbind, expected_pure]
-  rw [show ProgramState.globalL.set σ.globals σ = σ from ProgramState.globalL.get_set σ]
+theorem Sample.pr_sample (k : ℤ) (m : VariableAssignment) (xs : List t) :
+    Pr[ Sample.sample (k) @ &m : §res = xs ] = mu1 (dlist d k) xs := by
+  byphoare (: §n = k ==> _)
+  case hx => exact ENNReal.toReal_nonneg
+  phoare_proc; phoare_rnd (pred1 xs); phoare_auto
+  rintro i rfl
+  exact ⟨mu_pred1 _ _, fun _ _ => Iff.rfl⟩
 
-/-- EC's `transitivity{1} { x <@ LoopSnoc.sample(n); } (true ==> ={x}) (…)`: a leading sampling of
-`dlist d n` on the left is replaced by the call of `LoopSnoc.sample(n)` (`Sample_LoopSnoc_eq`). -/
-theorem prhlStmt_seq_dlist_left {A B : ProgramState → ProgramState → Prop} {b c₂ : Stmt}
-    (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    {e : Getter (SubProbability (List t)) ProgramState} (he : ∀ σ, e.get σ = dlist d (n.get σ))
-    (h : prhlStmt A (.seq (Stmt.call x (LoopSnoc.sample).procedure n) b) c₂ B) :
-    prhlStmt A (.seq (StmtWithHoles.sample x e) b) c₂ B :=
-  prhlStmt_seq_congr_left (fun σ₁ _ _ => (LoopSnoc.call_denotation x n e he σ₁).symm) h
-
-/-- `prhlStmt_seq_dlist_left` for a left statement that is the sampling alone. -/
-theorem prhlStmt_dlist_left {A B : ProgramState → ProgramState → Prop} {c₂ : Stmt}
-    (x : Setter (List t) ProgramState) (n : Getter ℤ ProgramState)
-    {e : Getter (SubProbability (List t)) ProgramState} (he : ∀ σ, e.get σ = dlist d (n.get σ))
-    (h : prhlStmt A (Stmt.call x (LoopSnoc.sample).procedure n) c₂ B) :
-    prhlStmt A (StmtWithHoles.sample x e) c₂ B := by
-  unfold prhlStmt at h ⊢
-  rw [show programDenotation (StmtWithHoles.sample x e) =
-      programDenotation (Stmt.call x (LoopSnoc.sample).procedure n) from
-    funext fun σ => (LoopSnoc.call_denotation x n e he σ).symm]
+theorem LoopSnoc.pr_result (k : ℤ) (m : VariableAssignment) (xs : List t) :
+    Pr[ LoopSnoc.sample (k) @ &m : §res = xs ] = mu1 (dlist d k) xs := by
+  have h := congrArg ENNReal.toReal (LoopSnoc.pr_sample k m xs)
   exact h
 
 end DList.Program

@@ -14,7 +14,7 @@ EC's module type `Adv` (one procedure `main : unit -> bool`) is a procedure modu
 `procmod () → Bool`; `Neg_main(A)` negates its answer.  `Neg_A_Pr_minus` is how EC turns a bound
 on `Pr[A.main() : res]` into one on `Pr[A.main() : !res]` for a lossless `A`, and `abs_val` how
 a bound on the signed advantage gives one on its absolute value.  EC's `Pr[mu_not]` is
-`Pr_mu_not`.
+`Procedure.toReal_Pr_not`.
 -/
 
 namespace GaudisCrypt.EC.AdvAbsVal
@@ -33,21 +33,6 @@ module Neg_main using (A : Adv) {
     return !$b
   };
 }
-
-/-- EC's `Pr[mu_not]`: the probability of `!E` is that of `true` minus that of `E`. -/
-theorem Pr_mu_not {sig : ProcedureSignature} (p : Procedure sig) (args : sig.ParamType)
-    (σ : VariableAssignment) (E : sig.ret → VariableAssignment → Prop) :
-    ((p.Pr args σ (fun r g => ¬ E r g) : NNReal) : ℝ) =
-      ((p.Pr args σ (fun _ _ => True) : NNReal) : ℝ) - ((p.Pr args σ E : NNReal) : ℝ) := by
-  have h1 : (p.Pr args σ (fun r g => ¬ E r g) : ENNReal) + p.Pr args σ E =
-      p.Pr args σ (fun _ _ => True) := by
-    rw [Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, ← Procedure.ewp_add]
-    congr 1; funext v g
-    by_cases h : E v g <;> simp [indicatorE, h]
-  have h2 := congrArg ENNReal.toReal h1
-  rw [ENNReal.toReal_add ENNReal.coe_ne_top ENNReal.coe_ne_top] at h2
-  simp only [ENNReal.coe_toReal] at h2
-  linarith
 
 section
 
@@ -74,7 +59,7 @@ Pr[Neg_main(A).main() @ &m : res] = 1%r - Pr[A.main() @ &m : res]`. -/
 theorem Neg_A_Pr_minus (m : VariableAssignment) (Hl : islossless A) :
     Pr[ Neg_main(A).main () @ &m : §res ] = 1 - Pr[ A () @ &m : §res ] := by
   -- EC: move=> Hl; rewrite (Neg_A_Pr A &m); rewrite Pr[mu_not]; congr => //.
-  rw [Neg_A_Pr A m, Pr_mu_not]; congr 1
+  rw [Neg_A_Pr A m, Procedure.toReal_Pr_not]; congr 1
   -- EC: by byphoare Hl.
   byphoare (Hl)
 

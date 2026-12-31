@@ -1,37 +1,15 @@
 import GaudisCrypt.Lib.EC.DListCall
-import GaudisCrypt.Logic.ECProc
-import GaudisCrypt.Logic.ECInline
-import GaudisCrypt.Logic.ECSim
-import GaudisCrypt.Syntax.Syntax
+import GaudisCrypt.Logic.ByPrEquiv
 
-/-!
-# EasyCrypt's `Sample_LoopSnoc_eq` (`DList.ec`, theory `Program`)
+namespace GaudisCrypt.EC.DList.Program
 
-    equiv Sample_LoopSnoc_eq : Sample.sample ~ LoopSnoc.sample : ={n} ==> ={res}.
-
-A lemma of the theory `Program` (a clone has it: `PBool.Sample_LoopSnoc_eq`), in a file of its
-own: its proof is a script (`proc`, `inline`, `sim`), and `DList.lean` comes before the tactics.
-EC proves it through `Sample_Loop_eq` and `Loop_LoopSnoc_eq`; here the sampling of `dlist d n` is
-the run of `LoopSnoc.sample(n)` (`prhlStmt_dlist_left`, from `LoopSnoc.sample_denotation`).
--/
-
-namespace GaudisCrypt.EC
-
-namespace DList.Program
-
-open GaudisCrypt
-
--- (the theory `Program` of `DList.lean`, continued: its section variables again)
 variable {t : Type} [Inhabited t] (params : Params (t := t))
 
 /-- EC's `equiv Sample_LoopSnoc_eq : Sample.sample ~ LoopSnoc.sample : ={n} ==> ={res}`. -/
 theorem Sample_LoopSnoc_eq :
     equiv[ Sample.sample (n) ~ LoopSnoc.sample (n) : ={n} ==> ={res} ] := by
-  equiv_proc
-  refine prhlStmt_dlist_left _ (localVarLens "n" ℤ).toGetter (fun _ => rfl) ?_
-  stmt_inline{1} (LoopSnoc.sample)
-  sim
+  bypr (res{1}) (res{2})
+  rintro n m n' m' xs rfl
+  exact (Sample.pr_sample n m xs).trans (LoopSnoc.pr_result n m' xs).symm
 
-end DList.Program
-
-end GaudisCrypt.EC
+end GaudisCrypt.EC.DList.Program

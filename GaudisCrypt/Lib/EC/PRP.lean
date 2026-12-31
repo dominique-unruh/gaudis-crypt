@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECModuleBinders
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.Theory
@@ -117,8 +118,7 @@ module RP : (StrongPRP.PRP) {
 client's field notation has it, the module type's accessor on `RP`): `RP.f`
 samples from `dD \ rng RP.m`, which keeps a value when `RP.m` misses the queried key
 (`endo_dom_rng`). -/
-theorem f_ll (dD_fu : is_full dD) : (StrongPRP.PRP.f RP).procedure.IsLossless := by
-  rw [Procedure.isLossless_iff_phoareProc]
+theorem f_ll (dD_fu : is_full dD) : islossless (StrongPRP.PRP.f RP) := by
   phoare_proc; stmt_if
   · phoare_auto
     intro m1 x h
@@ -127,8 +127,7 @@ theorem f_ll (dD_fu : is_full dD) : (StrongPRP.PRP.f RP).procedure.IsLossless :=
   · phoare_auto
 
 /-- `lemma fi_ll: is_full dD => islossless RP.fi` (as `f_ll`). -/
-theorem fi_ll (dD_fu : is_full dD) : (StrongPRP.PRP.fi RP).procedure.IsLossless := by
-  rw [Procedure.isLossless_iff_phoareProc]
+theorem fi_ll (dD_fu : is_full dD) : islossless (StrongPRP.PRP.fi RP) := by
   phoare_proc; stmt_if
   · phoare_auto
     intro m1 y h

@@ -122,10 +122,7 @@ elab "hoare_call" " (" ": " I:term ")" : tactic => focus do
   for goal in ← getGoals do
     match ← goal.getTag with
     | `hc =>
-      for h in ← splitHoles goal k do
-        let [] ← evalTacticAt (← `(tactic| first | infer_instance |
-          (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))) h
-          | throwError "hoare_call (: inv): an oracle's argument type is not countable"
+      ECCall.countableArgs (← splitHoles goal k)
     | `oracle =>
       -- the holes run from the first interface to the last: the groups reversed, each in order
       let hs := (← splitHoles goal k).toArray

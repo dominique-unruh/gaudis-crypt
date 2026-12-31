@@ -38,22 +38,6 @@ theorem prhlProc_glob_module {sig : ProcedureSignature} (M : Module.Proc sig)
       (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ R.touched_getter.get g₁ = R.touched_getter.get g₂) :=
   prhlProc_glob fun a => ProgramDenotation.inFootprint_mono (Module.Proc.inFootprint_fvP M a) hM
 
-/-- A statement about every oracle of a module type with one more procedure: the first one, and
-every other. -/
-theorem HoleIndex.forall_cons {s : ProcedureSignature} {holes : HoleSigs}
-    {P : ∀ {sig' : ProcedureSignature}, HoleIndex (.cons s holes) sig' → Prop}
-    (h0 : P .zero) (hs : ∀ {sig' : ProcedureSignature} (n : HoleIndex holes sig'), P (.succ n)) :
-    ∀ {sig' : ProcedureSignature} (n : HoleIndex (.cons s holes) sig'), P n := by
-  intro _ n
-  cases n with
-  | zero => exact h0
-  | succ n => exact hs n
-
-/-- A statement about every oracle of a module type without procedures. -/
-theorem HoleIndex.forall_empty {P : ∀ {sig' : ProcedureSignature}, HoleIndex .empty sig' → Prop} :
-    ∀ {sig' : ProcedureSignature} (n : HoleIndex .empty sig'), P n :=
-  fun n => nomatch n
-
 end GaudisCrypt
 
 namespace GaudisCrypt.ECCall
@@ -72,60 +56,6 @@ partial def components (T O : Lean.Expr) (literal := true) :
       else pure (← mkAppM ``GaudisCrypt.Module.fst #[O], ← mkAppM ``GaudisCrypt.Module.snd #[O])
     return (← components (T'.getArg! 0) X literal) ++ (← components (T'.getArg! 1) Y literal)
   return #[(T', O)]
-
-/-- The procedures of a module `X` of a module type `C` declared by `moduletype` (its fields, in
-order, without the varset `vars`), as `(C.f X).procedure`. -/
-def procsOf (C X : Lean.Expr) : MetaM (Array Lean.Expr) := do
-  let some c := C.getAppFn.constName?
-    | throwError "equiv_call: the oracles' type is not a module type:{indentExpr C}"
-  let some fs := getStructureFields? (← getEnv) (c ++ `Structure)
-    | throwError "equiv_call: `{c}` is not a module type declared by `moduletype`"
-  (fs.filter (· != `vars)).mapM fun f => do
-    let acc ← mkConstWithFreshMVarLevels (c ++ f)
-    mkAppM ``GaudisCrypt.Module.Proc.procedure #[mkAppN acc (C.getAppArgs.push X)]
-
-/-- `holes` as a literal `.cons s₁ (… .empty)` (the signatures left as they are). -/
-partial def holesLit (h : Lean.Expr) : MetaM Lean.Expr := do
-  let h ← whnf h
-  if h.isAppOfArity ``HoleSigs.cons 2 then
-    return mkApp2 h.getAppFn (h.getArg! 0) (← holesLit (h.getArg! 1))
-  return h
-
-/-- Split a goal `∀ {sig'} (n : HoleIndex holes sig'), P n` over the `k` holes. -/
-partial def splitHoles (g : MVarId) (k : Nat) : TacticM (List MVarId) := do
-  -- the holes as a literal, for `HoleIndex.forall_cons` to apply
-  let ty ← instantiateMVars (← g.getType)
-  let g ← match ty.find? (·.isAppOfArity ``HoleIndex 2) with
-    | some hi =>
-      let h := hi.getArg! 0
-      if h.isAppOf ``HoleSigs.cons || h.isAppOf ``HoleSigs.empty then pure g
-      else g.withContext do
-        let lit ← holesLit h
-        g.change (ty.replace fun e => if e == h then some lit else none)
-    | none => pure g
-  if k == 0 then
-    let [] ← evalTacticAt (← `(tactic| apply HoleIndex.forall_empty)) g
-      | throwError "equiv_call: more oracle procedures than expected"
-    return []
-  let [g0, g1] ← evalTacticAt (← `(tactic| apply HoleIndex.forall_cons)) g
-    | throwError "equiv_call: fewer oracle procedures than expected"
-  return g0 :: (← splitHoles g1 (k - 1))
-
-/-- In the goal `g` about the hole `k`: each `(ext O).lookup _` the procedure of `O₁` or `O₂` it
-is (`procs₁[k]`, `procs₂[k]`); the views `L.get g` taken apart (`Lens.pair`); the goal's
-remaining `fun`s applied. -/
-def niceGoal (g : MVarId) (O₁ : Lean.Expr) (p₁ p₂ : Lean.Expr) : TacticM MVarId := g.withContext do
-  let ty ← instantiateMVars (← g.getType)
-  let ty' := ty.replace fun e =>
-    if e.isAppOf ``HoleSigs.Instantiation.lookup then
-      some (if (e.find? (· == O₁)).isSome then p₁ else p₂)
-    else none
-  let g ← g.change ty'
-  let [g] ← evalTacticAt (← `(tactic|
-      ((try dsimp only [Lens.pair]); (try simp only [Module.fst_pair, Module.snd_pair])))) g
-    | return g
-  return g
-
 
 end GaudisCrypt.ECCall
 
@@ -225,17 +155,6 @@ def accGoalsBack (acc? : Option (Lean.Expr × Name)) : TacticM Unit := do
       s.restore
       out := out ++ [g]
   setGoals out
-
-open Lean Elab Tactic in
-/-- The module `M` of the last statement `x <- call M.procedure (e)` of `s`, if it is one. -/
-def lastCalleeModule? (s : Lean.Expr) : MetaM (Option Lean.Expr) := do
-  let st ← TacticMisc.openStmt s
-  let last ← if st.isAppOfArity ``StmtWithHoles.seq 3 then TacticMisc.openStmt (st.getArg! 2)
-    else pure st
-  unless last.isAppOf ``Stmt.call || last.isAppOf ``StmtWithHoles.call do return none
-  let p := last.getArg! (last.getAppNumArgs - 2)
-  unless p.isAppOfArity ``Module.Proc.procedure 2 do return none
-  return some p.appArg!
 
 open Lean Elab Tactic in
 /-- The step `prhlStmt_seq_call` with the callees' judgment `inner`, on the goal `ty` split
@@ -348,11 +267,7 @@ elab_rules (kind := equivCallInv) : tactic
           (← getGoals).findM? fun g => return (← g.getTag) == t
         let mut done : Array MVarId := #[]
         if let some gc ← byTag `hc then
-          for h in ← splitHoles gc k do
-            let [] ← evalTacticAt (← `(tactic| first
-                | infer_instance
-                | (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))) h
-              | throwError "equiv_call: an oracle's argument type is not countable"
+          ECCall.countableArgs (← splitHoles gc k)
           done := done.push gc
         let mut oracleGs : Array MVarId := #[]
         let globSimpIds : Array Ident := ECGlob.globSimpDecls.toArray.map mkCIdent

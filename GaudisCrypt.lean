@@ -151,6 +151,7 @@ import GaudisCrypt.Logic.ECCallFrame
 import GaudisCrypt.Logic.ECCallEquiv
 import GaudisCrypt.Logic.ECGoals
 import GaudisCrypt.Logic.Fel
+import GaudisCrypt.Logic.OracleGoals
 import GaudisCrypt.Logic.FelTactic
 import GaudisCrypt.Logic.ECHoareCallOracles
 import GaudisCrypt.Logic.ECEcallEquiv
@@ -196,6 +197,7 @@ import GaudisCrypt.Lib.EC.SigmaProtocol
 import GaudisCrypt.Logic.ECHints
 import GaudisCrypt.Logic.ECInlineParams
 import GaudisCrypt.Logic.ECRnd
+import GaudisCrypt.Logic.ECRndProd
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PHoareConseqProc
 import GaudisCrypt.Lib.EC.Group

@@ -2,6 +2,7 @@ import GaudisCrypt.Logic.Inline
 import GaudisCrypt.Logic.ECInline
 import GaudisCrypt.Logic.ECAuto
 import GaudisCrypt.Syntax.ModuleSyntax
+import GaudisCrypt.Syntax.ModuleApplicationSyntax
 import tests.Syntax.ProgramSyntaxTest
 
 /-! # Tests for `Inline.lean`

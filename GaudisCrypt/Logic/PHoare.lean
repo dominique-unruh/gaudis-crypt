@@ -208,10 +208,50 @@ theorem Stmt.ewp_call {sig} (x : Setter sig.ret ProgramState) (p : Procedure sig
 What is left of a judgment once `phoare_wp` has run: sums and quotients of symbolic procedure
 expectations.  Linearity, losslessness, and the arithmetic of averages. -/
 
+/-- A sampling followed by a statement `w`, from a judgment about `w` whose bound is a
+function of the state: the bound is its expected value over the sampling. -/
+theorem phoareStmt_sample_seq {α : Type} {A I : ProgramState → Prop}
+    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState} {w : Stmt}
+    {Q r r' : ProgramState → ENNReal}
+    (ih : phoareStmt I w Q Eq r')
+    (hI : ∀ σ, A σ → ∀ a, I (x.set a σ))
+    (hr : ∀ σ, A σ → (e.get σ).expected (fun a => r' (x.set a σ)) = r σ) :
+    phoareStmt A (.seq (.sample x e) w) Q Eq r := by
+  intro σ hA
+  rw [Stmt.ewp_seq, Stmt.ewp_sample, ← hr σ hA]
+  exact congrArg (e.get σ).expected (funext fun a => ih _ (hI σ hA a))
+
+/-- Pointwise comparison of payoffs implies comparison of their expectations. -/
+theorem SubProbability.expected_mono {γ : Type*} {μ : SubProbability γ} {f g : γ → ENNReal}
+    (h : ∀ a, f a ≤ g a) : μ.expected f ≤ μ.expected g := by
+  letI : MeasurableSpace γ := ⊤
+  exact MeasureTheory.lintegral_mono h
+
+/-- `mu_le` on indicators: an implication of events. -/
+theorem indicatorE_le_of_imp {P Q : Prop} (h : P → Q) : indicatorE P ≤ indicatorE Q := by
+  by_cases hP : P
+  · simp [indicatorE, hP, h hP]
+  · simp [indicatorE, hP]
+
 theorem Procedure.ewp_add {sig} (p : Procedure sig) (args : sig.ParamType)
     (F G : sig.ret → VariableAssignment → ENNReal) (σ : VariableAssignment) :
     p.ewp args (fun v g => F v g + G v g) σ = p.ewp args F σ + p.ewp args G σ :=
   ProgramDenotation.wp_add _ (fun r => F r.1 r.2) (fun r => G r.1 r.2) σ
+
+/-- EC's `Pr[mu_not]`: the probability of `!E` is that of `true` minus that of `E`. -/
+theorem Procedure.toReal_Pr_not {sig : ProcedureSignature} (p : Procedure sig) (args : sig.ParamType)
+    (σ : VariableAssignment) (E : sig.ret → VariableAssignment → Prop) :
+    ((p.Pr args σ (fun r g => ¬ E r g) : NNReal) : ℝ) =
+      ((p.Pr args σ (fun _ _ => True) : NNReal) : ℝ) - ((p.Pr args σ E : NNReal) : ℝ) := by
+  have h1 : (p.Pr args σ (fun r g => ¬ E r g) : ENNReal) + p.Pr args σ E =
+      p.Pr args σ (fun _ _ => True) := by
+    rw [Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, ← Procedure.ewp_add]
+    congr 1; funext v g
+    by_cases h : E v g <;> simp [indicatorE, h]
+  have h2 := congrArg ENNReal.toReal h1
+  rw [ENNReal.toReal_add ENNReal.coe_ne_top ENNReal.coe_ne_top] at h2
+  simp only [ENNReal.coe_toReal] at h2
+  linarith
 
 theorem Procedure.ewp_const_mul {sig} (p : Procedure sig) (args : sig.ParamType) (c : ENNReal)
     (F : sig.ret → VariableAssignment → ENNReal) (σ : VariableAssignment) :

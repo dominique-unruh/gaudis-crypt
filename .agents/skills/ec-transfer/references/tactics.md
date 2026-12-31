@@ -77,7 +77,7 @@ EC-style positions group resets from inlining with the next statement. Check the
 | `call H` | `equiv_call (H)`, `hoare_call H`, `phoare_call H` | Match the specification and prove the preceding code |
 | Concrete `call (: P ==> Q)` | `equiv_call (_ : P ==> Q)`, `hoare_call (: P ==> Q)`, `phoare_call (: P ==> Q)` | Callee and caller obligations |
 | Abstract `call (_ : I)` | `equiv_call (_ : ={glob A, x} ∧ I)` or `equiv_call (_ : I)` | Preserve the invariant for the allowed oracle procedures |
-| Up to bad | `equiv_call (_ : bad, I, J)` | Good case, bad case and the generated losslessness premises |
+| Up to bad | `equiv_call (_ : bad, I, J)` | If `J` reads the left memory, prove its preservation in `case left_keep` for each left procedure. The right procedure must preserve the bad event and `J` with probability one. |
 | Up to bad with explicit oracle exclusions | `equiv_call (_ : bad, I) (lossless := D_ll)` | Checks both concrete oracles against the restrictions in [the supplied proof](modules.md#2-which-globals-must-the-wrapper-cover) |
 | Abstract Hoare call | `hoare_call (: I)` | Oracle invariants and the prefix |
 | One-sided call | `equiv_call{i} H`, or framed `equiv_call{i} H / x, glob A` | Check the judgment of `H` and the required preserved state |
@@ -120,7 +120,7 @@ EC-style positions group resets from inlining with the next statement. Check the
 | Termination by a variant | `phoare_while I V` or `phoare_while I V k ε` | Integer variant and, for probabilistic termination, the lower bound on progress |
 | `islossless` | `islossless`, `phoare_call H`, `phoare_auto` | Distributions and called procedures must be lossless where required |
 | Sampling hint | `attribute [ec_random] d_ll` | Register a proved distribution law only at the intended scope |
-| Failure event lemma | `fel §cnt (fun i => step) q (bad) [pre] (inv)` | Put the call last. Check initialization, charge, bound and persistence on every branch |
+| Failure event lemma | `fel §cnt (fun i => step) q (bad) [pre₁, …, preₙ] (inv)` | Put the call last. Supply one precondition per procedure in declaration order. Use `case step` for one procedure or `case f.step` for procedure `f` in a larger interface. |
 
 For a failure event charged inside nested oracle calls, see `SHA3/SmartCounter/Gcol.lean`. For several named procedures see the list beginning `[ReSample.f : …, ReSample.f1 : …]` in `SHA3/SmartCounter/Gext.lean`. Both examples import `FelInner`. The basic example in `SHA3/SecureRO.lean` uses `FelTactic`.
 

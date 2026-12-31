@@ -1,5 +1,5 @@
 import GaudisCrypt.Logic.PHoareWp
-import GaudisCrypt.Lib.EC.Mu
+import GaudisCrypt.Logic.PHoare
 
 /-!
 # EasyCrypt's `while I V` on a `phoare … = 1` judgment
@@ -21,7 +21,7 @@ namespace GaudisCrypt
 /-- An expectation of a function at most `1` is at most `1`. -/
 theorem SubProbability.expected_le_one {γ : Type _} (μ : SubProbability γ) {f : γ → ENNReal}
     (h : ∀ a, f a ≤ 1) : μ.expected f ≤ 1 := by
-  refine (EC.mu_le h).trans ?_
+  refine (SubProbability.expected_mono h).trans ?_
   unfold SubProbability.expected
   rw [MeasureTheory.lintegral_one]
   exact μ.2.1

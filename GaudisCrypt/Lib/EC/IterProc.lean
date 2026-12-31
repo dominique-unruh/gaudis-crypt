@@ -1,3 +1,9 @@
+import GaudisCrypt.Logic.ECModuleBinders
+import GaudisCrypt.Logic.ECWhile
+import GaudisCrypt.Logic.ECWhileRel
+import GaudisCrypt.Logic.ECCallEquiv
+import GaudisCrypt.Logic.PHoareRnd
+import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Lib.EC.List
 import GaudisCrypt.Logic.PRHLWp
@@ -8,10 +14,9 @@ import GaudisCrypt.Logic.PRHLWp
 The abstract type `t` is a section variable, so a `clone` is an application.  Only what ported
 developments use is here.
 
-`Iter(O).iter l` is denotationally the calls of `O.f` on the elements of `l`, in order
-(`Iter.iter_denotation`, through `iterDen`).  From that:
+`Iter(O).iter l` calls `O.f` on the elements of `l` in order.
 
-* `iter_ll` and `iter_inv` are EC's, as stated there;
+* `iter_ll` and `iter_inv` follow by loop invariants and calls to the oracle.
 * `iter_cat`, `iter_perm` and `iter1_perm` are EC's `equiv`s with `={glob O}` as **denotational
   equalities** (exception E9): stronger, valid for any `O`, and used by rewriting.  EC's
   `Iter(O).iters(l₁, l₂)` and `Iter(O).iter_1s(x, l)` are spelled as the composite denotations
@@ -71,7 +76,7 @@ theorem iter_loop (lv : VariableName) (hlv : lv.type = List t) (c : Getter Bool 
       show _ = (pure ((), τ.globals) : SubProbability _).hbind _
       rw [SubProbability.pure_hbind, ← hl, hget_set]
   | x :: xs, τ, hl => by
-      rw [programDenotation_while_unfold, if_pos (by rw [hc, hl]; rfl)]
+      rw [programDenotation_while_unfold, ite_eq_left (by rw [hc, hl]; rfl)]
       simp only [programDenotation_seq, ProgramDenotation.bind_apply, Stmt.call,
         StmtWithHoles.call, programDenotation_call'_apply, SubProbability.bind_assoc,
         SubProbability.pure_bind, programDenotation_assign_apply]
@@ -162,49 +167,35 @@ end Lemmas
 variable (O : Orcl t)
 
 /-- EC's `iter_ll`. -/
-theorem iter_ll (hf : (Orcl.f t O).procedure.IsLossless) :
-    (Module.app (Iter.iter t) O).procedure.IsLossless := by
-  intro l g
-  simp only [Procedure.ewp, Iter.iter_denotation]
-  induction l generalizing g with
-  | nil =>
-      show (pure ((), g) : SubProbability _).expected _ = 1
-      rw [expected_pure]
-  | cons x l ih =>
-      show (procedureDenotation (Orcl.f t O).procedure x >>= fun _ => iterDen _ l).wp _ g = 1
-      rw [wp_bind]
-      refine Eq.trans ?_ (hf x g)
-      unfold Procedure.ewp
-      congr 1
-      funext r
-      exact ih r.2
+theorem iter_ll (hf : islossless (Orcl.f t O)) :
+    islossless (Module.app (Iter.iter t) O) := by
+  phoare_proc
+  phoare_while True (List.length §l)
+  · intro k; stmt_wp; phoare_call hf
+    rw [phoareStmt_skip_iff]; simp_reads
+    rintro σ ⟨h, rfl⟩
+    apply indicatorE_of; intro v g
+    have shorter (l : List t) (hne : (!l.isEmpty) = true) :
+        (drop 1 l).length < l.length := by cases l <;> simp_all [drop]
+    exact shorter _ h
+  phoare_auto
 
 /-- EC's `iter_inv`. -/
 theorem iter_inv (P : t → Prop) (Inv : VariableAssignment → VariableAssignment → Prop)
-    (hf : prhlProc (sig₁ := procsig (t) → Unit) (sig₂ := procsig (t) → Unit)
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ P a₁ ∧ Inv g₁ g₂)
-      (Orcl.f t O).procedure (Orcl.f t O).procedure (fun _ g₁ _ g₂ => Inv g₁ g₂)) :
-    prhlProc (sig₁ := procsig (List t) → Unit) (sig₂ := procsig (List t) → Unit)
-      (fun l₁ g₁ l₂ g₂ => l₁ = l₂ ∧ (∀ x ∈ (show List t from l₁), P x) ∧ Inv g₁ g₂)
-      (Module.app (Iter.iter t) O).procedure (Module.app (Iter.iter t) O).procedure
-      (fun _ g₁ _ g₂ => Inv g₁ g₂) := by
-  intro l₁ l₂
-  rw [Iter.iter_denotation, Iter.iter_denotation]
-  intro g₁ g₂ ⟨hl, hP, hI⟩
-  subst hl
-  suffices H : ∀ l : List t, (∀ x ∈ l, P x) →
-      ProgramDenotation.prhl2 Inv
-        (iterDen (fun x => procedureDenotation (Orcl.f t O).procedure x) l)
-        (iterDen (fun x => procedureDenotation (Orcl.f t O).procedure x) l)
-        (fun u v => Inv u.2 v.2) from H l₁ hP g₁ g₂ hI
-  intro l
-  induction l with
-  | nil => exact fun _ => ProgramDenotation.prhl2.pure_pure fun _ _ h => h
-  | cons x l ih =>
-      intro hP
-      exact ProgramDenotation.prhl2.bind
-        ((hf x x).conseq (fun _ _ h => ⟨rfl, hP x (List.mem_cons_self ..), h⟩) (fun _ _ h => h))
-        (fun _ _ => ih fun y hy => hP y (List.mem_cons_of_mem _ hy))
+    (hf : equiv[ (Orcl.f t O) (x) ~ (Orcl.f t O) (x) :
+      ={x} ∧ P §x{1} ∧ Inv §allGlobals{1} §allGlobals{2} ==>
+      Inv §allGlobals{1} §allGlobals{2} ]) :
+    equiv[ (Module.app (Iter.iter t) O) (l) ~ (Module.app (Iter.iter t) O) (l) :
+      ={l} ∧ (∀ x ∈ §l{1}, P x) ∧ Inv §allGlobals{1} §allGlobals{2} ==>
+      Inv §allGlobals{1} §allGlobals{2} ] := by
+  equiv_proc
+  equiv_while (={l} ∧ (∀ x ∈ §l{1}, P x) ∧ Inv §allGlobals{1} §allGlobals{2})
+  · stmt_wp; equiv_call hf; equiv_auto
+    rintro _ _ l _ ⟨⟨rfl, hp, hi⟩, hl, _⟩
+    cases l with
+    | nil => simp at hl
+    | cons x xs => simp_all [head, drop]; exact hp.1
+  · equiv_auto
 
 /-- EC's `iter_cat`, denotationally: iterating over `l₁ ++ l₂` is iterating over `l₁`, then
 `l₂` (EC's `Iter(O).iters`). -/

@@ -8,8 +8,10 @@ import GaudisCrypt.Logic.ECAutoStrict
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECConseq
 import GaudisCrypt.Logic.ECLoop
+import GaudisCrypt.Logic.ECTrans
 import GaudisCrypt.Logic.ECIf
 import GaudisCrypt.Logic.ECWhile
+import GaudisCrypt.Logic.ECWhileHoare
 import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Logic.PHoareWhileRev
 import GaudisCrypt.Logic.PHoareExactTactics
@@ -37,19 +39,6 @@ set_option linter.dupNamespace false
 set_option linter.unusedSectionVars false
 
 namespace GaudisCrypt
-
-/-- A sampling followed by a statement `w`, from a judgment about `w` whose bound is a
-function of the state: the bound is its expected value over the sampling. -/
-theorem phoareStmt_sample_seq {α : Type} {A I : ProgramState → Prop}
-    {x : Setter α ProgramState} {e : Getter (SubProbability α) ProgramState} {w : Stmt}
-    {Q r r' : ProgramState → ENNReal}
-    (ih : phoareStmt I w Q Eq r')
-    (hI : ∀ σ, A σ → ∀ a, I (x.set a σ))
-    (hr : ∀ σ, A σ → (e.get σ).expected (fun a => r' (x.set a σ)) = r σ) :
-    phoareStmt A (.seq (.sample x e) w) Q Eq r := by
-  intro σ hA
-  rw [Stmt.ewp_seq, Stmt.ewp_sample, ← hr σ hA]
-  exact SubProbability.expected_congr _ fun a => ih _ (hI σ hA a)
 
 namespace EC
 
@@ -208,13 +197,12 @@ theorem pr_sampleWi (m : VariableAssignment) (x : input) (y : t) (P : t → Prop
     phoare_hoare
     hoare_conseq (: _ ==> False)
     · exact fun _ _ _ _ h => h.elim
-    hoare_while_raw (§i = x ∧ test §i §r)
+    hoare_while (§i = x ∧ test §i §r)
     · hoare_auto
       rintro i r ⟨⟨rfl, -⟩, -⟩ v hv
       exact ⟨rfl, test_of_mem_support _ hε v hv⟩
-    · rintro i r ⟨-, h⟩ h'
-      exact Bool.noConfusion (h.symm.trans h')
-    hoare_auto
+    · hoare_auto
+      intros; simp_all
   phoare_conseq (: _ ==> _ : = (if test x §r then mu (dexcepted (dt x) (fun v => test x v)) P
     else if P §r then 1 else 0))
   · rintro i r ⟨rfl, rfl⟩; rw [if_pos hy]
@@ -231,11 +219,11 @@ theorem pr_sampleWi (m : VariableAssignment) (x : input) (y : t) (P : t → Prop
     · intro σ h a
       simp_reads
       exact h.1
-    · intro σ h
+    · intro σ
       simp_reads
-      have h1 : (localVarLens "i" input).get σ = x := h.1
-      have h2 : test x ((localVarLens "r" t).get σ) = true := h1 ▸ h.2
-      rw [h1, if_pos h2]
+      rintro ⟨hi, ht⟩
+      rw [hi] at ht ⊢
+      rw [ite_eq_left ht]
       convert dexcepted_expected_step (dt x) (fun v => test x v = true) P dt_ll
   · phoare_auto
     rintro i r ⟨rfl, -⟩; exact ⟨dt_ll, fun _ _ => rfl⟩
@@ -248,8 +236,8 @@ theorem pr_sampleWi (m : VariableAssignment) (x : input) (y : t) (P : t → Prop
     rw [ENNReal.ofReal_le_one]
     split_ifs <;> first | exact le1_mu _ _ | norm_num
   · obtain ⟨v, hv⟩ := hP
-    exact ⟨(localVarLens "r" t).set v ⟨VariableAssignment.init, VariableAssignment.init⟩,
-      indicatorE_of (by rw [Lens.set_get]; exact hv)⟩
+    ec_witness ⟨m, VariableAssignment.init⟩ with r := v
+    exact indicatorE_of hv
 
 /-- `equiv sampleE_sampleWi`: sampling `dt i \ test i`, and resampling from `dt i` while the
 test holds (from a value that satisfies it), return the same result. -/

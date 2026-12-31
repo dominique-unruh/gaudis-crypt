@@ -8,6 +8,7 @@ import GaudisCrypt.Logic.PrTactics
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.ECSim
 import GaudisCrypt.Logic.ECAuto
+import GaudisCrypt.Logic.ECProgress
 import GaudisCrypt.Logic.ECClose
 import GaudisCrypt.Logic.ECCallAbstract
 import GaudisCrypt.Logic.ECCallEquiv
@@ -89,6 +90,19 @@ example (h : ∀ (X <: POr {-A}), islossless X.o → islossless A(X).run) :
   · phoare_proc; phoare_auto
   · phoare_proc; phoare_auto
   · equiv_auto; auto_close
+
+-- When J reads both memories, preservation on the left is a Hoare goal.
+example (h : ∀ (X <: POr {-A}), islossless X.o → islossless A(X).run) :
+    equiv[ Once(A).main ~ Once(A).main : ={glob A, O.v} ∧ §O.v{2} ≤ 5 ==>
+      (§res{1} = §res{2} ∨ 5 < §O.v{2}) ] := by
+  equiv_proc
+  equiv_call (_ : 5 < §O.v, ={O.v}, 5 < §O.v{1} ∧ 5 < §O.v{2}) (lossless := h)
+  case left_keep => hoare_proc; hoare_auto; ec_progress
+  · equiv_proc; equiv_auto; ec_progress
+  · phoare_proc; phoare_auto
+  · phoare_proc; phoare_auto; ec_progress
+  · phoare_proc; phoare_auto
+  · equiv_auto; ec_progress
 
 end
 

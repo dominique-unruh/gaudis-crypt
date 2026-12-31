@@ -1,3 +1,4 @@
+import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Syntax.Theory
 import GaudisCrypt.Lib.EC.List
@@ -154,51 +155,47 @@ come are a `dlist` of the remaining length). -/
 theorem LoopSnoc.sample_ewp_le (G : List t → VariableAssignment → ENNReal) :
     phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G LE.le
       (fun n g => (dlist d n).expected fun l => G l g) := by
-  phoare_proc_to_stmt
-  stmt_inline 0
-  stmt_wp 1
-  phoare_while_le ((dlist d (§n0 - §i)).expected fun l' =>
-    G (§(localVarLens "l" (List t)) ++ l') CurrentState.state.globals)
+  phoare_proc
+  phoare_while_le ((dlist d (§n - §i)).expected fun l' =>
+    G (§l ++ l') CurrentState.state.globals)
   case body =>
     stmt_wp 3
     phoare_skip
-    intro σ i n0 l hg
+    intro σ i n l hg
     simp only [decide_eq_true_eq] at hg
-    rw [dlist_succ d (n0 - i) (by omega), SubProbability.expected_bind]
+    rw [dlist_succ d (n - i) (by omega), SubProbability.expected_bind]
     refine le_of_eq (congrArg d.expected (funext fun a => ?_))
-    rw [SubProbability.expected_bind, show n0 - i - 1 = n0 - (i + 1) by ring]
+    rw [SubProbability.expected_bind, show n - i - 1 = n - (i + 1) by ring]
     simp only [expected_pure, List.append_assoc, List.singleton_append]
   case exit =>
-    intro σ i n0 l hg
+    intro σ i n l hg
     simp only [decide_eq_false_iff_not, not_lt] at hg
     rw [dlist0 _ _ (by omega)]
     simp [expected_pure]
-  · stmt_wp 4
+  · stmt_wp 2
     phoare_skip
     intro σ n _
     simp
 
 /-- The expectation after `LoopSnoc.sample`, from below (the same invariant, the variant
-`n0 - i`). -/
+`n - i`). -/
 theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
     phoareProc (fun _ _ => True) (LoopSnoc.sample).procedure G GE.ge
       (fun n g => (dlist d n).expected fun l => G l g) := by
-  phoare_proc_to_stmt
-  stmt_inline 0
-  stmt_wp 1
-  phoare_while_ge ((dlist d (§n0 - §i)).expected fun l' =>
-    G (§(localVarLens "l" (List t)) ++ l') CurrentState.state.globals) variant ((§n0 - §i).toNat)
+  phoare_proc
+  phoare_while_ge ((dlist d (§n - §i)).expected fun l' =>
+    G (§l ++ l') CurrentState.state.globals) variant ((§n - §i).toNat)
   case body =>
     stmt_wp 3
     phoare_skip
-    intro σ i n0 l hg
+    intro σ i n l hg
     simp only [decide_eq_true_eq] at hg
-    rw [dlist_succ d (n0 - i) (by omega), SubProbability.expected_bind]
+    rw [dlist_succ d (n - i) (by omega), SubProbability.expected_bind]
     refine le_of_eq (congrArg d.expected (funext fun a => ?_)).symm
-    rw [SubProbability.expected_bind, show n0 - i - 1 = n0 - (i + 1) by ring]
+    rw [SubProbability.expected_bind, show n - i - 1 = n - (i + 1) by ring]
     simp only [expected_pure, List.append_assoc, List.singleton_append]
   case exit =>
-    intro σ i n0 l hg
+    intro σ i n l hg
     simp only [decide_eq_false_iff_not, not_lt] at hg
     rw [dlist0 _ _ (by omega)]
     simp [expected_pure]
@@ -206,10 +203,10 @@ theorem LoopSnoc.sample_ewp_ge (G : List t → VariableAssignment → ENNReal) :
     intro k
     stmt_wp 3
     hoare_skip
-    rintro i n0 ⟨hg, rfl⟩ _ _
+    rintro i n ⟨hg, rfl⟩ _ _
     simp only [decide_eq_true_eq] at hg
     omega
-  · stmt_wp 4
+  · stmt_wp 2
     phoare_skip
     intro σ n _
     simp
@@ -220,17 +217,6 @@ theorem LoopSnoc.sample_ewp (G : List t → VariableAssignment → ENNReal) (n :
     (g : VariableAssignment) :
     (LoopSnoc.sample).procedure.ewp n G g = (dlist d n).expected fun l => G l g :=
   phoareProc_eq_of_le_ge (LoopSnoc.sample_ewp_le G) (LoopSnoc.sample_ewp_ge G) n g trivial
-
-/-- `LoopSnoc.sample n`'s run: a sample of `dlist d n`, the globals kept. -/
-theorem LoopSnoc.sample_denotation (n : ℤ) (g : VariableAssignment) :
-    procedureDenotation (LoopSnoc.sample).procedure n g =
-      (dlist d n).hbind fun l => pure (l, g) :=
-  SubProbability.ext_of_expected fun F => by
-    have := LoopSnoc.sample_ewp (fun l g => F (l, g)) n g
-    simp only [Procedure.ewp, ProgramDenotation.wp] at this
-    rw [SubProbability.expected_hbind]
-    simp only [expected_pure]
-    exact this
 
 /-- EC's `pr_Sample` for `LoopSnoc` (`Sample_LoopSnoc_eq` and `pr_Sample`):
 `Pr[LoopSnoc.sample(n) @ &m : res = xs] = mu1 (dlist d n) xs`. -/

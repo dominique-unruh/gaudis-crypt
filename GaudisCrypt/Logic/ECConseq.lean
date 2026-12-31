@@ -1,6 +1,6 @@
 import GaudisCrypt.Logic.ECSp
 import GaudisCrypt.Logic.ECAuto
-import GaudisCrypt.Lib.EC.Mu
+import GaudisCrypt.Logic.PHoare
 import GaudisCrypt.Logic.ECConseqFrame
 
 /-!

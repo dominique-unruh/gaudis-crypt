@@ -1,11 +1,9 @@
-import GaudisCrypt.Logic.Fel
-import GaudisCrypt.Logic.DeclareModule
-import GaudisCrypt.Logic.PHoareSeq
+import GaudisCrypt.Logic.OracleGoals
 
 /-!
 # EasyCrypt's `fel`, as a tactic
 
-    fel cntr step q bad [pre] inv
+    fel cntr step q bad [pre₁, …, preₙ] inv
 
 on a goal `phoare[ P ==> bad ] ≤ r { s₀; x <- call D(O) (…); }` — `D` a declared module, the call
 last (a `wp` first for what follows it) — applies `phoareStmt_fel`, EC's `fel`.  The arguments are
@@ -14,12 +12,13 @@ call at counter `i`, the number of calls `q`, the event `bad`, the oracle's prec
 (the calls that may set `bad`), the invariant `inv` — the state-dependent ones written as the
 judgment's conditions (`§x`).  What EC needs no words for is done here: the state view the
 conditions read (the `global_var`s they mention, paired into one lens `L`), the representation of
-`D` and its oracles' signatures (from `declare module` and the oracles' module type `T.ext`), the
+`D` and its oracles' signatures (from `declare module` and the canonical representation of the oracle interface), the
 disjointness of `D` and `L` (`fp_disjoint`), the result variable `x` outside `L`.
 
 Goals left, in EC's order: `sum` (`∑_{i ∈ [0, q)} step i ≤ r`), `init` (`s₀` establishes `inv`,
 `¬ bad`, `cntr = 0`), and per oracle the premises of `FelOracle`: `lt`, `step`, `incr`, `same`,
-`keep`.  One oracle for now (EC's `[O₁: pre₁, …]` with several is not needed by the SHA-3 port).
+`keep`.  Supply one precondition per procedure in declaration order. With multiple procedures,
+use `case f.step`, `case f.incr`, etc. for the obligations of procedure `f`.
 -/
 
 namespace GaudisCrypt.FelTactic
@@ -32,10 +31,6 @@ def readOf? (g t : Lean.Expr) : Option Lean.Expr := do
   let self := t.getArg! 2
   guard (self.isAppOfArity ``GaudisCrypt.Lens.toGetter 3)
   return self.appArg!
-
-/-- The fields of the structure `n`, if it is one. -/
-def getStructureFields? (env : Environment) (n : Name) : Option (Array Name) :=
-  if isStructure env n then some (getStructureFields env n) else none
 
 /-- The globals `X` read as `X.get τ.globals` in `e`, in order of first occurrence. -/
 def globalReads (τ : Lean.Expr) (e : Lean.Expr) : MetaM (Array Lean.Expr) := do
@@ -139,97 +134,86 @@ def abstractCall (ty : Lean.Expr) : MetaM (Lean.Expr × Lean.Expr × Name) := do
 end FelTactic
 
 open Lean Meta Elab Tactic FelTactic PHoareWp in
-/-- **EC's `fel cntr step q bad [pre] inv`** (see the module docstring). -/
+/-- **EC's `fel cntr step q bad [pre₁, …, preₙ] inv`** (see the module docstring). -/
 elab "fel " cntr:term:max step:term:max q:term:max bad:term:max " [" pres:term,* "] "
     inv:term:max : tactic => do
   -- the statement as `s₀; x <- call D(O) (…)`
   liftMetaTactic1 fun g => some <$> Judgment.onStmt (HoareSplit.splitSeq 1) g
   let g ← getMainGoal
   let ty ← instantiateMVars (← g.getType)
-  let some callee := ty.find? (·.isAppOfArity ``GaudisCrypt.Module.app 6)
-    | throwError "fel: no call of an applied module in{indentExpr ty}"
+  let some callee ← g.withContext (ECCall.lastCalleeModule? (ty.getArg! 1))
+    | throwError "fel: the last statement is not a procedure call"
+  unless callee.isAppOfArity ``GaudisCrypt.Module.app 6 do
+    throwError "fel: expected a call of a module applied to its oracles"
   let O := callee.getArg! 5
-  let T ← whnfR (← inferType O)
-  let some C := T.getAppFn.constName?
-    | throwError "fel: the oracles' type is not a module type:{indentExpr T}"
-  let extC := C ++ `ext
-  unless (← getEnv).contains extC do
-    throwError "fel: no `{extC}` (the oracles' procedures, `T.ext`) for the module type `{C}`"
-  let ext := mkAppN (← mkConstWithFreshMVarLevels extC) T.getAppArgs
-  -- the conditions, as functions of the state
+  let T ← g.withContext (whnfR (← inferType O))
+  let some C := T.getAppFn.constName? | throwError "fel: expected an oracle interface"
+  let TS ← Term.exprToSyntax T
+  let ext ← `(fun O => (Module.moduleTypeRep $TS).extOf (Module.cast $TS O))
+  let ps ← g.withContext (ECCall.procsOf T O)
+  let some fields := getStructureFields? (← getEnv) (C ++ `Structure)
+    | throwError "fel: expected an oracle interface declared with moduletype"
+  let names := fields.filter (· != `vars)
   let pres := pres.getElems
-  unless pres.size == 1 do
-    throwError "fel: one oracle precondition expected (several oracles are not supported yet)"
+  if pres.isEmpty || pres.size != names.size then
+    throwError "fel: expected one precondition for each of {names}, got {pres.size}"
   let cntrF ← elabGoalFunction cntr (mkConst ``Int)
   let badF ← elabGoalFunction bad (mkSort Level.zero)
   let invF ← elabGoalFunction inv (mkSort Level.zero)
-  let preF ← elabGoalFunction pres[0]! (mkSort Level.zero)
+  let preFs ← pres.mapM fun pre => elabGoalFunction pre (mkSort Level.zero)
   let (stepE, qE) ← withMainContext do
     let s ← Term.elabTermEnsuringType step (← mkArrow (mkConst ``Int) (mkConst ``ENNReal))
     let q ← Term.elabTermEnsuringType q (mkConst ``Int)
     Term.synthesizeSyntheticMVarsNoPostponing
     return (← instantiateMVars s, ← instantiateMVars q)
   -- the view: the globals the conditions read, paired
-  let (L, fs) ← g.withContext (inferView [cntrF, badF, invF, preF])
-  let (cntr', bad', inv', pre') := (fs[0]!, fs[1]!, fs[2]!, fs[3]!)
+  let (L, fs) ← g.withContext (inferView ([cntrF, badF, invF] ++ preFs.toList))
+  let (cntr', bad', inv') := (fs[0]!, fs[1]!, fs[2]!)
+  -- A dependent family indexed by the oracle signatures. The last case is
+  -- constant. Splitting the holes below checks the exact number of procedures.
+  let mut pre ← `(fun _ => $(← Term.exprToSyntax fs.back!))
+  for f in (fs.extract 3 (fs.size - 1)).reverse do
+    pre ← `(HoleIndex.consFun (F := fun _ => _ → Prop) $(← Term.exprToSyntax f) $pre)
   -- the rule, its side conditions discharged, EC's goals left
   let stx ← `(tactic| refine phoareStmt_fel (L := $(← Term.exprToSyntax L))
       (cntr := $(← Term.exprToSyntax cntr')) (step := $(← Term.exprToSyntax stepE))
       (q := $(← Term.exprToSyntax qE)) (bad := $(← Term.exprToSyntax bad'))
-      (inv := $(← Term.exprToSyntax inv')) _ $(← Term.exprToSyntax ext)
-      (Module.Declared.ecModule _ $(← Term.exprToSyntax ext)).representable ?hdisj ?hc _
-      (fun _ => $(← Term.exprToSyntax pre')) ?horacle ?hx ?init ?sum)
+      (inv := $(← Term.exprToSyntax inv')) _ $ext
+      (Module.Declared.ecModule _ $ext).representable ?hdisj ?hc _
+      $pre ?horacle ?hx ?init ?sum)
   evalTactic stx
-  -- the holes of the quotation are hygienic: their tags without macro scopes, as `case` names
-  let untag : TacticM Unit := do
-    for g in ← getGoals do g.setTag (← g.getTag).eraseMacroScopes
-  untag
-  -- the goal tagged `tag` (`?tag` in the rule's application, or a field of `FelOracle.mk`)
-  let findTagged (gs : List MVarId) (tag : Name) : MetaM (Option MVarId) :=
-    gs.findM? fun g => return (← g.getTag) == tag
-  let close (tag : Name) (tac : TSyntax `tactic) : TacticM Unit := do
-    let gs ← getGoals
-    let some g ← findTagged gs tag | return
-    let s ← saveState
-    try
-      let rest ← evalTacticAt tac g
-      unless rest.isEmpty do throwError "not closed"
-      setGoals (gs.filter (· != g))
-    catch e =>
-      s.restore
-      let _ := e
-  close `hdisj (← `(tactic| ((try simp only [Footprint.lens_pair]); fp_disjoint)))
-  close `hc (← `(tactic| (apply HoleIndex.forall_single; first
-    | infer_instance
-    | (dsimp only [ProcedureSignature.ParamType, typeListToTuple]; infer_instance))))
-  close `hx (← `(tactic| (intro _ _; rfl)))
-  -- the oracle: its premises as goals
-  let gs ← getGoals
-  if let some go ← findTagged gs `horacle then
-    let [go] ← evalTacticAt (← `(tactic| apply HoleIndex.forall_single)) go
-      | throwError "fel: one oracle expected"
-    -- the oracle's procedure out of `T.ext` and the record (`T.f.mk_simp`)
-    let env ← getEnv
-    let mkSimps : Array Ident := match getStructureFields? env (C ++ `Structure) with
-      | some fs => fs.filterMap fun f =>
-          let n := C ++ f ++ `mk_simp
-          if env.contains n then some (mkIdent n) else none
-      | none => #[]
-    let [go] ← evalTacticAt (← `(tactic|
-        simp only [$(mkIdent extC):ident, HoleSigs.Instantiation.lookup_zero_single,
-          $[$mkSimps:ident],*])) go
-      | throwError "fel: the oracle's procedure"
-    let rest ← evalTacticAt (← `(tactic| refine FelOracle.mk ?lt ?step ?incr ?same ?keep)) go
-    setGoals (gs.filter (· != go) ++ rest)
-    untag
-  close `lt (← `(tactic| (intros; first | assumption | omega)))
-  -- EC's order: the sum, the initialization, the oracle's premises
-  let gs ← getGoals
-  let order := [`sum, `init, `lt, `step, `incr, `same, `keep]
-  let named ← order.filterMapM fun n => findTagged gs n
-  setGoals (named ++ gs.filter (fun g => !named.contains g))
-
--- EC's `call (: inv)` on an abstract module, in a Hoare triple (`hoare_call (: inv)`):
--- `Logic/ECHoareCallOracles.lean`.
+  untagGoals
+  closeTagged `hdisj (← `(tactic| ((try simp only [Footprint.lens_pair]); fp_disjoint)))
+  closeTagged `hx (← `(tactic| (intro _ _; rfl)))
+  let mut oracles := #[]
+  let mut rest := #[]
+  for goal in ← getGoals do
+    match ← goal.getTag with
+    | `hc =>
+      ECCall.countableArgs (← ECCall.splitHoles goal names.size)
+    | `horacle =>
+      for go in ← ECCall.splitHoles goal names.size, name in names, p in ps, cond in fs.extract 3 fs.size do
+        let go ← ECCall.niceGoal go O p p
+        -- Reduce the indexed family to the corresponding predicate before
+        -- splitting the fields, so no dependent matches leak into the proof.
+        let go ← go.withContext do
+          let ty ← instantiateMVars (← go.getType)
+          unless ty.isAppOf ``FelOracle do
+            throwError "fel: expected an oracle obligation"
+          go.change (mkApp2 ty.appFn!.appFn! cond ty.appArg!)
+        let obligations ← evalTacticAt
+          (← `(tactic| refine FelOracle.mk ?lt ?step ?incr ?same ?keep)) go
+        for h in obligations do
+          let tag := (← h.getTag).eraseMacroScopes
+          h.setTag (if names.size == 1 then tag else name ++ tag)
+          if tag == `lt then
+            let saved ← saveState
+            let gs ← evalTacticAt (← `(tactic| try (intros; first | assumption | omega))) h
+            if gs.isEmpty then continue
+            saved.restore
+          oracles := oracles.push h
+    | _ => rest := rest.push goal
+  let sum ← rest.filterM fun h => return (← h.getTag) == `sum
+  setGoals (sum ++ rest.filter (!sum.contains ·) ++ oracles).toList
 
 end GaudisCrypt

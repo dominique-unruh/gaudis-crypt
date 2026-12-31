@@ -19,15 +19,8 @@ namespace GaudisCrypt
 
 /-- EC's `mu_le` on expectations: a pointwise smaller function has a smaller expectation. -/
 theorem EC.mu_le {γ : Type*} {μ : SubProbability γ} {f g : γ → ENNReal}
-    (h : ∀ a, f a ≤ g a) : μ.expected f ≤ μ.expected g := by
-  rw [SubProbability.expected_eq_tsum, SubProbability.expected_eq_tsum]
-  exact ENNReal.tsum_le_tsum fun a => by gcongr; exact h a
-
-/-- `mu_le` on indicators: an implication of events. -/
-theorem indicatorE_le_of_imp {P Q : Prop} (h : P → Q) : indicatorE P ≤ indicatorE Q := by
-  by_cases hP : P
-  · simp [indicatorE, hP, h hP]
-  · simp [indicatorE, hP]
+    (h : ∀ a, f a ≤ g a) : μ.expected f ≤ μ.expected g :=
+  SubProbability.expected_mono h
 
 namespace EC.FMap
 

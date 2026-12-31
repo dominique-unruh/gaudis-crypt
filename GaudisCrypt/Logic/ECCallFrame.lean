@@ -1,6 +1,6 @@
 import GaudisCrypt.Logic.CallSpec
 import GaudisCrypt.Logic.ECCallOneSided
-import GaudisCrypt.Lib.EC.Mu
+import GaudisCrypt.Logic.PHoare
 
 /-!
 # EasyCrypt's `call (: P ==> Q)` in a `phoare`, with a frame
@@ -44,7 +44,7 @@ theorem phoareStmt_call_le_frame {sig} {A : ProgramState → Prop} {pre : Stmt}
     rw [SubProbability.expected_congr_satisfies (hFr (a.get σ) σ.globals)
       (G := fun u => if Fr σ.globals u.2 then g (x.set u.1 (ProgramState.globalL.set u.2 σ))
         else G u.1 u.2) fun u hu => by simp [hu]]
-    refine EC.mu_le fun u => ?_
+    refine SubProbability.expected_mono fun u => ?_
     show (if _ then _ else _) ≤ _
     split_ifs with hf
     · exact hC.2 _ _ hf

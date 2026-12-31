@@ -7,7 +7,7 @@ import GaudisCrypt.Syntax.CloneRegistry
 import GaudisCrypt.Logic.ECSimGlob
 import GaudisCrypt.Logic.ECProc
 import GaudisCrypt.Logic.DeclareModule
-import GaudisCrypt.Lib.EC.DProd
+import GaudisCrypt.Logic.ECRndProd
 import GaudisCrypt.Logic.LensWriteNorm
 
 /-!

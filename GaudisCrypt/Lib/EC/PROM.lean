@@ -1,3 +1,11 @@
+import GaudisCrypt.Logic.ECModuleBinders
+import GaudisCrypt.Logic.ECProc
+import GaudisCrypt.Logic.ECAuto
+import GaudisCrypt.Logic.ECProgress
+import GaudisCrypt.Logic.ECInline
+import GaudisCrypt.Logic.ECCallUpto
+import GaudisCrypt.Logic.CallSpec
+import GaudisCrypt.Logic.PHoareRnd
 import GaudisCrypt.Syntax.Syntax
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.Representation
@@ -149,22 +157,7 @@ noncomputable def FRO_ext (G : FRO_T) : (FRO_holes).Instantiation :=
 theorem RO_Distinguisher.representable [Inhabited in_t] [Inhabited out_t]
     {sig : ProcedureSignature} (D : RO_T →ₘ Module.Proc sig) :
     Module.Representable D (RO_ext) :=
-  Module.representable_of_firstOrder (M := RO_T)
-    (by show (RO_T.typeRep).FirstOrder
-        simp only [RO_T.typeRep, ModuleTypeRep.FirstOrder, and_self])
-    (fun n => by
-      cases n with
-      | zero => exact ⟨by simp, inferInstance⟩
-      | succ n => cases n with
-        | zero => exact ⟨by simp; exact ⟨default⟩, ⟨default⟩⟩
-        | succ n => cases n with
-          | zero => exact ⟨by simp; exact ⟨⟨default⟩, ⟨default⟩⟩, inferInstance⟩
-          | succ n => cases n with
-            | zero => exact ⟨by simp; exact ⟨default⟩, inferInstance⟩
-            | succ n => cases n with
-              | zero => exact ⟨by simp; exact ⟨default⟩, inferInstance⟩
-              | succ n => nomatch n)
-    (RO_ext) (fun _ => rfl) D
+  (Module.Declared.ecModule D RO_ext).representable
 
 /-- An `RO_Distinguisher` is EasyCrypt-like as soon as it has finitely many globals: its
 representability is `RO_Distinguisher.representable`. -/
@@ -178,26 +171,7 @@ omit [Inhabited d_in_t] [Inhabited d_out_t] in
 theorem FRO_Distinguisher.representable [Inhabited in_t] [Inhabited out_t]
     (D : FRO_Distinguisher) :
     Module.Representable D (FRO_ext) :=
-  Module.representable_of_firstOrder (M := FRO_T)
-    (by show (FRO_T.typeRep).FirstOrder
-        simp only [FRO_T.typeRep, ModuleTypeRep.FirstOrder, and_self])
-    (fun n => by
-      cases n with
-      | zero => exact ⟨by simp, inferInstance⟩
-      | succ n => cases n with
-        | zero => exact ⟨by simp; exact ⟨default⟩, ⟨default⟩⟩
-        | succ n => cases n with
-          | zero => exact ⟨by simp; exact ⟨⟨default⟩, ⟨default⟩⟩, inferInstance⟩
-          | succ n => cases n with
-            | zero => exact ⟨by simp; exact ⟨default⟩, inferInstance⟩
-            | succ n => cases n with
-              | zero => exact ⟨by simp; exact ⟨default⟩, inferInstance⟩
-              | succ n => cases n with
-                | zero => exact ⟨by simp; exact ⟨⟨default⟩, ⟨.Unknown⟩⟩, inferInstance⟩
-                | succ n => cases n with
-                  | zero => exact ⟨by simp, ⟨FMap.empty⟩⟩
-                  | succ n => nomatch n)
-    (FRO_ext) (fun _ => rfl) D
+  (Module.Declared.ecModule D FRO_ext).representable
 
 module MainD using (D : RO_Distinguisher, RO : RO_T) {
   proc distinguish (x : d_in_t) : d_out_t {
@@ -391,32 +365,20 @@ section RO_FRO
 /-! EC's `RO_FRO_init` … `RO_FRO_D`: `RO` and `FRO` agree up to the flags. -/
 
 /-- `equiv RO_FRO_init : RO.init ~ FRO.init : true ==> RO.m{1} = noflags FRO.m{2}`. -/
-theorem RO_FRO_init : prhlProc (fun _ _ _ _ => True)
-    (ROmap.init (RO)).procedure
-    (FRO_T.init (FRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.noflags (FRO.m.get g₂)) := by
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
-  intro _
+theorem RO_FRO_init :
+    equiv[ (ROmap.init RO) () ~ (FRO_T.init FRO) () :
+      True ==>
+      §RO.m{1} = FMap.noflags §FRO.m{2} ] := by
+  equiv_proc; equiv_auto
   simp [FMap.noflags, FMap.map_empty]
 
 /-- `equiv RO_FRO_get : RO.get ~ FRO.get : ={x} /\ RO.m{1} = noflags FRO.m{2} ==>
 ={res} /\ RO.m{1} = noflags FRO.m{2}`. -/
 theorem RO_FRO_get :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.noflags (FRO.m.get g₂))
-    (ROmap.get (RO)).procedure
-    (FRO_T.get (FRO)).procedure
-    (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ RO.m.get g₁ = FMap.noflags (FRO.m.get g₂)) := by
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+    equiv[ (ROmap.get RO) (x) ~ (FRO_T.get FRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.noflags §FRO.m{2} ==>
+      ={res} ∧ §RO.m{1} = FMap.noflags §FRO.m{2} ] := by
+  equiv_proc; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   refine ⟨rfl, fun a _ => ?_⟩
   unfold FMap.noflags
@@ -434,15 +396,10 @@ theorem RO_FRO_get :
 /-- `equiv RO_FRO_set : RO.set ~ FRO.set : ={x, y} /\ RO.m{1} = noflags FRO.m{2} ==>
 RO.m{1} = noflags FRO.m{2}`. -/
 theorem RO_FRO_set :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.noflags (FRO.m.get g₂))
-    (ROmap.set (RO)).procedure
-    (FRO_T.set (FRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.noflags (FRO.m.get g₂)) := by
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
+    equiv[ (ROmap.set RO) (x, y) ~ (FRO_T.set FRO) (x, y) :
+      ={arg} ∧ §RO.m{1} = FMap.noflags §FRO.m{2} ==>
+      §RO.m{1} = FMap.noflags §FRO.m{2} ] := by
+  equiv_proc; equiv_auto
   rintro x y _ _ _ m ⟨h, rfl⟩
   obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp h
   exact (FMap.map_set _ m x (y, Known)).symm
@@ -450,32 +407,20 @@ theorem RO_FRO_set :
 /-- `equiv RO_FRO_rem : RO.rem ~ FRO.rem : ={x} /\ RO.m{1} = noflags FRO.m{2} ==>
 RO.m{1} = noflags FRO.m{2}`. -/
 theorem RO_FRO_rem :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.noflags (FRO.m.get g₂))
-    (ROmap.rem (RO)).procedure
-    (FRO_T.rem (FRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.noflags (FRO.m.get g₂)) := by
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
+    equiv[ (ROmap.rem RO) (x) ~ (FRO_T.rem FRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.noflags §FRO.m{2} ==>
+      §RO.m{1} = FMap.noflags §FRO.m{2} ] := by
+  equiv_proc; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   exact (FMap.map_rem _ _ _).symm
 
 /-- `equiv RO_FRO_sample : RO.sample ~ FRO.sample : ={x} /\ RO.m{1} = noflags FRO.m{2} ==>
 RO.m{1} = noflags FRO.m{2}`. -/
 theorem RO_FRO_sample :
-    prhlProc (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.noflags (FRO.m.get g₂))
-    (ROmap.sample (RO)).procedure
-    (FRO_T.sample (FRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.noflags (FRO.m.get g₂)) := by
-  equiv_proc_to_stmt
-  repeat stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+    equiv[ (ROmap.sample RO) (x) ~ (FRO_T.sample FRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.noflags §FRO.m{2} ==>
+      §RO.m{1} = FMap.noflags §FRO.m{2} ] := by
+  equiv_proc; stmt_inline*; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   refine ⟨rfl, fun a _ => ?_⟩
   have hd : FMap.dom (FMap.noflags m) x ↔ FMap.dom m x := FMap.mem_map _ _ _
@@ -508,62 +453,27 @@ theorem RO_FRO_D [Countable in_t] [Countable out_t]
     rw [Footprint.lens_pair]; exact hdisj
   exact prhlProc_abstract_call_module (Lens.pair RO.m FRO.m) D (RO_ext)
     hD.representable hL (fun a b => a.1 = FMap.noflags b.2)
-    (fun n => by
-      cases n with
-      | zero => exact inferInstanceAs (Countable Unit)
-      | succ n => cases n with
-        | zero => exact inferInstanceAs (Countable in_t)
-        | succ n => cases n with
-          | zero => exact inferInstanceAs (Countable (in_t × out_t))
-          | succ n => cases n with
-            | zero => exact inferInstanceAs (Countable in_t)
-            | succ n => cases n with
-              | zero => exact inferInstanceAs (Countable in_t)
-              | succ n => nomatch n)
-    (RO.asRO) (FRO.asRO) (fun n => by
-      -- EC: `proc (RO.m{1} = noflags FRO.m{2}) => //; conseq RO_FRO_init …`
-      refine prhlProc_conseq (prhlProc_globInvF_of_writesKeep _ ?_ ?_ ?_) (fun _ _ _ _ h => h)
-        (fun _ _ _ _ h => ⟨h.1, h.2⟩)
-      all_goals cases n with
-      | zero =>
-        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.init.mk_simp,
-          HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (RO_FRO_init)
-              (fun _ _ _ _ _ => trivial) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.get.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact RO_FRO_get
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.set.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (RO_FRO_set)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.rem.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (RO_FRO_rem)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.sample.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_single]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (RO_FRO_sample)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => nomatch n)
+    (by oracle_countable)
+    (RO.asRO) (FRO.asRO) (by
+      oracle_cases
+      all_goals
+        refine prhlProc_conseq (prhlProc_globInvF_of_writesKeep _ ?_ ?_ ?_)
+          (fun _ _ _ _ h => h) (fun _ _ _ _ h => ⟨h.1, h.2⟩)
+      all_goals
+        simp only [RO_ext, RO.asRO, FRO.asRO, RO_T.init.mk_simp, RO_T.get.mk_simp,
+          RO_T.set.mk_simp, RO_T.rem.mk_simp, RO_T.sample.mk_simp,
+          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons,
+          HoleSigs.Instantiation.lookup_zero_single]
+        try (writes_keep; done)
+      · exact prhlProc_conseq RO_FRO_init
+          (fun _ _ _ _ _ => trivial) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact RO_FRO_get
+      · exact prhlProc_conseq RO_FRO_set
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact prhlProc_conseq RO_FRO_rem
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact prhlProc_conseq RO_FRO_sample
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩)
 
 end RO_FRO
 
@@ -709,31 +619,15 @@ theorem iter_perm2 (t₁ t₂ : in_t) :
   rw [FMap.set_setE, if_neg h]
 
 /-- `RRO.I.f` is lossless (EC: `proc; auto=> /> &m'; exact/dout_ll` in `RRO_resample_ll`). -/
-theorem RRO_I_f_ll (dout_ll : ∀ x, (dout x).1 Set.univ = 1) :
-    (IterProc.Orcl.f in_t (RRO.I)).procedure.IsLossless := by
-  rw [Procedure.isLossless_iff_phoareProc]
-  phoare_proc_to_stmt
-  stmt_inline 0
-  stmt_wp 5
-  phoare_skip
-  intro _ _
-  simp [SubProbability.expected, dout_ll]
+theorem RRO_I_f_ll (dout_ll : ∀ x, is_lossless (dout x)) :
+    islossless (IterProc.Orcl.f in_t RRO.I) := by
+  phoare_proc; phoare_auto; ec_progress
 
 /-- `lemma RRO_resample_ll : islossless RRO.resample`.  EC: `proc; call (iter_ll RRO.I _)=> //.
 by proc; auto=> /> &m'; exact/dout_ll.` -/
-theorem RRO_resample_ll (dout_ll : ∀ x, (dout x).1 Set.univ = 1) :
-    (RRO.own.resample).procedure.IsLossless := by
-  rw [Procedure.isLossless_iff_phoareProc]
-  phoare_proc_to_stmt
-  stmt_inline 0
-  stmt_wp 3
-  phoare_skip
-  intro σ _ _
-  have hll := IterProc.iter_ll (RRO.I)
-    (RRO_I_f_ll dout_ll)
-  rw [IterProc.Iter.iter.apply_simp, Module.procedure_proc'] at hll
-  simp only [IterProc.Orcl.f, RRO.I, RRO.I.f, Module.procedure_proc'] at hll
-  exact hll.ewp_const _ _ _
+theorem RRO_resample_ll (dout_ll : ∀ x, is_lossless (dout x)) :
+    islossless RRO.own.resample := by
+  phoare_proc; phoare_call (IterProc.iter_ll RRO.I (RRO_I_f_ll dout_ll)); phoare_auto
 
 /-- `eager [RRO.resample();, FRO.init ~ RRO.init, RRO.resample(); : ={FRO.m} ==> ={FRO.m}]`, at
 equality invariants (exception E10). -/
@@ -1521,39 +1415,17 @@ theorem eager_D [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x).1 
       (procedureDenotation (Module.app D (RRO)).procedure a)
       (fun u v => u = v) :=
   eager_call_module FRO.m D (FRO_ext) hD.representable hdisj
-    (fun n => by
-      cases n with
-      | zero => exact inferInstanceAs (Countable Unit)
-      | succ n => cases n with
-        | zero => exact inferInstanceAs (Countable in_t)
-        | succ n => cases n with
-          | zero => exact inferInstanceAs (Countable (in_t × out_t))
-          | succ n => cases n with
-            | zero => exact inferInstanceAs (Countable in_t)
-            | succ n => cases n with
-              | zero => exact inferInstanceAs (Countable in_t)
-              | succ n => cases n with
-                | zero => exact inferInstanceAs (Countable (in_t × flag))
-                | succ n => cases n with
-                  | zero => exact inferInstanceAs (Countable Unit)
-                  | succ n => nomatch n)
+    (by oracle_countable)
     _ (RRO.resample_inFootprint) _ _
-    (fun n a => by
-      cases n with
-      | zero => exact eager_init dout_ll a
-      | succ n => cases n with
-        | zero => exact eager_get dout_ll a
-        | succ n => cases n with
-          | zero => exact eager_set dout_ll a
-          | succ n => cases n with
-            | zero => exact eager_rem dout_ll a
-            | succ n => cases n with
-              | zero => exact eager_sample dout_ll a
-              | succ n => cases n with
-                | zero => exact eager_queried dout_ll a
-                | succ n => cases n with
-                  | zero => exact eager_allKnown dout_ll a
-                  | succ n => nomatch n)
+    (by
+      oracle_cases
+      · exact eager_init dout_ll
+      · exact eager_get dout_ll
+      · exact eager_set dout_ll
+      · exact eager_rem dout_ll
+      · exact eager_sample dout_ll
+      · exact eager_queried dout_ll
+      · exact eager_allKnown dout_ll)
     a
 
 /-- EC's `eager_D` at an `RO_Distinguisher` (EasyCrypt's subtyping `RO_Distinguisher <:
@@ -1568,33 +1440,17 @@ theorem eager_D_RO [Countable in_t] [Countable out_t] (dout_ll : ∀ x, (dout x)
       (procedureDenotation (Module.app D (RRO.asRO)).procedure a)
       (fun u v => u = v) :=
   eager_call_module FRO.m D (RO_ext) hD.representable hdisj
-    (fun n => by
-      cases n with
-      | zero => exact inferInstanceAs (Countable Unit)
-      | succ n => cases n with
-        | zero => exact inferInstanceAs (Countable in_t)
-        | succ n => cases n with
-          | zero => exact inferInstanceAs (Countable (in_t × out_t))
-          | succ n => cases n with
-            | zero => exact inferInstanceAs (Countable in_t)
-            | succ n => cases n with
-              | zero => exact inferInstanceAs (Countable in_t)
-              | succ n => nomatch n)
+    (by oracle_countable)
     _ (RRO.resample_inFootprint) _ _
-    (fun n a => by
+    (by
       simp only [RO_ext, FRO.asRO, RRO.asRO, RO_T.init.mk_simp, RO_T.get.mk_simp,
         RO_T.set.mk_simp, RO_T.rem.mk_simp, RO_T.sample.mk_simp]
-      cases n with
-      | zero => exact eager_init dout_ll a
-      | succ n => cases n with
-        | zero => exact eager_get dout_ll a
-        | succ n => cases n with
-          | zero => exact eager_set dout_ll a
-          | succ n => cases n with
-            | zero => exact eager_rem dout_ll a
-            | succ n => cases n with
-              | zero => exact eager_sample dout_ll a
-              | succ n => nomatch n)
+      oracle_cases
+      · exact eager_init dout_ll
+      · exact eager_get dout_ll
+      · exact eager_set dout_ll
+      · exact eager_rem dout_ll
+      · exact eager_sample dout_ll)
     a
 
 
@@ -1733,39 +1589,9 @@ theorem Eager.main1_self [Countable in_t] [Countable out_t]
   have hm : FRO.m.footprint ≤ (FVP.fvP D)ᶜ := (Footprint.le_compl_comm _ _).mp hdisj
   have hcall := prhlProc_abstract_call_module FRO.m D (FRO_ext) hD.representable
     hdisj (fun x y => x = y)
-    (fun n => by
-      cases n with
-      | zero => exact inferInstanceAs (Countable Unit)
-      | succ n => cases n with
-        | zero => exact inferInstanceAs (Countable in_t)
-        | succ n => cases n with
-          | zero => exact inferInstanceAs (Countable (in_t × out_t))
-          | succ n => cases n with
-            | zero => exact inferInstanceAs (Countable in_t)
-            | succ n => cases n with
-              | zero => exact inferInstanceAs (Countable in_t)
-              | succ n => cases n with
-                | zero => exact inferInstanceAs (Countable (in_t × flag))
-                | succ n => cases n with
-                  | zero => exact inferInstanceAs (Countable Unit)
-                  | succ n => nomatch n)
+    (by oracle_countable)
     (FRO) (FRO)
-    (fun n => by
-      cases n with
-      | zero => oracle_sim
-      | succ n => cases n with
-        | zero => oracle_sim
-        | succ n => cases n with
-          | zero => oracle_sim
-          | succ n => cases n with
-            | zero => oracle_sim
-            | succ n => cases n with
-              | zero => oracle_sim
-              | succ n => cases n with
-                | zero => oracle_sim
-                | succ n => cases n with
-                  | zero => oracle_sim
-                  | succ n => nomatch n)
+    (by oracle_cases <;> oracle_sim)
   equiv_proc_to_stmt
   stmt_inline{1} 0
   stmt_inline{2} 0
@@ -1804,35 +1630,22 @@ section LRO_RRO
 /-! EC's `LRO_RRO_init` … `LRO_RRO_D`: `LRO` and `RRO` agree on the known entries. -/
 
 /-- `equiv LRO_RRO_init : LRO.init ~ RRO.init : true ==> RO.m{1} = restr Known FRO.m{2}`. -/
-theorem LRO_RRO_init : prhlProc (fun _ _ _ _ => True)
-    (RO_T.init (LRO)).procedure
-    (FRO_T.init (RRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂)) := by
+theorem LRO_RRO_init :
+    equiv[ (RO_T.init LRO) () ~ (FRO_T.init RRO) () :
+      True ==>
+      §RO.m{1} = FMap.restr Known §FRO.m{2} ] := by
   simp only [LRO, RRO, RO_T.init.mk_simp, FRO_T.init.mk_simp]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
-  intro _
+  equiv_proc; equiv_auto
   exact (FMap.restr0 _).symm
 
 /-- `equiv LRO_RRO_get : LRO.get ~ RRO.get : ={x} /\ RO.m{1} = restr Known FRO.m{2} ==>
 ={res} /\ RO.m{1} = restr Known FRO.m{2}`. -/
 theorem LRO_RRO_get :
-    prhlProc
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂))
-    (RO_T.get (LRO)).procedure
-    (FRO_T.get (RRO)).procedure
-    (fun r₁ g₁ r₂ g₂ => r₁ = r₂ ∧ RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂)) := by
+    equiv[ (RO_T.get LRO) (x) ~ (FRO_T.get RRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.restr Known §FRO.m{2} ==>
+      ={res} ∧ §RO.m{1} = FMap.restr Known §FRO.m{2} ] := by
   simp only [LRO, RRO, RO_T.get.mk_simp, FRO_T.get.mk_simp]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_rnd
-  stmt_wp
-  equiv_skip
+  equiv_proc; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   refine ⟨rfl, fun a _ => ?_⟩
   have hd := FMap.dom_restr m Known x
@@ -1851,17 +1664,11 @@ theorem LRO_RRO_get :
 /-- `equiv LRO_RRO_set : LRO.set ~ RRO.set : ={x, y} /\ RO.m{1} = restr Known FRO.m{2} ==>
 RO.m{1} = restr Known FRO.m{2}`. -/
 theorem LRO_RRO_set :
-    prhlProc
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂))
-    (RO_T.set (LRO)).procedure
-    (FRO_T.set (RRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂)) := by
+    equiv[ (RO_T.set LRO) (x, y) ~ (FRO_T.set RRO) (x, y) :
+      ={arg} ∧ §RO.m{1} = FMap.restr Known §FRO.m{2} ==>
+      §RO.m{1} = FMap.restr Known §FRO.m{2} ] := by
   simp only [LRO, RRO, RO_T.set.mk_simp, FRO_T.set.mk_simp]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
+  equiv_proc; equiv_auto
   rintro x y _ _ _ m ⟨h, rfl⟩
   obtain ⟨rfl, rfl⟩ := Prod.ext_iff.mp h
   exact (FMap.restr_set_eq m Known x y).symm
@@ -1869,17 +1676,11 @@ theorem LRO_RRO_set :
 /-- `equiv LRO_RRO_rem : LRO.rem ~ RRO.rem : ={x} /\ RO.m{1} = restr Known FRO.m{2} ==>
 RO.m{1} = restr Known FRO.m{2}`. -/
 theorem LRO_RRO_rem :
-    prhlProc
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂))
-    (RO_T.rem (LRO)).procedure
-    (FRO_T.rem (RRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂)) := by
+    equiv[ (RO_T.rem LRO) (x) ~ (FRO_T.rem RRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.restr Known §FRO.m{2} ==>
+      §RO.m{1} = FMap.restr Known §FRO.m{2} ] := by
   simp only [LRO, RRO, RO_T.rem.mk_simp, FRO_T.rem.mk_simp]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  equiv_skip
+  equiv_proc; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   rw [FMap.restr_rem]
   split_ifs with h
@@ -1889,19 +1690,11 @@ theorem LRO_RRO_rem :
 /-- `equiv LRO_RRO_sample : LRO.sample ~ RRO.sample : ={x} /\ RO.m{1} = restr Known FRO.m{2} ==>
 RO.m{1} = restr Known FRO.m{2}` (with the section's `dout_ll`). -/
 theorem LRO_RRO_sample (dout_ll : ∀ x, (dout x).1 Set.univ = 1) :
-    prhlProc
-      (fun a₁ g₁ a₂ g₂ => a₁ = a₂ ∧ RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂))
-    (RO_T.sample (LRO)).procedure
-    (FRO_T.sample (RRO)).procedure
-    (fun _ g₁ _ g₂ => RO.m.get g₁ = FMap.restr Known (FRO.m.get g₂)) := by
+    equiv[ (RO_T.sample LRO) (x) ~ (FRO_T.sample RRO) (x) :
+      ={arg} ∧ §RO.m{1} = FMap.restr Known §FRO.m{2} ==>
+      §RO.m{1} = FMap.restr Known §FRO.m{2} ] := by
   simp only [LRO, RRO, RO_T.sample.mk_simp, FRO_T.sample.mk_simp]
-  equiv_proc_to_stmt
-  stmt_inline{1} 0
-  stmt_inline{2} 0
-  stmt_wp
-  stmt_wp{2} 1
-  stmt_wp
-  equiv_skip
+  equiv_proc; equiv_auto
   rintro x _ _ m ⟨rfl, rfl⟩
   refine ⟨by simp [SubProbability.expected, dout_ll], fun a _ => ?_⟩
   by_cases h : FMap.dom m x
@@ -1935,62 +1728,27 @@ theorem LRO_RRO_D (dout_ll : ∀ x, (dout x).1 Set.univ = 1) [Countable in_t] [C
     rw [Footprint.lens_pair]; exact hdisj
   exact prhlProc_abstract_call_module (Lens.pair RO.m FRO.m) D (RO_ext)
     hD.representable hL (fun a b => a.1 = FMap.restr Known b.2)
-    (fun n => by
-      cases n with
-      | zero => exact inferInstanceAs (Countable Unit)
-      | succ n => cases n with
-        | zero => exact inferInstanceAs (Countable in_t)
-        | succ n => cases n with
-          | zero => exact inferInstanceAs (Countable (in_t × out_t))
-          | succ n => cases n with
-            | zero => exact inferInstanceAs (Countable in_t)
-            | succ n => cases n with
-              | zero => exact inferInstanceAs (Countable in_t)
-              | succ n => nomatch n)
-    (LRO) (RRO.asRO) (fun n => by
-      -- EC: `proc (RO.m{1} = restr Known FRO.m{2}) => //; conseq LRO_RRO_init …`
-      refine prhlProc_conseq (prhlProc_globInvF_of_writesKeep _ ?_ ?_ ?_) (fun _ _ _ _ h => h)
-        (fun _ _ _ _ h => ⟨h.1, h.2⟩)
-      all_goals cases n with
-      | zero =>
-        simp only [RO_ext, RRO.asRO, RO_T.init.mk_simp,
-          HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (LRO_RRO_init)
-              (fun _ _ _ _ _ => trivial) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RRO.asRO, RO_T.get.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact LRO_RRO_get
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RRO.asRO, RO_T.set.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (LRO_RRO_set)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RRO.asRO, RO_T.rem.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (LRO_RRO_rem)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => cases n with
-      | zero =>
-        simp only [RO_ext, RRO.asRO, RO_T.sample.mk_simp,
-          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_single]
-        first
-          | writes_keep; done
-          | exact prhlProc_conseq (LRO_RRO_sample dout_ll)
-              (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
-      | succ n => nomatch n)
+    (by oracle_countable)
+    (LRO) (RRO.asRO) (by
+      oracle_cases
+      all_goals
+        refine prhlProc_conseq (prhlProc_globInvF_of_writesKeep _ ?_ ?_ ?_)
+          (fun _ _ _ _ h => h) (fun _ _ _ _ h => ⟨h.1, h.2⟩)
+      all_goals
+        simp only [RO_ext, RRO.asRO, RO_T.init.mk_simp, RO_T.get.mk_simp,
+          RO_T.set.mk_simp, RO_T.rem.mk_simp, RO_T.sample.mk_simp,
+          HoleSigs.Instantiation.lookup_succ, HoleSigs.Instantiation.lookup_zero_cons,
+          HoleSigs.Instantiation.lookup_zero_single]
+        try (writes_keep; done)
+      · exact prhlProc_conseq LRO_RRO_init
+          (fun _ _ _ _ _ => trivial) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact LRO_RRO_get
+      · exact prhlProc_conseq LRO_RRO_set
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact prhlProc_conseq LRO_RRO_rem
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩
+      · exact prhlProc_conseq (LRO_RRO_sample dout_ll)
+          (fun _ _ _ _ h => h) fun _ _ _ _ h => ⟨trivial, h⟩)
 
 end LRO_RRO
 
