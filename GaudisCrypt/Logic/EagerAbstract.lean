@@ -22,7 +22,7 @@ that the block and the adversary share no variables.
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 /-- **Confined steps swap with a block outside their region**: `ConfinedP` gives `SwapLoc`. -/
 theorem swapLoc_of_confinedP {holes : HoleSigs} {F R : Footprint ProgramState}

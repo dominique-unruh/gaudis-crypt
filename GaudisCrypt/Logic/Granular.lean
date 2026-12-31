@@ -25,7 +25,7 @@ theorem ProgramDenotation.preserves_touched_of_fromLens {a : Type}
     (hp : p.inFootprint R) (hQ : Q.FromLens) (hQR : Q ≤ Rᶜ) (σ : VariableAssignment) :
     (p σ).satisfies (fun xs => Q.touched_getter.get xs.2 = Q.touched_getter.get σ) := by
   obtain ⟨l, hl⟩ := hQ
-  exact Lib.RO.Instantiate.inFootprint_preserves_touched hp hQR
+  exact Instantiate.inFootprint_preserves_touched hp hQR
     (hl ▸ Lens.footprint_hasReset l σ)
 
 /-- A sub-granular footprint outside a grain has its whole granular cover outside it. -/

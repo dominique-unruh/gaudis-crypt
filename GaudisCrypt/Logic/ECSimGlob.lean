@@ -14,7 +14,7 @@ judgment's precondition keeps a region `R` equal containing the callee.
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {A B : ProgramState → ProgramState → Prop} {s₁ s₂ : Stmt}
 

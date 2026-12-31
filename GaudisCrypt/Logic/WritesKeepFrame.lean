@@ -12,7 +12,7 @@ rest.
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate in
+open GaudisCrypt.Instantiate in
 /-- **The syntactic frame for procedure judgments**: a relation `R` between `K₁` on the left and
 `K₂` on the right, which the two bodies keep (`WritesKeep`), is added to both conditions. -/
 theorem prhlProc_frame_of_writesKeep {α : Type} {sig : ProcedureSignature}

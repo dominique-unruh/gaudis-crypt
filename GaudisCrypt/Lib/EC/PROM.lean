@@ -649,7 +649,7 @@ theorem RRO.resample_fvP :
 theorem RRO.resample_inFootprint :
     (RRO.resampleDen).inFootprint FRO.m.footprint :=
   ProgramDenotation.inFootprint_mono
-    (Lib.RO.Instantiate.procedureDenotation_inFootprint_fvP_proc
+    (Instantiate.procedureDenotation_inFootprint_fvP_proc
       (RRO.own.resample).procedure ())
     (RRO.resample_fvP)
 

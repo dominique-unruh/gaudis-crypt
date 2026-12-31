@@ -30,7 +30,7 @@ globals that satisfy `P`, and every result and final globals, `Q' ⇒ Q`.  The r
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate in
+open GaudisCrypt.Instantiate in
 /-- A relational judgment and a Hoare triple about its right program, together. -/
 theorem prhlStmt_and_hoare_right {A B : ProgramState → ProgramState → Prop}
     {P₂ Q₂ : ProgramState → Prop} {c₁ c₂ : Stmt}

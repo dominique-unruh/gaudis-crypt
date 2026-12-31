@@ -65,7 +65,7 @@ theorem hoareProc_of_phoareProc_eq_one {sig : ProcedureSignature}
   exact nonpos_iff_eq_zero.mp
     ((ENNReal.add_le_add_iff_left ENNReal.one_ne_top).mp (by simpa using hle))
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {Ω : Type} (L : Lens Ω VariableAssignment)
 

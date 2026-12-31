@@ -17,9 +17,8 @@ They are shared by representation, framing and the abstract call rules.
 /-- The global part of a program state. -/
 abbrev state : Type 1 := GaudisCrypt.VariableAssignment
 
-namespace GaudisCrypt.Lib.RO.Instantiate
+namespace GaudisCrypt.Instantiate
 
-open GaudisCrypt
 open Classical
 
 instance instNonemptyProgramState : Nonempty ProgramState :=
@@ -474,20 +473,9 @@ theorem fvP_stmt_le_FVP {holes : HoleSigs} :
   termination_by s => s.depth
   decreasing_by all_goals (simp only [StmtWithHoles.depth]; omega)
 
-/-- **Procedure confinement at the global state**: a procedure's denotation lies in the footprint
-FV computes for it.  `(procedureDenotation P args).inFootprint (FVP.fvP_proc P)`.
-
-This is the companion of `FVP.glob` — `glob P` reads what `P` may touch, and this says `P` only
-*acts* there — and it is what a `={glob P}` adversary rule has to be fed: with it,
-`prhl2_self_of_orbit` (`GlobTransfer.lean`) applies to any procedure, since the orbit precondition
-there is exactly what `(FVP.fvP_proc P).touched_getter`-equality unfolds to.
-
-Nothing here is RO-specific; it is assembled from the generic parts of this file
-(`procedureDenotation_inFootprint_reduce` at `Y := FVP.fvP_stmt body ⊔ (get return).footprint`,
-plus FV soundness `programDenotation_footprint_le_fvP_stmt`/`fvP_stmt_le_FVP` for the body),
-together with `FVP.fvP_proc` being definitionally the `globalL`-reduction of that same `Y`.  Like
-those ingredients it would sit better beside `FVP.fvP_proc` in `FV.lean`; that move is blocked
-only by the fact that the whole generic block lives here, downstream of `FV.lean`. -/
+/-- A procedure can only affect the globals in its computed footprint.
+Together with `prhl2_self_of_orbit` in `GlobTransfer.lean`, this establishes
+the agreement on globals used by the abstract call rule. -/
 theorem procedureDenotation_inFootprint_fvP_proc {sig : ProcedureSignature}
     (P : Procedure sig) (args : sig.ParamType) :
     (procedureDenotation P args).inFootprint (FVP.fvP_proc P) := by
@@ -500,4 +488,4 @@ theorem procedureDenotation_inFootprint_fvP_proc {sig : ProcedureSignature}
   rw [Lens.reduceFootprint_sup] at h
   exact h
 
-end GaudisCrypt.Lib.RO.Instantiate
+end GaudisCrypt.Instantiate

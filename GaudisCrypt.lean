@@ -57,11 +57,8 @@ import GaudisCrypt.Lib.Enc.HashedOTP
 import GaudisCrypt.Lib.RO
 import GaudisCrypt.Lib.RO.Agreement
 import GaudisCrypt.Lib.RO.CollisionResistance
-import GaudisCrypt.Lib.RO.Coupling
 import GaudisCrypt.Lib.RO.Finite
 import GaudisCrypt.Lib.RO.Games
-import GaudisCrypt.Lib.RO.GlobTransfer
-import GaudisCrypt.Lib.RO.InstantiateCommon
 import GaudisCrypt.Lib.RO.OneWayness
 import GaudisCrypt.Lib.RO.Switching
 import GaudisCrypt.Logic.FreshVariable
@@ -72,6 +69,9 @@ import GaudisCrypt.Logic.FootprintUpper
 import GaudisCrypt.Logic.Granular
 import GaudisCrypt.Logic.ExpectationCall
 import GaudisCrypt.Logic.ExpectationFrame
+import GaudisCrypt.Logic.Instantiate.Confinement
+import GaudisCrypt.Logic.Instantiate.Coupling
+import GaudisCrypt.Logic.Instantiate.GlobTransfer
 import GaudisCrypt.Logic.AbstractCall
 import GaudisCrypt.Logic.AbstractCallUpto
 import GaudisCrypt.Logic.EqualOutside

@@ -111,7 +111,7 @@ theorem Procedure.satisfies_of_writesKeep {sig} {β : Type*} (G : VariableAssign
   rw [SubProbability.ofEvent, ENNReal.toNNReal_eq_zero_iff] at h0
   exact hu (h0.resolve_right hfin)
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {Ω : Type} (L : Lens Ω VariableAssignment)
 

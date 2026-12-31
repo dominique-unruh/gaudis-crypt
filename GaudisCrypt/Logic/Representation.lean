@@ -1,6 +1,6 @@
 import GaudisCrypt.Logic.Inline
 import GaudisCrypt.FV
-import GaudisCrypt.Lib.RO.InstantiateCommon
+import GaudisCrypt.Logic.Instantiate.Confinement
 import GaudisCrypt.Logic.AbstractCall
 import GaudisCrypt.Logic.ModuleEquiv
 
@@ -771,7 +771,7 @@ theorem footprint_zoom_localL_le {α : Type} (q : ProgramDenotation VariableAssi
   rw [hz]
   haveI := (inferInstance : Lens.Disjoint ProgramState.globalL ProgramState.localL).symm
   exact (ProgramDenotation.footprint_le_of_inFootprint
-    (Lib.RO.Instantiate.lift_inFootprint_self _ _)).trans
+    (Instantiate.lift_inFootprint_self _ _)).trans
     (Lens.footprint_le_compl_of_disjoint ProgramState.localL ProgramState.globalL)
 
 omit hl in

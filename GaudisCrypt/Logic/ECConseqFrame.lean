@@ -22,7 +22,7 @@ statements is this rule (`Logic/ECConseq.lean`).
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 open Classical in
 /-- **A statement that commutes with every write to `x` keeps `x`**. -/

@@ -16,7 +16,7 @@ namespace GaudisCrypt
 local notation "rg" => Lens.reduceFootprint ProgramState.globalL
 
 /-- **A zoomed program touches only its lens**, for a lens content in any universe (unlike
-`Lib.RO.Instantiate.lift_inFootprint_self`, whose content and state share one). -/
+`Instantiate.lift_inFootprint_self`, whose content and state share one). -/
 theorem ProgramDenotation.footprint_zoom_le {c : Type*} {s : Type*} {a : Type} (L : Lens c s)
     (q : ProgramDenotation c a) : (ProgramDenotation.zoom L q).footprint ≤ L.footprint := by
   classical
@@ -189,7 +189,7 @@ theorem procedureDenotation_inFootprint_of_within {sig : ProcedureSignature} (p 
     (hb : p.body.Within X) (hr : p.return_val.Within X) (a : sig.ParamType) :
     (procedureDenotation p a).inFootprint X.footprint :=
   ProgramDenotation.inFootprint_mono
-    (Lib.RO.Instantiate.procedureDenotation_inFootprint_fvP_proc p a)
+    (Instantiate.procedureDenotation_inFootprint_fvP_proc p a)
     (FVP.fvP_proc_le_of_within p hb hr)
 
 end Within

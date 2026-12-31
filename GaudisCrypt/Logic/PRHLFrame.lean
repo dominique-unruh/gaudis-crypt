@@ -20,7 +20,7 @@ variable {sig₁ sig₂ : ProcedureSignature} {p₁ : Procedure sig₁} {p₂ : 
   {A : sig₁.ParamType → VariableAssignment → sig₂.ParamType → VariableAssignment → Prop}
   {B : sig₁.ret → VariableAssignment → sig₂.ret → VariableAssignment → Prop}
 
-open GaudisCrypt.Lib.RO.Instantiate in
+open GaudisCrypt.Instantiate in
 /-- **The frame rule for footprints**: a relation `R` between `X₁` (untouched by `p₁`) and `X₂`
 (untouched by `p₂`) is kept. -/
 theorem prhlProc_frame_lens {α β : Type*} (X₁ : Lens α VariableAssignment)

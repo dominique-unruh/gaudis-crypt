@@ -1,6 +1,6 @@
 import GaudisCrypt.Logic.ECCallOneSided
 import GaudisCrypt.Logic.PRHLStmt
-import GaudisCrypt.Lib.RO.GlobTransfer
+import GaudisCrypt.Logic.Instantiate.GlobTransfer
 
 /-!
 # The relational call rule with the callees' frames
@@ -17,7 +17,7 @@ of a declared module with several procedures (`Logic/ECCallAbstract.lean`).
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 /-- **EC's `call (: P ==> Q)`**, with each callee's frame: the callees' runs coupled by `h`; the
 postcondition for every results and globals `h` relates that are in each side's frame of its

@@ -20,7 +20,7 @@ of (`fp_disjoint`, `Module.Proc.frame_lens`, `Module.Proc.frame_glob`); the rule
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 /-- **EC's `exfalso`** on a procedure judgment: a contradictory precondition. -/
 theorem prhlProc_exfalso {sig₁ sig₂ : ProcedureSignature} {p₁ : Procedure sig₁}

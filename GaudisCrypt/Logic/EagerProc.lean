@@ -312,7 +312,7 @@ theorem eager_call {holes : HoleSigs} {sig : ProcedureSignature}
 
 /-- The denotation of a (closed) call: read the arguments, run the procedure
     zoomed into the globals, write the result.  (Local copy of
-    `Lib.RO.Instantiate.denote_call`, which this file cannot import.) -/
+    `Instantiate.denote_call`, which this file cannot import.) -/
 private theorem denote_call {sig : ProcedureSignature}
     (x : Setter sig.ret ProgramState) (proc : Procedure sig)
     (p : Getter sig.ParamType ProgramState) :

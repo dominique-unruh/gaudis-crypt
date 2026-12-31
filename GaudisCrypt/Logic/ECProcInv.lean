@@ -63,7 +63,7 @@ register_label_attr proc_inv
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate in
+open GaudisCrypt.Instantiate in
 /-- **EC's `conseq H`** on a procedure judgment, with each procedure's frame: the postcondition
 for the results and final globals `h` relates that are in each side's frame of the initial
 globals, under the precondition. -/

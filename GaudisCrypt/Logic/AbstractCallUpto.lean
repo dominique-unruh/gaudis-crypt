@@ -112,7 +112,7 @@ theorem ProgramDenotation.prhl2.product {s₁ s₂ : Type (max u v)} {α β : Ty
 
 /-! ## One side at a time: invariants of the `L`-content -/
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 section Unary
 

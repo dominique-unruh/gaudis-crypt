@@ -119,8 +119,15 @@ Note `Language/Footprint`/`ProbProgramRange`/`ProgramRange`/`DetermFootprint`/`F
 layer used to relate two games. `PRHL2*.lean` are a newer/alternate iteration.
 Two further relational calculi live directly in `Logic/`:
 `EquivModuloLens.lean` (wp-equality on posts that ignore a lens) and
-`TransferBy.lean` (the generic "sliding coupling" `transferBy`, instantiated
-by the RO library).
+`TransferBy.lean` (the generic "sliding coupling" `transferBy`).
+
+### `GaudisCrypt/Logic/Instantiate/` — procedures with abstract oracles
+
+`Confinement.lean` bounds the state a procedure can access. `Coupling.lean`
+lifts per-oracle couplings to the enclosing procedure. `GlobTransfer.lean`
+establishes agreement on globals for the abstract call rule in
+`Logic/AbstractCall.lean`. These lemmas use the `GaudisCrypt.Instantiate`
+namespace.
 
 ### `GaudisCrypt/Lib/RO/` — random-oracle library
 

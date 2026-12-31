@@ -1,4 +1,4 @@
-import GaudisCrypt.Lib.RO.GlobTransfer
+import GaudisCrypt.Logic.Instantiate.GlobTransfer
 import GaudisCrypt.Logic.PRHLStmt
 import GaudisCrypt.Logic.FreshVariable
 
@@ -32,13 +32,11 @@ possibly more, but disjoint from `L`.  There are three forms.
   SHA-3 port.
 * **Any region** (`prhlProc_abstract_callF`), which the other two instantiate.
 
-The proof is the oracle-agnostic machinery of `Lib/RO/ROCouplingEquiv.lean`
-(`instantiate_of_fvP_gen`), with two ingredients.
-* `footprintCompat_globInvF`: the adversary's own steps preserve the invariant.  `={glob}` is
-  carried by the orbit self-coupling and `inv` by the per-run preservation of the `L`-content.
-  It generalizes `footprintCompat_PGlob` from equal random-oracle tables.
-* `hhole_of_prhl2`: the per-oracle specifications give the per-call coupling.  It generalizes
-  `ro_hhole_prhl`.
+The proof applies `instantiate_of_fvP_gen` from `Logic/Instantiate/Coupling.lean`
+with two ingredients.
+* `footprintCompat_globInvF` shows that the adversary's own steps preserve the invariant.
+  The orbit self-coupling gives agreement on globals, and each run preserves the contents of `L`.
+* `hhole_of_prhl2` lifts each oracle specification to a coupling of the corresponding calls.
 
 The oracle premises carry `={glob}` along, as EasyCrypt's do when an oracle can use `D`.  For
 oracles confined to `L`, `prhlProc_globInvF_of_confined` removes it, as EasyCrypt does.
@@ -47,7 +45,7 @@ oracles confined to `L`, `prhlProc_globInvF_of_confined` removes it, as EasyCryp
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {Ω : Type} (L : Lens Ω VariableAssignment)
 
@@ -445,7 +443,7 @@ theorem Module.Proc.inFootprint_fvP {sig : ProcedureSignature} (M : Module.Proc 
     conv_lhs => rw [Module.Proc.eq_proc_procedure M]
     exact FVP.fvP_module_proc _
   rw [h]
-  exact Lib.RO.Instantiate.procedureDenotation_inFootprint_fvP_proc _ _
+  exact Instantiate.procedureDenotation_inFootprint_fvP_proc _ _
 
 /-- **A functor module that applies to `p.instantiate (ext O)` is represented by `p`**, given one
 oracle module `O₀` with an empty footprint (to bound `p`'s footprint by `D`'s). -/

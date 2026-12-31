@@ -83,8 +83,6 @@ The public results concern the probabilities of events in the module
 games. The sampling equivalence compares acceptance probabilities.
 Switching compares Boolean distinguishers that can only query the oracle.
 
-The framework uses [InstantiateCommon](RO/InstantiateCommon.lean),
-[Coupling](RO/Coupling.lean) and [GlobTransfer](RO/GlobTransfer.lean) to
-justify abstract calls and framing. They are independent of any concrete
-random oracle. See the [game proof guide](../../notes/RO/PerGamePattern.md)
-for how to build on the module theories.
+See the [game proof guide](../../notes/RO/PerGamePattern.md) for how to
+build on the module theories. The underlying abstract call rule and framing
+lemmas live in [Logic/Instantiate](../Logic/Instantiate).

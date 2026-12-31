@@ -1480,8 +1480,7 @@ theorem ProgramDenotation.prhl2_of_lossless_tail_proj_inv {s : Type u} {α : Typ
 
 /-- **Coupling through a lossless, projection-preserving tail** (equal initial
     states): the diagonal instance of `prhl2_of_lossless_tail_proj_inv`.
-    Converts distribution-level *transfer* equations
-    (`Lib/RO/TransferConvert.lean`) into `prhl2`. -/
+    Converts distribution-level transfer equations into `prhl2`. -/
 theorem ProgramDenotation.prhl2_of_lossless_tail_proj {s : Type u} {α : Type} {β : Type*}
     {p q : ProgramDenotation s α} {c : ProgramDenotation s Unit} (g : s → β)
     (hc : ∀ σ : s, (c σ).1 Set.univ = 1)

@@ -29,11 +29,6 @@ The generic "sliding coupling" relation between programs:
   `transferBy_wp_value`, `transferBy_marginal_invariant`,
   `transferBy_value_marginal` — for `c`-invariant (resp. state-blind)
   postconditions, transfer gives wp-equality and equal output marginals.
-
-The lazy/eager random-oracle transfer (`ProgramDenotation.transfer` in
-`GaudisCrypt.Lib.RO.TransferConvert`) is `transferBy convert`; its
-`ProgramState` variant (`Stable`/`Loc` in
-`GaudisCrypt.Lib.RO.TransferInstantiate`) is `transferBy convertL`.
 -/
 
 /-- Generic transfer: `c` slides from after `p` to before `q`, preserving the value. -/

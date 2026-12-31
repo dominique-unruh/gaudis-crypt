@@ -23,7 +23,7 @@ relational tactics on those composites.  This file lets the `equiv_*` tactics do
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {Ω : Type} (X : Lens Ω VariableAssignment)
 

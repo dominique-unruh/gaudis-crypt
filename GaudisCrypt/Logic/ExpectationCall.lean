@@ -18,7 +18,7 @@ region), an oracle call is the hypothesis, sequences compose by monotonicity, an
 
 namespace GaudisCrypt
 
-open GaudisCrypt.Lib.RO.Instantiate
+open GaudisCrypt.Instantiate
 
 variable {Ω : Type} (L : Lens Ω VariableAssignment)
 

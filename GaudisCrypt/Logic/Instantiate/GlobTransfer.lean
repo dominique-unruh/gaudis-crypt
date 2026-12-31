@@ -1,4 +1,4 @@
-import GaudisCrypt.Lib.RO.Coupling
+import GaudisCrypt.Logic.Instantiate.Coupling
 
 /-!
 # Global agreement for the abstract call rule
@@ -7,9 +7,7 @@ The coupling preserves agreement on globals by lifting changes outside
 the procedure's globals to changes outside its procedure footprint.
 -/
 
-namespace GaudisCrypt.Lib.RO.Instantiate
-
-open GaudisCrypt
+namespace GaudisCrypt.Instantiate
 
 /-- A `satisfies` of the first marginal holds on the coupling's support. -/
 lemma coupling_satisfies_fst {γ δ : Type u} {μ : SubProbability (γ × δ)}
@@ -154,4 +152,4 @@ theorem lifted_step_mem_fvP_proc_compl {sig : ProcedureSignature}
   exact (Footprint.from_le_iff _ _).mp
     ((Footprint.le_compl_comm _ _).mpr hsup) (Set.mem_singleton _)
 
-end GaudisCrypt.Lib.RO.Instantiate
+end GaudisCrypt.Instantiate
