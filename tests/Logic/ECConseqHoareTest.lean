@@ -137,6 +137,20 @@ example (k : ℕ) : hoare[ §x = k ==> §y + §z = §x + 1 ] {
   · hoare_auto
   · hoare_auto
 
+-- Check the order with bullets. Deliberately keep a sibling goal open to ensure
+-- that restoring the position of `post` leaves unrelated goals in place.
+set_option linter.style.multiGoal false in
+example (k : ℕ) : (hoare[ §x = k ==> §x + §y = k + 1 ] {
+    var x : ℕ, y : ℕ;
+    y <- 1;
+  }) ∧ True := by
+  constructor
+  hoare_conseq (: _ ==> §x = k) (: _ ==> §y = 1)
+  · ec_close
+  · hoare_auto
+  · hoare_auto
+  · trivial
+
 -- The two procedures may have different arguments, return types and unary preconditions.
 example {s t : ProcedureSignature} {p : Procedure s} {q : Procedure t}
     {A : s.ParamType → VariableAssignment → t.ParamType → VariableAssignment → Prop}

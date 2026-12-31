@@ -47,9 +47,11 @@ theorem hoareStmt_and {A B C : ProgramState → Prop} {s : Stmt}
 /-- EC's two-premise `conseq`. Keep the frame of the single-premise rule and split only
 its judgment, leaving `post` followed by the two Hoare triples in source order. -/
 macro "hoare_conseq" " (" ": " "_" " ==> " Q:term ")" " (" ": " "_" " ==> " R:term ")" : tactic =>
-  `(tactic| (
+  -- `case'` puts the two triples first. Rotate only the goals of this invocation.
+  `(tactic| focus
     hoare_conseq (: _ ==> $Q ∧ $R)
-    case' judgment => apply hoareStmt_and))
+    case' judgment => apply hoareStmt_and
+    rotate_right)
 
 section
 
