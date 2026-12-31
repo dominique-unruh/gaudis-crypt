@@ -1,13 +1,15 @@
+import GaudisCrypt.Lib.Enc.OTP
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.Definitions
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.GuessExperiment
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.UpToBad
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.Game1
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # IND-security of the hashed one-time pad
+
+For the cloneable module proof with the bound `q / |X|`, see `OTP.lean`.
 
 The encryption `Enc(k, m) = H(k) ⊕ m` with `H` a random oracle and key
 `k ← input` is left-or-right indistinguishable: an adversary making at
@@ -15,7 +17,7 @@ most `q` oracle queries cannot tell an encryption of `m₀` from one of
 `m₁`, beyond its chance of querying the key:
 
 ```
-|Pr[A : guess | enc m₀] − Pr[A : guess | enc m₁]| ≤ 2 (q + 1) / |input|
+|Pr[A : guess | enc m₀] − Pr[A : guess | enc m₁]| ≤ (q + 1) / |input|
 ```
 
 ## Proof, by game hopping
@@ -47,7 +49,7 @@ OW up-to-bad core (`body_relE`, `InvUB`, …) apply verbatim.
 
 ## Result
 
-`enc_ind_secure` (fully proved, no `sorry`): for a `q`-query adversary,
+For a `q`-query adversary, `enc_ind_secure` gives
 `Pr[A guesses ∣ enc m₀] ≤ Pr[A guesses ∣ enc m₁] + (q+1)/|input|`. By
 symmetry in `m₀, m₁`, `|Pr₀ − Pr₁| ≤ (q+1)/|input|`. The whole proof is
 game hopping in the relational calculus, reusing the OW up-to-bad core and

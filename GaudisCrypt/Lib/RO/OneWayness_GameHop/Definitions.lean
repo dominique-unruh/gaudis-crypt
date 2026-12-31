@@ -3,7 +3,6 @@ import GaudisCrypt.Lib.RO.OneWayness
 import GaudisCrypt.Logic.EquivModuloLens
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # OneWayness GameHop: Definitions
@@ -19,7 +18,7 @@ one-wayness for a random-oracle adversary:
   `chal_x_queried_gh` flag tracks whether `chal_x` was ever queried.
 
 Plus the **tracking flags** and **collector variables** with their
-disjointness axioms / instances:
+proved disjointness instances.
 
 * `chal_x_queried_gh : Variable Bool` — tracks whether the adv queried `chal_x`.
 * `matched_chal_y    : Variable Bool` — tracks whether `chal_y` was returned.

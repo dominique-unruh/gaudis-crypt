@@ -1,7 +1,6 @@
 import GaudisCrypt.Lib.RO.OneWayness
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # Deferred-sampling infrastructure for one-wayness
@@ -2722,11 +2721,7 @@ lemma ow_experiment_tracked_indep_bound
   rw [if_neg (by rw [h_σ_a_cxq]; exact Bool.false_ne_true)] at h_sum_bound
   exact ENNReal.div_le_div_right h_sum_bound _
 
-/-! ### Composition: closing the OW bound
-
-Using the two bounds above plus the experiment equivalence, we close the
-original `ow_experiment_resp_eq_chal_x_bound` sorry in `OneWayness.lean`.
--/
+/-! ### Combining the two cases for a preimage at the challenge key -/
 
 /-- Indicator decomposition: `[resp = chal_x ∧ is_preimage]` is bounded by
     the sum of `[chal_x_queried]` and `[resp = chal_x ∧ ¬chal_x_queried]`. -/

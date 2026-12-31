@@ -3,7 +3,6 @@ import GaudisCrypt.Language.Footprint
 import GaudisCrypt.Logic.TransferBy
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # Lazy/eager transfer
@@ -92,13 +91,7 @@ theorem lazy_init_convert_eq_random_oracle_init :
         random_oracle_state.set_get, random_oracle_state.set_set,
         Option.getD_none]
 
-/-- **Sum-over-`Function.update` reorganization** (would-be-generic). Used by
-    `lazy_query_convert_eq_convert_random_oracle_query`. Cannot be moved out
-    of this file as-is because the local `sorry`'d `Fintype (a → b)`
-    instance in `Basic.lean` shadows Mathlib's `Pi.instFintype`, causing
-    type-class instance mismatches at the call site if the lemma is
-    elaborated in a module that doesn't see the local instance. Move once
-    the duplicate Fintype instance is removed. -/
+/-- Reindex the sum by the updated function and the old value at `i`. -/
 lemma sum_update_eq_card_mul_sum {α β : Type*}
     [DecidableEq α] [Fintype α] [Fintype β]
     (i : α) (G : (α → β) → ENNReal) :

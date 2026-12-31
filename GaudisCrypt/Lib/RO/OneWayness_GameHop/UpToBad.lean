@@ -3,7 +3,6 @@ import GaudisCrypt.Lib.RO.OneWayness_GameHop.GuessExperiment
 import GaudisCrypt.Logic.PRHL
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # OneWayness GameHop: Up-to-Bad Hop (Game 1 → Game 2), relationally

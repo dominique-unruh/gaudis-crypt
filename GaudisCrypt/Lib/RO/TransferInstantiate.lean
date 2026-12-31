@@ -4,15 +4,12 @@ import GaudisCrypt.Lib.RO.InstantiateCommon
 # Transfer instantiate (theorem 1)
 
 Lazy/eager **distribution** equivalence (`ProgramDenotation.transfer`) for a syntactic adversary:
-    the
-`transferBy` calculus, `Stable`/`Loc`, the body/wrapper lemmas, and the single confinement entry
+the `transferBy` calculus, `Stable`/`Loc`, the body/wrapper lemmas, and the single confinement entry
 point `ProgramDenotation.transfer_instantiate_of_fvP`.
 -/
 
 namespace GaudisCrypt.Lib.RO.Instantiate
 
-open GaudisCrypt
-open GaudisCrypt
 open GaudisCrypt
 open Classical
 
@@ -30,14 +27,11 @@ open GaudisCrypt.ProgramDenotation
   (transferBy transferBy_pure transferBy_bind transferBy_zoom)
 
 
-/-! ## Honest locality + the body induction
+/-! ## Locality and the body induction
 
-`fv_proc` is `sorry` in `FV.lean`, and a *computed* footprint for an opaque
-getter/setter is genuinely undefinable.  The honest, usable locality condition
-is **semantic**: each of the adversary's own operations commutes with `convert`
-(i.e. transfers to itself).  `Loc A` collects exactly these per-leaf facts.  The
-oracle hole is exempt — it is handled by the `hhole` hypothesis (later
-discharged by the per-query transfer lemma). -/
+`Loc A` requires each of the adversary's own operations to commute with
+`convert`. The oracle hole uses the separate `hhole` hypothesis, discharged
+by the per-query transfer lemma. -/
 
 /-- `p` commutes with `convertL` ("transfers to itself"). -/
 def Stable {α : Type} (p : ProgramDenotation ProgramState α) : Prop :=

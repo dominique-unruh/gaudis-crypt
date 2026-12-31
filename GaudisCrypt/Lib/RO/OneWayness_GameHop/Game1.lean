@@ -3,7 +3,6 @@ import GaudisCrypt.Lib.RO.OneWayness_GameHop.GuessExperiment
 import GaudisCrypt.Lib.RO.OneWayness_GameHop.UpToBad
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # OneWayness GameHop: Game 1 reduction

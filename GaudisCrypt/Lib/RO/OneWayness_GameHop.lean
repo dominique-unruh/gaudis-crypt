@@ -67,7 +67,7 @@ making at most `q` queries:
 * `Definitions` — the three games (`ow_game_0`, `ow_game_1`, `ow_game_2`),
   their tracked variants, the tracking flag `chal_x_queried_gh`, the
   matched flag `matched_chal_y`, the query-recording lists
-  `queries_input`/`queries_output`, all disjointness axioms.
+  `queries_input`/`queries_output`, and their disjointness instances.
 * `GuessExperiment` — the abstract guessing-game framework
   (`guess_experiment`, `guess_experiment_interim`, `schema_inner_equation`,
   `guess_experiment_le_interim_via_schema`, `guess_experiment_interim_wp_bound`).

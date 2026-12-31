@@ -14,7 +14,6 @@ import GaudisCrypt.Language.Footprint
 import GaudisCrypt.ProbProgramRange
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-- The ambient state of the development: the globals of a program state. -/
 abbrev state : Type 1 := VariableAssignment
@@ -30,8 +29,8 @@ two query primitives (`lazy_query` and `random_oracle_query`), and their
 respective initialisation routines (`lazy_init` and `random_oracle_init`).
 
 `convert` and everything related to converting one to the other lives in
-`PlonkLean.RO.Transfer`. The scratch state variables used by the
-adversary-driven oracle loops live in `PlonkLean.RO.OracleLoop`.
+`GaudisCrypt.Lib.RO.TransferConvert`. The scratch state variables used by the
+adversary-driven oracle loops live in `GaudisCrypt.Lib.RO.OracleLoop`.
 -/
 
 /-- The oracle domain and codomain each carry their own finite, inhabited type.

@@ -18,8 +18,8 @@ import GaudisCrypt.Syntax.Theory
 # Random oracles (EasyCrypt `theories/crypto/ROM.eca`)
 
 The module types of an oracle and the lazy random oracle `Lazy.LRO`, with its losslessness.
-(`FiniteEager`, and the equivalences between the lazy and the eager oracle, are not ported:
-`Lib/EC/PROM.lean` has EC's programmable oracles and their lazy/eager theory.)
+See `Lib/RO/Finite.lean` for uniform finite eager sampling and `Lib/EC/PROM.lean`
+for programmable oracles.
 
 A cloneable theory (`Syntax/Theory.lean`): its types `in_t`, `out_t`, `d_in_t`, `d_out_t` are
 section variables, its operator `dout` the field of its `theory_params`: a clone is
@@ -44,6 +44,12 @@ theory_params where
 moduletype POracle {
   proc o (x : in_t) -> out_t;
 }
+
+/-- The single query exposed to the adversary, used by the failure event rule. -/
+abbrev POracle.holes : HoleSigs := .cons (procsig (in_t) → out_t) .empty
+
+noncomputable def POracle.ext (O : POracle) : (@POracle.holes in_t out_t).Instantiation :=
+  (POracle.o O).procedure
 
 /-- A Distinguisher (or distinguishing context) is a single algorithm that has access to an
 oracle, and has some input/output behaviour: EC's `module type Distinguisher (H : POracle) =

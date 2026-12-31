@@ -24,6 +24,12 @@ The [archived module calculus](notes/Attic/TypedModules.lean) depends on
 Metatheory-Unruh and is outside the build. To build it, use
 [Gaudí 98ff6bf](https://github.com/dominique-unruh/gaudis-crypt/tree/98ff6bf767f76813659c80beadb215a80d6e876d).
 
+## Library
+
+The [library guide](GaudisCrypt/Lib/README.md) lists the random-oracle and
+hashed one-time pad theories, their assumptions, and checked examples of
+cloning and applying them.
+
 ## Porting proofs
 
 For an EasyCrypt port, start with the [transfer guide](.agents/skills/ec-transfer/SKILL.md).

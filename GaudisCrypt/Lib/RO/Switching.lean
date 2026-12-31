@@ -4,10 +4,11 @@ import GaudisCrypt.Logic.PRHL.UpToBad
 import GaudisCrypt.Logic.PRHL.Loops
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
-# PRP/PRF switching lemma — oracles and the shared bad flag (Phase 1)
+# PRP/PRF switching lemma — oracles and the shared bad flag
+
+For the module proof for query-only distinguishers, see `Switch.lean`.
 
 Infrastructure for the information-theoretic switching lemma
 `|Pr[A^RF] − Pr[A^RP]| ≤ q(q−1)/2N`, set up for the up-to-bad (Fundamental

@@ -2,7 +2,6 @@ import GaudisCrypt.Lib.RO.Basic
 import GaudisCrypt.Lib.RO.TransferConvert
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # Oracle loops
@@ -242,7 +241,7 @@ noncomputable def oracle_loop_n (adv : ProgramDenotation state Unit) :
 The `while_loop` variant: the adversary may continue indefinitely,
 terminating by clearing `want_more`. Strictly more general than
 `oracle_loop_n` (which fixes the query budget upfront). The lazy = eager
-equivalence is proved in `PlonkLean.RO.ROEquiv` via the transfer
+equivalence is proved in `GaudisCrypt.Lib.RO.ROEquiv` via the transfer
 framework's `while_loop` closure law. -/
 
 /-- Unbounded "adversary + oracle call" loop. The adversary decides via

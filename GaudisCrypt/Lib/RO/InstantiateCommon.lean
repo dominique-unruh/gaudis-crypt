@@ -18,8 +18,6 @@ monad-morphism lemmas, and the Footprint confinement core (`ConfinedP`, `fvP_stm
 namespace GaudisCrypt.Lib.RO.Instantiate
 
 open GaudisCrypt
-open GaudisCrypt
-open GaudisCrypt
 open Classical
 
 
@@ -246,26 +244,20 @@ theorem roHole_paramType_countable {sig : ProcedureSignature}
   | succ i => exact nomatch i
 
 
-/-- **Self-range over `Footprint` (PROVEN).**  For any program with countable return,
-    `p.inFootprint p.footprint`.  This is *exactly* the statement that is FALSE for `DetermFootprint`
-    (witness: `range_get_fst_eq_bot`), whose failure forced `get_confined_of_fv`/`call'` to be
-    `sorry`.  Every leaf bridge below is a corollary. -/
+/-- Every program runs within its own footprint. -/
 theorem inFootprint_selfRange {a : Type} {s : Type*} (p : ProgramDenotation s a) :
     p.inFootprint p.footprint :=
   ProgramDenotation.inFootprint_of_footprint_le (le_refl _)
 
 
-/-- **The `get` bridge over `Footprint` — PROVEN (the litmus).**  The probabilistic counterpart
-    of `get_confined_of_fv` (the open `sorry`): where the `DetermFootprint` bridge is self-range for a
-    read (false), this is the litmus, which holds for any read with countable result. -/
+/-- A bound on the footprint of a read confines it to the given region. -/
 theorem get_confinedP_of_fv {a : Type} (c : Getter a ProgramState)
     {R : Footprint ProgramState} (h : (ProgramDenotation.get c).footprint ≤ R) :
     (ProgramDenotation.get c).inFootprint R :=
   ProgramDenotation.inFootprint_of_footprint_le h
 
 
-/-- **The setter bridge over `Footprint` — PROVEN (the litmus).**  In `confined_of_fv` the
-    setter bridge had to be *assumed* (`hset`); here it is the litmus, for free. -/
+/-- A bound on the footprint of a write confines it to the given region. -/
 theorem set_confinedP_of_fv {a : Type} (y : Setter a ProgramState) (w : a)
     {R : Footprint ProgramState} (h : (ProgramDenotation.set y w).footprint ≤ R) :
     (ProgramDenotation.set y w).inFootprint R :=
@@ -359,10 +351,7 @@ theorem lift_inFootprint_chain {c s d : Type u} {a : Type} [Nonempty c]
   exact lift_inFootprint_self (L.chain v) (v.factor P)
 
 
-/-- **Probabilistic confinement predicate.** The `inFootprint`/`footprint` analogue of `Confined`:
-    each leaf's footprint lies in the adversary region `L_adv`. Crucially the `get`-leaves are now
-    soundly derivable from footprint disjointness (litmus), unlike `Confined` (`DetermFootprint`),
-    where `get`'s `ProgramDenotation.range` collapses (the `get_confined_of_fv` sorry). -/
+/-- Each operation outside the oracle holes runs within the adversary region. -/
 def ConfinedP {holes : HoleSigs} (R : Footprint ProgramState) :
     StmtWithHoles holes → Prop
   | .skip => True
@@ -378,13 +367,8 @@ def ConfinedP {holes : HoleSigs} (R : Footprint ProgramState) :
   | .while c t => (ProgramDenotation.get c).inFootprint R ∧ ConfinedP R t
 
 
-/-- **`fvP`-disjointness ⟹ `ConfinedP` — COMPLETE, no `sorry`.**  The full structural reduction
-    that `confined_of_fv` (`DetermFootprint`) could only achieve modulo the `get` `sorry`
-    (`get_confined_of_fv`), the orthogonal `call'` `sorry`, and an *assumed* setter bridge
-    (`hset`).  Over `Footprint` every leaf — get, set, sample, *and the nested `call'`* —
-    discharges by the litmus (self-range, `inFootprint_selfRange`), so the reduction is total.
-    Composing with `confinedP_loc`/`confinedP_locP` gives the two main theorems directly from a
-    footprint-disjointness hypothesis. -/
+/-- A footprint bound on a statement implies confinement by structural induction.
+The argument types of oracle calls must be countable. -/
 theorem confinedP_of_fv {holes : HoleSigs}
     (R : Footprint ProgramState)
     (hc : ∀ {sig : ProcedureSignature}, HoleIndex holes sig → Countable sig.ParamType) :

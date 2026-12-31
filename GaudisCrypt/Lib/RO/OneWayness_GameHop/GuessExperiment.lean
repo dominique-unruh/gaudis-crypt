@@ -2,7 +2,6 @@ import GaudisCrypt.Lib.RO.OneWayness_GameHop.Definitions
 import GaudisCrypt.Logic.PRHL.Clients.SchemaInnerEquation
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # OneWayness GameHop: Guess Experiment Framework
@@ -51,7 +50,7 @@ The framework for cryptographic guess-game reductions. `loop_n` is a
 plain bounded loop; `guess_experiment` is the unifying "n+1 attempts to
 hit a uniform target" game. -/
 
--- `loop_n` is defined generically in PlonkLean.ProgramRange.
+-- `loop_n` is defined generically in GaudisCrypt.WeakestPreconditions.
 
 /-- A generic "guess the uniform target" experiment.
 
@@ -86,8 +85,8 @@ noncomputable def guess_experiment {T : Type} {s : Type*}
 
 
 
--- `loop_n_inFootprint` is defined generically in PlonkLean.ProgramRange.
--- `loop_n_congr` and `loop_n_then_congr` are defined generically in PlonkLean.EquivModuloLens.
+-- `loop_n_inFootprint` is defined in GaudisCrypt.ProbProgramRange.
+-- `loop_n_congr` and `loop_n_then_congr` are defined generically in GaudisCrypt.Logic.EquivModuloLens.
 
 /-! ### Collector-game route to the bound.
 
@@ -326,7 +325,7 @@ theorem guess_experiment_le_interim_assumption
     `h_correspondence` of `guess_experiment_le_interim_assumption`.
 
     Proved relationally: this is `PRHLSchema.schema_inner_equation_prhl`
-    (`PlonkLean/PRHL/Clients/SchemaInnerEquation.lean`), one synchronized
+    (`GaudisCrypt/Logic/PRHL/Clients/SchemaInnerEquation.lean`), one synchronized
     loop invariant `matched₁ = (t ∈ qs₂)` in the pRHL calculus. The former
     unary proof (~280 lines plus ~700 lines of private support lemmas,
     `maxHeartbeats 1600000`) was removed in favor of it.
@@ -475,6 +474,6 @@ lemma ProgramDenotation.wp_qs_length_preserved_of_inFootprint
     · simp [h]
   · exact ProgramDenotation.wp_const_le _ _ _
 
--- `loop_n_wp_linear_bound` is defined generically in PlonkLean.ProgramRange.
+-- `loop_n_wp_linear_bound` is defined generically in GaudisCrypt.WeakestPreconditions.
 
 end GuessExperiment

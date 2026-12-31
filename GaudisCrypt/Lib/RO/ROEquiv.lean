@@ -3,7 +3,6 @@ import GaudisCrypt.Lib.RO.TransferConvert
 import GaudisCrypt.Lib.RO.OracleLoop
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-! ## Phase 4 — Oracle loops parameterised by an adversary
 
@@ -104,7 +103,7 @@ private theorem body_convert_eq :
   rfl
 
 /-! The `oracle_loop`, `loop_body_lazy`, and `loop_body_eager` definitions
-    now live in `PlonkLean.RO.OracleLoop` alongside `oracle_step` and
+    now live in `GaudisCrypt.Lib.RO.OracleLoop` alongside `oracle_step` and
     `oracle_loop_n`. The lazy = eager proof for `oracle_loop` (below) uses
     them via explicit `adv` arguments. -/
 

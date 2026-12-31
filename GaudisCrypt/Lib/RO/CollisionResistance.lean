@@ -2,7 +2,6 @@ import GaudisCrypt.Lib.RO
 import GaudisCrypt.Lib.Birthday
 
 open GaudisCrypt
-open GaudisCrypt
 
 /-!
 # Collision resistance of the random oracle
@@ -21,9 +20,7 @@ The high-level claims are:
   final two collision-check queries).
 * `cr_eager_bound` — the same bound for eager, by `cr_transfer`.
 
-All results below are fully proved (no `sorry`): the transfer via the
-`ProgramDenotation.transfer` framework, and the birthday bound by a unary
-wp-expectation induction.
+For the module-based games and proofs with `fel`, see `Games.lean`.
 -/
 
 /-- The CR adversary's two collision claims, stored in state. -/
@@ -161,22 +158,8 @@ theorem cr_transfer (q : ℕ) (σ₀ : state) :
 
 /-! ## Phase 3 — Birthday bound on the lazy CR experiment
 
-The proof is decomposed into helper lemmas and a top-level
-composition. The composition `cr_lazy_bound` itself is
-*proved* — no `sorry` — modulo the two helpers.
-
-* `cr_true_implies_collision_wp` (bookkeeping): if the experiment's
-  result bit is `true`, then the final state has a collision. This is
-  a structural / support-analysis fact: `cr_experiment` writes
-  `lazy_query x` and `lazy_query x'` into the RO table before
-  returning `decide (x ≠ x' ∧ y = y')`, so a `true` return implies
-  `RO[x] = RO[x'] = some y` with `x ≠ x'`.
-
-* `cr_collision_birthday_bound` (the real probability work): the
-  expected collision indicator is bounded by `(q+2)(q+1) / (2·N)`.
-  This is the actual birthday argument — a union bound over pairs of
-  distinct queried inputs, each pair colliding with probability ≤ 1/N
-  because lazy_query yields uniform fresh samples.
+The proof combines the implication from success to a table collision with
+a bound on the probability of such a collision.
 -/
 
 /-- A state has a "collision": two distinct inputs both have cached RO
