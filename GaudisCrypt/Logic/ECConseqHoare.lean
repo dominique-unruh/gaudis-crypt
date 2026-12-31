@@ -1,7 +1,15 @@
 import GaudisCrypt.Logic.ECConseq
 
 /-!
-# Two more forms of EasyCrypt's `conseq`
+# Additional forms of EasyCrypt's `conseq`
+
+## Two Hoare postconditions
+
+    hoare_conseq (: _ ==> Q) (: _ ==> R)
+
+Prove the two postconditions separately from the same precondition. The usual framed
+`post` goal can use both results. For a procedure equivalence, `prhlProc_and_hoare_left`
+and `prhlProc_and_hoare_right` attach a unary specification of the corresponding procedure.
 
 ## With a Hoare triple about one side
 
@@ -29,6 +37,50 @@ globals that satisfy `P`, and every result and final globals, `Q' ⇒ Q`.  The r
 -/
 
 namespace GaudisCrypt
+
+/-- Combine two postconditions of the same statement under the same precondition. -/
+theorem hoareStmt_and {A B C : ProgramState → Prop} {s : Stmt}
+    (hB : hoareStmt A s B) (hC : hoareStmt A s C) :
+    hoareStmt A s (fun σ => B σ ∧ C σ) :=
+  hoareStmt_of_satisfies fun _ h => SubProbability.satisfies_and' (hB.satisfies h) (hC.satisfies h)
+
+/-- EC's two-premise `conseq`. Keep the frame of the single-premise rule and split only
+its judgment, leaving `post` followed by the two Hoare triples in source order. -/
+macro "hoare_conseq" " (" ": " "_" " ==> " Q:term ")" " (" ": " "_" " ==> " R:term ")" : tactic =>
+  -- `case'` puts the two triples first. Rotate only the goals of this invocation.
+  `(tactic| focus
+    hoare_conseq (: _ ==> $Q ∧ $R)
+    case' judgment => apply hoareStmt_and
+    rotate_right)
+
+section
+
+variable {s t : ProcedureSignature} {p : Procedure s} {q : Procedure t}
+    {A : s.ParamType → VariableAssignment → t.ParamType → VariableAssignment → Prop}
+    {B : s.ret → VariableAssignment → t.ret → VariableAssignment → Prop}
+
+/-- Add a unary specification of the right procedure to a relational judgment. -/
+theorem prhlProc_and_hoare_right
+    {P : t.ParamType → VariableAssignment → Prop} {Q : t.ret → VariableAssignment → Prop}
+    (h : prhlProc A p q B) (hq : hoareProc P q Q) :
+    prhlProc (fun a g b f => A a g b f ∧ P b f) p q
+      (fun r g v f => B r g v f ∧ Q v f) := by
+  intro a b g f ⟨hA, hP⟩
+  obtain ⟨μ, m₁, m₂, sat⟩ := h a b g f hA
+  have hQ : μ.satisfies fun w => Q w.2.1 w.2.2 :=
+    Instantiate.coupling_satisfies_snd (B := fun r : t.ret × VariableAssignment => Q r.1 r.2)
+      (by rw [m₂]; exact hq.satisfies hP)
+  exact ⟨μ, m₁, m₂, SubProbability.satisfies_and' sat hQ⟩
+
+/-- Add a unary specification of the left procedure by symmetry. -/
+theorem prhlProc_and_hoare_left
+    {P : s.ParamType → VariableAssignment → Prop} {Q : s.ret → VariableAssignment → Prop}
+    (h : prhlProc A p q B) (hp : hoareProc P p Q) :
+    prhlProc (fun a g b f => A a g b f ∧ P a g) p q
+      (fun r g v f => B r g v f ∧ Q r g) :=
+  (prhlProc_and_hoare_right h.symm hp).symm
+
+end
 
 open GaudisCrypt.Instantiate in
 /-- A relational judgment and a Hoare triple about its right program, together. -/

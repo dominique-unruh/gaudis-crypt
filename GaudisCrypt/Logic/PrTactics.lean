@@ -16,6 +16,9 @@ real `(Procedure.Pr p a m E : ℝ)`), is turned into a judgment:
   defaults: `P` is `={arg, glob}` (the arguments and the globals agree) when both sides run on the
   same arguments from the same memory, else `arg{i} = aᵢ ∧ glob{i} = mᵢ`; `Q` relates the events.
   With a term `h` (a judgment), the side conditions are the goals.
+* Bare `byequiv` on `|Pr[ p : E ] - Pr[ q : F ]| ≤ Pr[ q : bad ]` uses a common signature,
+  input and initial memory. The judgment requires agreement on `bad` and, outside `bad`,
+  equivalence of the two events.
 * `byphoare` — `Pr[ p … ] ≤ x` (or `=`, `≥`) from `phoare[ p : P ==> E ] ≤ r` (`=`, `≥`), the
   bound `r` read at the run's arguments and memory against `ENNReal.ofReal x` (EC's bounds are
   reals).  Without a term, the judgment is the new goal, with the precondition
@@ -98,6 +101,15 @@ theorem Procedure.toReal_Pr_le_add_of_prhlProc (h : prhlProc A p₁ p₂ B)
   have h2 := h1.trans (Procedure.Pr_or_le p₂ a₂ σ₂ E₂ F₂)
   exact_mod_cast h2
 
+/-- Default judgment for EC's `byequiv : (bad)`, reading the common bad event from the bound. -/
+theorem Procedure.toReal_Pr_abs_sub_le_bad {sig : ProcedureSignature} {p q : Procedure sig}
+    {a : sig.ParamType} {m : VariableAssignment} {E F bad : sig.ret → VariableAssignment → Prop}
+    (h : prhlProc (fun x g y g' => x = y ∧ g = g') p q
+      (fun r g s g' => (bad r g ↔ bad s g') ∧ (¬ bad s g' → (E r g ↔ F s g')))) :
+    |(p.Pr a m E : ℝ) - q.Pr a m F| ≤ q.Pr a m bad :=
+  Procedure.Pr_abs_sub_le_of_prhlProc_upto h (bad₁ := bad)
+    (fun _ _ _ _ h => h.1) (fun _ _ _ _ h => h.2) ⟨rfl, rfl⟩
+
 end Rules2
 
 namespace PrTactics
@@ -148,6 +160,17 @@ open Lean Meta Elab Tactic PrTactics in
 /-- **EC's `byequiv`**, see the module docstring. -/
 elab "byequiv" h?:(ppSpace colGt term:max)? : tactic => withMainContext do
   let (rel, l, r) ← goalRel
+  if rel == ``LE.le && l.isAppOf ``abs && h?.isNone then
+    -- Avoid unfolding procedure bodies to unify a bound on a different run.
+    try
+      evalTactic (← `(tactic| with_reducible refine Procedure.toReal_Pr_abs_sub_le_bad ?judgment))
+    catch _ =>
+      throwError "byequiv: expected |Pr[p : E] - Pr[q : F]| ≤ Pr[q : bad] with a common \
+        signature, argument and initial memory"
+    let g ← getMainGoal
+    g.setTag (← g.getTag).eraseMacroScopes
+    try evalTactic (← `(tactic| beta_reduce)) catch _ => pure ()
+    return
   let some L := prParts? l | throwError "byequiv: the left side is not a probability{indentExpr l}"
   -- EC's up to bad: `Pr[ p₁ : E₁ ] ≤ Pr[ p₂ : E₂ ] + Pr[ p₂ : F₂ ]` (the same run on the right)
   let upto? : Option (Array Lean.Expr × Array Lean.Expr) := do

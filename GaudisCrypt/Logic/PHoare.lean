@@ -238,6 +238,22 @@ theorem Procedure.ewp_add {sig} (p : Procedure sig) (args : sig.ParamType)
     p.ewp args (fun v g => F v g + G v g) σ = p.ewp args F σ + p.ewp args G σ :=
   ProgramDenotation.wp_add _ (fun r => F r.1 r.2) (fun r => G r.1 r.2) σ
 
+/-- EC's `Pr[mu_split B]` partitions the event by a second predicate on the same outcome.
+This also holds for procedures that may diverge. -/
+theorem Procedure.toReal_Pr_split {sig : ProcedureSignature} (p : Procedure sig)
+    (args : sig.ParamType) (σ : VariableAssignment) (E B : sig.ret → VariableAssignment → Prop) :
+    (p.Pr args σ E : ℝ) = p.Pr args σ (fun r g => E r g ∧ B r g) +
+      (p.Pr args σ (fun r g => E r g ∧ ¬ B r g) : ℝ) := by
+  have split : (p.Pr args σ E : ENNReal) = p.Pr args σ (fun r g => E r g ∧ B r g) +
+      (p.Pr args σ (fun r g => E r g ∧ ¬ B r g) : ENNReal) := by
+    rw [Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, Procedure.Pr_eq_ewp, ← Procedure.ewp_add]
+    congr 1
+    funext r g
+    by_cases h : B r g <;> by_cases he : E r g <;> simp [indicatorE, h, he]
+  have eq := congrArg ENNReal.toReal split
+  rw [ENNReal.toReal_add ENNReal.coe_ne_top ENNReal.coe_ne_top] at eq
+  simpa only [ENNReal.coe_toReal] using eq
+
 /-- EC's `Pr[mu_not]`: the probability of `!E` is that of `true` minus that of `E`. -/
 theorem Procedure.toReal_Pr_not {sig : ProcedureSignature} (p : Procedure sig) (args : sig.ParamType)
     (σ : VariableAssignment) (E : sig.ret → VariableAssignment → Prop) :
